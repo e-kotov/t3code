@@ -13,6 +13,7 @@ export interface CatalogStore<E> {
   readonly read: Effect.Effect<ConnectionCatalogDocument, E>;
   readonly update: (
     transform: (catalog: ConnectionCatalogDocument) => ConnectionCatalogDocument,
+    sshTunnelClaim?: string,
   ) => Effect.Effect<void, E>;
 }
 
@@ -51,10 +52,12 @@ export const makeFreshCatalogStore = Effect.fn("ForkCredentialCatalog.makeFreshC
     const read = Ref.get(cache).pipe(
       Effect.flatMap(Option.match({ onNone: () => readFresh, onSome: Effect.succeed })),
     );
-    const update: CatalogStore<E>["update"] = (transform) =>
+    const update: CatalogStore<E>["update"] = (transform, sshTunnelClaim) =>
       exclusive(
         open.pipe(
-          Effect.flatMap((store) => store.update(transform).pipe(Effect.andThen(store.read))),
+          Effect.flatMap((store) =>
+            store.update(transform, sshTunnelClaim).pipe(Effect.andThen(store.read)),
+          ),
           Effect.flatMap(remember),
         ),
       );

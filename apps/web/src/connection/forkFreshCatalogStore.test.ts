@@ -74,6 +74,28 @@ const openTab = (backend: CatalogBackend) =>
   ForkCredentialCatalog.makeFreshCatalogStore(makeCatalogStore(backend));
 
 describe("ForkCredentialCatalog on web storage", () => {
+  it.effect("forwards a desktop SSH claim only with its fresh catalog write", () =>
+    Effect.gen(function* () {
+      const writes: Array<{ readonly raw: string; readonly claim: string | undefined }> = [];
+      const tab = yield* openTab({
+        read: Effect.succeed(JSON.stringify(EMPTY_CONNECTION_CATALOG_DOCUMENT)),
+        write: (raw, claim) =>
+          Effect.sync(() => {
+            writes.push({ raw, claim });
+          }),
+      });
+
+      yield* tab.update(() => withToken("with-claim"), "ssh-claim");
+      yield* tab.update(() => withToken("without-claim"));
+
+      expect(writes.map(({ claim }) => claim)).toEqual(["ssh-claim", undefined]);
+      expect(writes.map(({ raw }) => decode(raw).credentials[0]?.credential)).toEqual([
+        new BearerConnectionCredential({ token: "with-claim" }),
+        new BearerConnectionCredential({ token: "without-claim" }),
+      ]);
+    }),
+  );
+
   it.effect(
     "a read stopped while it repairs a corrupt catalog holds it until the repair lands",
     () =>
