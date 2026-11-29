@@ -17,7 +17,12 @@ it.effect("finds EK releases through authenticated fork pagination", () =>
       const tag_name = page === "1" ? "v1.2.4-nightly.20260101.1" : "v1.2.3-ek.2";
       return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json([{ tag_name }])));
     });
-    const version = yield* resolveNewestVersion("ek", cliReleaseIndexPageUrl).pipe(
+    const version = yield* resolveNewestVersion(
+      "ek",
+      undefined,
+      undefined,
+      cliReleaseIndexPageUrl,
+    ).pipe(
       Effect.provideService(HostProcess.Environment, { GH_TOKEN: "gh-token" }),
       Effect.provideService(HttpClient.HttpClient, httpClient),
     );
