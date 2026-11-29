@@ -51,6 +51,7 @@
     "apps/mobile/src/features/settings/SettingsProviderAccountsRouteScreen.tsx": 2,
     "apps/mobile/src/features/settings/SettingsRouteScreen.tsx": 9,
     "apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx": 16,
+    "apps/mobile/src/features/settings/components/SettingsRow.tsx": 4,
     "apps/mobile/src/features/settings/components/settings-page-targets.ts": 3,
     "apps/mobile/src/features/sharing/IncomingShareProvider.tsx": 52,
     "apps/mobile/src/features/sharing/incoming-share-inbox.ts": 11,
