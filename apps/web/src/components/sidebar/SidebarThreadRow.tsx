@@ -1577,9 +1577,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "title":
         return (
           <>
-            <SidebarThreadCacheTitle variant="card" thread={thread}>
-              {title}
-            </SidebarThreadCacheTitle>
+            {title}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>

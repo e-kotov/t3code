@@ -1083,6 +1083,10 @@ describe("sidebar thread card layout", () => {
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
+    if (row.name === "spacers in odd places") {
+      const title = screen.getByText("Thread plain", { exact: true }).first().element();
+      expect(getComputedStyle(title.parentElement!).flexGrow).toBe("0");
+    }
     if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
       await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();
     }
