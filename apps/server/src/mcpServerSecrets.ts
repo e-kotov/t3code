@@ -4,7 +4,7 @@
  * Servers sit in the environment's `mcpServers` and each project's entry; helpers walk both.
  */
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Secret names need a deterministic digest, not random bytes.
-import { createHash } from "node:crypto";
+import * as NodeCrypto from "node:crypto";
 import type {
   McpServerConfig,
   McpServerProjectOverride,
@@ -34,7 +34,7 @@ function mcpServerSecretName(input: {
   const legacyName = `mcp-${owner}-${encode(input.server)}-${input.variableKind}-${encode(input.variable)}`;
   if (legacyName.length <= MAX_SECRET_NAME_BYTES) return legacyName;
   const identity = JSON.stringify([owner, input.server, input.variableKind, input.variable]);
-  return `mcp-v2-${createHash("sha256").update(identity).digest("hex")}`;
+  return `mcp-v2-${NodeCrypto.createHash("sha256").update(identity).digest("hex")}`;
 }
 
 interface VariableSite {
