@@ -49,11 +49,13 @@ export function cliReleaseIndexPageUrl(page: number): string {
 export function newestCliReleaseVersion(
   releases: Parameters<typeof UpstreamRelease.newestCliReleaseVersion>[0],
   channel: CliReleaseChannel,
+  options?: Parameters<typeof UpstreamRelease.newestCliReleaseVersion>[2],
 ): string | undefined {
   if (channel !== "ek") {
     return UpstreamRelease.newestCliReleaseVersion(
       releases.filter((release) => !EK_VERSION.test(release.tag_name.slice(1))),
       channel,
+      options,
     );
   }
 
