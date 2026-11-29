@@ -120,13 +120,14 @@ jobs:
         run: VITE_MACHINE_FOLD_CAPTURE=after vp test run apps/web/src/components/sidebar/MachineGroupFolding.app.browser.test.tsx
       - name: Capture machine pickers before the change
         run: |
-          # Keep the sidebar, scope logic, and child component props on the same baseline.
+          # Keep the sidebar and its child prop contracts together (including row layout).
           files=(
             apps/web/src/components/Sidebar.tsx
             apps/web/src/components/Sidebar.logic.ts
             apps/web/src/components/CommandPalette.tsx
             apps/web/src/components/sidebar/SidebarDraftBlock.tsx
             apps/web/src/components/sidebar/SidebarThreadHeader.tsx
+            apps/web/src/components/sidebar/SidebarThreadRow.tsx
           )
           for file in "${files[@]}"; do cp "$file" "$RUNNER_TEMP/$(basename "$file")"; done
           restore() {
