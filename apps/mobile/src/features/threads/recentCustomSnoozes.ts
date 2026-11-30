@@ -31,6 +31,7 @@ export function useSnoozePresets(
   enabled: boolean,
   minute: string,
   presets?: ReadonlyArray<SnoozePresetSetting>,
+  resolved?: ReadonlyArray<SnoozePreset>,
 ): ReadonlyArray<Choice> {
   const gt = useGT();
   const m = useMessages();
@@ -39,7 +40,7 @@ export function useSnoozePresets(
     if (!enabled) return [];
     const now = new Date(minute);
     return [
-      ...resolveSnoozePresets(now, presets ? { presets } : {}, m),
+      ...(resolved ?? resolveSnoozePresets(now, presets ? { presets } : {}, m)),
       ...recentCustomSnoozes(stored, now).map((snoozedUntil) => ({
         id: `recent:${snoozedUntil}`,
         label: gt("Recent: {value1}", { value1: new Date(snoozedUntil).toLocaleDateString() }),
@@ -50,7 +51,7 @@ export function useSnoozePresets(
         snoozedUntil,
       })),
     ];
-  }, [enabled, stored, minute, presets, m, gt]);
+  }, [enabled, stored, minute, presets, resolved, m, gt]);
 }
 
 export function resolveThreadListV2SnoozeMenuSelection(input: {
