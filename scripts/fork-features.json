@@ -344,6 +344,12 @@
       ]
     },
     {
+      "id": "pdf-native-viewer",
+      "group": "Everyday tools",
+      "summary": "an optional Chromium PDF viewer on desktop, and Open in Preview for PDFs on the Mac",
+      "tests": ["apps/web/src/components/files/forkPdfViewerPreference.test.ts"]
+    },
+    {
       "id": "snoozes",
       "group": "Everyday tools",
       "summary": "recent custom snooze dates in context and bulk menus",
