@@ -187,6 +187,7 @@
     "apps/web/src/components/chat/ChatComposer.tsx": 24,
     "apps/web/src/components/chat/ChatHeader.tsx": 5,
     "apps/web/src/components/chat/ComposerFooterControls.tsx": 2,
+    "apps/web/src/components/chat/MessagesTimeline.browser.test.tsx": 21,
     "apps/web/src/components/chat/MessagesTimeline.logic.ts": 2,
     "apps/web/src/components/chat/OpenInPicker.browser.test.tsx": 12,
     "apps/web/src/components/chat/OpenInPicker.tsx": 74,
