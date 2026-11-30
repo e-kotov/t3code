@@ -70,8 +70,11 @@ export const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscovere
   },
 );
 
+export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
+  RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions;
+
 export function layerWithOptions(
-  options: RpcSession.RpcSessionOptions,
+  options: ConnectionLayerOptions,
   // Fork: an app-embedded Tailscale node the driver may route through.
   builtInTailnet?: BuiltInTailnet.BuiltInTailnet,
 ) {
@@ -102,7 +105,11 @@ export function layerWithOptions(
   );
   return layerConnectionStartup.pipe(
     Layer.provideMerge(layerConnectionServices),
-    Layer.provideMerge(RemoteEnvironmentAuthorization.layer),
+    Layer.provideMerge(
+      RemoteEnvironmentAuthorization.layerWithOptions(
+        options.directWebSocketHeaders === true ? { directWebSocketHeaders: true } : {},
+      ),
+    ),
   );
 }
 
