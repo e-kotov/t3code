@@ -1776,6 +1776,19 @@ describe("MessagesTimeline messages", () => {
           '[data-timeline-row-kind="work-toggle"] button',
         )!;
       await click(group());
+      if (mode === "grouped-end") {
+        // Opening the group no longer reveals its virtualized details automatically.
+        // Position the details before measuring the independent output toggle.
+        const detailsKey = "work-group:tool-near-composer:details";
+        const list = props.listRef.current!;
+        await vi.waitFor(() => expect(list.getState().indexByKey(detailsKey)).toBeDefined());
+        await act(async () => {
+          await list.scrollToIndex({
+            index: list.getState().indexByKey(detailsKey)!,
+            animated: false,
+          });
+        });
+      }
       await vi.waitFor(() =>
         expect(
           screen.container.querySelector('[data-work-entry-id="tool-near-composer"]'),
@@ -1805,9 +1818,11 @@ describe("MessagesTimeline messages", () => {
       return rows[0];
     };
     const visibleBottom = () => viewport.getBoundingClientRect().bottom - composerOverlayHeight;
-    await act(() => {
-      void props.listRef.current!.scrollToIndex({ index: 6, animated: false });
-    });
+    if (mode !== "grouped-end") {
+      await act(() => {
+        void props.listRef.current!.scrollToIndex({ index: 6, animated: false });
+      });
+    }
     if (mode === "at-end") {
       await act(() => {
         void props.listRef.current!.scrollToEnd({ animated: false });
