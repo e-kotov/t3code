@@ -7,6 +7,14 @@ export function runAccessHelper(): void {
     let error = null;
     try {
       NodeFS.accessSync(message.path, message.mode);
+      // An executable directory passes X_OK, but execve refuses it. Keep stat in this helper.
+      if (message.mode === NodeFS.constants.X_OK && NodeFS.statSync(message.path).isDirectory()) {
+        throw Object.assign(new Error(`access '${message.path}'`), {
+          code: "EACCES",
+          syscall: "access",
+          path: message.path,
+        });
+      }
     } catch (cause) {
       const failure = cause as NodeJS.ErrnoException;
       error = {
