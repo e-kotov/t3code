@@ -77,7 +77,10 @@ vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({}),
   useNavigationState: () => true,
 }));
-vi.mock("../layout/workspace/WorkspaceTabsContext", () => ({ useWorkspaceTabs: () => null }));
+vi.mock("../layout/workspace/WorkspaceTabsContext", () => ({
+  useWorkspaceTabControls: () => null,
+  useWorkspaceTabsSelector: () => undefined,
+}));
 vi.mock("../../state/workspace", () => ({
   useWorkspaceConnectionState: () => ({ hasConnections: true }),
 }));
