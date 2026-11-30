@@ -26,7 +26,7 @@
     "apps/mobile/src/components/ui/Dialog.android.tsx": 19,
     "apps/mobile/src/components/ui/Dialog.tsx": 9,
     "apps/mobile/src/components/ui/MenuPopup.android.tsx": 13,
-    "apps/mobile/src/connection/runtime.ts": 29,
+    "apps/mobile/src/connection/runtime.ts": 31,
     "apps/mobile/src/connection/storage.ts": 7,
     "apps/mobile/src/features/browser/BrowserTabMenu.tsx": 2,
     "apps/mobile/src/features/browser/browserTabs.test.ts": 5,
