@@ -201,6 +201,7 @@
     "apps/web/src/components/composerInlineTokenPaste.ts": 6,
     "apps/web/src/components/files/FilePreviewPanel.browser.test.tsx": 9,
     "apps/web/src/components/files/FilePreviewPanel.tsx": 47,
+    "apps/web/src/components/files/PdfViewer.tsx": 11,
     "apps/web/src/components/issue/IssueDetailPanel.browser.test.tsx": 65,
     "apps/web/src/components/issue/IssueDetailPanel.tsx": 8,
     "apps/web/src/components/preview/PreviewView.tsx": 9,
