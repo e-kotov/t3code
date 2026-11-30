@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { takePdfRenderTurn } from "./forkPdfRenderQueue";
 
-const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+// The queue hands out turns in microtasks, so draining a few settles every pending start.
+const settled = async () => {
+  for (let tick = 0; tick < 10; tick++) await Promise.resolve();
+};
 
 function track(document: object, distances: Map<string, number>, names: readonly string[]) {
   const started: string[] = [];
