@@ -1,8 +1,8 @@
 /**
  * pdf.js parses, decodes and extracts text for every page on one worker. When the viewer starts
  * the visible page and its prerendered neighbours together, they share that worker and the page
- * the reader is looking at can take many times longer than it would alone. Pages of a document
- * therefore take turns, and the page nearest the view goes next.
+ * the reader is looking at can take many times longer than it would alone. Pages in view therefore
+ * start at once, and pages outside it wait for an idle worker, nearest first.
  */
 
 export interface PdfRenderTurn {
@@ -18,7 +18,7 @@ interface Waiter {
 }
 
 interface DocumentQueue {
-  running: Waiter | null;
+  readonly running: Set<Waiter>;
   readonly waiting: Set<Waiter>;
 }
 
@@ -29,48 +29,46 @@ function startNext(queue: DocumentQueue) {
   let nearest = Infinity;
   for (const waiter of queue.waiting) {
     const distance = waiter.distance();
-    if (next === null || distance < nearest) {
+    if (distance <= 0) start(queue, waiter);
+    else if (next === null || distance < nearest) {
       next = waiter;
       nearest = distance;
     }
   }
-  if (next === null) return;
-  queue.waiting.delete(next);
-  queue.running = next;
-  next.start();
+  if (next !== null && queue.running.size === 0) start(queue, next);
+}
+
+function start(queue: DocumentQueue, waiter: Waiter) {
+  queue.waiting.delete(waiter);
+  queue.running.add(waiter);
+  waiter.start();
 }
 
 /**
- * Waits for this document's next free turn. `distance` is read when a turn frees up, so pages
- * the reader scrolled to while others waited move ahead of them.
+ * Waits for this document's next turn. `distance` is read whenever a page joins or a turn ends,
+ * so pages the reader scrolled to while others waited move ahead of them.
  */
 export function takePdfRenderTurn(document: object, distance: () => number): PdfRenderTurn {
   let queue = queues.get(document);
   if (!queue) {
-    queue = { running: null, waiting: new Set() };
+    queue = { running: new Set(), waiting: new Set() };
     queues.set(document, queue);
   }
   const owner = queue;
-  let start!: () => void;
-  const ready = new Promise<void>((resolve) => (start = resolve));
-  const waiter: Waiter = { distance, start };
+  let resolveReady!: () => void;
+  const ready = new Promise<void>((resolve) => (resolveReady = resolve));
+  const waiter: Waiter = { distance, start: resolveReady };
   let released = false;
   owner.waiting.add(waiter);
-  // Pages mounted in one commit all ask before the first turn is given, so the nearest one wins.
-  queueMicrotask(() => {
-    if (owner.running === null) startNext(owner);
-  });
+  // Pages mounted in one commit all ask before a turn is given, so the nearest one wins.
+  queueMicrotask(() => startNext(owner));
   return {
     ready,
     release: () => {
       if (released) return;
       released = true;
-      if (owner.running === waiter) {
-        owner.running = null;
-        startNext(owner);
-      } else {
-        owner.waiting.delete(waiter);
-      }
+      if (owner.running.delete(waiter)) startNext(owner);
+      else owner.waiting.delete(waiter);
     },
   };
 }

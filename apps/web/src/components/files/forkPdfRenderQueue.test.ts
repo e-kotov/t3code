@@ -47,6 +47,29 @@ describe("takePdfRenderTurn", () => {
     expect(started).toEqual(["a", "c", "b"]);
   });
 
+  it("starts every page in view together and holds pages outside it until they finish", async () => {
+    const distances = new Map([
+      ["first", 0],
+      ["second", 0],
+      ["below", 600],
+    ]);
+    const { started, turns } = track({}, distances, ["below", "first", "second"]);
+    await settled();
+    expect(started).toEqual(["first", "second"]);
+    turns.get("first")!.release();
+    await settled();
+    expect(started).toEqual(["first", "second"]);
+    turns.get("second")!.release();
+    await settled();
+    expect(started).toEqual(["first", "second", "below"]);
+  });
+
+  it("starts a page whose distance is unknown once nothing else is running", async () => {
+    const { started } = track({}, new Map(), ["detached"]);
+    await settled();
+    expect(started).toEqual(["detached"]);
+  });
+
   it("re-reads distances when a turn frees, so a page scrolled into view moves ahead", async () => {
     const distances = new Map([
       ["first", 0],
