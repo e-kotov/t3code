@@ -354,6 +354,12 @@
       ]
     },
     {
+      "id": "pdf-preview",
+      "group": "Everyday tools",
+      "summary": "PDF previews draw the page in view before the pages around it",
+      "tests": ["apps/web/src/components/files/forkPdfRenderQueue.test.ts"]
+    },
+    {
       "id": "settle-navigation",
       "group": "Everyday tools",
       "summary": "settling the open thread stays on it by default, or opens a new chat or the next thread",

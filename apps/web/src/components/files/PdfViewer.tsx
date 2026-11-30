@@ -26,6 +26,11 @@ import { readBoundedDocument } from "./readBoundedDocument";
 import { previewErrorText } from "./previewFailureMessages";
 import { openPdf } from "./pdfDocument";
 import {
+  pdfPageDistanceFromView,
+  takePdfRenderTurn,
+  type PdfRenderTurn,
+} from "./forkPdfRenderQueue";
+import {
   currentPdfPage,
   pdfFindIncludes,
   pdfFindMatchRuns,
@@ -95,10 +100,13 @@ function PdfPage(props: {
     let layer: TextLayer | undefined;
     let loadedPage: Awaited<ReturnType<PDFDocumentProxy["getPage"]>> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let turn: PdfRenderTurn | undefined;
     void (async () => {
       // A drag changes the width every frame. CSS scales the painted page until the width settles.
       if (painted.current === pdf)
         await new Promise((resolve) => (timer = setTimeout(resolve, 150)));
+      turn = takePdfRenderTurn(pdf, () => pdfPageDistanceFromView(canvas.current));
+      await turn.ready;
       const page = await pdf.getPage(index + 1);
       loadedPage = page;
       if (cancelled || !canvas.current || !text.current) {
@@ -163,6 +171,8 @@ function PdfPage(props: {
       // A page whose annotations cannot be read still renders, without links.
       const linkedOrNone = linked.catch(() => undefined);
       await Promise.all([shown, layer.render(), linkedOrNone]);
+      // A failed page shows the viewer's error, which unmounts the pages and releases their turns.
+      turn.release();
     })().catch((cause: unknown) => {
       if (!cancelled)
         onError(thrownErrorMessage(cause, m) ?? m(msg("This PDF page could not render.")));
@@ -170,6 +180,7 @@ function PdfPage(props: {
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      turn?.release();
       paint?.cancel();
       layer?.cancel();
       // Release operator lists when virtual pages leave the viewport.
