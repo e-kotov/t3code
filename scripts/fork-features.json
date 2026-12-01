@@ -347,7 +347,10 @@
       "id": "pdf-native-viewer",
       "group": "Everyday tools",
       "summary": "an optional Chromium PDF viewer on desktop, and Open in Preview for PDFs on the Mac",
-      "tests": ["apps/web/src/components/files/forkPdfViewerPreference.test.ts"]
+      "tests": [
+        "apps/web/src/components/files/forkPdfViewerPreference.test.ts",
+        "apps/web/src/components/files/ForkPdfHeaderActions.browser.test.tsx"
+      ]
     },
     {
       "id": "snoozes",
@@ -358,6 +361,12 @@
         "apps/web/src/components/recentCustomSnoozes.browser.test.tsx",
         "apps/mobile/src/features/threads/recentCustomSnoozes.test.ts"
       ]
+    },
+    {
+      "id": "pdf-preview",
+      "group": "Everyday tools",
+      "summary": "PDF previews draw the page in view before the pages around it",
+      "tests": ["apps/web/src/components/files/forkPdfRenderQueue.test.ts"]
     },
     {
       "id": "settle-navigation",
