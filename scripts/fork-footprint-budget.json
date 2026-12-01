@@ -221,7 +221,7 @@
     "apps/web/src/components/settings/SettingsPanels.tsx": 6,
     "apps/web/src/components/settings/SettingsScopeSentence.tsx": 1,
     "apps/web/src/components/settings/SettingsSidebarNav.tsx": 2,
-    "apps/web/src/components/settings/settingsSearch.ts": 37,
+    "apps/web/src/components/settings/settingsSearch.ts": 39,
     "apps/web/src/components/sidebar/SidebarChrome.tsx": 2,
     "apps/web/src/components/sidebar/SidebarListMarkers.tsx": 9,
     "apps/web/src/components/sidebar/SidebarThreadHeader.tsx": 7,
