@@ -1,30 +1,20 @@
-import { EnvironmentId } from "@t3tools/contracts";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import type { DraftId } from "~/composerDraftStore";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import { render } from "../../../test/render";
-
-const { addReviewComment } = vi.hoisted(() => ({ addReviewComment: vi.fn() }));
-
-vi.mock(import("~/composerDraftStore"), async (original) => {
-  const actual = await original();
-  const store = (selector: (state: { addReviewComment: typeof addReviewComment }) => unknown) =>
-    selector({ addReviewComment });
-  return {
-    ...actual,
-    useComposerDraftStore: Object.assign(store, actual.useComposerDraftStore),
-  } as typeof actual;
-});
-
 import { capturePdfTextSelection } from "./forkPdfComments";
 import { ForkPdfComments } from "./ForkPdfComments";
 
-const DRAFT = "draft-pdf" as DraftId;
-const TARGET = {
+const THREAD: ScopedThreadRef = {
   environmentId: EnvironmentId.make("pdf-env"),
-  composerDraftTarget: DRAFT,
+  threadId: ThreadId.make("pdf-thread"),
+};
+const TARGET = {
+  environmentId: THREAD.environmentId,
+  composerDraftTarget: THREAD,
   relativePath: "docs/paper.pdf",
 };
 
@@ -70,8 +60,7 @@ describe("PDF comments", () => {
     });
   });
 
-  it("adds the selected passage with its pages to the composer", async () => {
-    addReviewComment.mockClear();
+  it("adds the selected passage with its pages to the composer draft", async () => {
     await using screen = await render(
       <ForkPdfComments target={TARGET}>
         <Pages />
@@ -82,8 +71,9 @@ describe("PDF comments", () => {
     const draft = page.getByRole("textbox", { name: "Comment on lines Pages 3 to 4" });
     await draft.fill("Is this supported?");
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
-    expect(addReviewComment).toHaveBeenCalledExactlyOnceWith(
-      DRAFT,
+    await expect.element(draft).not.toBeInTheDocument();
+    const comments = useComposerDraftStore.getState().getComposerDraft(THREAD)?.reviewComments;
+    expect(comments).toEqual([
       expect.objectContaining({
         sectionId: "file-pdf:docs/paper.pdf",
         filePath: "docs/paper.pdf",
@@ -93,7 +83,6 @@ describe("PDF comments", () => {
         text: "Is this supported?",
         diff: "show a clear effect. Next",
       }),
-    );
-    await expect.element(draft).not.toBeInTheDocument();
+    ]);
   });
 });

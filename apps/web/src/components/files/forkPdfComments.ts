@@ -1,7 +1,7 @@
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
 /** Each in-app PDF page carries its 1-based number so a selection can name its pages. */
-export const PDF_PAGE_ATTRIBUTE = "data-pdf-page";
+const PDF_PAGE_ATTRIBUTE = "data-pdf-page";
 
 export interface PdfTextSelection {
   readonly text: string;
@@ -52,7 +52,7 @@ export function capturePdfTextSelection(
   return text ? { text, startPage, endPage: Math.max(startPage, endPage) } : null;
 }
 
-export function pdfPageRangeLabel(startPage: number, endPage: number): string {
+function pdfPageRangeLabel(startPage: number, endPage: number): string {
   // English on purpose: the label is stored in the record sent to the agent.
   return startPage === endPage ? `page ${startPage}` : `pages ${startPage} to ${endPage}`;
 }

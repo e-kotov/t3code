@@ -1,8 +1,5 @@
 import { ComposerContextRecord } from "@t3tools/contracts";
-import {
-  formatComposerContextReference,
-  projectComposerContextForProvider,
-} from "@t3tools/shared/composerContextReferences";
+import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 
@@ -11,6 +8,7 @@ import {
   reviewCommentContextRecord,
   reviewCommentContextReference,
 } from "~/lib/composerContextRecords";
+import { formatInlineContextReference } from "~/lib/composerContextReferences";
 import { buildPdfReviewComment } from "./forkPdfComments";
 
 const decodeRecord = Schema.decodeUnknownSync(ComposerContextRecord);
@@ -27,7 +25,7 @@ it("sends the agent the PDF path, its pages and the quoted text", () => {
   // Drafts persist records as JSON and decode them with the wire schema.
   const record = decodeRecord(JSON.parse(JSON.stringify(reviewCommentContextRecord(comment))));
   const sent = projectComposerContextForProvider({
-    text: `About ${formatComposerContextReference(reviewCommentContextReference(comment))}`,
+    text: `About ${formatInlineContextReference(reviewCommentContextReference(comment))}`,
     records: [record],
   });
   expect(sent).toContain("file: docs/paper.pdf");

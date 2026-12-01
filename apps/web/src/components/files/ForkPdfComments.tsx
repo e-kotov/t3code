@@ -224,9 +224,7 @@ function PdfCommentSurface(props: {
                 rangeLabel={rangeLabel}
                 text={draft.text}
                 onTextChange={(text) =>
-                  setDraft((current) =>
-                    current?.id === draft.id ? { ...current, text } : current,
-                  )
+                  setDraft((current) => (current?.id === draft.id ? { ...current, text } : current))
                 }
                 onCancel={() => setDraft(null)}
                 onComment={(text) => {
