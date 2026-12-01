@@ -45,7 +45,13 @@ vi.mock(import("~/state/use-atom-command"), () => ({ useAtomCommand: () => openI
 
 // Neither link routing nor PDF.js page rendering is under test here.
 vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => async () => {} }));
-vi.mock(import("./PdfViewer"), () => ({ default: () => <div data-testid="pdf-js">PDF.js</div> }));
+vi.mock(import("./PdfViewer"), () => ({
+  default: (props: { src: string }) => (
+    <div data-testid="pdf-js" data-src={props.src}>
+      PDF.js
+    </div>
+  ),
+}));
 
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { ForkPdfHeaderActions } from "./ForkPdfHeaderActions";
@@ -69,15 +75,22 @@ describe("desktop PDF front-end", () => {
       using _native = vi
         .spyOn(navigator, "pdfViewerEnabled", "get")
         .mockReturnValue(supportsNative);
-      await using screen = await render(
+      const frame = (src: string) => (
         <>
           {actions(host)}
-          <BrowserDocumentFrame src="about:blank#initial" title={TITLE} pdf />
-        </>,
+          <BrowserDocumentFrame src={src} documentKey="fixture" title={TITLE} pdf />
+        </>
       );
+      await using screen = await render(frame("about:blank#initial"));
+      // A renewed grant for the same revision; switching viewers must load it, not the first URL.
+      await screen.rerender(frame("about:blank?renewed#initial"));
       const toggle = screen.getByRole("button", { name: "Fast PDF viewer" });
       await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
       await expect.element(screen.getByTestId("pdf-js")).toBeVisible();
+      // A renewal alone must not reload pdf.js.
+      await expect
+        .element(screen.getByTestId("pdf-js"))
+        .toHaveAttribute("data-src", "about:blank#initial");
 
       // The toolbar and the renderer subscribe separately to the same stored setting.
       try {
@@ -85,11 +98,14 @@ describe("desktop PDF front-end", () => {
         await expect.element(toggle).toHaveAttribute("aria-pressed", "true");
         if (supportsNative) {
           expect(screen.container.querySelector("iframe")?.getAttribute("src")).toBe(
-            "about:blank#navpanes=0&view=FitH",
+            "about:blank?renewed#navpanes=0&view=FitH",
           );
           await expect.element(screen.getByTestId("pdf-js")).not.toBeInTheDocument();
         } else {
-          await expect.element(screen.getByTestId("pdf-js")).toBeVisible();
+          // The viewer did not change, so pdf.js keeps the URL it loaded.
+          await expect
+            .element(screen.getByTestId("pdf-js"))
+            .toHaveAttribute("data-src", "about:blank#initial");
           expect(screen.container.querySelector("iframe")).toBeNull();
         }
       } finally {

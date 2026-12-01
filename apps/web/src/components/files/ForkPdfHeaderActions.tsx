@@ -9,14 +9,18 @@ import { useEnvironmentScope } from "~/state/session";
 import { shellEnvironment } from "~/state/shell";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { FileSurfaceAction } from "./fileSurfaceChrome";
-import { previewAppLaunchInput, useDesktopNativePdfViewer } from "./forkPdfViewerPreference";
+import {
+  canOpenInPreviewApp,
+  previewAppLaunchInput,
+  useDesktopNativePdfViewer,
+} from "./forkPdfViewerPreference";
 
 // An app name, which stays in English.
 const PREVIEW_APP_NAME = "Preview";
 
 /**
  * File panel header actions for a PDF: the desktop switch between the in-app viewer and
- * Chromium's, and Open in Preview when the file is on this Mac.
+ * Chromium's, and Open in Preview when the desktop app's own server is on this Mac.
  */
 export function ForkPdfHeaderActions(props: {
   readonly environmentId: EnvironmentId;
@@ -28,8 +32,12 @@ export function ForkPdfHeaderActions(props: {
   const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
   const canOperateHost = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor);
-  const canOpenInPreview =
-    isClientHost && canOperateHost && config?.environment.platform.os === "darwin";
+  const canOpenInPreview = canOpenInPreviewApp({
+    isDesktopShell: isElectron,
+    isClientHost,
+    canOperateHost,
+    hostOs: config?.environment.platform.os,
+  });
   return (
     <>
       {isElectron ? (

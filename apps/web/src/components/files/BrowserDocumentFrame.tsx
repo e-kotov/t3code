@@ -40,7 +40,11 @@ import {
 import { isElectron } from "~/env";
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 import type { PdfViewState } from "./PdfViewer";
-import { allowsNativePdfViewer, useDesktopNativePdfViewer } from "./forkPdfViewerPreference";
+import {
+  allowsNativePdfViewer,
+  useDesktopNativePdfViewer,
+  usePdfViewerSource,
+} from "./forkPdfViewerPreference";
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
@@ -114,7 +118,6 @@ function PdfDocumentRevision(props: {
   threadRef: ScopedThreadRef | undefined;
   actions?: ReactNode;
 }) {
-  const [src] = useState(props.src);
   const openLink = useOpenLink(props.threadRef);
   const [desktopNativeViewer] = useDesktopNativePdfViewer();
   // The Electron shell does not enable PDF plugins. WebKit embeds on iOS
@@ -124,6 +127,7 @@ function PdfDocumentRevision(props: {
     navigator.pdfViewerEnabled &&
     !/iPad|iPhone|iPod/.test(navigator.userAgent) &&
     !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const src = usePdfViewerSource(props.src, native);
   return native ? (
     // oxlint-disable-next-line react/iframe-missing-sandbox -- Chromium's PDF plugin requires an unsandboxed frame; src is an exact-file asset grant.
     <iframe

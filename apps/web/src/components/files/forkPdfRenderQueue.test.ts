@@ -129,12 +129,15 @@ describe("takePdfRenderTurn", () => {
   it("queues each document separately", async () => {
     const distances = new Map([
       ["one", 0],
-      ["two", 0],
+      ["one-below", 500],
+      ["two-below", 500],
     ]);
-    const first = track({}, distances, ["one"]);
-    const second = track({}, distances, ["two"]);
+    // Document one's page in view holds its turn, so its off-screen page waits;
+    // document two's off-screen page has no page ahead of it in its own queue.
+    const first = track({}, distances, ["one", "one-below"]);
+    const second = track({}, distances, ["two-below"]);
     await settled();
     expect(first.started).toEqual(["one"]);
-    expect(second.started).toEqual(["two"]);
+    expect(second.started).toEqual(["two-below"]);
   });
 });

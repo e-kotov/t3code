@@ -102,7 +102,7 @@ function PdfPage(props: {
     let loadedPage: Awaited<ReturnType<PDFDocumentProxy["getPage"]>> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let turn: PdfRenderTurn | undefined;
-    void (async () => {
+    const rendering = (async () => {
       // A drag changes the width every frame. CSS scales the painted page until the width settles.
       if (painted.current === pdf)
         await new Promise((resolve) => (timer = setTimeout(resolve, 150)));
@@ -173,12 +173,11 @@ function PdfPage(props: {
       // A page whose annotations cannot be read still renders, without links.
       const linkedOrNone = linked.catch(() => undefined);
       await Promise.all([shown, layer.render(), linkedOrNone]);
-      // A failed page shows the viewer's error, which unmounts the pages and releases their turns.
-      turn.release();
     })().catch((cause: unknown) => {
       if (!cancelled)
         onError(thrownErrorMessage(cause, m) ?? m(msg("This PDF page could not render.")));
     });
+    void rendering.finally(() => turn?.release());
     return () => {
       cancelled = true;
       clearTimeout(timer);
