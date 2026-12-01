@@ -1700,7 +1700,11 @@ function FilePreviewPanelContent({
             />
           ) : null}
           {isPdf && absolutePath ? (
-            <ForkPdfHeaderActions environmentId={environmentId} absolutePath={absolutePath} />
+            <ForkPdfHeaderActions
+              environmentId={environmentId}
+              cwd={cwd}
+              absolutePath={absolutePath}
+            />
           ) : null}
           {canToggleRendered && renderedMode ? (
             <FileSurfaceAction

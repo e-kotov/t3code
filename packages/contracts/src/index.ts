@@ -87,3 +87,4 @@ export * from "./deviceCommands.ts";
 
 export * from "./deviceUtilities.ts";
 export * from "./betterWrightViewerFallback.ts";
+export * from "./forkPdfOpenWith.ts";
