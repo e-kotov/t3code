@@ -348,10 +348,11 @@
     {
       "id": "pdf-native-viewer",
       "group": "Everyday tools",
-      "summary": "an optional Chromium PDF viewer on desktop, and Open in Preview for PDFs on the Mac",
+      "summary": "an optional Chromium PDF viewer on desktop, set in Settings or the PDF header, and Open in Preview for PDFs on the Mac",
       "tests": [
         "apps/web/src/components/files/forkPdfViewerPreference.test.ts",
-        "apps/web/src/components/files/ForkPdfHeaderActions.browser.test.tsx"
+        "apps/web/src/components/files/ForkPdfHeaderActions.browser.test.tsx",
+        "apps/web/src/components/settings/forkPdfViewerSearch.test.ts"
       ]
     },
     {
@@ -369,6 +370,15 @@
       "group": "Everyday tools",
       "summary": "PDF previews draw the page in view before the pages around it",
       "tests": ["apps/web/src/components/files/forkPdfRenderQueue.test.ts"]
+    },
+    {
+      "id": "pdf-comments",
+      "group": "Everyday tools",
+      "summary": "comment on text selected in a PDF, sending the quote and its pages to the composer",
+      "tests": [
+        "apps/web/src/components/files/forkPdfComments.test.ts",
+        "apps/web/src/components/files/ForkPdfComments.browser.test.tsx"
+      ]
     },
     {
       "id": "settle-navigation",

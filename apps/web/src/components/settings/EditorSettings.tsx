@@ -28,6 +28,7 @@ import {
 } from "../ui/dialog";
 import { SettingsSection, SettingsRow } from "./settingsLayout";
 import { validateCustomEditor } from "./customEditorDraft";
+import { ForkPdfViewerSetting } from "./ForkPdfViewerSetting";
 
 function EditorSelect({
   label,
@@ -71,7 +72,12 @@ const VISIBILITY_CHOICES = [
 ];
 
 export function EditorSettings() {
-  return typeof window === "undefined" ? null : <ClientEditorSettings />;
+  return typeof window === "undefined" ? null : (
+    <>
+      <ClientEditorSettings />
+      <ForkPdfViewerSetting />
+    </>
+  );
 }
 
 function ClientEditorSettings() {
