@@ -16,6 +16,10 @@ vi.mock(import("pdfjs-dist/build/pdf.worker.min.mjs?url"), async () => {
   };
 });
 
+const annotationGate = vi.hoisted(() => ({
+  started: undefined as (() => void) | undefined,
+  opened: undefined as Promise<void> | undefined,
+}));
 // Holds one page's Find text until the test opens it, so a scan can be observed mid-flight.
 const findGate = vi.hoisted(() => ({ page: 0, open: () => {}, opened: Promise.resolve() }));
 function setup(page: number) {
@@ -32,6 +36,16 @@ vi.mock(import("./pdfDocument"), async (importOriginal) => {
         const getPage = document.getPage.bind(document);
         document.getPage = async (number) => {
           const page = await getPage(number);
+          if (number === 1 && annotationGate.opened) {
+            const opened = annotationGate.opened;
+            const started = annotationGate.started;
+            const getAnnotations = page.getAnnotations.bind(page);
+            page.getAnnotations = async (params) => {
+              started?.();
+              await opened;
+              return getAnnotations(params);
+            };
+          }
           const getTextContent = page.getTextContent.bind(page);
           page.getTextContent = async (params) => {
             if (number === findGate.page) await findGate.opened;
@@ -83,6 +97,56 @@ function testPdf(
     .join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   return new Blob([source], { type: "application/pdf" });
 }
+
+it("starts a mounted page scrolled into view while the previous page holds its turn", async () => {
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  annotationGate.started = started.resolve;
+  annotationGate.opened = gate.promise;
+  const url = URL.createObjectURL(
+    testPdf(
+      ["First page holds its turn", "Second page draws while first is blocked"].map((text) => ({
+        box: "0 0 612 792",
+        rotate: 0,
+        text: `BT /F1 24 Tf 30 700 Td (${text}) Tj ET`,
+      })),
+    ),
+  );
+  try {
+    const container = document.createElement("div");
+    container.style.cssText = "display:flex;width:500px;height:340px";
+    await using screen = await render(<PdfViewer src={url} title="Scroll priority PDF" />, {
+      container,
+    });
+    const region = screen.getByRole("region", { name: "Scroll priority PDF" });
+    await expect.element(region, { timeout: 10_000 }).toBeVisible();
+    const viewport = region.element();
+    const second = await vi.waitFor(() => {
+      const canvas = viewport.querySelector<HTMLCanvasElement>('canvas[aria-label="Page 2"]');
+      expect(canvas).not.toBeNull();
+      expect(canvas!.getBoundingClientRect().top).toBeGreaterThan(
+        viewport.getBoundingClientRect().bottom,
+      );
+      return canvas!;
+    });
+    await started.promise;
+    expect(second.width).toBe(300);
+    await act(() => {
+      viewport.scrollTop +=
+        second.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    });
+    // The old turn is still blocked. Only this scroll can admit the already-mounted second page.
+    await vi.waitFor(() => {
+      expect(viewport.querySelector('canvas[aria-label="Page 2"]')).toBe(second);
+      expect(second.width).toBeGreaterThan(300);
+    });
+  } finally {
+    annotationGate.started = undefined;
+    annotationGate.opened = undefined;
+    gate.resolve();
+    URL.revokeObjectURL(url);
+  }
+});
 
 it("fits the width, then finds split and rotated text and jumps to its page", async () => {
   const url = URL.createObjectURL(testPdf());
