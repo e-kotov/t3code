@@ -29,16 +29,14 @@ const AppPath = Schema.NullOr(Schema.String.check(Schema.isNonEmpty()));
 
 export const PdfOpenWithInput = Schema.Union([
   /** A PDF on this Mac, in the environment the desktop app hosts. */
-  Schema.Struct({
-    _tag: Schema.Literal("local"),
+  Schema.TaggedStruct("local", {
     environmentId: Schema.String,
     path: Schema.String,
     /** Null opens the system default app. */
     appPath: AppPath,
   }),
   /** A PDF from another machine, opened as a temporary copy. */
-  Schema.Struct({
-    _tag: Schema.Literal("copy"),
+  Schema.TaggedStruct("copy", {
     environmentId: Schema.String,
     path: Schema.String,
     bytes: Schema.Uint8Array,
