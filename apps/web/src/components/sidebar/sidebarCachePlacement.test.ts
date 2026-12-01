@@ -18,7 +18,7 @@ describe("sidebarCacheFollowsEnvironment", () => {
   it("follows the machine name to the middle line", () => {
     expect(
       sidebarCacheFollowsEnvironment(
-        { middle: [token("title"), token("environment")], bottom: [] },
+        { top: [], middle: [token("title"), token("environment")], bottom: [] },
         "Build server",
       ),
     ).toBe(true);

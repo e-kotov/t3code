@@ -6,7 +6,7 @@ import type { SidebarRowLayout } from "@t3tools/client-runtime/thread-row-layout
  * line's clipping, so it never disappears.
  */
 export function sidebarCacheFollowsEnvironment(
-  layout: Pick<SidebarRowLayout, "middle" | "bottom">,
+  layout: Pick<SidebarRowLayout, "top" | "middle" | "bottom">,
   environmentLabel: string | null,
 ): boolean {
   if (environmentLabel === null) return false;

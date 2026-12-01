@@ -87,7 +87,7 @@ export function ThreadCachePolicyMenu(props: {
                   type="button"
                   disabled={!props.canWrite}
                   aria-label={gt("Idle cache policy: {label}", { label: label })}
-                  className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md ${props.reveal ? "p-0" : "p-1"} hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-40 ${props.policy === "warm" ? "text-warning-foreground" : "text-muted-foreground"} ${props.reveal && props.policy === "default" && !open ? "opacity-0 group-any-hover/sidebar-row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" : ""}`}
+                  className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md ${props.reveal ? "p-0 [&_svg]:size-4" : "p-1"} hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-40 ${props.policy === "warm" ? "text-warning-foreground" : "text-muted-foreground"} ${props.reveal && props.policy === "default" && !open ? "opacity-0 group-any-hover/sidebar-row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" : ""}`}
                   onPointerDown={(event) => event.stopPropagation()}
                   onKeyDown={(event) => event.stopPropagation()}
                   onDoubleClick={(event) => event.stopPropagation()}
