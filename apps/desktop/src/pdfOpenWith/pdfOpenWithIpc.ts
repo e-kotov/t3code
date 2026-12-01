@@ -1,5 +1,4 @@
 import { PdfOpenWithInput, PdfReaderApps } from "@t3tools/contracts";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
@@ -9,7 +8,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopIpc from "../ipc/DesktopIpc.ts";
 import { getHostEnvironmentId } from "../ipc/methods/localEnvironment.ts";
 import { discoverPdfApps, openWithApp } from "./pdfApps.ts";
-import { placePdfCopy, sweepPdfCopies } from "./pdfCopies.ts";
+import { placePdfCopy } from "./pdfCopies.ts";
 import * as Channels from "./pdfOpenWithChannels.ts";
 import { decidePdfOpenWith } from "./pdfOpenWithPolicy.ts";
 
@@ -19,8 +18,8 @@ class PdfOpenWithError extends Schema.TaggedError<PdfOpenWithError>()("PdfOpenWi
 }) {}
 
 /**
- * Registers the methods on macOS. Copies live in the app's data folder, where macOS does not
- * purge them as it does temporary files, and are swept only when the app starts.
+ * Registers the methods on macOS. Copies live in the app's data folder, which macOS does not purge
+ * as it does temporary files, and stay until the reader deletes them from Settings' folder.
  */
 export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
@@ -28,12 +27,6 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
   const ipc = yield* DesktopIpc.DesktopIpc;
   const fileSystem = yield* FileSystem.FileSystem;
   const root = environment.path.join(Electron.app.getPath("userData"), "PDF copies");
-  const sweep = Clock.currentTimeMillis.pipe(
-    Effect.flatMap((now) =>
-      Effect.promise(() => sweepPdfCopies({ root, now }).catch(() => undefined)),
-    ),
-  );
-  yield* Effect.forkDetach(sweep);
 
   const icons = new Map<string, string | null>();
   const iconOf = async (path: string) => {
@@ -106,7 +99,6 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
         if (decision._tag === "Refused") {
           return yield* new PdfOpenWithError({ message: decision.message });
         }
-        const now = yield* Clock.currentTimeMillis;
         const file =
           input._tag === "local"
             ? input.path
@@ -117,7 +109,6 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
                     environmentId: input.environmentId,
                     path: input.path,
                     bytes: input.bytes,
-                    now,
                   }),
                 catch: (cause) =>
                   new PdfOpenWithError({ message: "The copy could not be saved.", cause }),

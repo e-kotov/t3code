@@ -126,7 +126,7 @@ function ForkPdfAppSetting() {
   );
 }
 
-/** Copies of PDFs from other machines; ones the reader changed stay until they delete them. */
+/** Copies of PDFs from other machines, which stay until the reader deletes them. */
 function ForkPdfCopiesSetting() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
@@ -137,7 +137,7 @@ function ForkPdfCopiesSetting() {
       {...searchableSetting("pdf-copies")}
       devicePreference
       description={gt(
-        "PDFs from other machines open as copies on this Mac. Copies you add notes to stay until you delete them; unchanged ones go after a week unused.",
+        "PDFs from other machines open as copies on this Mac, with any notes you add. They stay until you delete them here.",
       )}
       control={
         <Button
