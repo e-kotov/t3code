@@ -1,6 +1,7 @@
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
 
 const { host, remote, guest, linux, openInEditor } = vi.hoisted(() => ({
