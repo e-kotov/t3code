@@ -37,7 +37,10 @@ function streamed(chunks: number[], headers?: HeadersInit) {
     },
     { highWaterMark: 0 },
   );
-  return { response: new Response(body, headers === undefined ? {} : { headers }), pulled: () => pulled };
+  return {
+    response: new Response(body, headers === undefined ? {} : { headers }),
+    pulled: () => pulled,
+  };
 }
 
 describe("readLimitedBytes", () => {
