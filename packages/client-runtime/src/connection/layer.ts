@@ -71,18 +71,26 @@ export const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscovere
 );
 
 export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
-  RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions;
+  RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions & {
+    readonly routeOrder?: ConnectionDriver.RouteOrder;
+    /** Fork: route through a Tailscale node embedded in the app when available. */
+    readonly builtInTailnet?: BuiltInTailnet.BuiltInTailnet;
+  };
 
-export function layerWithOptions(
-  options: ConnectionLayerOptions,
-  // Fork: an app-embedded Tailscale node the driver may route through.
-  builtInTailnet?: BuiltInTailnet.BuiltInTailnet,
-) {
+export function layerWithOptions(options: ConnectionLayerOptions) {
   const layerDriver = (
-    builtInTailnet === undefined
+    options.builtInTailnet === undefined
       ? ConnectionDriver.layer
-      : BuiltInTailnet.layerDriver(builtInTailnet)
-  ).pipe(Layer.provide(Layer.mergeAll(ConnectionResolver.layer, RpcSession.layer(options))));
+      : BuiltInTailnet.layerDriver(options.builtInTailnet)
+  ).pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        ConnectionResolver.layer,
+        RpcSession.layer(options),
+        Layer.succeed(ConnectionDriver.ConnectionRouteOrder, options.routeOrder ?? "responsive"),
+      ),
+    ),
+  );
   const layerRegistry = EnvironmentRegistry.layer.pipe(Layer.provide(layerDriver));
   const layerOnboarding = ConnectionOnboarding.layer.pipe(Layer.provide(layerRegistry));
   const layerConnectionServices = Layer.mergeAll(
