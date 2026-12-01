@@ -25,8 +25,8 @@ interface PdfViewerSource {
 }
 
 /**
- * A revision keeps its first signed URL so renewals do not reload it, but switching viewers loads
- * the file anew, by which time that first grant may have expired, so a switch takes the current URL.
+ * A revision keeps its first signed URL so renewals do not reload it. Switching viewers loads the
+ * file anew, when that first grant may have expired, so a switch takes the current URL.
  */
 export function nextPdfViewerSource(
   shown: PdfViewerSource,
@@ -54,7 +54,12 @@ export function canOpenInPreviewApp(input: {
   readonly canOperateHost: boolean;
   readonly hostOs: string | undefined;
 }): boolean {
-  return input.isDesktopShell && input.isClientHost && input.canOperateHost && input.hostOs === "darwin";
+  return (
+    input.isDesktopShell &&
+    input.isClientHost &&
+    input.canOperateHost &&
+    input.hostOs === "darwin"
+  );
 }
 
 /**

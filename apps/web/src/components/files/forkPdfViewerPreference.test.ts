@@ -19,7 +19,7 @@ describe("allowsNativePdfViewer", () => {
 });
 
 describe("nextPdfViewerSource", () => {
-  it("keeps the first URL across renewals but takes the current one when the viewer switches", () => {
+  it("keeps the first URL across renewals and takes the current one on a viewer switch", () => {
     const shown = { native: false, src: "https://host/asset?grant=first" };
     expect(nextPdfViewerSource(shown, false, "https://host/asset?grant=renewed")).toBe(shown);
     expect(nextPdfViewerSource(shown, true, "https://host/asset?grant=renewed")).toEqual({
@@ -30,7 +30,12 @@ describe("nextPdfViewerSource", () => {
 });
 
 describe("canOpenInPreviewApp", () => {
-  const local = { isDesktopShell: true, isClientHost: true, canOperateHost: true, hostOs: "darwin" };
+  const local = {
+    isDesktopShell: true,
+    isClientHost: true,
+    canOperateHost: true,
+    hostOs: "darwin",
+  };
   it("offers Preview only in the desktop app on its own Mac server", () => {
     expect(canOpenInPreviewApp(local)).toBe(true);
     // A browser on a localhost forward passes the host check but may reach another Mac.
