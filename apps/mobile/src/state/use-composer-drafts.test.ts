@@ -1692,6 +1692,17 @@ describe("mobile composer drafts", () => {
       expect(
         findLocalComposerClipboardAttachment([environmentId], environmentId, file.id),
       ).toMatchObject({ id: file.id, fileUri: file.fileUri });
+
+      // Cleanup must hide the old lease, but the same editor history can be reused
+      // when React replays its effect.
+      history.dispose();
+      expect(findLocalComposerClipboardAttachment([environmentId], environmentId, file.id)).toBe(
+        undefined,
+      );
+      history.restore(cut, { ...getComposerDraftSnapshot(key), attachments: [file] });
+      expect(
+        findLocalComposerClipboardAttachment([environmentId], environmentId, file.id),
+      ).toMatchObject({ id: file.id, fileUri: file.fileUri });
     } finally {
       history.dispose();
     }

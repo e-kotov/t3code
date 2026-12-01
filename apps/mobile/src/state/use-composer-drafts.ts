@@ -313,7 +313,6 @@ const contextHistoryFiles = new Set<ComposerDraftContextHistoryFiles>();
 export function createComposerDraftContextHistory() {
   const restoreContext = createComposerContextHistory();
   const files: ComposerDraftContextHistoryFiles = new Map();
-  contextHistoryFiles.add(files);
   return {
     restore(text: string, draft: ComposerDraft) {
       for (const attachment of draft.attachments) {
@@ -331,6 +330,8 @@ export function createComposerDraftContextHistory() {
           });
         }
       }
+      // A render can create and discard a history before any native text change.
+      if (files.size > 0) contextHistoryFiles.add(files);
       const limit = Math.max(COMPOSER_CONTEXT_MAX_RECORDS, draft.attachments.length);
       while (files.size > limit) {
         const oldest = files.keys().next().value!;
