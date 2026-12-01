@@ -54,12 +54,8 @@ export function canOpenInPreviewApp(input: {
   readonly canOperateHost: boolean;
   readonly hostOs: string | undefined;
 }): boolean {
-  return (
-    input.isDesktopShell &&
-    input.isClientHost &&
-    input.canOperateHost &&
-    input.hostOs === "darwin"
-  );
+  const { isDesktopShell, isClientHost, canOperateHost, hostOs } = input;
+  return isDesktopShell && isClientHost && canOperateHost && hostOs === "darwin";
 }
 
 /**
