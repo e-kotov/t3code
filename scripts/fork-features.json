@@ -348,11 +348,22 @@
     {
       "id": "pdf-native-viewer",
       "group": "Everyday tools",
-      "summary": "an optional Chromium PDF viewer on desktop, set in Settings or the PDF header, and Open in Preview for PDFs on the Mac",
+      "summary": "an optional Chromium PDF viewer on desktop, set in Settings or the PDF header",
       "tests": [
         "apps/web/src/components/files/forkPdfViewerPreference.test.ts",
         "apps/web/src/components/files/ForkPdfHeaderActions.browser.test.tsx",
         "apps/web/src/components/settings/forkPdfViewerSearch.test.ts"
+      ]
+    },
+    {
+      "id": "pdf-open-with",
+      "group": "Everyday tools",
+      "summary": "open a PDF in a Mac app chosen from those macOS lists, with remote PDFs opened as local copies that keep your notes",
+      "tests": [
+        "apps/desktop/src/pdfOpenWith/pdfApps.test.ts",
+        "apps/desktop/src/pdfOpenWith/pdfCopies.test.ts",
+        "apps/desktop/src/pdfOpenWith/pdfOpenWithPolicy.test.ts",
+        "apps/web/src/components/files/forkPdfOpenWith.test.ts"
       ]
     },
     {

@@ -1,4 +1,3 @@
-import type { LaunchEditorInput } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -41,32 +40,4 @@ export function usePdfViewerSource(src: string, native: boolean): string {
   const next = nextPdfViewerSource(shown, native, src);
   if (next !== shown) setShown(next);
   return next.src;
-}
-
-/**
- * Preview opens on the machine running the environment's server, so the button is offered only in
- * the desktop app talking to its own server. A browser reaching a server through a localhost
- * forward also looks local, yet the server may be another Mac.
- */
-export function canOpenInPreviewApp(input: {
-  readonly isDesktopShell: boolean;
-  readonly isClientHost: boolean;
-  readonly canOperateHost: boolean;
-  readonly hostOs: string | undefined;
-}): boolean {
-  const { isDesktopShell, isClientHost, canOperateHost, hostOs } = input;
-  return isDesktopShell && isClientHost && canOperateHost && hostOs === "darwin";
-}
-
-/**
- * Opens a file in macOS Preview on the environment's host. `open` takes the path as one argument
- * with no shell, and the empty position keeps a path ending in `:<digits>` literal.
- */
-export function previewAppLaunchInput(absolutePath: string): LaunchEditorInput {
-  return {
-    cwd: absolutePath,
-    editor: "custom",
-    customEditor: { name: "Preview", command: "open", args: ["-a", "Preview", "{path}"] },
-    position: {},
-  };
 }

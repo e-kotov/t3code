@@ -1,15 +1,15 @@
-import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, type ForkPdfOpenWithBridge } from "@t3tools/contracts";
+import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
 
-const { host, remote, guest, linux, openInEditor } = vi.hoisted(() => ({
+const { host, remote, guest, createUrl } = vi.hoisted(() => ({
   host: "pdf-host",
   remote: "pdf-remote",
   guest: "pdf-guest",
-  linux: "pdf-linux",
-  openInEditor: vi.fn(),
+  createUrl: vi.fn(),
 }));
 
 // Simulate the preload installing its bridge before the environment module loads.
@@ -23,26 +23,16 @@ vi.mock(import("~/state/clientHostEnvironment"), async () => {
   return { clientHostEnvironmentAtom: Atom.family((id) => Atom.make(id !== remote)) };
 });
 
-vi.mock(import("~/state/server"), async (original) => {
-  const { Atom } = await import("effect/reactivity");
-  const actual = await original();
-  return {
-    ...actual,
-    serverEnvironment: {
-      ...actual.serverEnvironment,
-      configValueAtom: Atom.family((id) =>
-        Atom.make({ environment: { platform: { os: id === linux ? "linux" : "darwin" } } }),
-      ) as unknown as typeof actual.serverEnvironment.configValueAtom,
-    },
-  };
-});
-
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
-  useEnvironmentScope: (id, scope) => id !== guest && scope === AuthOrchestrationOperateScope,
+  useEnvironmentScope: (id) => id !== guest,
+  readPreparedConnection: () => ({ httpBaseUrl: "http://remote.test/" }) as never,
 }));
 
-vi.mock(import("~/state/use-atom-command"), () => ({ useAtomCommand: () => openInEditor }));
+vi.mock(import("~/state/use-atom-query-runner"), async (original) => ({
+  ...(await original()),
+  useAtomQueryRunner: (() => createUrl) as never,
+}));
 
 // Neither link routing nor PDF.js page rendering is under test here.
 vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => async () => {} }));
@@ -65,6 +55,7 @@ function actions(environmentId: string) {
   return (
     <ForkPdfHeaderActions
       environmentId={EnvironmentId.make(environmentId)}
+      cwd="/Users/me/Documents"
       absolutePath={ABSOLUTE_PATH}
     />
   );
@@ -141,24 +132,68 @@ describe("desktop PDF front-end", () => {
     }
   });
 
-  it("opens Preview only for the local Mac operator", async () => {
-    openInEditor.mockClear();
+  it("opens the PDF in the chosen Mac app, in place here and as a copy from elsewhere", async () => {
+    const preview = { path: "/System/Applications/Preview.app", name: "Preview", icon: null };
+    const skim = { path: "/Applications/Skim.app", name: "Skim", icon: null };
+    const open = vi.fn<ForkPdfOpenWithBridge["open"]>(async () => {});
+    const bridge: ForkPdfOpenWithBridge = {
+      listApps: async () => ({ defaultPath: preview.path, apps: [preview, skim] }),
+      open,
+      showCopies: async () => {},
+    };
+    using _bridge = stubGlobal("desktopBridge", { forkPdfOpenWith: bridge });
+    const pdf = new Uint8Array([37, 80, 68, 70]);
+    createUrl.mockResolvedValue(AsyncResult.success({ relativeUrl: "/assets/fixture.pdf" }));
+    using fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(pdf));
+    localStorage.removeItem("t3code:fork:pdf-app");
+
     await using screen = await render(actions(host));
-    const preview = screen.getByRole("button", { name: "Open in Preview" });
-    await preview.click();
-    expect(openInEditor).toHaveBeenCalledExactlyOnceWith({
-      environmentId: host,
+    // Until the reader picks one, macOS opens the file in its default, shown here by name.
+    await screen.getByRole("button", { name: "Open in Preview" }).click();
+    await vi.waitFor(() =>
+      expect(open).toHaveBeenLastCalledWith({
+        _tag: "local",
+        environmentId: host,
+        path: ABSOLUTE_PATH,
+        appPath: null,
+      }),
+    );
+
+    await screen.getByRole("button", { name: "Choose PDF app" }).click();
+    await screen.getByRole("menuitem", { name: "Skim" }).click();
+    await vi.waitFor(() =>
+      expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ appPath: skim.path })),
+    );
+    // The choice sticks, and another machine's PDF arrives as bytes for a copy.
+    await screen.rerender(actions(remote));
+    await screen.getByRole("button", { name: "Open a copy in Skim" }).click();
+    await vi.waitFor(() =>
+      expect(open).toHaveBeenLastCalledWith({
+        _tag: "copy",
+        environmentId: remote,
+        path: ABSOLUTE_PATH,
+        bytes: pdf,
+        appPath: skim.path,
+      }),
+    );
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(createUrl).toHaveBeenLastCalledWith({
+      environmentId: remote,
       input: {
-        cwd: ABSOLUTE_PATH,
-        editor: "custom",
-        customEditor: { name: "Preview", command: "open", args: ["-a", "Preview", "{path}"] },
-        position: {},
+        resource: {
+          _tag: "draft-workspace-file",
+          cwd: "/Users/me/Documents",
+          path: ABSOLUTE_PATH,
+          disposition: "attachment",
+        },
       },
     });
 
-    for (const id of [remote, guest, linux]) {
-      await screen.rerender(actions(id));
-      await expect.element(preview).not.toBeInTheDocument();
-    }
+    // Without file access there is nothing to open.
+    await screen.rerender(actions(guest));
+    await expect
+      .element(screen.getByRole("group", { name: "Open in a PDF app" }))
+      .not.toBeInTheDocument();
+    localStorage.removeItem("t3code:fork:pdf-app");
   });
 });
