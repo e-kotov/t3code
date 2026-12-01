@@ -12,7 +12,7 @@ type CacheThread = Pick<
 >;
 
 /** The compact readout, outside any truncating title so it stays on its line. */
-export function SidebarCacheHudSlot(props: { readonly hud: CacheThread["cacheHud"] }) {
+function SidebarCacheHudSlot(props: { readonly hud: CacheThread["cacheHud"] }) {
   return (
     <span className="flex shrink-0">
       <CacheHud hud={props.hud} compact />
@@ -82,7 +82,7 @@ export function SidebarThreadCacheTitle(props: {
   );
 }
 
-export function SidebarThreadCachePolicy(props: { readonly thread: CacheThread }) {
+function SidebarThreadCachePolicy(props: { readonly thread: CacheThread }) {
   return (
     <ThreadCachePolicyControl
       environmentId={props.thread.environmentId}
