@@ -117,6 +117,23 @@ describe("citation source navigation", () => {
     ).toBe("unavailable");
   });
 
+  it("loads a missing citation from a gap after reaching the start of the thread", () => {
+    const input = {
+      ...ready,
+      citation,
+      feed: [],
+      visible: [],
+      requestedPages: new Set<string>(),
+      history: { hasMoreHistory: false, loading: false, error: null, cursor: "gap-1" },
+    };
+    expect(assistantCitationSourceStep(input)).toEqual({ kind: "load", page: "gap-1" });
+    expect(assistantCitationSourceStep({ ...input, feed: [source], visible: [source] })).toEqual({
+      kind: "scroll",
+      index: 0,
+      rowId: "source-row",
+    });
+  });
+
   it("locates the original response by message identity rather than a repeated quote", () => {
     const other = { ...source, id: "other-row", message: { ...source.message, id: "other" } };
     expect(

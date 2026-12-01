@@ -77,7 +77,8 @@ export function assistantCitationSourceStep(input: {
   }
   if (input.history?.loading) return { kind: "wait" } as const;
   if (input.history?.error) return { kind: "unavailable", reason: input.history.error } as const;
-  if (input.history?.hasMoreHistory) {
+  // A detached jump can leave a gap even after the start of the thread is loaded.
+  if (input.history?.hasMoreHistory || input.history?.cursor != null) {
     const page = input.history.cursor ?? input.feed[0]?.id ?? "initial";
     if (input.requestedPages.has(page) && !input.completedPages.has(page)) {
       return { kind: "wait" } as const;
