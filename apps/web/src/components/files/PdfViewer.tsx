@@ -651,6 +651,7 @@ export default function PdfViewer(props: {
             {visible.map(({ index, ratio }) => (
               <div
                 key={index}
+                data-pdf-page={index + 1}
                 className="absolute bg-white shadow-sm"
                 style={
                   {

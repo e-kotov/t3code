@@ -372,6 +372,15 @@
       "tests": ["apps/web/src/components/files/forkPdfRenderQueue.test.ts"]
     },
     {
+      "id": "pdf-comments",
+      "group": "Everyday tools",
+      "summary": "comment on text selected in a PDF, sending the quote and its pages to the composer",
+      "tests": [
+        "apps/web/src/components/files/forkPdfComments.test.ts",
+        "apps/web/src/components/files/ForkPdfComments.browser.test.tsx"
+      ]
+    },
+    {
       "id": "settle-navigation",
       "group": "Everyday tools",
       "summary": "settling the open thread stays on it by default, or opens a new chat or the next thread",
