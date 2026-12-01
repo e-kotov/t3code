@@ -177,7 +177,6 @@ function PdfPage(props: {
       if (!cancelled)
         onError(thrownErrorMessage(cause, m) ?? m(msg("This PDF page could not render.")));
     });
-    // Release however the render ends, so an unreported failure cannot hold back other pages.
     void rendering.finally(() => turn?.release());
     return () => {
       cancelled = true;
