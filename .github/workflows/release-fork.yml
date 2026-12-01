@@ -156,7 +156,7 @@ jobs:
 
   mac_signed:
     needs: [prepare, mac]
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - name: Checkout signing code from the build commit
