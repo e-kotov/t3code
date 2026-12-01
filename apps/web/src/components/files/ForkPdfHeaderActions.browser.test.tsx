@@ -69,12 +69,15 @@ describe("desktop PDF front-end", () => {
       using _native = vi
         .spyOn(navigator, "pdfViewerEnabled", "get")
         .mockReturnValue(supportsNative);
-      await using screen = await render(
+      const frame = (src: string) => (
         <>
           {actions(host)}
-          <BrowserDocumentFrame src="about:blank#initial" title={TITLE} pdf />
-        </>,
+          <BrowserDocumentFrame src={src} documentKey="fixture" title={TITLE} pdf />
+        </>
       );
+      await using screen = await render(frame("about:blank#initial"));
+      // A renewed grant for the same revision; switching viewers must load it, not the first URL.
+      await screen.rerender(frame("about:blank?renewed#initial"));
       const toggle = screen.getByRole("button", { name: "Fast PDF viewer" });
       await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
       await expect.element(screen.getByTestId("pdf-js")).toBeVisible();
@@ -85,7 +88,7 @@ describe("desktop PDF front-end", () => {
         await expect.element(toggle).toHaveAttribute("aria-pressed", "true");
         if (supportsNative) {
           expect(screen.container.querySelector("iframe")?.getAttribute("src")).toBe(
-            "about:blank#navpanes=0&view=FitH",
+            "about:blank?renewed#navpanes=0&view=FitH",
           );
           await expect.element(screen.getByTestId("pdf-js")).not.toBeInTheDocument();
         } else {

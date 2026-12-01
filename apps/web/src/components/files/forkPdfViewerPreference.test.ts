@@ -1,7 +1,12 @@
 import { customEditorArguments, LaunchEditorInput } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
-import { allowsNativePdfViewer, previewAppLaunchInput } from "./forkPdfViewerPreference";
+import {
+  allowsNativePdfViewer,
+  canOpenInPreviewApp,
+  nextPdfViewerSource,
+  previewAppLaunchInput,
+} from "./forkPdfViewerPreference";
 
 const isLaunchEditorInput = Schema.is(LaunchEditorInput);
 
@@ -10,6 +15,30 @@ describe("allowsNativePdfViewer", () => {
     expect(allowsNativePdfViewer(false, false)).toBe(true);
     expect(allowsNativePdfViewer(true, false)).toBe(false);
     expect(allowsNativePdfViewer(true, true)).toBe(true);
+  });
+});
+
+describe("nextPdfViewerSource", () => {
+  it("keeps the first URL across renewals but takes the current one when the viewer switches", () => {
+    const shown = { native: false, src: "https://host/asset?grant=first" };
+    expect(nextPdfViewerSource(shown, false, "https://host/asset?grant=renewed")).toBe(shown);
+    expect(nextPdfViewerSource(shown, true, "https://host/asset?grant=renewed")).toEqual({
+      native: true,
+      src: "https://host/asset?grant=renewed",
+    });
+  });
+});
+
+describe("canOpenInPreviewApp", () => {
+  const local = { isDesktopShell: true, isClientHost: true, canOperateHost: true, hostOs: "darwin" };
+  it("offers Preview only in the desktop app on its own Mac server", () => {
+    expect(canOpenInPreviewApp(local)).toBe(true);
+    // A browser on a localhost forward passes the host check but may reach another Mac.
+    expect(canOpenInPreviewApp({ ...local, isDesktopShell: false })).toBe(false);
+    expect(canOpenInPreviewApp({ ...local, isClientHost: false })).toBe(false);
+    expect(canOpenInPreviewApp({ ...local, canOperateHost: false })).toBe(false);
+    expect(canOpenInPreviewApp({ ...local, hostOs: "linux" })).toBe(false);
+    expect(canOpenInPreviewApp({ ...local, hostOs: undefined })).toBe(false);
   });
 });
 

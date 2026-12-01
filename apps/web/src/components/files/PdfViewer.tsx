@@ -173,12 +173,12 @@ function PdfPage(props: {
       // A page whose annotations cannot be read still renders, without links.
       const linkedOrNone = linked.catch(() => undefined);
       await Promise.all([shown, layer.render(), linkedOrNone]);
-      // A failed page shows the viewer's error, which unmounts the pages and releases their turns.
-      turn.release();
-    })().catch((cause: unknown) => {
-      if (!cancelled)
-        onError(thrownErrorMessage(cause, m) ?? m(msg("This PDF page could not render.")));
-    });
+    })()
+      .catch((cause: unknown) => {
+        if (!cancelled)
+          onError(thrownErrorMessage(cause, m) ?? m(msg("This PDF page could not render.")));
+      })
+      .finally(() => turn?.release());
     return () => {
       cancelled = true;
       clearTimeout(timer);
