@@ -26,6 +26,7 @@ interface PdfCommentTarget {
   readonly environmentId: EnvironmentId;
   readonly projectId?: ProjectId | undefined;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
+  readonly absolutePath: string;
   readonly relativePath: string;
 }
 
@@ -45,10 +46,20 @@ export function ForkPdfComments(props: {
   readonly target: PdfCommentTarget | undefined;
   readonly children: ReactNode;
 }) {
-  return props.target ? (
-    <PdfCommentSurface target={props.target}>{props.children}</PdfCommentSurface>
-  ) : (
-    props.children
+  const target = props.target;
+  if (!target) return props.children;
+  const draft = target.composerDraftTarget;
+  const key = JSON.stringify([
+    target.environmentId,
+    target.projectId,
+    typeof draft === "string" ? draft : [draft.environmentId, draft.threadId],
+    target.absolutePath,
+    target.relativePath,
+  ]);
+  return (
+    <PdfCommentSurface key={key} target={target}>
+      {props.children}
+    </PdfCommentSurface>
   );
 }
 

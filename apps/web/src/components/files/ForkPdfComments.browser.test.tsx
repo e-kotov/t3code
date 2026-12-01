@@ -15,6 +15,7 @@ const THREAD: ScopedThreadRef = {
 const TARGET = {
   environmentId: THREAD.environmentId,
   composerDraftTarget: THREAD,
+  absolutePath: "/workspace/docs/paper.pdf",
   relativePath: "docs/paper.pdf",
 };
 
@@ -85,4 +86,48 @@ describe("PDF comments", () => {
       }),
     ]);
   });
+
+  const source = { ...THREAD, threadId: ThreadId.make("pdf-source") };
+  const other = { ...THREAD, threadId: ThreadId.make("pdf-other") };
+  const target = { ...TARGET, composerDraftTarget: source };
+
+  it.each([
+    {
+      identity: "file",
+      next: {
+        ...target,
+        absolutePath: "/workspace/docs/other.pdf",
+        relativePath: "docs/other.pdf",
+      },
+    },
+    { identity: "composer", next: { ...target, composerDraftTarget: other } },
+  ])(
+    "keeps a draft on PDF URL renewal but resets it for a different $identity",
+    async ({ next }) => {
+      const frame = (current: typeof target, url: string) => (
+        <ForkPdfComments target={current}>
+          <div data-preview-url={url}>
+            <Pages />
+          </div>
+        </ForkPdfComments>
+      );
+      await using screen = await render(frame(target, "file-a-v1"));
+      select(screen.container);
+      await page.getByRole("button", { name: "Add a comment" }).click();
+      const draft = page.getByRole("textbox", { name: "Comment on lines Pages 3 to 4" });
+      await draft.fill("Comment for A only");
+
+      await screen.rerender(frame(target, "file-a-v2"));
+      await expect.element(draft).toHaveValue("Comment for A only");
+      await screen.rerender(frame(next, "file-b"));
+      await expect.element(draft).not.toBeInTheDocument();
+      await userEvent.keyboard("{Control>}{Enter}{/Control}");
+      expect(
+        useComposerDraftStore.getState().getComposerDraft(source)?.reviewComments ?? [],
+      ).toEqual([]);
+      expect(
+        useComposerDraftStore.getState().getComposerDraft(other)?.reviewComments ?? [],
+      ).toEqual([]);
+    },
+  );
 });
