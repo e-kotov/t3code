@@ -55,6 +55,7 @@ vi.mock(import("./PdfViewer"), () => ({
 
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { ForkPdfHeaderActions } from "./ForkPdfHeaderActions";
+import { ForkPdfViewerSetting } from "../settings/ForkPdfViewerSetting";
 
 const ABSOLUTE_PATH = "/Users/me/Documents/draft with spaces:88.pdf";
 const TITLE = "Fixture PDF";
@@ -117,6 +118,27 @@ describe("desktop PDF front-end", () => {
       expect(screen.container.querySelector("iframe")).toBeNull();
     },
   );
+
+  it("sets the default from Settings and the header button alike", async () => {
+    await using screen = await render(
+      <>
+        <ForkPdfViewerSetting />
+        {actions(host)}
+      </>,
+    );
+    const setting = screen.getByRole("switch", { name: "Fast PDF viewer" });
+    const toggle = screen.getByRole("button", { name: "Fast PDF viewer" });
+    await expect.element(setting).not.toBeChecked();
+    try {
+      await setting.click();
+      await expect.element(setting).toBeChecked();
+      await expect.element(toggle).toHaveAttribute("aria-pressed", "true");
+      await toggle.click();
+      await expect.element(setting).not.toBeChecked();
+    } finally {
+      if (toggle.element().getAttribute("aria-pressed") === "true") await toggle.click();
+    }
+  });
 
   it("opens Preview only for the local Mac operator", async () => {
     openInEditor.mockClear();
