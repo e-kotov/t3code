@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { takePdfRenderTurn } from "./forkPdfRenderQueue";
+import { refreshPdfRenderPriority, takePdfRenderTurn } from "./forkPdfRenderQueue";
 
 // The queue hands out turns in microtasks, so draining a few settles every pending start.
 const settled = async () => {
@@ -83,6 +83,32 @@ describe("takePdfRenderTurn", () => {
     turns.get("first")!.release();
     await settled();
     expect(started).toEqual(["first", "far"]);
+  });
+
+  it("coalesces rescans and starts pages scrolled into view before a running turn releases", async () => {
+    const document = {};
+    let distance = 100;
+    let reads = 0;
+    const first = takePdfRenderTurn(document, () => 0);
+    const second = takePdfRenderTurn(document, () => {
+      reads++;
+      return distance;
+    });
+    let started = false;
+    void second.ready.then(() => (started = true));
+    await first.ready;
+    expect(started).toBe(false);
+    expect(reads).toBe(1);
+
+    distance = 0;
+    refreshPdfRenderPriority(document);
+    refreshPdfRenderPriority(document);
+    await settled();
+    expect(started).toBe(true);
+    expect(reads).toBe(2);
+
+    first.release();
+    second.release();
   });
 
   it("drops a withdrawn page and keeps the queue moving when the running page unmounts", async () => {

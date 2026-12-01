@@ -20,6 +20,7 @@ interface Waiter {
 interface DocumentQueue {
   readonly running: Set<Waiter>;
   readonly waiting: Set<Waiter>;
+  scheduled: boolean;
 }
 
 const queues = new WeakMap<object, DocumentQueue>();
@@ -44,14 +45,29 @@ function start(queue: DocumentQueue, waiter: Waiter) {
   waiter.start();
 }
 
+function scheduleNext(queue: DocumentQueue) {
+  if (queue.scheduled || queue.waiting.size === 0) return;
+  queue.scheduled = true;
+  queueMicrotask(() => {
+    queue.scheduled = false;
+    startNext(queue);
+  });
+}
+
+/** Rechecks visibility even when scrolling does not mount or unmount more pages. */
+export function refreshPdfRenderPriority(document: object) {
+  const queue = queues.get(document);
+  if (queue) scheduleNext(queue);
+}
+
 /**
- * Waits for this document's next turn. `distance` is read whenever a page joins or a turn ends,
+ * Waits for this document's next turn. `distance` is read after scrolling, when a page joins, or when a turn ends,
  * so pages the reader scrolled to while others waited move ahead of them.
  */
 export function takePdfRenderTurn(document: object, distance: () => number): PdfRenderTurn {
   let queue = queues.get(document);
   if (!queue) {
-    queue = { running: new Set(), waiting: new Set() };
+    queue = { running: new Set(), waiting: new Set(), scheduled: false };
     queues.set(document, queue);
   }
   const owner = queue;
@@ -61,13 +77,13 @@ export function takePdfRenderTurn(document: object, distance: () => number): Pdf
   let released = false;
   owner.waiting.add(waiter);
   // Pages mounted in one commit all ask before a turn is given, so the nearest one wins.
-  queueMicrotask(() => startNext(owner));
+  scheduleNext(owner);
   return {
     ready,
     release: () => {
       if (released) return;
       released = true;
-      if (owner.running.delete(waiter)) startNext(owner);
+      if (owner.running.delete(waiter)) scheduleNext(owner);
       else owner.waiting.delete(waiter);
     },
   };

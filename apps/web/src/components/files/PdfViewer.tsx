@@ -27,6 +27,7 @@ import { previewErrorText } from "./previewFailureMessages";
 import { openPdf } from "./pdfDocument";
 import {
   pdfPageDistanceFromView,
+  refreshPdfRenderPriority,
   takePdfRenderTurn,
   type PdfRenderTurn,
 } from "./forkPdfRenderQueue";
@@ -107,6 +108,7 @@ function PdfPage(props: {
         await new Promise((resolve) => (timer = setTimeout(resolve, 150)));
       turn = takePdfRenderTurn(pdf, () => pdfPageDistanceFromView(canvas.current));
       await turn.ready;
+      if (cancelled) return;
       const page = await pdf.getPage(index + 1);
       loadedPage = page;
       if (cancelled || !canvas.current || !text.current) {
@@ -606,6 +608,7 @@ export default function PdfViewer(props: {
         tabIndex={0}
         className="relative min-h-0 min-w-0 w-full flex-1 overflow-auto scrollbar-gutter-stable bg-muted/40"
         onScroll={(event) => {
+          if (pdf) refreshPdfRenderPriority(pdf);
           setScrolled({ top: event.currentTarget.scrollTop, width, pdf });
           saveView(event.currentTarget);
         }}
