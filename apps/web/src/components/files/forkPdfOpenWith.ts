@@ -15,14 +15,61 @@ export function pdfOpenWithBridge(): ForkPdfOpenWithBridge | null {
   return typeof window === "undefined" ? null : (window.desktopBridge?.forkPdfOpenWith ?? null);
 }
 
-/** The chosen app while it is installed, else the system default, else the first listed. */
-export function choosePdfApp(apps: PdfReaderApps, preferred: string | null): PdfReaderApp | null {
-  return (
-    apps.apps.find((app) => app.path === preferred) ??
-    apps.apps.find((app) => app.path === apps.defaultPath) ??
-    apps.apps[0] ??
-    null
-  );
+export interface ResolvedPdfApp {
+  /** The app to name and show, if known. */
+  readonly app: PdfReaderApp | null;
+  /** The app to launch; null lets macOS pick its default at launch. */
+  readonly launchPath: string | null;
+}
+
+/**
+ * The reader's app while it is installed. Otherwise the system default, which macOS resolves when
+ * it opens the file, so a default T3 could not list still opens the right app.
+ */
+export function resolvePdfApp(
+  apps: PdfReaderApps | null,
+  preferred: string | null,
+): ResolvedPdfApp {
+  const chosen = preferred === null ? undefined : apps?.apps.find((app) => app.path === preferred);
+  if (chosen !== undefined) return { app: chosen, launchPath: chosen.path };
+  const systemDefault = apps?.apps.find((app) => app.path === apps.defaultPath) ?? null;
+  return { app: systemDefault, launchPath: null };
+}
+
+/**
+ * Reads a response up to `limit` bytes. A larger file is refused as soon as its size is known,
+ * from its header or while streaming, so it never fills the page's memory. Null means too large.
+ */
+export async function readLimitedBytes(
+  response: Response,
+  limit: number,
+): Promise<Uint8Array | null> {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > limit) {
+    await response.body?.cancel();
+    return null;
+  }
+  if (response.body === null) return new Uint8Array();
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
 }
 
 const NO_APPS: PdfReaderApps = { defaultPath: null, apps: [] };

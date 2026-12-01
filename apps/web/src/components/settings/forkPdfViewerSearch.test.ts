@@ -16,3 +16,11 @@ it("finds the PDF app choice by app names and wording", () => {
     );
   }
 });
+
+it("finds where remote PDF copies are kept", () => {
+  for (const query of ["pdf copies", "annotations", "highlights"]) {
+    expect(searchSettings(query), query).toContainEqual(
+      expect.objectContaining({ id: "pdf-copies", to: "/settings/browser" }),
+    );
+  }
+});

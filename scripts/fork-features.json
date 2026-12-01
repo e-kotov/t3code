@@ -358,7 +358,7 @@
     {
       "id": "pdf-open-with",
       "group": "Everyday tools",
-      "summary": "open a PDF in a Mac app chosen from those macOS lists, with remote PDFs opened as local copies",
+      "summary": "open a PDF in a Mac app chosen from those macOS lists, with remote PDFs opened as local copies that keep your notes",
       "tests": [
         "apps/desktop/src/pdfOpenWith/pdfApps.test.ts",
         "apps/desktop/src/pdfOpenWith/pdfCopies.test.ts",

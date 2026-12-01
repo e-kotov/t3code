@@ -1,18 +1,61 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { choosePdfApp, pdfOpenFailureMessage } from "./forkPdfOpenWith";
+import { pdfOpenFailureMessage, readLimitedBytes, resolvePdfApp } from "./forkPdfOpenWith";
 
 const preview = { path: "/System/Applications/Preview.app", name: "Preview", icon: null };
 const skim = { path: "/Applications/Skim.app", name: "Skim", icon: null };
 
-describe("choosePdfApp", () => {
-  it("takes the reader's app while installed, then the system default, then the first app", () => {
+describe("resolvePdfApp", () => {
+  it("launches the reader's app while installed and otherwise lets macOS choose", () => {
     const apps = { defaultPath: preview.path, apps: [preview, skim] };
-    expect(choosePdfApp(apps, skim.path)).toBe(skim);
-    expect(choosePdfApp(apps, null)).toBe(preview);
-    expect(choosePdfApp(apps, "/Applications/Removed.app")).toBe(preview);
-    expect(choosePdfApp({ defaultPath: null, apps: [skim, preview] }, null)).toBe(skim);
-    expect(choosePdfApp({ defaultPath: null, apps: [] }, skim.path)).toBeNull();
+    expect(resolvePdfApp(apps, skim.path)).toEqual({ app: skim, launchPath: skim.path });
+    expect(resolvePdfApp(apps, null)).toEqual({ app: preview, launchPath: null });
+    expect(resolvePdfApp(apps, "/Applications/Removed.app")).toEqual({
+      app: preview,
+      launchPath: null,
+    });
+    // A default macOS did not list is still the one macOS opens, never the first app listed.
+    expect(resolvePdfApp({ defaultPath: null, apps: [skim, preview] }, null)).toEqual({
+      app: null,
+      launchPath: null,
+    });
+    expect(resolvePdfApp(null, skim.path)).toEqual({ app: null, launchPath: null });
+  });
+});
+
+function streamed(chunks: number[], headers?: HeadersInit) {
+  let pulled = 0;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        const size = chunks[pulled];
+        if (size === undefined) return controller.close();
+        pulled += 1;
+        controller.enqueue(new Uint8Array(size).fill(pulled));
+      },
+      // Pull only when read, so the count shows how far reading went.
+    },
+    { highWaterMark: 0 },
+  );
+  return { response: new Response(body, { headers }), pulled: () => pulled };
+}
+
+describe("readLimitedBytes", () => {
+  it("returns every byte of a file within the limit", async () => {
+    const { response } = streamed([3, 2]);
+    expect(await readLimitedBytes(response, 5)).toEqual(new Uint8Array([1, 1, 1, 2, 2]));
+  });
+
+  it("stops reading as soon as the file passes the limit", async () => {
+    const { response, pulled } = streamed([4, 4, 4, 4]);
+    expect(await readLimitedBytes(response, 6)).toBeNull();
+    expect(pulled()).toBe(2);
+  });
+
+  it("refuses a declared size over the limit before reading", async () => {
+    const { response, pulled } = streamed([4], { "content-length": "9" });
+    expect(await readLimitedBytes(response, 6)).toBeNull();
+    expect(pulled()).toBe(0);
   });
 });
 

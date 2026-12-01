@@ -4,7 +4,8 @@ import * as Schema from "effect/Schema";
  * Opening a PDF in a Mac app of the reader's choice. The desktop app lists the apps macOS offers
  * for PDFs and launches one itself, because for a remote environment the server is another
  * machine. A remote PDF opens as a local copy the renderer fetched; a PDF on this Mac opens in
- * place, so notes made in the app stay with the file.
+ * place, so notes made in the app stay with the file. Copies the reader changed are kept until
+ * they delete them.
  */
 
 /** Remote copies above this size are refused; the bytes cross IPC in one message. */
@@ -19,7 +20,7 @@ export const PdfReaderApp = Schema.Struct({
 export type PdfReaderApp = typeof PdfReaderApp.Type;
 
 export const PdfReaderApps = Schema.Struct({
-  /** The app macOS opens PDFs with, when it is in `apps`. */
+  /** The app macOS opens PDFs with; it is always in `apps` when macOS names one. */
   defaultPath: Schema.NullOr(Schema.String),
   apps: Schema.Array(PdfReaderApp),
 });
@@ -48,4 +49,6 @@ export type PdfOpenWithInput = typeof PdfOpenWithInput.Type;
 export interface ForkPdfOpenWithBridge {
   readonly listApps: () => Promise<PdfReaderApps>;
   readonly open: (input: PdfOpenWithInput) => Promise<void>;
+  /** Shows the folder of remote PDF copies in Finder. */
+  readonly showCopies: () => Promise<void>;
 }

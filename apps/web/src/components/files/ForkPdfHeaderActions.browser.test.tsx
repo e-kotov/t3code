@@ -139,6 +139,7 @@ describe("desktop PDF front-end", () => {
     const bridge: ForkPdfOpenWithBridge = {
       listApps: async () => ({ defaultPath: preview.path, apps: [preview, skim] }),
       open,
+      showCopies: async () => {},
     };
     using _bridge = stubGlobal("desktopBridge", { forkPdfOpenWith: bridge });
     const pdf = new Uint8Array([37, 80, 68, 70]);
@@ -147,14 +148,14 @@ describe("desktop PDF front-end", () => {
     localStorage.removeItem("t3code:fork:pdf-app");
 
     await using screen = await render(actions(host));
-    // Until the reader picks one, the system default opens the file.
+    // Until the reader picks one, macOS opens the file in its default, shown here by name.
     await screen.getByRole("button", { name: "Open in Preview" }).click();
     await vi.waitFor(() =>
       expect(open).toHaveBeenLastCalledWith({
         _tag: "local",
         environmentId: host,
         path: ABSOLUTE_PATH,
-        appPath: preview.path,
+        appPath: null,
       }),
     );
 

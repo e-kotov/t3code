@@ -13,6 +13,7 @@ export const pdfOpenWithBridge = (
         forkPdfOpenWith: {
           listApps: () => ipcRenderer.invoke(Channels.PDF_OPEN_WITH_LIST_APPS_CHANNEL),
           open: (input) => ipcRenderer.invoke(Channels.PDF_OPEN_WITH_OPEN_CHANNEL, input),
+          showCopies: () => ipcRenderer.invoke(Channels.PDF_OPEN_WITH_SHOW_COPIES_CHANNEL),
         },
       }
     : {};

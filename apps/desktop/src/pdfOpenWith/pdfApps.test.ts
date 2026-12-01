@@ -34,7 +34,7 @@ describe("parseDiscoveredApps", () => {
     });
   });
 
-  it("keeps one entry per app name and no default it filtered out", () => {
+  it("keeps one entry per app name and lists the default wherever it lives", () => {
     const output = JSON.stringify({
       defaultPath: `${HOME}/Downloads/Reader.app`,
       apps: [
@@ -44,8 +44,11 @@ describe("parseDiscoveredApps", () => {
       ],
     });
     expect(parseDiscoveredApps(output, HOME)).toEqual({
-      defaultPath: null,
-      apps: [{ path: "/Applications/Skim.app", name: "Skim" }],
+      defaultPath: `${HOME}/Downloads/Reader.app`,
+      apps: [
+        { path: `${HOME}/Downloads/Reader.app`, name: "Reader" },
+        { path: "/Applications/Skim.app", name: "Skim" },
+      ],
     });
   });
 

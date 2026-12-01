@@ -20,9 +20,10 @@ import { Menu, MenuItem, MenuItemDetail, MenuItemLabel, MenuPopup, MenuTrigger }
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
 import {
-  choosePdfApp,
   pdfOpenFailureMessage,
   pdfOpenWithBridge,
+  readLimitedBytes,
+  resolvePdfApp,
   usePdfAppPreference,
   usePdfReaderApps,
 } from "./forkPdfOpenWith";
@@ -57,7 +58,7 @@ export function ForkPdfOpenWith(props: {
   });
   if (bridge === null || !canReadFiles) return null;
 
-  const current = apps === null ? null : choosePdfApp(apps, preferred);
+  const { app: current, launchPath } = resolvePdfApp(apps, preferred);
 
   const readCopy = async () => {
     const httpBaseUrl = readPreparedConnection(props.environmentId)?.httpBaseUrl;
@@ -82,17 +83,14 @@ export function ForkPdfOpenWith(props: {
         gt("The file could not be fetched (HTTP {status}).", { status: response.status }),
       );
     }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > PDF_OPEN_WITH_MAX_BYTES) {
-      throw new Error(gt("The PDF is too large to copy to this Mac."));
-    }
+    const bytes = await readLimitedBytes(response, PDF_OPEN_WITH_MAX_BYTES);
+    if (bytes === null) throw new Error(gt("The PDF is too large to copy to this Mac."));
     return bytes;
   };
 
-  const open = (app: PdfReaderApp | null) => {
+  const open = (appPath: string | null) => {
     if (opening) return;
     setOpening(true);
-    const appPath = app?.path ?? null;
     void (async () => {
       if (isClientHost) {
         await bridge.open({
@@ -131,6 +129,7 @@ export function ForkPdfOpenWith(props: {
       ? gt("Open a copy in {app}", { app: current.name })
       : gt("Open a copy in the default app");
   const choices = apps?.apps ?? [];
+  const systemDefault = resolvePdfApp(apps, null).app;
 
   return (
     <span className="flex shrink-0 items-center" role="group" aria-label={gt("Open in a PDF app")}>
@@ -144,13 +143,13 @@ export function ForkPdfOpenWith(props: {
             className="shrink-0"
             aria-label={primaryLabel}
             disabled={opening}
-            onClick={() => open(current)}
+            onClick={() => open(launchPath)}
           >
             <AppIcon app={current} />
           </Button>
         }
       />
-      {choices.length > 1 ? (
+      {choices.length > 0 ? (
         <Menu>
           <MenuTrigger
             render={
@@ -167,19 +166,26 @@ export function ForkPdfOpenWith(props: {
             <ChevronDownIcon aria-hidden="true" className="size-3.5" />
           </MenuTrigger>
           <MenuPopup align="end" className="max-h-96 overflow-y-auto">
+            <MenuItem
+              onClick={() => {
+                setPreferred(null);
+                open(null);
+              }}
+            >
+              <AppIcon app={systemDefault} />
+              <MenuItemLabel>{gt("System default")}</MenuItemLabel>
+              {systemDefault ? <MenuItemDetail>{systemDefault.name}</MenuItemDetail> : null}
+            </MenuItem>
             {choices.map((app) => (
               <MenuItem
                 key={app.path}
                 onClick={() => {
                   setPreferred(app.path);
-                  open(app);
+                  open(app.path);
                 }}
               >
                 <AppIcon app={app} />
                 <MenuItemLabel>{app.name}</MenuItemLabel>
-                {app.path === apps?.defaultPath ? (
-                  <MenuItemDetail>{gt("System default")}</MenuItemDetail>
-                ) : null}
               </MenuItem>
             ))}
           </MenuPopup>

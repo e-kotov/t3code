@@ -18,20 +18,22 @@ class PdfOpenWithError extends Schema.TaggedError<PdfOpenWithError>()("PdfOpenWi
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-/** Registers the methods on macOS; copies are swept at start and again when the app quits. */
+/**
+ * Registers the methods on macOS. Copies live in the app's data folder, where macOS does not
+ * purge them as it does temporary files, and are swept only when the app starts.
+ */
 export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   if (environment.platform !== "darwin") return;
   const ipc = yield* DesktopIpc.DesktopIpc;
   const fileSystem = yield* FileSystem.FileSystem;
-  const root = environment.path.join(Electron.app.getPath("temp"), "t3code-pdf-copies");
+  const root = environment.path.join(Electron.app.getPath("userData"), "PDF copies");
   const sweep = Clock.currentTimeMillis.pipe(
     Effect.flatMap((now) =>
       Effect.promise(() => sweepPdfCopies({ root, now }).catch(() => undefined)),
     ),
   );
   yield* Effect.forkDetach(sweep);
-  yield* Effect.addFinalizer(() => sweep);
 
   const icons = new Map<string, string | null>();
   const iconOf = async (path: string) => {
@@ -50,7 +52,7 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
   const listApps = (fresh: boolean): Promise<PdfReaderApps> => {
     if (!fresh && cached !== null) return cached;
     const apps = discoverPdfApps({
-      workDirectory: environment.path.join(root, ".discovery"),
+      workDirectory: environment.path.join(Electron.app.getPath("temp"), "t3code-pdf-discovery"),
       home: environment.homeDirectory,
     }).then(async (found) => ({
       defaultPath: found.defaultPath,
@@ -132,6 +134,28 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
           catch: (cause) => new PdfOpenWithError({ message: "The app did not open.", cause }),
         });
       }),
+    }),
+  );
+
+  yield* ipc.handle(
+    DesktopIpc.makeIpcMethod({
+      channel: Channels.PDF_OPEN_WITH_SHOW_COPIES_CHANNEL,
+      payload: Schema.Void,
+      result: Schema.Void,
+      handler: () =>
+        fileSystem.makeDirectory(root, { recursive: true }).pipe(
+          Effect.andThen(Effect.promise(() => Electron.shell.openPath(root))),
+          Effect.flatMap((failure) =>
+            failure === ""
+              ? Effect.void
+              : Effect.fail(new PdfOpenWithError({ message: "Finder did not open the folder." })),
+          ),
+          Effect.mapError((cause) =>
+            cause instanceof PdfOpenWithError
+              ? cause
+              : new PdfOpenWithError({ message: "The copies folder could not be made.", cause }),
+          ),
+        ),
     }),
   );
 });

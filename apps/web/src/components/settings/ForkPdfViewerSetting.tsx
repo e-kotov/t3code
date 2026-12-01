@@ -1,14 +1,17 @@
 import { useGT } from "gt-react";
 import { isElectron } from "../../env";
 import {
-  choosePdfApp,
+  pdfOpenFailureMessage,
   pdfOpenWithBridge,
+  resolvePdfApp,
   usePdfAppPreference,
   usePdfReaderApps,
 } from "../files/forkPdfOpenWith";
 import { useDesktopNativePdfViewer } from "../files/forkPdfViewerPreference";
+import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { toastManager } from "../ui/toast";
 import {
   SettingResetButton,
   SettingsRow,
@@ -56,6 +59,7 @@ export function ForkPdfViewerSetting() {
           }
         />
         <ForkPdfAppSetting />
+        <ForkPdfCopiesSetting />
       </SettingsUnavailableGroup>
     </SettingsSection>
   );
@@ -72,9 +76,8 @@ function ForkPdfAppSetting() {
   const apps = usePdfReaderApps(bridge);
   const [preferred, setPreferred] = usePdfAppPreference();
   if (bridge === null || apps === null || apps.apps.length === 0) return null;
-  const systemDefault = apps.apps.find((app) => app.path === apps.defaultPath) ?? null;
-  const chosen = preferred === null ? null : choosePdfApp(apps, preferred);
-  const value = chosen?.path === preferred ? (preferred ?? SYSTEM_DEFAULT) : SYSTEM_DEFAULT;
+  const systemDefault = resolvePdfApp(apps, null).app;
+  const value = resolvePdfApp(apps, preferred).launchPath ?? SYSTEM_DEFAULT;
   const defaultLabel = systemDefault
     ? gt("System default ({app})", { app: systemDefault.name })
     : gt("System default");
@@ -87,7 +90,7 @@ function ForkPdfAppSetting() {
       {...searchableSetting("default-pdf-app")}
       devicePreference
       description={gt(
-        "The app the Open button in a PDF's header uses. A PDF from another machine opens as a copy, so notes you add stay in the copy.",
+        "The app the Open button in a PDF's header uses. A PDF from another machine opens as a copy.",
       )}
       resetAction={
         value !== SYSTEM_DEFAULT ? (
@@ -118,6 +121,40 @@ function ForkPdfAppSetting() {
             ))}
           </SelectPopup>
         </Select>
+      }
+    />
+  );
+}
+
+/** Copies of PDFs from other machines; ones the reader changed stay until they delete them. */
+function ForkPdfCopiesSetting() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const bridge = pdfOpenWithBridge();
+  if (bridge === null) return null;
+  return (
+    <SettingsRow
+      {...searchableSetting("pdf-copies")}
+      devicePreference
+      description={gt(
+        "PDFs from other machines open as copies on this Mac. Copies you add notes to stay until you delete them; unchanged ones go after a week unused.",
+      )}
+      control={
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            void bridge.showCopies().catch((cause: unknown) =>
+              toastManager.add({
+                type: "error",
+                title: gt("Could not show the PDF copies"),
+                description: pdfOpenFailureMessage(cause) ?? gt("Please try again."),
+              }),
+            );
+          }}
+        >
+          {gt("Show in Finder")}
+        </Button>
       }
     />
   );

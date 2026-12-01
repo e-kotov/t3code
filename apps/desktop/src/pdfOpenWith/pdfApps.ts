@@ -55,11 +55,12 @@ export function parseDiscoveredApps(output: string, home: string): DiscoveredApp
   const paths = Array.isArray(record.apps)
     ? record.apps.filter((path): path is string => typeof path === "string")
     : [];
-  const installed = paths.filter((path) => isInstalledApp(path, home));
+  // The default is the reader's own choice, so it is listed wherever it lives.
   const defaultPath =
-    typeof record.defaultPath === "string" && installed.includes(record.defaultPath)
+    typeof record.defaultPath === "string" && record.defaultPath.endsWith(".app")
       ? record.defaultPath
       : null;
+  const installed = paths.filter((path) => isInstalledApp(path, home));
   const ordered = [
     ...(defaultPath === null ? [] : [defaultPath]),
     ...installed
