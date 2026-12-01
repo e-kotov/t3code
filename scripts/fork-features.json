@@ -348,10 +348,11 @@
     {
       "id": "pdf-native-viewer",
       "group": "Everyday tools",
-      "summary": "an optional Chromium PDF viewer on desktop, and Open in Preview for PDFs on the Mac",
+      "summary": "an optional Chromium PDF viewer on desktop, set in Settings or the PDF header, and Open in Preview for PDFs on the Mac",
       "tests": [
         "apps/web/src/components/files/forkPdfViewerPreference.test.ts",
-        "apps/web/src/components/files/ForkPdfHeaderActions.browser.test.tsx"
+        "apps/web/src/components/files/ForkPdfHeaderActions.browser.test.tsx",
+        "apps/web/src/components/settings/forkPdfViewerSearch.test.ts"
       ]
     },
     {
