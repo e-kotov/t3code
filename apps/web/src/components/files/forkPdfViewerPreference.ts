@@ -36,11 +36,13 @@ export function nextPdfViewerSource(
   return shown.native === native ? shown : { native, src };
 }
 
-export function usePdfViewerSource(src: string, native: boolean): string {
-  const [shown, setShown] = useState<PdfViewerSource>({ native, src });
-  const next = nextPdfViewerSource(shown, native, src);
+/** The URL a PDF viewer should load, and whether the reader chose Chromium's viewer on desktop. */
+export function usePdfViewerSource(src: string): readonly [string, boolean] {
+  const [desktopNativeViewer] = useDesktopNativePdfViewer();
+  const [shown, setShown] = useState<PdfViewerSource>({ native: desktopNativeViewer, src });
+  const next = nextPdfViewerSource(shown, desktopNativeViewer, src);
   if (next !== shown) setShown(next);
-  return next.src;
+  return [next.src, desktopNativeViewer];
 }
 
 /**
