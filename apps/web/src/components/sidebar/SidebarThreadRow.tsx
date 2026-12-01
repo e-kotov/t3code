@@ -1,9 +1,5 @@
 import { ThreadCacheHoverDetails } from "../ThreadCacheHoverDetails";
-import {
-  SidebarCacheHudSlot,
-  SidebarThreadCacheTitle,
-  SidebarThreadCachePolicy,
-} from "./SidebarThreadCache";
+import { SidebarThreadCacheTitle, sidebarCardCacheSlots } from "./SidebarThreadCache";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
@@ -1639,12 +1635,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     if (!builtNodes.has(token.key)) builtNodes.set(token.key, itemNode(token));
     return builtNodes.get(token.key) ?? null;
   };
+  const cardCache = sidebarCardCacheSlots(thread, variant, props.layout, props.environmentLabel);
   const renderLine = (
     line: Exclude<SidebarRowLine, "hidden">,
     tokens: ReadonlyArray<SidebarRowToken>,
   ) => {
     return tokens
-      .map((token) => ({ token, node: nodeFor(token) }))
+      .map((token) => ({ token, node: cardCache.after(token, nodeFor(token)) }))
       .filter((item) => item.node !== null)
       .map((item) => <Fragment key={item.token.key}>{item.node}</Fragment>);
   };
@@ -2019,8 +2016,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
             </div>
-            <SidebarCacheHudSlot hud={thread.cacheHud} />
-            <SidebarThreadCachePolicy thread={thread} />
+            {cardCache.top}
             {sortable?.isDragging ? (
               dragDestination
             ) : (

@@ -1,8 +1,10 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { SidebarRowLayout, SidebarRowToken } from "@t3tools/client-runtime/thread-row-layout";
 import type { ReactNode } from "react";
 
 import { ThreadCachePolicyControl } from "../ThreadCachePolicyControl";
 import { CacheHud } from "../chat/CacheHud";
+import { sidebarCacheFollowsEnvironment } from "./sidebarCachePlacement";
 
 type CacheThread = Pick<
   EnvironmentThreadShell,
@@ -16,6 +18,44 @@ export function SidebarCacheHudSlot(props: { readonly hud: CacheThread["cacheHud
       <CacheHud hud={props.hud} compact />
     </span>
   );
+}
+
+/**
+ * Where a card row draws its cache: after the machine name when one shows, otherwise at the end
+ * of the top line. Slim and folder rows show it beside their title instead.
+ */
+export function sidebarCardCacheSlots(
+  thread: CacheThread,
+  variant: string,
+  layout: Pick<SidebarRowLayout, "top" | "middle" | "bottom">,
+  environmentLabel: string | null,
+) {
+  const besideEnvironment =
+    variant === "card" && sidebarCacheFollowsEnvironment(layout, environmentLabel);
+  // Held to the meta line's height so the taller policy button cannot grow the card.
+  const beside = besideEnvironment ? (
+    <span className="flex h-4 shrink-0 items-center gap-1.5">
+      <SidebarCacheHudSlot hud={thread.cacheHud} />
+      <SidebarThreadCachePolicy thread={thread} />
+    </span>
+  ) : null;
+  return {
+    top: besideEnvironment ? null : (
+      <>
+        <SidebarCacheHudSlot hud={thread.cacheHud} />
+        <SidebarThreadCachePolicy thread={thread} />
+      </>
+    ),
+    after: (token: Pick<SidebarRowToken, "id">, node: ReactNode): ReactNode =>
+      beside !== null && node !== null && token.id === "environment" ? (
+        <>
+          {node}
+          {beside}
+        </>
+      ) : (
+        node
+      ),
+  };
 }
 
 export function SidebarThreadCacheTitle(props: {
