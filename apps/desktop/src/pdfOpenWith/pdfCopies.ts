@@ -75,7 +75,7 @@ const SYSTEM_ATTRIBUTES = new Set([
 ]);
 
 /** Whether the reader stored anything in the file's extended attributes. */
-export function hasReaderAttributes(file: string): Promise<boolean> {
+function hasReaderAttributes(file: string): Promise<boolean> {
   return new Promise((resolve) => {
     NodeChildProcess.execFile("/usr/bin/xattr", [file], { timeout: 5_000 }, (error, stdout) => {
       // When macOS cannot say, keep the copy.

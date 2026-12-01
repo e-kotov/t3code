@@ -144,16 +144,15 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
       result: Schema.Void,
       handler: () =>
         fileSystem.makeDirectory(root, { recursive: true }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new PdfOpenWithError({ message: "The copies folder could not be made.", cause }),
+          ),
           Effect.andThen(Effect.promise(() => Electron.shell.openPath(root))),
           Effect.flatMap((failure) =>
             failure === ""
               ? Effect.void
               : Effect.fail(new PdfOpenWithError({ message: "Finder did not open the folder." })),
-          ),
-          Effect.mapError((cause) =>
-            cause instanceof PdfOpenWithError
-              ? cause
-              : new PdfOpenWithError({ message: "The copies folder could not be made.", cause }),
           ),
         ),
     }),

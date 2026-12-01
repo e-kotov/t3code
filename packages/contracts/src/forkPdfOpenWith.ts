@@ -1,11 +1,8 @@
 import * as Schema from "effect/Schema";
 
 /**
- * Opening a PDF in a Mac app of the reader's choice. The desktop app lists the apps macOS offers
- * for PDFs and launches one itself, because for a remote environment the server is another
- * machine. A remote PDF opens as a local copy the renderer fetched; a PDF on this Mac opens in
- * place, so notes made in the app stay with the file. Copies the reader changed are kept until
- * they delete them.
+ * Opening a PDF in a Mac app. The desktop app launches it, since a remote server is another
+ * machine. A PDF on this Mac opens in place; a remote one opens as a local copy, kept once changed.
  */
 
 /** Remote copies above this size are refused; the bytes cross IPC in one message. */
