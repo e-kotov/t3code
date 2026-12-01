@@ -98,6 +98,7 @@ import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame, isPdfPreviewFile } from "./BrowserDocumentFrame";
+import { ForkPdfHeaderActions } from "./ForkPdfHeaderActions";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import FileBrowserPanel from "./FileBrowserPanel";
@@ -1695,6 +1696,9 @@ function FilePreviewPanelContent({
               compact
               fileManagerAction={fileManagerAction}
             />
+          ) : null}
+          {isPdf && absolutePath ? (
+            <ForkPdfHeaderActions environmentId={environmentId} absolutePath={absolutePath} />
           ) : null}
           {canToggleRendered && renderedMode ? (
             <FileSurfaceAction

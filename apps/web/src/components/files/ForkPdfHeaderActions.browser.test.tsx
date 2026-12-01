@@ -1,0 +1,125 @@
+import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+import { render, stubGlobal } from "../../../test/render";
+
+const { host, remote, guest, linux, openInEditor } = vi.hoisted(() => ({
+  host: "pdf-host",
+  remote: "pdf-remote",
+  guest: "pdf-guest",
+  linux: "pdf-linux",
+  openInEditor: vi.fn(),
+}));
+
+// Simulate the preload installing its bridge before the environment module loads.
+vi.mock(import("~/env"), async (original) => {
+  using _bridge = stubGlobal("desktopBridge", { getAppBranding: () => undefined });
+  return await original();
+});
+
+vi.mock(import("~/state/clientHostEnvironment"), async () => {
+  const { Atom } = await import("effect/reactivity");
+  return { clientHostEnvironmentAtom: Atom.family((id) => Atom.make(id !== remote)) };
+});
+
+vi.mock(import("~/state/server"), async (original) => {
+  const { Atom } = await import("effect/reactivity");
+  const actual = await original();
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      configValueAtom: Atom.family((id) =>
+        Atom.make({ environment: { platform: { os: id === linux ? "linux" : "darwin" } } }),
+      ) as unknown as typeof actual.serverEnvironment.configValueAtom,
+    },
+  };
+});
+
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: (id, scope) => id !== guest && scope === AuthOrchestrationOperateScope,
+}));
+
+vi.mock(import("~/state/use-atom-command"), () => ({ useAtomCommand: () => openInEditor }));
+
+// Neither link routing nor PDF.js page rendering is under test here.
+vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => async () => {} }));
+vi.mock(import("./PdfViewer"), () => ({ default: () => <div data-testid="pdf-js">PDF.js</div> }));
+
+import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
+import { ForkPdfHeaderActions } from "./ForkPdfHeaderActions";
+
+const ABSOLUTE_PATH = "/Users/me/Documents/draft with spaces:88.pdf";
+const TITLE = "Fixture PDF";
+
+function actions(environmentId: string) {
+  return (
+    <ForkPdfHeaderActions
+      environmentId={EnvironmentId.make(environmentId)}
+      absolutePath={ABSOLUTE_PATH}
+    />
+  );
+}
+
+describe("desktop PDF front-end", () => {
+  it.each([true, false])(
+    "switches viewers only when supported (browser support: %s)",
+    async (supportsNative) => {
+      using _native = vi
+        .spyOn(navigator, "pdfViewerEnabled", "get")
+        .mockReturnValue(supportsNative);
+      await using screen = await render(
+        <>
+          {actions(host)}
+          <BrowserDocumentFrame src="about:blank#initial" title={TITLE} pdf />
+        </>,
+      );
+      const toggle = screen.getByRole("button", { name: "Fast PDF viewer" });
+      await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
+      await expect.element(screen.getByTestId("pdf-js")).toBeVisible();
+
+      // The toolbar and the renderer subscribe separately to the same stored setting.
+      try {
+        await toggle.click();
+        await expect.element(toggle).toHaveAttribute("aria-pressed", "true");
+        if (supportsNative) {
+          expect(screen.container.querySelector("iframe")?.getAttribute("src")).toBe(
+            "about:blank#navpanes=0&view=FitH",
+          );
+          await expect.element(screen.getByTestId("pdf-js")).not.toBeInTheDocument();
+        } else {
+          await expect.element(screen.getByTestId("pdf-js")).toBeVisible();
+          expect(screen.container.querySelector("iframe")).toBeNull();
+        }
+      } finally {
+        if (toggle.element().getAttribute("aria-pressed") === "true") await toggle.click();
+      }
+
+      await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
+      await expect.element(screen.getByTestId("pdf-js")).toBeVisible();
+      expect(screen.container.querySelector("iframe")).toBeNull();
+    },
+  );
+
+  it("opens Preview only for the local Mac operator", async () => {
+    openInEditor.mockClear();
+    await using screen = await render(actions(host));
+    const preview = screen.getByRole("button", { name: "Open in Preview" });
+    await preview.click();
+    expect(openInEditor).toHaveBeenCalledExactlyOnceWith({
+      environmentId: host,
+      input: {
+        cwd: ABSOLUTE_PATH,
+        editor: "custom",
+        customEditor: { name: "Preview", command: "open", args: ["-a", "Preview", "{path}"] },
+        position: {},
+      },
+    });
+
+    for (const id of [remote, guest, linux]) {
+      await screen.rerender(actions(id));
+      await expect.element(preview).not.toBeInTheDocument();
+    }
+  });
+});
