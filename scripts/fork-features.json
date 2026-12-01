@@ -37,7 +37,8 @@
         "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.cacheTtl.test.ts",
         "packages/shared/src/cacheHud.test.ts",
         "apps/mobile/src/features/threads/CacheHud.test.tsx",
-        "apps/web/src/components/sidebar/sidebarCachePlacement.test.ts"
+        "apps/web/src/components/sidebar/sidebarCachePlacement.test.ts",
+        "apps/web/src/components/sidebar/SidebarThreadCache.test.tsx"
       ]
     },
     {

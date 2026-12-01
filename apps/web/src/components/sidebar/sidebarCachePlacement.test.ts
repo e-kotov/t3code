@@ -15,13 +15,22 @@ describe("sidebarCacheFollowsEnvironment", () => {
     expect(sidebarCacheFollowsEnvironment(defaultCard, "This Mac")).toBe(true);
   });
 
-  it("follows the machine name to whichever line holds it", () => {
+  it("follows the machine name to the middle line", () => {
+    expect(
+      sidebarCacheFollowsEnvironment(
+        { middle: [token("title"), token("environment")], bottom: [] },
+        "Build server",
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps the top line's own slot when the machine name is on the top line", () => {
     expect(
       sidebarCacheFollowsEnvironment(
         { top: [token("environment"), token("time")], middle: [token("title")], bottom: [] },
         "Build server",
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("keeps the cache on the top line when the machine name is hidden", () => {

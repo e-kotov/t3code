@@ -21,8 +21,8 @@ function SidebarCacheHudSlot(props: { readonly hud: CacheThread["cacheHud"] }) {
 }
 
 /**
- * Where a card row draws its cache: after the machine name when one shows, otherwise at the end
- * of the top line. Slim and folder rows show it beside their title instead.
+ * Where a card row draws its cache: after the machine name when it shows below the top line,
+ * otherwise at the end of the top line. Slim and folder rows show it beside their title instead.
  */
 export function sidebarCardCacheSlots(
   thread: CacheThread,
@@ -32,10 +32,13 @@ export function sidebarCardCacheSlots(
 ) {
   const besideEnvironment =
     variant === "card" && sidebarCacheFollowsEnvironment(layout, environmentLabel);
-  // Held to the meta line's height so the taller policy button cannot grow the card.
+  // Held to the meta line's height so the policy button cannot grow the card. On a crowded line
+  // the readout truncates while the button keeps its room.
   const beside = besideEnvironment ? (
-    <span className="flex h-4 shrink-0 items-center gap-1.5">
-      <SidebarCacheHudSlot hud={thread.cacheHud} />
+    <span className="flex h-4 items-center gap-1.5">
+      <span className="flex min-w-0">
+        <CacheHud hud={thread.cacheHud} compact />
+      </span>
       <SidebarThreadCachePolicy thread={thread} />
     </span>
   ) : null;
