@@ -1,5 +1,4 @@
 import { PDF_OPEN_WITH_MAX_BYTES, type PdfOpenWithInput } from "@t3tools/contracts";
-import * as NodePath from "node:path";
 
 export type PdfOpenWithDecision =
   | { readonly _tag: "Allowed" }
@@ -26,7 +25,7 @@ export function decidePdfOpenWith(
     if (context.hostEnvironmentId === null || input.environmentId !== context.hostEnvironmentId) {
       return refused("This PDF is not on this Mac.");
     }
-    if (!NodePath.isAbsolute(input.path) || !/\.pdf$/i.test(input.path)) {
+    if (!input.path.startsWith("/") || !/\.pdf$/i.test(input.path)) {
       return refused("Only PDF files open this way.");
     }
     return { _tag: "Allowed" };

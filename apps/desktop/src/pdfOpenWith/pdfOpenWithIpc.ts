@@ -1,9 +1,9 @@
 import { PdfOpenWithInput, PdfReaderApps } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Electron from "electron";
-import * as NodeFSP from "node:fs/promises";
-import * as NodePath from "node:path";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopIpc from "../ipc/DesktopIpc.ts";
@@ -18,18 +18,20 @@ class PdfOpenWithError extends Schema.TaggedError<PdfOpenWithError>()("PdfOpenWi
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-// Apps change rarely; a minute spares the menu a script run on every open.
-const APP_LIST_TTL_MS = 60_000;
-
 /** Registers the methods on macOS; copies are swept at start and again when the app quits. */
 export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   if (environment.platform !== "darwin") return;
   const ipc = yield* DesktopIpc.DesktopIpc;
-  const root = NodePath.join(Electron.app.getPath("temp"), "t3code-pdf-copies");
-  const sweep = () => sweepPdfCopies({ root, now: new Date() }).catch(() => undefined);
-  void sweep();
-  yield* Effect.addFinalizer(() => Effect.promise(sweep));
+  const fileSystem = yield* FileSystem.FileSystem;
+  const root = environment.path.join(Electron.app.getPath("temp"), "t3code-pdf-copies");
+  const sweep = Clock.currentTimeMillis.pipe(
+    Effect.flatMap((now) =>
+      Effect.promise(() => sweepPdfCopies({ root, now }).catch(() => undefined)),
+    ),
+  );
+  yield* Effect.forkDetach(sweep);
+  yield* Effect.addFinalizer(() => sweep);
 
   const icons = new Map<string, string | null>();
   const iconOf = async (path: string) => {
@@ -43,11 +45,12 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
     return icons.get(path) ?? null;
   };
 
-  let cached: { readonly at: number; readonly apps: Promise<PdfReaderApps> } | null = null;
+  // Asked once; an app the renderer names that the list lacks makes the open ask again.
+  let cached: Promise<PdfReaderApps> | null = null;
   const listApps = (fresh: boolean): Promise<PdfReaderApps> => {
-    if (!fresh && cached !== null && Date.now() - cached.at < APP_LIST_TTL_MS) return cached.apps;
+    if (!fresh && cached !== null) return cached;
     const apps = discoverPdfApps({
-      workDirectory: NodePath.join(root, ".discovery"),
+      workDirectory: environment.path.join(root, ".discovery"),
       home: environment.homeDirectory,
     }).then(async (found) => ({
       defaultPath: found.defaultPath,
@@ -57,9 +60,9 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
     }));
     // A failed run is not cached, so the next menu open asks macOS again.
     void apps.catch(() => {
-      if (cached?.apps === apps) cached = null;
+      if (cached === apps) cached = null;
     });
-    cached = { at: Date.now(), apps };
+    cached = apps;
     return apps;
   };
 
@@ -83,7 +86,8 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
       payload: PdfOpenWithInput,
       result: Schema.Void,
       handler: Effect.fn("desktop.ipc.pdfOpenWith.open")(function* (input) {
-        const hostEnvironmentId = yield* getHostEnvironmentId.handler(undefined);
+        const host = yield* getHostEnvironmentId.handler(undefined);
+        const hostEnvironmentId = typeof host === "string" ? host : null;
         // An app installed since the last list is found by asking macOS again.
         const appPathsFrom = (fresh: boolean) =>
           Effect.promise(() =>
@@ -100,6 +104,7 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
         if (decision._tag === "Refused") {
           return yield* new PdfOpenWithError({ message: decision.message });
         }
+        const now = yield* Clock.currentTimeMillis;
         const file =
           input._tag === "local"
             ? input.path
@@ -110,17 +115,15 @@ export const installPdfOpenWith = Effect.fn("desktop.ipc.pdfOpenWith.install")(f
                     environmentId: input.environmentId,
                     path: input.path,
                     bytes: input.bytes,
-                    now: new Date(),
+                    now,
                   }),
                 catch: (cause) =>
                   new PdfOpenWithError({ message: "The copy could not be saved.", cause }),
               });
         if (input._tag === "local") {
-          const present = yield* Effect.promise(() =>
-            NodeFSP.stat(file).then(
-              (stat) => stat.isFile(),
-              () => false,
-            ),
+          const present = yield* fileSystem.stat(file).pipe(
+            Effect.map((info) => info.type === "File"),
+            Effect.orElseSucceed(() => false),
           );
           if (!present) return yield* new PdfOpenWithError({ message: "The PDF is gone." });
         }

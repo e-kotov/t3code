@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Exercises the copy store on a real temporary folder.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -6,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { copyFileName, PDF_COPY_MAX_AGE_MS, placePdfCopy, sweepPdfCopies } from "./pdfCopies.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
-const NOW = new Date("2026-12-01T12:00:00Z");
+// 2026-12-01T12:00:00Z
+const NOW = 1_796_126_400_000;
 
 let root = "";
 beforeEach(async () => {
@@ -70,7 +72,7 @@ describe("sweepPdfCopies", () => {
     expect(await NodeFSP.readFile(changed, "utf8")).toBe("%PDF changed, annotated");
     expect((await NodeFSP.stat(unrelated)).isDirectory()).toBe(true);
 
-    await sweepPdfCopies({ root, now: new Date(NOW.getTime() + PDF_COPY_MAX_AGE_MS + 1) });
+    await sweepPdfCopies({ root, now: NOW + PDF_COPY_MAX_AGE_MS + 1 });
     await expect(NodeFSP.stat(changed)).rejects.toThrow();
     expect((await NodeFSP.stat(unrelated)).isDirectory()).toBe(true);
   });

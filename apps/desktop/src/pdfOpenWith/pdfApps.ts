@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Runs macOS's own osascript and open without a shell; a plain adapter keeps the parsing testable.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

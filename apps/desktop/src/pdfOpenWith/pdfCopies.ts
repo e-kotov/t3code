@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off -- A plain Node adapter, so its copy rules run in unit tests without the desktop runtime.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -28,7 +29,7 @@ export function copyFileName(path: string): string {
   return /\.pdf$/i.test(base) ? base : `${base}.pdf`;
 }
 
-export function copyFolderName(environmentId: string, path: string, bytes: Uint8Array): string {
+function copyFolderName(environmentId: string, path: string, bytes: Uint8Array): string {
   return `${sha256(`${environmentId}\0${path}`).slice(0, 16)}-${sha256(bytes).slice(0, 16)}`;
 }
 
@@ -45,7 +46,8 @@ export async function placePdfCopy(input: {
   readonly environmentId: string;
   readonly path: string;
   readonly bytes: Uint8Array;
-  readonly now: Date;
+  /** Milliseconds since the epoch. */
+  readonly now: number;
 }): Promise<string> {
   const folder = NodePath.join(
     input.root,
@@ -59,7 +61,7 @@ export async function placePdfCopy(input: {
     await NodeFSP.rename(partial, file);
   }
   // The folder's time records the last open, which the age limit counts from.
-  await NodeFSP.utimes(folder, input.now, input.now);
+  await NodeFSP.utimes(folder, input.now / 1000, input.now / 1000);
   return file;
 }
 
@@ -78,7 +80,8 @@ async function isUnchanged(folder: string, contentHash: string): Promise<boolean
  */
 export async function sweepPdfCopies(input: {
   readonly root: string;
-  readonly now: Date;
+  /** Milliseconds since the epoch. */
+  readonly now: number;
 }): Promise<void> {
   const entries = await NodeFSP.readdir(input.root, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
@@ -87,7 +90,7 @@ export async function sweepPdfCopies(input: {
     const folder = NodePath.join(input.root, entry.name);
     const stat = await NodeFSP.stat(folder).catch(() => null);
     if (stat === null) continue;
-    const stale = input.now.getTime() - stat.mtimeMs > PDF_COPY_MAX_AGE_MS;
+    const stale = input.now - stat.mtimeMs > PDF_COPY_MAX_AGE_MS;
     if (stale || (await isUnchanged(folder, match[2]!))) {
       await NodeFSP.rm(folder, { recursive: true, force: true }).catch(() => undefined);
     }

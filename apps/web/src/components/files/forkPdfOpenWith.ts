@@ -4,14 +4,11 @@ import { useEffect, useState } from "react";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 
 const PDF_APP_KEY = "t3code:fork:pdf-app";
+const StoredPdfApp = Schema.NullOr(Schema.String);
 
 /** The Mac app PDFs open in from T3, by bundle path; null follows the system default. */
 export function usePdfAppPreference() {
-  return useLocalStorage<string | null, string | null>(
-    PDF_APP_KEY,
-    null,
-    Schema.NullOr(Schema.String),
-  );
+  return useLocalStorage(PDF_APP_KEY, null, StoredPdfApp);
 }
 
 export function pdfOpenWithBridge(): ForkPdfOpenWithBridge | null {
@@ -33,17 +30,23 @@ const NO_APPS: PdfReaderApps = { defaultPath: null, apps: [] };
 /** One list for every PDF header; a failed answer leaves only the default-app action. */
 let listed: Promise<PdfReaderApps> | null = null;
 
+function readPdfApps(bridge: ForkPdfOpenWithBridge): Promise<PdfReaderApps> {
+  if (listed === null) {
+    listed = bridge.listApps().catch(() => {
+      listed = null;
+      return NO_APPS;
+    });
+  }
+  return listed;
+}
+
 export function usePdfReaderApps(bridge: ForkPdfOpenWithBridge | null): PdfReaderApps | null {
   const [apps, setApps] = useState<PdfReaderApps | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the installed apps once from the desktop app
   useEffect(() => {
     if (bridge === null) return;
     let active = true;
-    listed ??= bridge.listApps().catch(() => {
-      listed = null;
-      return NO_APPS;
-    });
-    void listed.then((value) => {
+    void readPdfApps(bridge).then((value) => {
       if (active) setApps(value);
     });
     return () => {
