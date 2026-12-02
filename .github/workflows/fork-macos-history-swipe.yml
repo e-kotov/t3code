@@ -1,0 +1,156 @@
+name: Fork macOS history swipe
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/fork-macos-history-swipe.yml"
+      - ".github/scripts/fork-history-swipe-callback.test.ts"
+      - "apps/desktop/scripts/build-fork-history-swipe.mjs"
+      - "apps/desktop/src/historySwipe/**"
+      - "apps/web/src/components/HistorySwipeNavigation*"
+      - "apps/web/src/components/historySwipe/**"
+      - "native/fork-history-swipe/**"
+      - "packages/contracts/src/forkHistorySwipe.ts"
+      - "scripts/forkMacHistorySwipeBuild.ts"
+      - "scripts/requireMacHistorySwipeMonitor.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-history-swipe-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  renderer:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      CHECK_CHANGED_TIMEOUT: "1800"
+      VITEST_MAX_WORKERS: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - name: Checkout without vendored gitlinks
+        env:
+          CHECKOUT_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch -q --no-tags origin main "$CHECKOUT_REF"
+          git checkout -q --detach "$CHECKOUT_REF"
+      - uses: ./.github/actions/setup-ci-deps
+      - uses: ./.github/actions/setup-fork-chromium
+      - name: Check changed code
+        run: vp run check:changed origin/main
+      - name: Check existing swipe and tab-strip behavior
+        run: vp test run apps/web/src/components/HistorySwipeNavigation.browser.test.tsx apps/web/src/components/RightPanelTabs.browser.test.tsx -t 'swipe|swiping|scrolling|flick|trackpad|Shift-scroll'
+
+      - name: Build the release-style JavaScript bundle on Linux
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          vp run build:desktop:bundle
+          cp apps/server/dist/client/.vite/manifest.json apps/server/dist/client/vite-manifest.release.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          name: swipe-js-bundle
+          path: |
+            apps/server/dist
+            apps/desktop/dist-electron
+          retention-days: 3
+          if-no-files-found: error
+
+  native-monitor:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            .github/scripts
+            apps/desktop/scripts
+            apps/desktop/src/historySwipe
+            native/fork-history-swipe
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Build and verify both macOS architectures
+        run: |
+          output="$RUNNER_TEMP/libt3-history-swipe.dylib"
+          node apps/desktop/scripts/build-fork-history-swipe.mjs --arch universal --output "$output"
+          slices=$(xcrun lipo -archs "$output")
+          [[ " $slices " == *" arm64 "* && " $slices " == *" x86_64 "* ]]
+          nm -gU "$output" | grep -q 'T _t3_start_history_swipe_monitor$'
+          nm -gU "$output" | grep -q 'T _t3_stop_history_swipe_monitor$'
+      - name: Exercise the native callback through the desktop bridge
+        run: |
+          ffi_version=$(node -p "require('./apps/desktop/package.json').dependencies['ffi-rs']")
+          deps="$RUNNER_TEMP/history-swipe-ffi"
+          npm install --prefix "$deps" --no-audit --no-fund --no-save "ffi-rs@$ffi_version"
+          mkdir -p apps/desktop/node_modules
+          ln -s "$deps/node_modules/ffi-rs" apps/desktop/node_modules/ffi-rs
+          node --test --test-timeout=15000 .github/scripts/fork-history-swipe-callback.test.ts
+
+  mac-package:
+    if: github.repository == 'e-kotov/t3code' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    needs: [renderer, native-monitor]
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - name: Checkout without vendored gitlinks
+        env:
+          CHECKOUT_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch -q --no-tags --depth=1 origin "$CHECKOUT_REF"
+          git checkout -q --detach FETCH_HEAD
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: swipe-js-bundle
+          path: apps
+      - name: Build the Apple Silicon test package
+        run: |
+          client=apps/server/dist/client
+          mkdir -p "$client/.vite"
+          mv "$client/vite-manifest.release.json" "$client/.vite/manifest.json"
+          vp run dist:desktop:artifact --platform mac --target dmg --arch arm64 --skip-build --output-dir "$RUNNER_TEMP/swipe-package"
+      - name: Verify the packaged monitor and launch the app
+        run: |
+          set -euo pipefail
+          mount="$RUNNER_TEMP/swipe-package-mount"
+          images=("$RUNNER_TEMP"/swipe-package/*.dmg)
+          [[ "${#images[@]}" == 1 ]]
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${images[0]}"
+          trap 'hdiutil detach "$mount" >/dev/null' EXIT
+          apps=("$mount"/*.app)
+          [[ "${#apps[@]}" == 1 ]]
+          app="${apps[0]}"
+          helper="$app/Contents/Resources/fork-history-swipe/libt3-history-swipe.dylib"
+          [[ "$(xcrun lipo -archs "$helper")" == arm64 ]]
+          executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
+          node scripts/smoke-desktop-app.ts --executable "$app/Contents/MacOS/$executable" \
+            --require-mac-history-swipe --artifacts-dir "$RUNNER_TEMP/swipe-launch-check"
+      - name: Upload the test DMG
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: macos-history-swipe-test-dmg
+          path: ${{ runner.temp }}/swipe-package/*.dmg
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

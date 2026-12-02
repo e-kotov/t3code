@@ -1251,6 +1251,7 @@ export interface DesktopBridge {
   deviceCommands?: DeviceCommandsBridge;
   betterWrightViewerFallback?: import("./betterWrightViewerFallback.ts").BetterWrightViewerFallbackBridge;
   forkPdfOpenWith?: import("./forkPdfOpenWith.ts").ForkPdfOpenWithBridge;
+  forkHistorySwipe?: import("./forkHistorySwipe.ts").ForkHistorySwipeBridge;
   cliCommand: {
     getState: () => Promise<DesktopCliCommandState>;
     install: () => Promise<DesktopCliCommandState>;

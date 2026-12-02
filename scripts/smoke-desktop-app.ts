@@ -9,6 +9,7 @@ import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
 import { chromium, type Browser } from "playwright-core";
+import { requireMacHistorySwipeMonitor } from "./requireMacHistorySwipeMonitor.ts";
 
 // A snapshot from an older build on purpose: the packaged server must migrate it forward, as it
 // does for every upgrading user. It holds one project and two threads, nothing else.
@@ -23,6 +24,7 @@ const { values } = NodeUtil.parseArgs({
     // An unpackaged app directory for a plain Electron executable, as PR CI runs it.
     app: { type: "string" },
     "artifacts-dir": { type: "string" },
+    "require-mac-history-swipe": { type: "boolean" },
   },
 });
 const executable = values.executable;
@@ -106,6 +108,10 @@ try {
     step = "opening the thread";
     await thread.click();
     await page.getByText(THREAD_MESSAGE).waitFor({ timeout: STEP_TIMEOUT_MS });
+    if (values["require-mac-history-swipe"]) {
+      step = "starting the native history swipe monitor";
+      await requireMacHistorySwipeMonitor(page);
+    }
   } catch (error) {
     NodeFS.mkdirSync(artifactsDir, { recursive: true });
     await page

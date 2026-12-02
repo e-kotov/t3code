@@ -5,8 +5,10 @@
     "apps/desktop/src/electron/ElectronShell.ts": 4,
     "apps/desktop/src/ipc/DesktopIpcHandlers.ts": 9,
     "apps/desktop/src/ipc/channels.ts": 1,
-    "apps/desktop/src/preload.ts": 7,
+    "apps/desktop/src/preload.ts": 9,
     "apps/desktop/src/ssh/DesktopSshEnvironment.ts": 2,
+    "apps/desktop/src/window/DesktopWindow.ts": 4,
+    "apps/desktop/vite.config.ts": 6,
     "apps/mobile/app.config.ts": 25,
     "apps/mobile/modules/t3-agent-notifications/android/build.gradle": 1,
     "apps/mobile/modules/t3-agent-notifications/android/src/main/AndroidManifest.xml": 5,
@@ -169,6 +171,7 @@
     "apps/web/src/browser/previewRuntime.ts": 5,
     "apps/web/src/browser/useOpenInSystemBrowser.ts": 36,
     "apps/web/src/browser/useOpenLink.ts": 5,
+    "apps/web/src/components/AppSidebarLayout.tsx": 4,
     "apps/web/src/components/ChatMarkdown.tsx": 14,
     "apps/web/src/components/ChatView.tsx": 21,
     "apps/web/src/components/CommandPalette.tsx": 56,
@@ -177,6 +180,7 @@
     "apps/web/src/components/EnvironmentMachineIcon.tsx": 11,
     "apps/web/src/components/GitHubStarPrompt.test.ts": 12,
     "apps/web/src/components/GitHubStarPrompt.tsx": 11,
+    "apps/web/src/components/HistorySwipeNavigation.tsx": 8,
     "apps/web/src/components/RightPanelTabs.tsx": 4,
     "apps/web/src/components/Sidebar.browser.test.tsx": 35,
     "apps/web/src/components/Sidebar.drag.test.ts": 53,
@@ -287,7 +291,7 @@
     "packages/contracts/src/environment.ts": 6,
     "packages/contracts/src/environmentHttp.ts": 11,
     "packages/contracts/src/index.ts": 9,
-    "packages/contracts/src/ipc.ts": 5,
+    "packages/contracts/src/ipc.ts": 6,
     "packages/contracts/src/orchestrationV2.ts": 15,
     "packages/contracts/src/orchestratorMcp.ts": 5,
     "packages/contracts/src/preview.ts": 5,
@@ -313,7 +317,8 @@
     "packages/ssh/src/tunnel.ts": 6,
     "pnpm-lock.yaml": 1,
     "pnpm-workspace.yaml": 3,
-    "scripts/build-desktop-artifact.ts": 14,
-    "scripts/check-changed.ts": 15
+    "scripts/build-desktop-artifact.ts": 30,
+    "scripts/check-changed.ts": 15,
+    "scripts/smoke-desktop-app.ts": 6
   }
 }
