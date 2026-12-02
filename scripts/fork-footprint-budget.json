@@ -176,7 +176,7 @@
     "apps/web/src/components/GitHubStarPrompt.test.ts": 12,
     "apps/web/src/components/GitHubStarPrompt.tsx": 11,
     "apps/web/src/components/RightPanelTabs.tsx": 4,
-    "apps/web/src/components/Sidebar.browser.test.tsx": 28,
+    "apps/web/src/components/Sidebar.browser.test.tsx": 35,
     "apps/web/src/components/Sidebar.drag.test.ts": 53,
     "apps/web/src/components/Sidebar.drag.ts": 22,
     "apps/web/src/components/Sidebar.logic.test.ts": 39,
