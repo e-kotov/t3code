@@ -1,4 +1,4 @@
-export type ForkHistorySwipePhase =
+type ForkHistorySwipePhase =
   | { readonly kind: "begin" | "cancel"; readonly at: number }
   | {
       readonly kind: "end";

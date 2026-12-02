@@ -1,0 +1,73 @@
+name: Fork macOS history swipe
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/fork-macos-history-swipe.yml"
+      - "apps/desktop/scripts/build-fork-history-swipe.mjs"
+      - "apps/desktop/src/historySwipe/**"
+      - "apps/desktop/src/preload.ts"
+      - "apps/desktop/src/window/DesktopWindow.ts"
+      - "apps/desktop/vite.config.ts"
+      - "apps/web/src/components/AppSidebarLayout.tsx"
+      - "apps/web/src/components/HistorySwipeNavigation*"
+      - "apps/web/src/components/historySwipe/**"
+      - "native/fork-history-swipe/**"
+      - "packages/contracts/src/forkHistorySwipe.ts"
+      - "scripts/build-desktop-artifact.ts"
+      - "scripts/forkMacHistorySwipeBuild.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-history-swipe-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  renderer:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      CHECK_CHANGED_TIMEOUT: "1800"
+      VITEST_MAX_WORKERS: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - name: Checkout without vendored gitlinks
+        env:
+          CHECKOUT_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch -q --no-tags origin main "$CHECKOUT_REF"
+          git checkout -q --detach "$CHECKOUT_REF"
+      - uses: ./.github/actions/setup-ci-deps
+      - uses: ./.github/actions/setup-fork-chromium
+      - name: Check changed code
+        run: vp run check:changed origin/main
+      - name: Check existing swipe and tab-strip behavior
+        run: vp test run apps/web/src/components/HistorySwipeNavigation.browser.test.tsx apps/web/src/components/RightPanelTabs.browser.test.tsx -t 'swipe|swiping|scrolling|flick|trackpad|Shift-scroll'
+
+  native-monitor:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            apps/desktop/scripts/build-fork-history-swipe.mjs
+            native/fork-history-swipe
+      - name: Build and verify both macOS architectures
+        run: |
+          output="$RUNNER_TEMP/libt3-history-swipe.dylib"
+          node apps/desktop/scripts/build-fork-history-swipe.mjs --arch universal --output "$output"
+          slices=$(xcrun lipo -archs "$output")
+          [[ " $slices " == *" arm64 "* && " $slices " == *" x86_64 "* ]]
+          nm -gU "$output" | grep -q 'T _t3_start_history_swipe_monitor$'
+          nm -gU "$output" | grep -q 'T _t3_stop_history_swipe_monitor$'
