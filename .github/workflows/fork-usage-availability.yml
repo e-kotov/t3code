@@ -42,29 +42,40 @@ jobs:
       - uses: ./.github/actions/setup-fork-chromium
       - name: Capture the previous usage displays
         run: |
-          python3 scripts/fork-usage-baseline.test.py
-          mkdir -p .t3/usage-availability-evidence
-          compact=apps/web/src/usageCompact/CompactUsageControl.tsx
-          pooled=apps/web/src/components/usage/UsageLimitsPooled.tsx
-          # Last revision before the header overlap fix in PR #124.
-          usage_baseline=71513acb68b6511217b4efab047b038b73a1da2f
-          cp "$compact" "$RUNNER_TEMP/CompactUsageControl.tsx"
-          cp "$pooled" "$RUNNER_TEMP/UsageLimitsPooled.tsx"
-          trap 'cp "$RUNNER_TEMP/CompactUsageControl.tsx" "$compact"; cp "$RUNNER_TEMP/UsageLimitsPooled.tsx" "$pooled"' EXIT
-          git show "$usage_baseline:$compact" > "$compact"
-          git show "$usage_baseline:$pooled" > "$pooled"
-          # Preserve the historical UI body; adapt only helpers moved by upstream i18n.
-          python3 scripts/fork-usage-baseline.py "$compact" "$pooled"
-          app_test=apps/web/src/usageCompact/UsageAvailability.app.browser.test.tsx
-          VITE_USAGE_AVAILABILITY_CAPTURE=before vp test run "$app_test" -t 'shows read-only resets'
-          # The previous control left a fixed header reserve, so a wide usage group overlaps the title.
-          if VITE_USAGE_AVAILABILITY_CAPTURE=before vp test run "$app_test" -t 'keeps the thread header clear' > "$RUNNER_TEMP/header-overlap-before.log" 2>&1; then
+          # Run the before capture with its own code and lockfile, not a mix of GT versions.
+          baseline="$RUNNER_TEMP/usage-display-baseline"
+          git worktree add --detach "$baseline" origin/main
+          cleanup() {
+            if [ -d "$baseline/.t3/usage-availability-evidence" ]; then
+              mkdir -p .t3/usage-availability-evidence
+              cp -a "$baseline/.t3/usage-availability-evidence/." .t3/usage-availability-evidence/
+            fi
+            git worktree remove --force "$baseline"
+          }
+          trap cleanup EXIT
+          (
+            cd "$baseline"
+            vp install --frozen-lockfile
+            python3 scripts/fork-usage-baseline.test.py
+            mkdir -p .t3/usage-availability-evidence
+            compact=apps/web/src/usageCompact/CompactUsageControl.tsx
+            pooled=apps/web/src/components/usage/UsageLimitsPooled.tsx
+            # Last revision before the header overlap fix in PR #124.
+            usage_baseline=71513acb68b6511217b4efab047b038b73a1da2f
+            git show "$usage_baseline:$compact" > "$compact"
+            git show "$usage_baseline:$pooled" > "$pooled"
+            python3 scripts/fork-usage-baseline.py "$compact" "$pooled"
+            app_test=apps/web/src/usageCompact/UsageAvailability.app.browser.test.tsx
+            VITE_USAGE_AVAILABILITY_CAPTURE=before vp test run "$app_test" -t 'shows read-only resets'
+            # The old header must fail with overlap, not a broken fixture.
+            if VITE_USAGE_AVAILABILITY_CAPTURE=before vp test run "$app_test" -t 'keeps the thread header clear' > "$RUNNER_TEMP/header-overlap-before.log" 2>&1; then
+              cat "$RUNNER_TEMP/header-overlap-before.log"
+              echo 'The header overlap check must fail on the previous usage control.'
+              exit 1
+            fi
             cat "$RUNNER_TEMP/header-overlap-before.log"
-            echo 'The header overlap check must fail on the previous usage control.'
-            exit 1
-          fi
-          cat "$RUNNER_TEMP/header-overlap-before.log"
-          grep -q 'HEADER_USAGE_OVERLAP' "$RUNNER_TEMP/header-overlap-before.log"
+            grep -q 'HEADER_USAGE_OVERLAP' "$RUNNER_TEMP/header-overlap-before.log"
+          )
       - name: Check changed code
         run: vp run check:changed origin/main
       - name: Verify usage in the complete client and capture results
