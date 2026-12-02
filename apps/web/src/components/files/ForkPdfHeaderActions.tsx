@@ -21,7 +21,7 @@ export function ForkPdfHeaderActions(props: {
     <>
       {isElectron ? (
         <FileSurfaceAction
-          label={gt("Fast PDF viewer")}
+          label={gt`Fast PDF viewer`}
           pressed={nativeViewer}
           onPress={() => setNativeViewer(!nativeViewer)}
         >

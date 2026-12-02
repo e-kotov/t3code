@@ -21,7 +21,7 @@ export function Field() {
   const [{ query, includePrompts }, setInput] = useAtom(scheduledTaskSearchInputAtom);
   const input = useRef<HTMLInputElement>(null);
   const promptLabelId = useId();
-  const label = gt("Search scheduled tasks");
+  const label = gt`Search scheduled tasks`;
   const setQuery = (next: string) => setInput({ query: next, includePrompts });
 
   return (
@@ -51,7 +51,7 @@ export function Field() {
                 type="button"
                 variant="ghost-muted"
                 size="icon-xs"
-                aria-label={gt("Clear search")}
+                aria-label={gt`Clear search`}
                 onClick={() => {
                   setQuery("");
                   input.current?.focus();
@@ -70,7 +70,7 @@ export function Field() {
           onCheckedChange={(checked) => setInput({ query, includePrompts: checked })}
           aria-labelledby={promptLabelId}
         />
-        <span id={promptLabelId}>{gt("Search prompts too")}</span>
+        <span id={promptLabelId}>{gt`Search prompts too`}</span>
       </div>
     </div>
   );
@@ -109,10 +109,8 @@ export function EmptyRow() {
   const active = useActive();
   return (
     <SettingsRow
-      title={active ? gt("No matching tasks") : gt("No scheduled tasks")}
-      description={
-        active ? undefined : gt("No tasks match this environment and project selection.")
-      }
+      title={active ? gt`No matching tasks` : gt`No scheduled tasks`}
+      description={active ? undefined : gt`No tasks match this environment and project selection.`}
     />
   );
 }

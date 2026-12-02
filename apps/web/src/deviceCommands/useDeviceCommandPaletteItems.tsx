@@ -21,7 +21,7 @@ export function useDeviceCommandPaletteItems(): CommandPaletteActionItem[] {
   return paletteDeviceCommands(commands).map((command) => ({
     kind: "action",
     value: `device-command:${command.id}`,
-    title: gt("Run: {value0}", { value0: command.name }),
+    title: gt`Run: ${{ value0: command.name }}`,
     searchTerms: [command.name, "device command", "run"],
     icon: <DeviceCommandGlyph icon={command.icon} />,
     run: () => runDeviceCommand(command),

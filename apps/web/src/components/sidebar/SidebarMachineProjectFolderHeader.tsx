@@ -60,7 +60,7 @@ export const SidebarMachineProjectFolderHeader = memo(
             <Button
               size="icon-micro"
               variant="ghost-muted"
-              aria-label={gt("New thread in {displayName}", { displayName: displayName })}
+              aria-label={gt`New thread in ${{ displayName }}`}
               onClick={(e) => {
                 e.stopPropagation();
                 onNewThread();

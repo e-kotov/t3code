@@ -87,7 +87,7 @@ function ScopedCacheWarmAfterSetting({ provider }: { readonly provider: "codex" 
   const current = effectiveValues[0] ?? settings[key];
   const label = (minutes: number) => {
     const option = CODEX_WARM_AFTER_OPTIONS.find((entry) => entry.minutes === minutes);
-    return !neon && option ? m(option.label) : gt("{minutes} min", { minutes });
+    return !neon && option ? m(option.label) : gt`${{ minutes }} min`;
   };
   return (
     <SettingsRow
@@ -97,30 +97,21 @@ function ScopedCacheWarmAfterSetting({ provider }: { readonly provider: "codex" 
       {...setting(neon ? "neon-cache-warm-after" : "codex-cache-warm-after")}
       description={
         neon
-          ? gt(
-              "For Neon conversations set to Keep warm. T3 sends up to one warm turn per user turn.",
-            )
-          : gt(
-              "For conversations set to Keep warm. Codex does not report how long its prompt cache lasts, so the warm turn is sent after this much idle time and skipped once five more minutes pass. Claude uses its reported cache lifetime.",
-            )
+          ? gt`For Neon conversations set to Keep warm. T3 sends up to one warm turn per user turn.`
+          : gt`For conversations set to Keep warm. Codex does not report how long its prompt cache lasts, so the warm turn is sent after this much idle time and skipped once five more minutes pass. Claude uses its reported cache lifetime.`
       }
       status={
         unsupportedEnvironments.length === 0
           ? undefined
           : neon
-            ? gt("Upgrade T3 Code on {environments} to warm Neon.", {
-                environments: unsupportedEnvironments.map((env) => env.label).join(", "),
-              })
-            : gt(
-                "Upgrade T3 Code on {environments} to change this setting; older servers still warm Codex after 55 minutes.",
-                { environments: unsupportedEnvironments.map((env) => env.label).join(", ") },
-              )
+            ? gt`Upgrade T3 Code on ${{ environments: unsupportedEnvironments.map((env) => env.label).join(", ") }} to warm Neon.`
+            : gt`Upgrade T3 Code on ${{ environments: unsupportedEnvironments.map((env) => env.label).join(", ") }} to change this setting; older servers still warm Codex after 55 minutes.`
       }
       resetAction={
         allSupported && current !== defaultMinutes ? (
           <SettingResetButton
             ariaLabel={
-              neon ? gt("Reset Neon warm time to default") : gt("Reset Codex warm time to default")
+              neon ? gt`Reset Neon warm time to default` : gt`Reset Codex warm time to default`
             }
             onClick={() => update(defaultMinutes)}
           />
@@ -139,10 +130,10 @@ function ScopedCacheWarmAfterSetting({ provider }: { readonly provider: "codex" 
           <SelectTrigger
             size="sm"
             className="w-full sm:w-56"
-            aria-label={neon ? gt("Warm Neon after") : gt("Warm Codex after")}
+            aria-label={neon ? gt`Warm Neon after` : gt`Warm Codex after`}
           >
             <SelectValue>
-              {(value: string | null) => (value === null ? gt("Mixed") : label(Number(value)))}
+              {(value: string | null) => (value === null ? gt`Mixed` : label(Number(value)))}
             </SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>

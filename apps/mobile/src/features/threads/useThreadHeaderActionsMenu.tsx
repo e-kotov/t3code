@@ -78,8 +78,8 @@ export function useThreadHeaderActionsMenu(thread: EnvironmentThreadShell) {
           void actions.snoozeThread(thread, selection.preset.snoozedUntil);
         } else if (selection._tag === "expired") {
           Dialog.alert(
-            gt("Could not snooze thread"),
-            gt("That snooze time has passed. Choose another time."),
+            gt`Could not snooze thread`,
+            gt`That snooze time has passed. Choose another time.`,
           );
         }
       },

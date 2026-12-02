@@ -76,7 +76,7 @@ export function SidebarMachineGroupHeader(props: {
     <div className="mx-2 mt-2 flex items-center gap-1 border-t border-sidebar-border/60 pt-2 text-3xs font-medium uppercase tracking-wide text-sidebar-muted-foreground/70">
       {environmentId ? <MachineGroupConnectionStatus environmentId={environmentId} /> : null}
       {section === "pinned" ? (
-        <PinIcon role="img" aria-label={gt("Pinned")} className="size-3 shrink-0" />
+        <PinIcon role="img" aria-label={gt`Pinned`} className="size-3 shrink-0" />
       ) : null}
       {environmentId ? (
         <EnvironmentMachineIcon
@@ -95,7 +95,7 @@ export function SidebarMachineGroupHeader(props: {
         <span className="flex shrink-0">
           <button
             type="button"
-            aria-label={gt("Move machine group up")}
+            aria-label={gt`Move machine group up`}
             disabled={groupPosition === 0}
             className="rounded p-1 hover:bg-accent disabled:opacity-30"
             onClick={(event) => {
@@ -107,7 +107,7 @@ export function SidebarMachineGroupHeader(props: {
           </button>
           <button
             type="button"
-            aria-label={gt("Move machine group down")}
+            aria-label={gt`Move machine group down`}
             disabled={groupPosition === groupCount - 1}
             className="rounded p-1 hover:bg-accent disabled:opacity-30"
             onClick={(event) => {
@@ -121,8 +121,8 @@ export function SidebarMachineGroupHeader(props: {
             type="button"
             aria-label={
               collapsed
-                ? gt("Expand {label} machine group", { label })
-                : gt("Collapse {label} machine group", { label })
+                ? gt`Expand ${{ label }} machine group`
+                : gt`Collapse ${{ label }} machine group`
             }
             aria-expanded={!collapsed}
             className="rounded p-1 hover:bg-accent"

@@ -26,13 +26,13 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
     return outcome._tag === "Success";
   };
   const modes = [
-    { value: "off", label: gt("Off") },
-    { value: "warm", label: gt("Keep warm") },
-    { value: "compact", label: gt("Compact") },
+    { value: "off", label: gt`Off` },
+    { value: "warm", label: gt`Keep warm` },
+    { value: "compact", label: gt`Compact` },
   ] as const;
   return (
     <View className="gap-3 p-4">
-      <Text className="font-semibold">{gt("While idle")}</Text>
+      <Text className="font-semibold">{gt`While idle`}</Text>
       <View className="flex-row gap-2" accessibilityRole="radiogroup">
         {modes.map(({ value, label }) => {
           const selected = configured && value === policy.mode;
@@ -60,15 +60,15 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
       </View>
       {!configured ? (
         <Text className="text-sm text-foreground-muted">
-          {gt("Choose a mode to replace this machine’s current idle rules.")}
+          {gt`Choose a mode to replace this machine’s current idle rules.`}
         </Text>
       ) : (
         <Text className="text-sm text-foreground-muted">
           {policy.mode === "warm"
-            ? gt("Send one short request per idle thread. This uses quota.")
+            ? gt`Send one short request per idle thread. This uses quota.`
             : policy.mode === "compact"
-              ? gt("Compact large idle threads once when the provider supports it.")
-              : gt("Take no idle action.")}
+              ? gt`Compact large idle threads once when the provider supports it.`
+              : gt`Take no idle action.`}
         </Text>
       )}
       {configured &&
@@ -77,7 +77,7 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
             <Text className="font-medium">{label}</Text>
             <IdleNumber
               key={`idle-${policy[driver].idleMinutes}`}
-              label={gt("Idle time (min)")}
+              label={gt`Idle time (min)`}
               provider={label}
               value={policy[driver].idleMinutes}
               max={720}
@@ -87,7 +87,7 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
             {policy.mode === "compact" ? (
               <IdleNumber
                 key={`context-${policy[driver].minContextTokens}`}
-                label={gt("Minimum context (k tokens)")}
+                label={gt`Minimum context (k tokens)`}
                 provider={label}
                 value={policy[driver].minContextTokens / 1_000}
                 max={10_000}
@@ -115,10 +115,7 @@ function IdleNumber(props: {
     <View className="flex-row items-center justify-between gap-2">
       <Text className="text-foreground-muted">{props.label}</Text>
       <TextInput
-        accessibilityLabel={gt("{provider} · {setting}", {
-          provider: props.provider,
-          setting: props.label,
-        })}
+        accessibilityLabel={gt`${{ provider: props.provider }} · ${{ setting: props.label }}`}
         editable={props.editable}
         className="min-w-20 rounded-lg border border-border px-3 py-2 text-right text-foreground"
         keyboardType="number-pad"

@@ -93,7 +93,7 @@ function CodexTaskQuota({
   return (
     <ThreadDetailsSection
       headingId="thread-quota-heading"
-      title={gt("Codex task usage")}
+      title={gt`Codex task usage`}
       showHeading={false}
     >
       <Tooltip>
@@ -112,8 +112,8 @@ function CodexTaskQuota({
             {reading
               ? quotaAmountText(reading, messages)
               : result._tag === "Failure"
-                ? gt("Unavailable")
-                : gt("Loading…")}
+                ? gt`Unavailable`
+                : gt`Loading…`}
           </span>
         </TooltipTrigger>
         <TooltipPopup side="left" sideOffset={16}>
@@ -132,21 +132,11 @@ function CodexTaskQuota({
               <span className="text-muted-foreground">
                 {reading.status === "partial"
                   ? reading.dataAsOf
-                    ? gt("Partial reading. Checked {checkedAt} · Data as of {dataAsOf}", {
-                        checkedAt: new Date(reading.checkedAt).toLocaleString(),
-                        dataAsOf: new Date(reading.dataAsOf).toLocaleString(),
-                      })
-                    : gt("Partial reading. Checked {checkedAt}", {
-                        checkedAt: new Date(reading.checkedAt).toLocaleString(),
-                      })
+                    ? gt`Partial reading. Checked ${{ checkedAt: new Date(reading.checkedAt).toLocaleString() }} · Data as of ${{ dataAsOf: new Date(reading.dataAsOf).toLocaleString() }}`
+                    : gt`Partial reading. Checked ${{ checkedAt: new Date(reading.checkedAt).toLocaleString() }}`
                   : reading.dataAsOf
-                    ? gt("Checked {checkedAt} · Data as of {dataAsOf}", {
-                        checkedAt: new Date(reading.checkedAt).toLocaleString(),
-                        dataAsOf: new Date(reading.dataAsOf).toLocaleString(),
-                      })
-                    : gt("Checked {checkedAt}", {
-                        checkedAt: new Date(reading.checkedAt).toLocaleString(),
-                      })}
+                    ? gt`Checked ${{ checkedAt: new Date(reading.checkedAt).toLocaleString() }} · Data as of ${{ dataAsOf: new Date(reading.dataAsOf).toLocaleString() }}`
+                    : gt`Checked ${{ checkedAt: new Date(reading.checkedAt).toLocaleString() }}`}
               </span>
             ) : null}
           </div>

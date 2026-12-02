@@ -37,8 +37,8 @@ function ScopedMachineIdleSettings() {
   if (connectedEnvironments.length !== 1 || settings === undefined) {
     return (
       <SettingsRow
-        title={gt("Idle threads")}
-        description={gt("Select one machine to change its idle settings.")}
+        title={gt`Idle threads`}
+        description={gt`Select one machine to change its idle settings.`}
       />
     );
   }
@@ -46,7 +46,7 @@ function ScopedMachineIdleSettings() {
   const policy = machineIdlePolicy(settings);
   const save = (patch: NonNullable<ServerSettingsPatch["machineIdlePolicy"]>) =>
     update({ machineIdlePolicy: patch });
-  const labels = { off: gt("Off"), warm: gt("Keep warm"), compact: gt("Compact") };
+  const labels = { off: gt`Off`, warm: gt`Keep warm`, compact: gt`Compact` };
   return (
     <>
       <SettingsRow
@@ -55,16 +55,16 @@ function ScopedMachineIdleSettings() {
         settingKeys={["machineIdlePolicy"]}
         description={
           settings.machineIdlePolicy === undefined
-            ? gt("Choose a mode to replace this machine’s current idle rules.")
+            ? gt`Choose a mode to replace this machine’s current idle rules.`
             : policy.mode === "warm"
-              ? gt("Send one short request per idle thread. This uses quota.")
+              ? gt`Send one short request per idle thread. This uses quota.`
               : policy.mode === "compact"
-                ? gt("Compact large idle threads once when the provider supports it.")
-                : gt("Take no idle action.")
+                ? gt`Compact large idle threads once when the provider supports it.`
+                : gt`Take no idle action.`
         }
         control={
           <ToggleGroup
-            aria-label={gt("While idle")}
+            aria-label={gt`While idle`}
             disabled={!canWrite}
             value={settings.machineIdlePolicy === undefined ? [] : [policy.mode]}
             onValueChange={([mode]) => {
@@ -92,7 +92,7 @@ function ScopedMachineIdleSettings() {
             control={
               <div className="grid gap-2 sm:grid-flow-col">
                 <IdleNumber
-                  label={gt("Idle time (min)")}
+                  label={gt`Idle time (min)`}
                   provider={label}
                   value={policy[driver].idleMinutes}
                   max={720}
@@ -101,7 +101,7 @@ function ScopedMachineIdleSettings() {
                 />
                 {policy.mode === "compact" ? (
                   <IdleNumber
-                    label={gt("Minimum context (k tokens)")}
+                    label={gt`Minimum context (k tokens)`}
                     provider={label}
                     value={policy[driver].minContextTokens / 1_000}
                     max={10_000}
@@ -137,10 +137,7 @@ function IdleNumber(props: {
         max={props.max}
         step={1}
         defaultValue={props.value}
-        aria-label={gt("{provider} · {setting}", {
-          provider: props.provider,
-          setting: props.label,
-        })}
+        aria-label={gt`${{ provider: props.provider }} · ${{ setting: props.label }}`}
         disabled={props.disabled}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();

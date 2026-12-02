@@ -120,31 +120,22 @@ jobs:
         run: VITE_MACHINE_FOLD_CAPTURE=after vp test run apps/web/src/components/sidebar/MachineGroupFolding.app.browser.test.tsx
       - name: Capture machine pickers before the change
         run: |
-          # Keep the sidebar and its child prop contracts together (including row layout).
-          files=(
-            apps/web/src/components/Sidebar.tsx
-            apps/web/src/components/Sidebar.logic.ts
-            apps/web/src/components/CommandPalette.tsx
-            apps/web/src/components/sidebar/SidebarDraftBlock.tsx
-            apps/web/src/components/sidebar/SidebarThreadHeader.tsx
-            apps/web/src/components/sidebar/SidebarThreadRow.tsx
-          )
-          for file in "${files[@]}"; do cp "$file" "$RUNNER_TEMP/$(basename "$file")"; done
-          restore() {
-            for file in "${files[@]}"; do cp "$RUNNER_TEMP/$(basename "$file")" "$file"; done
+          # Run the before capture with its own code and lockfile, not a mix of GT versions.
+          baseline="$RUNNER_TEMP/machine-picker-baseline"
+          git worktree add --detach "$baseline" origin/main
+          cleanup() {
+            if [ -d "$baseline/.t3/machine-filter-evidence" ]; then
+              mkdir -p .t3/machine-filter-evidence
+              cp -a "$baseline/.t3/machine-filter-evidence/." .t3/machine-filter-evidence/
+            fi
+            git worktree remove --force "$baseline"
           }
-          trap restore EXIT
-          for file in "${files[@]}"; do git show "origin/main:$file" > "$file"; done
-          # The comparison swaps in old sidebar UI but keeps the candidate's shared components.
-          # Adapt only the old row's PR badge imports and props so the baseline still renders.
-          row=apps/web/src/components/sidebar/SidebarThreadRow.tsx
-          if grep -q '^  resolveThreadPullRequestBadge,$' "$row"; then
-            sed -i '/^  resolveThreadPullRequestBadge,$/d' "$row"
-            sed -i '1i import { resolveThreadPullRequestBadge } from "@t3tools/client-runtime/thread-pull-requests";' "$row"
-            sed -i '/badge={prBadgeShape}/a\        environmentId={thread.environmentId} projectId={thread.projectId}' "$row"
-            sed -i 's|<ThreadPullRequestsMiniList pullRequests={thread.pullRequests} />|<ThreadPullRequestsMiniList environmentId={thread.environmentId} projectId={thread.projectId} pullRequests={thread.pullRequests} />|' "$row"
-          fi
-          VITE_MACHINE_FILTER_CAPTURE=before vp test run apps/web/src/components/MachineFilters.app.browser.test.tsx
+          trap cleanup EXIT
+          (
+            cd "$baseline"
+            vp install --frozen-lockfile
+            VITE_MACHINE_FILTER_CAPTURE=before vp test run apps/web/src/components/MachineFilters.app.browser.test.tsx
+          )
       - name: Verify machine picker interactions and capture the result
         run: VITE_MACHINE_FILTER_CAPTURE=after vp test run apps/web/src/components/MachineFilters.app.browser.test.tsx
       - name: Check changed code

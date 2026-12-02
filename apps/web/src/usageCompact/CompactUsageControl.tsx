@@ -1,4 +1,12 @@
-import { useGT, useLocale, useMessages, T } from "gt-react";
+import {
+  select as gtSelect,
+  part as gtPart,
+  plural as gtPlural,
+  useGT,
+  useLocale,
+  useMessages,
+  T,
+} from "gt-react";
 import { ProviderDriverKind } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { GaugeIcon } from "lucide-react";
@@ -118,17 +126,7 @@ export function CompactUsageControl({
           render={
             <button
               type="button"
-              aria-label={gt(
-                "Usage remaining: {summary}{partial, select, yes {. Partial report} other {}}{disconnected, select, yes {. {names} {count, plural, one {is} other {are}} not connected} other {}}{auth, select, yes {. Session sign-in unconfirmed} other {}}. Open full usage",
-                {
-                  summary,
-                  partial: notices.length > 0 ? "yes" : "no",
-                  disconnected: disconnected.length > 0 ? "yes" : "no",
-                  names: new Intl.ListFormat(locale, { type: "conjunction" }).format(disconnected),
-                  count: disconnected.length,
-                  auth: authNotices.length > 0 ? "yes" : "no",
-                },
-              )}
+              aria-label={gt`Usage remaining: ${{ summary }}${gtSelect({ partial: notices.length > 0 ? "yes" : "no" }, { yes: ". Partial report", other: "" })}${gtSelect({ disconnected: disconnected.length > 0 ? "yes" : "no" }, { yes: gtPart`. ${{ names: new Intl.ListFormat(locale, { type: "conjunction" }).format(disconnected) }} ${gtPlural({ count: disconnected.length }, { one: "is", other: "are" })} not connected`, other: "" })}${gtSelect({ auth: authNotices.length > 0 ? "yes" : "no" }, { yes: ". Session sign-in unconfirmed", other: "" })}. Open full usage`}
               data-header-usage
               className="relative flex h-8 shrink-0 items-center gap-1.5 rounded-md px-1 text-(--contrast-toolbar-foreground) outline-hidden [-webkit-app-region:no-drag] hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-accent"
               onClick={() => {
@@ -276,13 +274,7 @@ export function CompactUsageControl({
           ) : null}
           {disconnected.length > 0 ? (
             <p className="mt-1 text-3xs text-warning-foreground">
-              {gt(
-                "{names} {count, plural, one {is not connected; its} other {are not connected; their}} values may be out of date.",
-                {
-                  names: new Intl.ListFormat(locale, { type: "conjunction" }).format(disconnected),
-                  count: disconnected.length,
-                },
-              )}
+              {gt`${{ names: new Intl.ListFormat(locale, { type: "conjunction" }).format(disconnected) }} ${gtPlural({ count: disconnected.length }, { one: "is not connected; its", other: "are not connected; their" })} values may be out of date.`}
             </p>
           ) : null}
           <div
@@ -307,7 +299,7 @@ export function CompactUsageControl({
                 </div>
                 {provider.accounts.length > 1 ? (
                   <p className="text-3xs text-muted-foreground">
-                    {gt("{count} accounts · pooled", { count: provider.accounts.length })}
+                    {gt`${{ count: provider.accounts.length }} accounts · pooled`}
                   </p>
                 ) : null}
                 <ResetAvailability accounts={provider.accounts} />
@@ -359,7 +351,7 @@ export function CompactUsageControl({
                 )}
                 {provider.accounts.length > 0 ? (
                   <p className="mt-1 text-3xs text-muted-foreground">
-                    {gt("Checked {time}", {
+                    {gt`Checked ${{
                       time: new Date(
                         Math.min(
                           ...provider.accounts.map((account) =>
@@ -367,7 +359,7 @@ export function CompactUsageControl({
                           ),
                         ),
                       ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-                    })}
+                    }}`}
                   </p>
                 ) : null}
               </section>
@@ -430,12 +422,12 @@ export function CompactUsageControl({
                 )}
                 {Number.isFinite(Date.parse(quota.checkedAt)) ? (
                   <p className="mt-1 text-3xs text-muted-foreground">
-                    {gt("Checked {time}", {
+                    {gt`Checked ${{
                       time: new Date(Date.parse(quota.checkedAt)).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
                       }),
-                    })}
+                    }}`}
                   </p>
                 ) : null}
               </section>

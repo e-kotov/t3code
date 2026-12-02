@@ -70,7 +70,7 @@ interface NativeNavigationProps extends ViewProps, UtilitiesNavigation {
 
 const TAB_TITLES = {
   ...NAVIGATION_TAB_LABELS,
-  threads: msg("Chats", { $context: "navigation tab, list of chat threads" }),
+  threads: msg({ context: "navigation tab, list of chat threads" })`Chats`,
   settings: msg("Settings"),
   commands: msg("Utilities"),
 };
@@ -149,8 +149,8 @@ export function AndroidWorkspaceNavigation(props: {
         floating={floating}
         tabs={tabs}
         tabTitles={Object.fromEntries(tabs.map((tab) => [tab, m(TAB_TITLES[tab])]))}
-        expandedTabTitles={{ pullRequests: gt("Pull requests") }}
-        newThreadTitle={gt("New thread")}
+        expandedTabTitles={{ pullRequests: gt`Pull requests` }}
+        newThreadTitle={gt`New thread`}
         selectedTab={selectedTab}
         dark={themeAppearance === "dark"}
         textScale={scale}

@@ -46,20 +46,20 @@ export function MobileContextControl({
       });
     } catch (error) {
       Dialog.alert(
-        gt("Could not queue compaction"),
-        error instanceof Error ? error.message : gt("Please try again."),
+        gt`Could not queue compaction`,
+        error instanceof Error ? error.message : gt`Please try again.`,
       );
     }
   };
   return (
     <Menu
-      title={gt("Context window")}
+      title={gt`Context window`}
       actions={[
         { id: "usage", title: count, attributes: { disabled: true } },
         {
           id: "compact",
-          title: gt("Compact now"),
-          subtitle: gt("Summarize this conversation to free context"),
+          title: gt`Compact now`,
+          subtitle: gt`Summarize this conversation to free context`,
           attributes: { disabled: !canOperate },
         },
       ]}
@@ -69,8 +69,8 @@ export function MobileContextControl({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Context: {value1}", { value1: count })}
-        accessibilityHint={gt("Show context details and compaction options")}
+        accessibilityLabel={gt`Context: ${{ value1: count }}`}
+        accessibilityHint={gt`Show context details and compaction options`}
         className="flex-row items-center gap-1 rounded-md px-1 py-2"
       >
         <Svg width={16} height={16} viewBox="0 0 16 16">

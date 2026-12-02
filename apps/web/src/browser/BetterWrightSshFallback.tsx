@@ -88,23 +88,15 @@ function SshFallbackNotice(props: {
   const text = (() => {
     switch (view._tag) {
       case "Offer":
-        return gt(
-          "The browser stream is not arriving. If this is an agent browser handoff, you can open it in a separate window over SSH through {value0}.",
-          { value0: view.sshHost },
-        );
+        return gt`The browser stream is not arriving. If this is an agent browser handoff, you can open it in a separate window over SSH through ${{ value0: view.sshHost }}.`;
       case "Unavailable":
-        return gt("The browser stream is not arriving. {value0}", { value0: view.reason });
+        return gt`The browser stream is not arriving. ${{ value0: view.reason }}`;
       case "Connecting":
-        return gt("Opening the browser handoff over SSH…");
+        return gt`Opening the browser handoff over SSH…`;
       case "Open":
         return view.sshHost
-          ? gt(
-              "The handoff is open in a separate window over SSH through {host}. Stay on the requested page, then release it to the agent here.",
-              { host: view.sshHost },
-            )
-          : gt(
-              "The handoff is open in a separate window over SSH. Stay on the requested page, then release it to the agent here.",
-            );
+          ? gt`The handoff is open in a separate window over SSH through ${{ host: view.sshHost }}. Stay on the requested page, then release it to the agent here.`
+          : gt`The handoff is open in a separate window over SSH. Stay on the requested page, then release it to the agent here.`;
       case "Problem":
         return view.message;
     }

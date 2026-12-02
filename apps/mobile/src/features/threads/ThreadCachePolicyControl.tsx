@@ -84,7 +84,7 @@ export function ThreadCachePolicyControl({ thread }: { readonly thread: CacheThr
   return (
     <Menu
       key={`${thread.environmentId}:${thread.id}`}
-      title={gt("Idle cache policy")}
+      title={gt`Idle cache policy`}
       actions={menu.actions}
       onPressAction={({ nativeEvent }) => {
         menu.handleAction(nativeEvent.event);
@@ -92,8 +92,8 @@ export function ThreadCachePolicyControl({ thread }: { readonly thread: CacheThr
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Idle cache policy: {value1}", { value1: label })}
-        accessibilityHint={gt("Choose Default, Keep warm, Compact before expiry (Claude), or Off.")}
+        accessibilityLabel={gt`Idle cache policy: ${{ value1: label }}`}
+        accessibilityHint={gt`Choose Default, Keep warm, Compact before expiry (Claude), or Off.`}
         disabled={!menu.canWrite}
         onTouchStart={(event) => event.stopPropagation()}
         className="ml-1 h-11 w-11 items-center justify-center"

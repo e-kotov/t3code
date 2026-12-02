@@ -12,7 +12,7 @@ export function ThreadMachineLabel(props: {
 }) {
   const gt = useGT();
   const { presentation: environment } = useEnvironmentPresentation(props.environmentId);
-  const label = environment?.entry.target.label.trim() || gt("Unknown machine");
+  const label = environment?.entry.target.label.trim() || gt`Unknown machine`;
   return (
     <>
       <span className="inline-flex min-w-0 items-center gap-[0.2em] rounded-sm px-0.5 [:is(button:enabled,a):hover>&]:bg-foreground/10">
@@ -43,9 +43,7 @@ export function useThreadLinkName(environmentId: EnvironmentId, title: string) {
   const gt = useGT();
   const { presentation } = useEnvironmentPresentation(environmentId);
   const label = presentation?.entry.target.label.trim();
-  return label
-    ? { "aria-label": gt("Thread, {title}, on {label}", { title: title, label: label }) }
-    : {};
+  return label ? { "aria-label": gt`Thread, ${{ title }}, on ${{ label }}` } : {};
 }
 
 export function ThreadMachineDetails(props: { readonly environmentId: EnvironmentId }) {
@@ -54,7 +52,7 @@ export function ThreadMachineDetails(props: { readonly environmentId: Environmen
   const label = environment?.entry.target.label.trim();
   return (
     <div>
-      <div>{label || gt("Unknown machine")}</div>
+      <div>{label || gt`Unknown machine`}</div>
       {!label ? <div className="font-mono">{props.environmentId}</div> : null}
     </div>
   );

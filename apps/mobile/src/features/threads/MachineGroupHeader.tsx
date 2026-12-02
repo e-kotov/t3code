@@ -99,8 +99,8 @@ const ThreadListV2MachineHeader = memo(function ThreadListV2MachineHeader(props:
                         accessibilityRole="button"
                         accessibilityLabel={
                           delta < 0
-                            ? gt("Move {machine} machine group up", { machine: props.label })
-                            : gt("Move {machine} machine group down", { machine: props.label })
+                            ? gt`Move ${{ machine: props.label }} machine group up`
+                            : gt`Move ${{ machine: props.label }} machine group down`
                         }
                         accessibilityState={{ disabled }}
                         disabled={disabled}
@@ -122,8 +122,8 @@ const ThreadListV2MachineHeader = memo(function ThreadListV2MachineHeader(props:
                   accessibilityRole="button"
                   accessibilityLabel={
                     collapsed
-                      ? gt("Expand {machine} machine group", { machine: props.label })
-                      : gt("Collapse {machine} machine group", { machine: props.label })
+                      ? gt`Expand ${{ machine: props.label }} machine group`
+                      : gt`Collapse ${{ machine: props.label }} machine group`
                   }
                   accessibilityState={{ expanded: !collapsed }}
                   className="size-7 items-center justify-center"

@@ -1,6 +1,6 @@
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
-import { useGT } from "gt-react";
+import { plural as gtPlural, part as gtPart, useGT } from "gt-react";
 import { MessageCircle, QuoteIcon, X } from "lucide-react";
 import {
   type ComponentProps,
@@ -415,9 +415,7 @@ function ForkCommentableMarkdownPreview({
         >
           <span className="inline-flex items-center gap-1 text-2xs font-medium text-muted-foreground">
             <MessageCircle className="size-3 text-primary/70" aria-hidden="true" />
-            {gt("{count, plural, one {{count} comment} other {{count} comments}}", {
-              count: comments.length,
-            })}
+            {gt`${gtPlural({ count: comments.length }, { one: gtPart`${{ count: comments.length }} comment`, other: gtPart`${{ count: comments.length }} comments` })}`}
           </span>
           {comments.map((comment) => {
             const active = inspectedComment?.id === comment.id;
@@ -451,7 +449,7 @@ function ForkCommentableMarkdownPreview({
               variant="glass"
               disabled={tooLong}
               data-file-comment-ui
-              aria-label={tooLong ? gt("Shorten selection") : gt("Add a comment")}
+              aria-label={tooLong ? gt`Shorten selection` : gt`Add a comment`}
               className="fixed z-50 max-w-[calc(100vw-1rem)]"
               style={{ left: selection.position.x, top: selection.position.y }}
               onPointerDown={(event) => event.preventDefault()}
@@ -473,9 +471,7 @@ function ForkCommentableMarkdownPreview({
               }}
             >
               <QuoteIcon aria-hidden="true" className="size-3.5" />
-              {tooLong
-                ? gt("Shorten selection")
-                : gt("Comment", { $context: "verb, submit button" })}
+              {tooLong ? gt`Shorten selection` : gt({ context: "verb, submit button" })`Comment`}
             </Button>,
             document.body,
           )
@@ -500,7 +496,7 @@ function ForkCommentableMarkdownPreview({
                     type="button"
                     variant="ghost-muted"
                     size="icon-xs"
-                    aria-label={gt("Close")}
+                    aria-label={gt`Close`}
                     onClick={() => setActivePopover(null)}
                   >
                     <X className="size-3" />

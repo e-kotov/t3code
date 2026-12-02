@@ -1,5 +1,5 @@
 import { m, type MessageResolver } from "../../i18n/messages";
-import { T, useGT, msg, useMessages } from "gt-react-native";
+import { T, useGT, msg, plural, part, useMessages } from "gt-react-native";
 import { useIsFocused } from "@react-navigation/native";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
@@ -75,15 +75,14 @@ function describeStatus(
     case "running": {
       const address = status.addresses?.[0];
       const forwards = status.forwards.reduce((sum, forward) => sum + forward.active, 0);
+      const name = status.name ?? resolve(msg("this phone"));
+      const addressLabel = address ? ` (${address})` : "";
+      const count = forwards;
       return resolve(
-        msg(
-          "Connected as {name}{address}. {count, plural, one {{count} open connection} other {{count} open connections}}.",
-        ),
-        {
-          name: status.name ?? resolve(msg("this phone")),
-          address: address ? ` (${address})` : "",
-          count: forwards,
-        },
+        msg`Connected as ${{ name }}${{ address: addressLabel }}. ${plural(
+          { count },
+          { one: part`${{ count }} open connection`, other: part`${{ count }} open connections` },
+        )}.`,
       );
     }
   }
@@ -110,7 +109,7 @@ export function SettingsBuiltInTailscaleRouteScreen() {
     setBusy(false);
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
-      Alert.alert(gt("Built-in Tailscale"), cause instanceof Error ? cause.message : String(cause));
+      Alert.alert(gt`Built-in Tailscale`, cause instanceof Error ? cause.message : String(cause));
     }
   };
   const signIn = () =>
@@ -121,7 +120,7 @@ export function SettingsBuiltInTailscaleRouteScreen() {
 
   if (!builtInTailnetAvailable()) {
     return (
-      <SettingsScreen title={gt("Built-in Tailscale")}>
+      <SettingsScreen title={gt`Built-in Tailscale`}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           contentContainerClassName="px-5 pt-4"
@@ -136,7 +135,7 @@ export function SettingsBuiltInTailscaleRouteScreen() {
 
   const running = status?.state === "running";
   return (
-    <SettingsScreen title={gt("Built-in Tailscale")}>
+    <SettingsScreen title={gt`Built-in Tailscale`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-6 px-5 pt-4 pb-8"
@@ -144,30 +143,26 @@ export function SettingsBuiltInTailscaleRouteScreen() {
         <SettingsSection>
           <SettingsSwitchRow
             icon="point.3.connected.trianglepath.dotted"
-            label={gt("Built-in Tailscale")}
+            label={gt`Built-in Tailscale`}
             value={enabled}
-            subtitle={gt(
-              "Reach servers on your tailnet without the Tailscale app. Other apps and VPNs are not affected.",
-            )}
+            subtitle={gt`Reach servers on your tailnet without the Tailscale app. Other apps and VPNs are not affected.`}
             onValueChange={(value) => setBuiltInTailnetConfig(value, position)}
           />
         </SettingsSection>
 
-        <SettingsSection title={gt("Remote access to this phone")}>
+        <SettingsSection title={gt`Remote access to this phone`}>
           <SettingsSwitchRow
             icon="point.3.connected.trianglepath.dotted"
-            label={gt("Share this phone on Tailscale")}
+            label={gt`Share this phone on Tailscale`}
             value={phoneShare.enabled}
-            subtitle={gt("{status}. Starts the phone T3 server and stays on until stopped.", {
-              status: phoneShare.status,
-            })}
+            subtitle={gt`${{ status: phoneShare.status }}. Starts the phone T3 server and stays on until stopped.`}
             disabled={!phoneShare.enabled && (!enabled || !signedIn)}
             onValueChange={(value) => void run(async () => setPhoneSharing(value))}
           />
         </SettingsSection>
 
         <SettingsSection
-          title={gt("Position among saved routes")}
+          title={gt`Position among saved routes`}
           footer="Order the saved routes, such as your SSH tunnel and the Tailscale app address, under Environments."
         >
           {POSITIONS.map((option, index) => (
@@ -183,18 +178,18 @@ export function SettingsBuiltInTailscaleRouteScreen() {
           ))}
         </SettingsSection>
 
-        <SettingsSection title={gt("Tailscale account")} footer={error ?? undefined}>
+        <SettingsSection title={gt`Tailscale account`} footer={error ?? undefined}>
           {running ? (
             <>
               <SettingsActionRow
                 icon="stop.fill"
-                label={gt("Disconnect now")}
+                label={gt`Disconnect now`}
                 disabled={busy}
                 onPress={() => void run(stopBuiltInTailnet)}
               />
               <SettingsActionRow
                 icon="person.fill.xmark"
-                label={gt("Sign out")}
+                label={gt`Sign out`}
                 tone="danger"
                 disabled={busy}
                 onPress={() => void run(signOutBuiltInTailnet)}
@@ -204,9 +199,7 @@ export function SettingsBuiltInTailscaleRouteScreen() {
             <SettingsActionRow
               icon="person.crop.circle"
               label={
-                status?.state === "needs-login"
-                  ? gt("Sign in to Tailscale")
-                  : gt("Connect or sign in")
+                status?.state === "needs-login" ? gt`Sign in to Tailscale` : gt`Connect or sign in`
               }
               loading={busy}
               disabled={busy || !enabled}
@@ -215,7 +208,7 @@ export function SettingsBuiltInTailscaleRouteScreen() {
           )}
           <SettingsActionRow
             icon="doc.text"
-            label={logs === null ? gt("Show recent log") : gt("Hide log")}
+            label={logs === null ? gt`Show recent log` : gt`Hide log`}
             onPress={() =>
               logs === null ? void builtInTailnetLogs().then(setLogs) : setLogs(null)
             }
@@ -233,7 +226,7 @@ export function SettingsBuiltInTailscaleRouteScreen() {
         </Text>
         {logs === null ? null : (
           <Text selectable className="font-mono text-xs text-foreground-muted">
-            {logs.slice(-60).join("\n") || gt("No log lines yet.")}
+            {logs.slice(-60).join("\n") || gt`No log lines yet.`}
           </Text>
         )}
       </ScrollView>

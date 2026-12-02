@@ -62,8 +62,8 @@ export function ReferencedNewTaskDraftScreen({
     applied.current = true;
     if (result === "failed")
       Dialog.alert(
-        gt("Could not add thread reference"),
-        gt("Remove some context from the draft and try again."),
+        gt`Could not add thread reference`,
+        gt`Remove some context from the draft and try again.`,
       );
   }, [draftKey, projectId, referenceThread, gt]);
   return <NewTaskDraftScreen {...props} />;

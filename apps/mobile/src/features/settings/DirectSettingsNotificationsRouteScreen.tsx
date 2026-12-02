@@ -43,46 +43,42 @@ export function DirectSettingsNotificationsRouteScreen() {
     });
     setBusy(false);
     if (AsyncResult.isFailure(result)) {
-      Dialog.alert(gt("Couldn't change notifications"), gt("Reopen T3 Code and try again."));
+      Dialog.alert(gt`Couldn't change notifications`, gt`Reopen T3 Code and try again.`);
     } else if (!result.value) {
       Dialog.alert(
-        gt("Notifications are disabled"),
-        gt("Allow notifications for T3 Code in Android Settings."),
+        gt`Notifications are disabled`,
+        gt`Allow notifications for T3 Code in Android Settings.`,
       );
     }
   };
   return (
-    <SettingsScreen title={gt("Notifications")}>
+    <SettingsScreen title={gt`Notifications`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-6 px-5 pt-4 pb-8"
       >
-        <SettingsSection title={gt("Direct server notifications")}>
+        <SettingsSection title={gt`Direct server notifications`}>
           <SettingsSwitchRow
             icon="bell.badge"
-            label={gt("Direct notifications")}
+            label={gt`Direct notifications`}
             value={enabled}
             disabled={busy || !supportsDirectNotifications()}
-            subtitle={gt(
-              "Completion, approval and input alerts from your paired servers. No cloud account.",
-            )}
+            subtitle={gt`Completion, approval and input alerts from your paired servers. No cloud account.`}
             onValueChange={(value) => {
               void toggle(value);
             }}
           />
           <SettingsSwitchRow
             icon="bell.badge"
-            label={gt("Subagent completion alerts")}
+            label={gt`Subagent completion alerts`}
             value={notifySubagentCompletion}
             disabled={!enabled || !supportsSubagentCompletionNotifications()}
-            subtitle={gt(
-              "Get an alert when a subagent finishes. Input, approval and error alerts always come through.",
-            )}
+            subtitle={gt`Get an alert when a subagent finishes. Input, approval and error alerts always come through.`}
             onValueChange={setNotifyOnSubagentCompletion}
           />
           <SettingsRow
             icon="bolt.circle"
-            label={gt("Android battery settings")}
+            label={gt`Android battery settings`}
             onPress={openDirectNotificationBatterySettings}
           />
         </SettingsSection>

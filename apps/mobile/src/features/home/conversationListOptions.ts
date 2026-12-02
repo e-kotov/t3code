@@ -112,7 +112,7 @@ export function conversationChoiceActions(
     ];
   }
   const machineTitle = machineSummary
-    ? resolve(msg("By machine · {summary}"), { summary: machineSummary })
+    ? resolve(msg`By machine · ${{ summary: machineSummary }}`)
     : resolve(msg("By machine"));
   return [
     {
@@ -184,7 +184,7 @@ export function buildConversationListFilterSubmenus(
   if (onGroupingChange) {
     const current = props.conversationGrouping ?? "none";
     const machineTitle = props.machineSummary
-      ? resolve(msg("By machine · {summary}"), { summary: props.machineSummary })
+      ? resolve(msg`By machine · ${{ summary: props.machineSummary }}`)
       : resolve(msg("By machine"));
     submenus.push({
       id: "grouping",

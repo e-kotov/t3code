@@ -30,7 +30,7 @@ async function recoverCompactAction(
   if (!removed) return "deferred";
   setThreadComposerError(
     scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId),
-    m(msg("Compaction failed: {value1}", { value1: message })),
+    m(msg`Compaction failed: ${{ value1: message }}`),
     queuedMessage.messageId,
   );
   return "restored";

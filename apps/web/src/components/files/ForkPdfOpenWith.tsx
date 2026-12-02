@@ -62,7 +62,7 @@ export function ForkPdfOpenWith(props: {
 
   const readCopy = async () => {
     const httpBaseUrl = readPreparedConnection(props.environmentId)?.httpBaseUrl;
-    if (!httpBaseUrl) throw new Error(gt("Reconnect to the environment and try again."));
+    if (!httpBaseUrl) throw new Error(gt`Reconnect to the environment and try again.`);
     const result = await createUrl({
       environmentId: props.environmentId,
       input: {
@@ -76,15 +76,13 @@ export function ForkPdfOpenWith(props: {
     });
     if (result._tag === "Failure") throw squashAtomCommandFailure(result);
     const url = resolveAssetUrl(httpBaseUrl, result.value.relativeUrl);
-    if (!url) throw new Error(gt("The file could not be loaded. Try again."));
+    if (!url) throw new Error(gt`The file could not be loaded. Try again.`);
     const response = await fetch(url);
     if (!response.ok) {
-      throw new Error(
-        gt("The file could not be fetched (HTTP {status}).", { status: response.status }),
-      );
+      throw new Error(gt`The file could not be fetched (HTTP ${{ status: response.status }}).`);
     }
     const bytes = await readLimitedBytes(response, PDF_OPEN_WITH_MAX_BYTES);
-    if (bytes === null) throw new Error(gt("The PDF is too large to copy to this Mac."));
+    if (bytes === null) throw new Error(gt`The PDF is too large to copy to this Mac.`);
     return bytes;
   };
 
@@ -113,8 +111,8 @@ export function ForkPdfOpenWith(props: {
       .catch((cause: unknown) =>
         toastManager.add({
           type: "error",
-          title: gt("Could not open the PDF"),
-          description: pdfOpenFailureMessage(cause) ?? gt("Please try again."),
+          title: gt`Could not open the PDF`,
+          description: pdfOpenFailureMessage(cause) ?? gt`Please try again.`,
         }),
       )
       .finally(() => setOpening(false));
@@ -123,16 +121,16 @@ export function ForkPdfOpenWith(props: {
   // A copy of a remote PDF keeps the reader's notes, not the file on the server.
   const primaryLabel = isClientHost
     ? current
-      ? gt("Open in {app}", { app: current.name })
-      : gt("Open in the default app")
+      ? gt`Open in ${{ app: current.name }}`
+      : gt`Open in the default app`
     : current
-      ? gt("Open a copy in {app}", { app: current.name })
-      : gt("Open a copy in the default app");
+      ? gt`Open a copy in ${{ app: current.name }}`
+      : gt`Open a copy in the default app`;
   const choices = apps?.apps ?? [];
   const systemDefault = resolvePdfApp(apps, null).app;
 
   return (
-    <span className="flex shrink-0 items-center" role="group" aria-label={gt("Open in a PDF app")}>
+    <span className="flex shrink-0 items-center" role="group" aria-label={gt`Open in a PDF app`}>
       <SharedTooltipTrigger
         label={primaryLabel}
         render={
@@ -158,7 +156,7 @@ export function ForkPdfOpenWith(props: {
                 variant="ghost"
                 size="icon-xs"
                 className="-ms-1 shrink-0"
-                aria-label={gt("Choose PDF app")}
+                aria-label={gt`Choose PDF app`}
                 disabled={opening}
               />
             }
@@ -173,7 +171,7 @@ export function ForkPdfOpenWith(props: {
               }}
             >
               <AppIcon app={systemDefault} />
-              <MenuItemLabel>{gt("System default")}</MenuItemLabel>
+              <MenuItemLabel>{gt`System default`}</MenuItemLabel>
               {systemDefault ? <MenuItemDetail>{systemDefault.name}</MenuItemDetail> : null}
             </MenuItem>
             {choices.map((app) => (

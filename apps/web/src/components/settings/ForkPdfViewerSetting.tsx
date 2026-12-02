@@ -31,20 +31,18 @@ export function ForkPdfViewerSetting() {
   const disabled = !isElectron;
   const unavailable = isElectron
     ? undefined
-    : gt("Only for the desktop app. Browsers show PDFs in their own viewer if they have one.");
+    : gt`Only for the desktop app. Browsers show PDFs in their own viewer if they have one.`;
   return (
-    <SettingsSection id="pdf-files" title={gt("PDF files")}>
+    <SettingsSection id="pdf-files" title={gt`PDF files`}>
       <SettingsUnavailableGroup message={unavailable}>
         <SettingsRow
           {...searchableSetting("fast-pdf-viewer")}
           devicePreference
-          description={gt(
-            "Open PDFs in Chromium's built-in viewer, which draws pages much faster. The in-app viewer keeps its Find box, your place when an agent rewrites the file, and links that open in the browser panel. The gauge button in a PDF's header switches this too.",
-          )}
+          description={gt`Open PDFs in Chromium's built-in viewer, which draws pages much faster. The in-app viewer keeps its Find box, your place when an agent rewrites the file, and links that open in the browser panel. The gauge button in a PDF's header switches this too.`}
           resetAction={
             !disabled && nativeViewer ? (
               <SettingResetButton
-                ariaLabel={gt("Reset fast PDF viewer to default")}
+                ariaLabel={gt`Reset fast PDF viewer to default`}
                 onClick={() => setNativeViewer(false)}
               />
             ) : null
@@ -54,7 +52,7 @@ export function ForkPdfViewerSetting() {
               disabled={disabled}
               checked={nativeViewer}
               onCheckedChange={(checked) => setNativeViewer(Boolean(checked))}
-              aria-label={gt("Fast PDF viewer")}
+              aria-label={gt`Fast PDF viewer`}
             />
           }
         />
@@ -79,8 +77,8 @@ function ForkPdfAppSetting() {
   const systemDefault = resolvePdfApp(apps, null).app;
   const value = resolvePdfApp(apps, preferred).launchPath ?? SYSTEM_DEFAULT;
   const defaultLabel = systemDefault
-    ? gt("System default ({app})", { app: systemDefault.name })
-    : gt("System default");
+    ? gt`System default (${{ app: systemDefault.name }})`
+    : gt`System default`;
   const labelOf = (path: string) =>
     path === SYSTEM_DEFAULT
       ? defaultLabel
@@ -89,13 +87,11 @@ function ForkPdfAppSetting() {
     <SettingsRow
       {...searchableSetting("default-pdf-app")}
       devicePreference
-      description={gt(
-        "The app the Open button in a PDF's header uses. A PDF from another machine opens as a copy.",
-      )}
+      description={gt`The app the Open button in a PDF's header uses. A PDF from another machine opens as a copy.`}
       resetAction={
         value !== SYSTEM_DEFAULT ? (
           <SettingResetButton
-            ariaLabel={gt("Reset PDF app to default")}
+            ariaLabel={gt`Reset PDF app to default`}
             onClick={() => setPreferred(null)}
           />
         ) : null
@@ -107,7 +103,7 @@ function ForkPdfAppSetting() {
             setPreferred(typeof next === "string" && next !== SYSTEM_DEFAULT ? next : null)
           }
         >
-          <SelectTrigger size="sm" aria-label={gt("PDF app")}>
+          <SelectTrigger size="sm" aria-label={gt`PDF app`}>
             <SelectValue>
               {(current: string | null) => labelOf(current ?? SYSTEM_DEFAULT)}
             </SelectValue>
@@ -136,9 +132,7 @@ function ForkPdfCopiesSetting() {
     <SettingsRow
       {...searchableSetting("pdf-copies")}
       devicePreference
-      description={gt(
-        "PDFs from other machines open as copies on this Mac, with any notes you add. They stay until you delete them here.",
-      )}
+      description={gt`PDFs from other machines open as copies on this Mac, with any notes you add. They stay until you delete them here.`}
       control={
         <Button
           size="sm"
@@ -147,13 +141,13 @@ function ForkPdfCopiesSetting() {
             void bridge.showCopies().catch((cause: unknown) =>
               toastManager.add({
                 type: "error",
-                title: gt("Could not show the PDF copies"),
-                description: pdfOpenFailureMessage(cause) ?? gt("Please try again."),
+                title: gt`Could not show the PDF copies`,
+                description: pdfOpenFailureMessage(cause) ?? gt`Please try again.`,
               }),
             );
           }}
         >
-          {gt("Show in Finder")}
+          {gt`Show in Finder`}
         </Button>
       }
     />

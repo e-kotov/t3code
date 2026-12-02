@@ -41,7 +41,7 @@ export function SidebarThreadListControls(props: SidebarThreadListControlsProps 
       <Menu>
         <MenuTrigger
           render={
-            <SidebarHeaderIconButton label={gt("Sort conversations")}>
+            <SidebarHeaderIconButton label={gt`Sort conversations`}>
               <ArrowDownWideNarrowIcon />
             </SidebarHeaderIconButton>
           }
@@ -83,7 +83,7 @@ export function SidebarThreadListControls(props: SidebarThreadListControlsProps 
       <Menu>
         <MenuTrigger
           render={
-            <SidebarHeaderIconButton label={gt("Group conversations")}>
+            <SidebarHeaderIconButton label={gt`Group conversations`}>
               <Layers2Icon />
             </SidebarHeaderIconButton>
           }
