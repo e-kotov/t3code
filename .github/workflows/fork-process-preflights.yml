@@ -7,6 +7,8 @@ on:
       - ".github/workflows/fork-process-preflights.yml"
       - "apps/server/src/binMain.ts"
       - "apps/server/src/process/**"
+      - "apps/server/src/processRunner.test.ts"
+      - "patches/@effect__platform-node-shared@*.patch"
       - "scripts/fork-process-helper-shutdown.test.py"
       - "packages/shared/src/envTrampoline.ts"
       - "packages/shared/src/nodeRuntime.ts"
@@ -47,6 +49,7 @@ jobs:
       - name: Test native parity, bounded helpers, cancellation and exhausted capacity
         run: |
           vp test run \
+            apps/server/src/processRunner.test.ts \
             apps/server/src/process/NonBlockingSpawner.test.ts \
             apps/server/src/process/forkIsolatedAccess.test.ts \
             apps/server/src/process/forkHungMount.test.ts
