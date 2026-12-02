@@ -289,6 +289,8 @@ export class ThreadWorktreeRestore extends Context.Service<
     readonly restore: (thread: WorktreeThread) => Effect.Effect<void, RestoreError>;
     /** `restore` for a caller already holding the worktree's workspace lease. */
     readonly restoreLeased: (thread: WorktreeThread) => Effect.Effect<void, RestoreError>;
+    /** Checks whether a recreated checkout still needs setup without claiming it. */
+    readonly hasPendingSetup: (worktreePath: string) => Effect.Effect<boolean>;
     /** Claims a checkout this service recreated whose setup has not run yet. */
     readonly takeRecreated: (
       thread: Pick<WorktreeThread, "projectId" | "worktreePath">,
@@ -342,6 +344,13 @@ export const layerThreadWorktreeRestore = Layer.effect(
           : withWorkspaceLease(path.resolve(thread.worktreePath), restoreLeased(thread)),
       ),
       restoreLeased,
+      hasPendingSetup: Effect.fn("ThreadWorktreeRestore.hasPendingSetup")((worktreePath: string) =>
+        pendingSetupMarker(worktreePath).pipe(
+          Effect.flatMap(fileSystem.exists),
+          // Do not start background work when the setup marker cannot be checked.
+          Effect.orElseSucceed(() => true),
+        ),
+      ),
       takeRecreated: Effect.fn("ThreadWorktreeRestore.takeRecreated")(function* ({
         projectId,
         worktreePath,

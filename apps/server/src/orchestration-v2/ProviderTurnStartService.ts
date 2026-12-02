@@ -1002,7 +1002,8 @@ export const layer: Layer.Layer<
       if (
         backgroundIdle &&
         workspace !== null &&
-        !(yield* fileSystem.exists(workspace).pipe(Effect.orElseSucceed(() => false)))
+        (!(yield* fileSystem.exists(workspace).pipe(Effect.orElseSucceed(() => false))) ||
+          (yield* worktreeRestore.hasPendingSetup(workspace)))
       )
         return yield* skipIdleRun();
       const recreateResult = yield* Effect.result(
@@ -1018,7 +1019,10 @@ export const layer: Layer.Layer<
         });
         return;
       }
-      const recreatedBeforeDispatch = yield* worktreeRestore.takeRecreated(projection.thread);
+      // Idle maintenance must neither run setup nor consume the checkout's setup marker.
+      const recreatedBeforeDispatch = backgroundIdle
+        ? undefined
+        : yield* worktreeRestore.takeRecreated(projection.thread);
       const recreated = recreateResult.success ?? recreatedBeforeDispatch;
       if (recreated !== undefined) {
         const { project, worktreePath } = recreated;

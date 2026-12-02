@@ -184,7 +184,10 @@ function startWithMissingWorktree(
         Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
           runForThread: () => Effect.succeed({ status: "no-script" }),
         }),
-        Layer.mock(ThreadWorktreeRestore)({ takeRecreated: () => Effect.undefined }),
+        Layer.mock(ThreadWorktreeRestore)({
+          hasPendingSetup: () => Effect.succeed(false),
+          takeRecreated: () => Effect.undefined,
+        }),
         Layer.mock(ContextHandoffService.ContextHandoffServiceV2)({}),
         Layer.mock(EventSink.EventSinkV2)({ writeIfRunCurrent }),
         IdAllocator.layer,
@@ -383,10 +386,12 @@ effectIt.effect("restores a missing worktree before a send only under the worksp
     expect(restoreLeaseCreateWorktree).toHaveBeenCalledTimes(1);
     // Turn start finds the checkout present, so it runs setup from this hand-over, once, even
     // after a restart and for a fork sharing the checkout.
-    const { takeRecreated } = yield* ThreadWorktreeRestore.pipe(
+    const { hasPendingSetup, takeRecreated } = yield* ThreadWorktreeRestore.pipe(
       Effect.provide(layerRestoreLeaseTest()),
     );
+    expect(yield* hasPendingSetup(worktreePath)).toBe(true);
     expect(yield* takeRecreated({ projectId, worktreePath })).toMatchObject({ worktreePath });
+    expect(yield* hasPendingSetup(worktreePath)).toBe(false);
     expect(yield* takeRecreated({ projectId, worktreePath })).toBeUndefined();
   }).pipe(Effect.provide(layerRestoreLeaseTest())),
 );
@@ -1478,6 +1483,19 @@ function makeLocalCommandHarness(input: {
     ),
   );
   const recreatedBeforeDispatch = { pending: input.recreatedBeforeDispatch === true };
+  const hasPendingSetup = vi.fn(() => Effect.sync(() => recreatedBeforeDispatch.pending));
+  const takeRecreated = vi.fn(() =>
+    Effect.sync(() => {
+      if (!recreatedBeforeDispatch.pending || input.worktreePath === undefined) return;
+      recreatedBeforeDispatch.pending = false;
+      return {
+        project: {
+          workspaceRoot: input.workspaceRoot ?? "/tmp/native-account-project",
+        } as never,
+        worktreePath: input.worktreePath,
+      };
+    }),
+  );
   const layer = ProviderTurnStart.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -1501,17 +1519,8 @@ function makeLocalCommandHarness(input: {
           runForThread: input.runSetup ?? (() => Effect.succeed({ status: "no-script" })),
         }),
         Layer.mock(ThreadWorktreeRestore)({
-          takeRecreated: () =>
-            Effect.sync(() => {
-              if (!recreatedBeforeDispatch.pending || input.worktreePath === undefined) return;
-              recreatedBeforeDispatch.pending = false;
-              return {
-                project: {
-                  workspaceRoot: input.workspaceRoot ?? "/tmp/native-account-project",
-                } as never,
-                worktreePath: input.worktreePath,
-              };
-            }),
+          hasPendingSetup,
+          takeRecreated,
         }),
         layerWorktreeLocation(input.worktreesDir),
         layerNoTaskFolders,
@@ -1590,6 +1599,8 @@ function makeLocalCommandHarness(input: {
     },
     resolveRuntimePolicy,
     createWorktree,
+    hasPendingSetup,
+    takeRecreated,
     open,
     fallbackEnsureThread,
     writeIfRunCurrent,
@@ -3665,6 +3676,51 @@ effectIt.effect(
       expect(harness.fallbackEnsureThread).not.toHaveBeenCalled();
       expect(harness.projection().contextHandoffs).toEqual([]);
     }),
+);
+
+effectIt.effect.each([
+  {
+    id: "message:cache-warm:machine:pending-setup",
+    text: "Cache warm check only",
+    createdBy: "system" as const,
+  },
+  { id: "idle-compact:machine:pending-setup", text: "/compact", createdBy: "agent" as const },
+])("skips $id without claiming a pending checkout setup", ({ id, text, createdBy }) =>
+  Effect.gen(function* () {
+    const runSetup = vi.fn(() => Effect.succeed({ status: "no-script" as const }));
+    const harness = makeLocalCommandHarness({
+      text,
+      worktreePath: "/tmp/idle-maintenance/checkout",
+      previousMessages: ["Prior user context"],
+      previousTurn: { runStatus: "completed", turnStatus: "completed" },
+      recreatedBeforeDispatch: true,
+      runSetup,
+    });
+    harness.tryHandlePromptCommand.mockReturnValue(Effect.succeed(false));
+    const original = harness.projection();
+    const run = original.runs.at(-1)!;
+    const messageId = MessageId.make(id);
+    harness.setProjection({
+      ...original,
+      runs: original.runs.map((row) =>
+        row.id === run.id ? { ...row, userMessageId: messageId } : row,
+      ),
+      messages: original.messages.map((message) =>
+        message.id === run.userMessageId
+          ? { ...message, id: messageId, createdBy, creationSource: "server" }
+          : message,
+      ),
+    });
+
+    yield* harness.start;
+
+    expect(harness.hasPendingSetup).toHaveBeenCalledOnce();
+    expect(harness.takeRecreated).not.toHaveBeenCalled();
+    expect(runSetup).not.toHaveBeenCalled();
+    expect(harness.open).not.toHaveBeenCalled();
+    expect(harness.startRootRun).not.toHaveBeenCalled();
+    expect(harness.projection().runs.at(-1)).toMatchObject({ status: "cancelled" });
+  }),
 );
 
 effectIt.effect.each([
