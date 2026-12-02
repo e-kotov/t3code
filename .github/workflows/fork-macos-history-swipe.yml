@@ -1,6 +1,8 @@
 name: Fork macOS history swipe
 
 on:
+  push:
+    branches: ["fork/macos-history-swipe"]
   pull_request:
     branches: [main]
     paths:
