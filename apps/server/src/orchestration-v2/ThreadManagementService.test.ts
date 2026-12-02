@@ -237,6 +237,7 @@ it.effect.each([
     Layer.provide(
       Layer.succeed(ThreadWorktreeRestore, {
         takeRecreated: () => Effect.undefined,
+        restoreLeased: () => Effect.void,
         restore: () =>
           Effect.fail(
             new WorktreeRecreateError({
