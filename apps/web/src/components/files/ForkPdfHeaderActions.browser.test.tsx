@@ -75,15 +75,17 @@ describe("desktop PDF front-end", () => {
         </>
       );
       await using screen = await render(frame("about:blank#initial"));
-      // A renewed grant for the same revision; switching viewers must load it, not the first URL.
-      await screen.rerender(frame("about:blank?renewed#initial"));
       const toggle = screen.getByRole("button", { name: "Fast PDF viewer" });
+      const pdfJs = screen.getByTestId("pdf-js");
       await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
-      await expect.element(screen.getByTestId("pdf-js")).toBeVisible();
-      // A renewal alone must not reload pdf.js.
-      await expect
-        .element(screen.getByTestId("pdf-js"))
-        .toHaveAttribute("data-src", "about:blank#initial");
+      await expect.element(pdfJs).toHaveAttribute("data-src", "about:blank#initial");
+      const mountedViewer = pdfJs.element();
+
+      // The real PDF.js viewer keeps the loaded document, but needs the fresh URL for Retry.
+      // This mock observes the prop and checks that renewal does not remount the viewer.
+      await screen.rerender(frame("about:blank?renewed#initial"));
+      await expect.element(pdfJs).toHaveAttribute("data-src", "about:blank?renewed#initial");
+      expect(pdfJs.element()).toBe(mountedViewer);
 
       // The toolbar and the renderer subscribe separately to the same stored setting.
       try {
@@ -95,10 +97,7 @@ describe("desktop PDF front-end", () => {
           );
           await expect.element(screen.getByTestId("pdf-js")).not.toBeInTheDocument();
         } else {
-          // The viewer did not change, so pdf.js keeps the URL it loaded.
-          await expect
-            .element(screen.getByTestId("pdf-js"))
-            .toHaveAttribute("data-src", "about:blank#initial");
+          expect(pdfJs.element()).toBe(mountedViewer);
           expect(screen.container.querySelector("iframe")).toBeNull();
         }
       } finally {
@@ -106,7 +105,7 @@ describe("desktop PDF front-end", () => {
       }
 
       await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
-      await expect.element(screen.getByTestId("pdf-js")).toBeVisible();
+      await expect.element(pdfJs).toHaveAttribute("data-src", "about:blank?renewed#initial");
       expect(screen.container.querySelector("iframe")).toBeNull();
     },
   );
