@@ -4,7 +4,6 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
-// oxlint-disable-next-line t3code/no-global-process-runtime -- Native compilation targets the build host.
 const { arch: hostArch, platform } = process;
 const { values } = NodeUtil.parseArgs({
   options: { arch: { type: "string", default: hostArch }, output: { type: "string" } },

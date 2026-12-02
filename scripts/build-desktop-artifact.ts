@@ -8,10 +8,7 @@ import * as NodeModule from "node:module";
 import Plist from "plist";
 import { usesHomebrewUpdates } from "./forkDesktopUpdatePolicy.ts";
 import { FORK_DESKTOP_APP_ID } from "./forkDesktopIdentity.ts";
-import {
-  FORK_HISTORY_SWIPE_RESOURCE,
-  forkHistorySwipeBuildCommand,
-} from "./forkMacHistorySwipeBuild.ts";
+import { FORK_HISTORY_SWIPE_RESOURCE, forkSwipeBuildCommand } from "./forkMacHistorySwipeBuild.ts";
 
 import {
   createPackageWithOptions,
@@ -3905,7 +3902,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     verbose: options.verbose,
   });
   if (options.platform === "mac") {
-    yield* runCommand(forkHistorySwipeBuildCommand(repoRoot, stageResourcesDir, options.arch), {
+    yield* runCommand(forkSwipeBuildCommand(path, repoRoot, stageResourcesDir, options.arch), {
       label: "build macOS history swipe monitor",
       verbose: options.verbose,
     });

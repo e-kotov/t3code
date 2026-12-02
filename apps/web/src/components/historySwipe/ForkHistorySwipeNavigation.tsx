@@ -71,10 +71,10 @@ function NativeHistorySwipeIndicator({ bridge }: { bridge: Bridge }) {
   }, [bridge]);
 
   return (
-    <div ref={ref} aria-hidden="true" className="fork-history-swipe" data-slot="history-swipe">
-      <div className="fork-history-swipe-indicator">
-        <ArrowLeftIcon className="fork-history-swipe-back size-5" />
-        <ArrowRightIcon className="fork-history-swipe-forward size-5" />
+    <div ref={ref} aria-hidden="true" data-slot="history-swipe">
+      <div data-swipe-indicator="">
+        <ArrowLeftIcon data-swipe-icon="back" className="size-5" />
+        <ArrowRightIcon data-swipe-icon="forward" className="size-5" />
       </div>
     </div>
   );

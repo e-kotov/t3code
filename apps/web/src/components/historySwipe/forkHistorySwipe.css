@@ -1,11 +1,11 @@
-.fork-history-swipe {
+[data-slot="history-swipe"] {
   position: fixed;
   z-index: 100;
   pointer-events: none;
   overflow: hidden;
 }
 
-.fork-history-swipe-indicator {
+[data-swipe-indicator] {
   display: none;
   position: absolute;
   top: 50%;
@@ -24,43 +24,43 @@
   opacity: clamp(0, calc(var(--swipe-progress) * 5), 1);
 }
 
-.fork-history-swipe[data-direction="back"] {
+[data-slot="history-swipe"][data-direction="back"] {
   --swipe-direction: 1;
 }
 
-.fork-history-swipe[data-direction="forward"] {
+[data-slot="history-swipe"][data-direction="forward"] {
   --swipe-direction: -1;
 }
 
-.fork-history-swipe[data-direction="back"] .fork-history-swipe-indicator {
+[data-slot="history-swipe"][data-direction="back"] [data-swipe-indicator] {
   left: 0;
 }
 
-.fork-history-swipe[data-direction="forward"] .fork-history-swipe-indicator {
+[data-slot="history-swipe"][data-direction="forward"] [data-swipe-indicator] {
   right: 0;
 }
 
-.fork-history-swipe[data-direction="back"] .fork-history-swipe-forward,
-.fork-history-swipe[data-direction="forward"] .fork-history-swipe-back {
+[data-slot="history-swipe"][data-direction="back"] [data-swipe-icon="forward"],
+[data-slot="history-swipe"][data-direction="forward"] [data-swipe-icon="back"] {
   display: none;
 }
 
-.fork-history-swipe[data-phase] .fork-history-swipe-indicator {
+[data-slot="history-swipe"][data-phase] [data-swipe-indicator] {
   display: grid;
 }
 
-.fork-history-swipe[data-ready="true"] .fork-history-swipe-indicator {
+[data-slot="history-swipe"][data-ready="true"] [data-swipe-indicator] {
   --swipe-scale: 1.08;
   background: var(--primary);
   border-color: var(--primary);
   color: var(--primary-foreground);
 }
 
-.fork-history-swipe[data-phase="committed"] .fork-history-swipe-indicator {
+[data-slot="history-swipe"][data-phase="committed"] [data-swipe-indicator] {
   animation: fork-history-swipe-commit 150ms ease-out both;
 }
 
-.fork-history-swipe[data-phase="cancelled"] .fork-history-swipe-indicator {
+[data-slot="history-swipe"][data-phase="cancelled"] [data-swipe-indicator] {
   animation: fork-history-swipe-cancel 180ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
 }
 
@@ -78,13 +78,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fork-history-swipe .fork-history-swipe-indicator {
+  [data-slot="history-swipe"] [data-swipe-indicator] {
     --swipe-offset: calc(8px * var(--swipe-direction));
     --swipe-scale: 1;
   }
 
-  .fork-history-swipe:is([data-phase="committed"], [data-phase="cancelled"])
-    .fork-history-swipe-indicator {
+  [data-slot="history-swipe"]:is([data-phase="committed"], [data-phase="cancelled"])
+    [data-swipe-indicator] {
     animation: none;
     opacity: 0;
   }

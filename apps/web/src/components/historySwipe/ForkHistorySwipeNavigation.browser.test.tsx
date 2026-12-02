@@ -14,6 +14,7 @@ const PAGE_TIME = 1_000;
 
 function mockBridge(available = true) {
   let receive: Listener | undefined;
+  let receiveScrollEnd: (() => void) | undefined;
   const forkHistorySwipe: Bridge = {
     isAvailable: async () => available,
     subscribe(listener) {
@@ -22,7 +23,15 @@ function mockBridge(available = true) {
     },
   };
   return {
-    globals: stubGlobal("desktopBridge", { forkHistorySwipe }),
+    globals: stubGlobal("desktopBridge", {
+      forkHistorySwipe,
+      onTrackpadScrollBegin: () => () => undefined,
+      onTrackpadScrollEnd: (listener: () => void) => {
+        receiveScrollEnd = listener;
+        return () => (receiveScrollEnd = undefined);
+      },
+    }),
+    chromiumScrollEnd: () => receiveScrollEnd?.(),
     phase: (kind: "begin" | "cancel", offset: number) =>
       receive?.({ kind, at: WALL_TIME + offset }),
     end: (deltaX: number, offset = 30, travelY = 0) =>
@@ -47,9 +56,9 @@ describe("macOS history swipe", () => {
     navigateHistory.mockClear();
     const bridge = mockBridge();
     using _globals = bridge.globals;
+    using _frames = fakeTimers();
     using _time = vi.spyOn(Date, "now").mockReturnValue(WALL_TIME);
     using _clock = vi.spyOn(performance, "now").mockReturnValue(PAGE_TIME);
-    using _frames = fakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
     await using screen = await render(<ForkHistorySwipeNavigation />, { router: false });
     const badge = screen.container.querySelector<HTMLElement>('[data-slot="history-swipe"]');
     expect(badge).not.toBeNull();
@@ -94,14 +103,16 @@ describe("macOS history swipe", () => {
     navigateHistory.mockClear();
     const bridge = mockBridge();
     using _globals = bridge.globals;
+    using _frames = fakeTimers();
     using _time = vi.spyOn(Date, "now").mockReturnValue(WALL_TIME);
     using _clock = vi.spyOn(performance, "now").mockReturnValue(PAGE_TIME);
-    using _frames = fakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
     await using screen = await render(<ForkHistorySwipeNavigation />, { router: false });
     const surface = screen.container.appendChild(document.createElement("div"));
     if (reason === "horizontal scroller") {
       surface.style.cssText = "width: 100px; overflow-x: auto";
-      surface.appendChild(document.createElement("div")).style.width = "800px";
+      const content = surface.appendChild(document.createElement("div"));
+      content.style.cssText = "width: 800px; height: 20px";
+      expect(surface.scrollWidth).toBeGreaterThan(surface.clientWidth);
     }
     if (reason === "dialog") surface.setAttribute("role", "dialog");
     bridge.phase("begin", 0);
@@ -123,9 +134,9 @@ describe("macOS history swipe", () => {
     navigateHistory.mockClear();
     const bridge = mockBridge();
     using _globals = bridge.globals;
+    using _frames = fakeTimers();
     using _time = vi.spyOn(Date, "now").mockReturnValue(WALL_TIME);
     using _clock = vi.spyOn(performance, "now").mockReturnValue(PAGE_TIME);
-    using _frames = fakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
     await using screen = await render(<ForkHistorySwipeNavigation />, { router: false });
     bridge.phase("begin", 0);
     bridge.end(-150);
@@ -147,7 +158,7 @@ describe("macOS history swipe", () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
     await using screen = await render(<ForkHistorySwipeNavigation />, { router: false });
     wheel(screen.container, -130, 10);
-    wheel(screen.container, 0, 20);
+    bridge.chromiumScrollEnd();
     expect(navigateHistory).toHaveBeenCalledExactlyOnceWith("back");
   });
 });
