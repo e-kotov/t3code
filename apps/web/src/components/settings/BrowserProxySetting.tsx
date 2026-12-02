@@ -38,14 +38,12 @@ export function BrowserProxySetting() {
       settingKeys={["browserProxy"]}
       description={
         supported
-          ? gt(
-              "Default route for this environment's agents and new external tabs. Existing tabs keep their route. Local and app resources stay direct.",
-            )
-          : gt("Update the selected environment's T3 Code server to configure its browser proxy.")
+          ? gt`Default route for this environment's agents and new external tabs. Existing tabs keep their route. Local and app resources stay direct.`
+          : gt`Update the selected environment's T3 Code server to configure its browser proxy.`
       }
       control={
         <Switch
-          aria-label={gt("Use browser proxy")}
+          aria-label={gt`Use browser proxy`}
           checked={settings.enabled}
           disabled={disabled || (!settings.enabled && (!settings.url || error !== null))}
           onCheckedChange={(enabled) => update({ browserProxy: { ...settings, enabled } })}
@@ -54,7 +52,7 @@ export function BrowserProxySetting() {
     >
       <div className="mt-2 max-w-lg">
         <DraftInput
-          aria-label={gt("Browser proxy URL")}
+          aria-label={gt`Browser proxy URL`}
           aria-invalid={error !== null}
           disabled={disabled}
           placeholder="socks5://127.0.0.1:1080"
@@ -65,7 +63,7 @@ export function BrowserProxySetting() {
               setError(null);
               update({ browserProxy: { enabled: settings.enabled && url !== "", url } });
             } catch (cause) {
-              setError(cause instanceof Error ? cause.message : gt("Invalid proxy URL."));
+              setError(cause instanceof Error ? cause.message : gt`Invalid proxy URL.`);
             }
           }}
         />

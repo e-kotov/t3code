@@ -1,9 +1,10 @@
-import { msg, T, useGT } from "gt-react";
+import { select as gtSelect, part as gtPart, msg, T, useGT } from "gt-react";
 import { m } from "~/i18n/messages";
 import {
   utilityServiceObservation,
   utilityTime,
   type UtilityService,
+  type UtilityDisplayStatus,
   type UtilitySnapshot,
   type UtilityAction,
 } from "@t3tools/contracts";
@@ -44,10 +45,7 @@ function Status({ status }: { status: string }) {
   return (
     <span className={`text-xs capitalize ${statusClass(status)}`}>
       {status === "unknown" || status === "stale" ? "?" : "●"}{" "}
-      {gt(
-        "{status, select, healthy {healthy} warning {warning} down {down} unknown {unknown} inactive {inactive} stale {stale} mixed {mixed} other {{status}}}",
-        { status },
-      )}
+      {gt`${gtSelect({ status }, { healthy: "healthy", warning: "warning", down: "down", unknown: "unknown", inactive: "inactive", stale: "stale", mixed: "mixed", other: gtPart`${{ status }}` })}`}
     </span>
   );
 }
@@ -61,15 +59,13 @@ async function runAction(
   if (action.confirm || action.scope === "shared") {
     const yes = await ensureLocalApi().dialogs.confirm(
       m(
-        msg(
-          "{name}?\nRun on this device → {target}\nAffects: {scope, select, shared {shared service (other devices may be affected)} other {this device}}\n{command}",
-        ),
-        {
-          name: action.name,
-          target: service.target,
-          scope: action.scope,
-          command: action.command,
-        },
+        msg`${{ name: action.name }}?
+Run on this device → ${{ target: service.target }}
+Affects: ${gtSelect(
+          { scope: action.scope },
+          { shared: "shared service (other devices may be affected)", other: "this device" },
+        )}
+${{ command: action.command }}`,
       ),
     );
     if (!yes) return;
@@ -111,9 +107,7 @@ function ServiceRow({
       <div className="mt-3 space-y-3 text-xs">
         <p>{observed.reason}</p>
         <p className="text-muted-foreground">
-          {gt("Last check: {time}", {
-            time: run ? new Date(run.startedAt).toLocaleString() : gt("Never"),
-          })}
+          {gt`Last check: ${{ time: run ? new Date(run.startedAt).toLocaleString() : gt`Never` }}`}
         </p>
         <dl className="space-y-2">
           <div>
@@ -132,9 +126,7 @@ function ServiceRow({
         {observed.result?.checks.map((check) => (
           <div key={check.id} className="space-y-1">
             <div className="flex justify-between gap-2">
-              <span>
-                {!check.required ? gt("{name} · advisory", { name: check.name }) : check.name}
-              </span>
+              <span>{!check.required ? gt`${{ name: check.name }} · advisory` : check.name}</span>
               <Status status={check.status} />
             </div>
             <p className="text-muted-foreground">{check.summary}</p>
@@ -159,12 +151,12 @@ function ServiceRow({
         {actionRun ? (
           <p role="status">
             {actionRun.finishedAt === null
-              ? gt("Action: running; awaiting fresh check")
+              ? gt`Action: running; awaiting fresh check`
               : actionRun.error
-                ? gt("Action: {error}", { error: actionRun.error })
+                ? gt`Action: ${{ error: actionRun.error }}`
                 : actionRun.exitCode === 0
-                  ? gt("Action: completed; health checked separately")
-                  : gt("Action: failed ({code})", { code: actionRun.exitCode })}
+                  ? gt`Action: completed; health checked separately`
+                  : gt`Action: failed (${{ code: actionRun.exitCode }})`}
           </p>
         ) : null}
         <details>
@@ -174,7 +166,7 @@ function ServiceRow({
           <pre className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap break-all font-mono">
             {[run?.stdout, run?.stderr, actionRun?.stdout, actionRun?.stderr]
               .filter(Boolean)
-              .join("\n") || gt("No output.")}
+              .join("\n") || gt`No output.`}
           </pre>
         </details>
       </div>
@@ -190,11 +182,9 @@ function UtilitiesContent() {
     ensureDeviceCommandsLoaded();
   }, []);
   const counts = [...new Set(statuses)]
-    .map((status) =>
-      gt(
-        "{count} {status, select, healthy {healthy} warning {warning} down {down} unknown {unknown} inactive {inactive} stale {stale} other {{status}}}",
-        { count: statuses.filter((value) => value === status).length, status },
-      ),
+    .map(
+      (status) =>
+        gt`${{ count: statuses.filter((value) => value === status).length }} ${gtSelect({ status }, { healthy: "healthy", warning: "warning", down: "down", unknown: "unknown", inactive: "inactive", stale: "stale", other: gtPart`${{ status }}` })}`,
     )
     .join(" · ");
   return (
@@ -271,14 +261,7 @@ export function SidebarUtilitiesMenu() {
   const navigate = useNavigate();
   const { aggregate, statuses } = useDeviceUtilities();
   if (!getUtilitiesBridge()) return null;
-  const label = gt(
-    "Utilities, {aggregate, select, healthy {healthy} warning {warning} down {down} unknown {unknown} inactive {inactive} stale {stale} mixed {mixed} other {{aggregate}}}{hasStatuses, select, yes {, {down} down} other {}}",
-    {
-      aggregate,
-      hasStatuses: statuses.length ? "yes" : "no",
-      down: statuses.filter((s) => s === "down").length,
-    },
-  );
+  const label = gt`Utilities, ${gtSelect({ aggregate: aggregate as UtilityDisplayStatus | "mixed" }, { healthy: "healthy", warning: "warning", down: "down", unknown: "unknown", inactive: "inactive", stale: "stale", mixed: "mixed", other: gtPart`${{ aggregate }}` })}${gtSelect({ hasStatuses: statuses.length ? "yes" : "no" }, { yes: gtPart`, ${{ down: statuses.filter((s) => s === "down").length }} down`, other: "" })}`;
   return (
     <SidebarMenuItem className="shrink-0">
       <Popover
@@ -324,7 +307,7 @@ export function UtilitiesSettings() {
   return (
     <>
       <SettingsPageContainer>
-        <SettingsSection title={gt("Utilities")} id="device-utilities">
+        <SettingsSection title={gt`Utilities`} id="device-utilities">
           <div className="space-y-3 text-sm">
             <p>
               <T>
@@ -340,10 +323,7 @@ export function UtilitiesSettings() {
             </Button>
             {error || snapshot?.error ? <p role="alert">{error ?? snapshot?.error}</p> : null}
             <p>
-              {gt(
-                "{count} services loaded. Polling runs while the app is visible; expired observations become unknown. Disabled or inactive services do not affect overall health.",
-                { count: snapshot?.config?.services.length ?? 0 },
-              )}
+              {gt`${{ count: snapshot?.config?.services.length ?? 0 }} services loaded. Polling runs while the app is visible; expired observations become unknown. Disabled or inactive services do not affect overall health.`}
             </p>
           </div>
         </SettingsSection>

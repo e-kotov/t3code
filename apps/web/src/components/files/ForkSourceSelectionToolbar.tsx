@@ -138,7 +138,7 @@ export function ForkSourceSelectionToolbar({
       variant="glass"
       disabled={tooLong}
       data-file-comment-ui
-      aria-label={tooLong ? gt("Shorten selection") : gt("Add a comment")}
+      aria-label={tooLong ? gt`Shorten selection` : gt`Add a comment`}
       className="fixed z-50 max-w-[calc(100vw-1rem)]"
       style={{ left: selection.position.x, top: selection.position.y }}
       onPointerDown={(event) => event.preventDefault()}
@@ -159,7 +159,7 @@ export function ForkSourceSelectionToolbar({
       }}
     >
       <QuoteIcon aria-hidden="true" className="size-3.5" />
-      {tooLong ? gt("Shorten selection") : gt("Comment", { $context: "verb, submit button" })}
+      {tooLong ? gt`Shorten selection` : gt({ context: "verb, submit button" })`Comment`}
     </Button>
   );
 

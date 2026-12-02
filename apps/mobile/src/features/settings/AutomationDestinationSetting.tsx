@@ -18,11 +18,11 @@ export function AutomationDestinationSetting({
   const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: true });
   return (
     <SettingsSwitchRow
-      label={gt("Use current thread for agent-created tasks")}
+      label={gt`Use current thread for agent-created tasks`}
       subtitle={
         projectSelected
-          ? gt("Environment-wide setting. Select All projects to change it.")
-          : gt("Off starts each run in a new thread. Existing tasks are unchanged.")
+          ? gt`Environment-wide setting. Select All projects to change it.`
+          : gt`Off starts each run in a new thread. Existing tasks are unchanged.`
       }
       value={environment.serverConfig.settings.agentScheduledTasksUseCurrentThread}
       disabled={projectSelected || !canWrite}

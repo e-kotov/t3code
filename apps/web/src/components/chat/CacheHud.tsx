@@ -107,11 +107,7 @@ function UsageWindows({ windows }: { windows: readonly ServerProviderUsageWindow
           <span
             key={window.id}
             className="whitespace-nowrap tabular-nums"
-            aria-label={gt("{value1}: {remaining}% left{value3}", {
-              value1: window.label,
-              remaining: remaining,
-              value3: resetsIn ? `, ${resetsIn}` : "",
-            })}
+            aria-label={gt`${{ value1: window.label }}: ${{ remaining }}% left${{ value3: resetsIn ? `, ${resetsIn}` : "" }}`}
           >
             {label} {remaining}%{resetsIn ? ` ↻ ${resetsIn.replace(/^resets in /, "")}` : ""}
           </span>

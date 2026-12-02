@@ -21,16 +21,14 @@ export function quotaAmountText(reading: ForkThreadQuota, resolve: MessageResolv
       ? "<0.01"
       : value.toLocaleString("en-US", { maximumFractionDigits: 2 });
   if (reading.fiveHourPercent !== null)
-    parts.push(resolve(msg("5h {percent}%", { percent: format(reading.fiveHourPercent) })));
+    parts.push(resolve(msg`5h ${{ percent: format(reading.fiveHourPercent) }}%`));
   if (reading.weeklyPercent !== null)
-    parts.push(resolve(msg("Weekly {percent}%", { percent: format(reading.weeklyPercent) })));
+    parts.push(resolve(msg`Weekly ${{ percent: format(reading.weeklyPercent) }}%`));
   if (
     reading.balanceCredits !== null &&
     (parts.length === 0 || !ZERO_CREDITS.test(reading.balanceCredits))
   )
-    parts.push(
-      resolve(msg("{credits} credits", { credits: creditAmountText(reading.balanceCredits) })),
-    );
+    parts.push(resolve(msg`${{ credits: creditAmountText(reading.balanceCredits) }} credits`));
   return parts.length
     ? `${reading.status === "partial" ? "~" : ""}${parts.join(" · ")}`
     : resolve(msg("Not reported yet"));

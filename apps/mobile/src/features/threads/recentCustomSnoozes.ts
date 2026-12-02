@@ -43,7 +43,7 @@ export function useSnoozePresets(
       ...(resolved ?? resolveSnoozePresets(now, presets ? { presets } : {}, m)),
       ...recentCustomSnoozes(stored, now).map((snoozedUntil) => ({
         id: `recent:${snoozedUntil}`,
-        label: gt("Recent: {value1}", { value1: new Date(snoozedUntil).toLocaleDateString() }),
+        label: gt`Recent: ${{ value1: new Date(snoozedUntil).toLocaleDateString() }}`,
         whenLabel: new Date(snoozedUntil).toLocaleTimeString([], {
           hour: "numeric",
           minute: "2-digit",

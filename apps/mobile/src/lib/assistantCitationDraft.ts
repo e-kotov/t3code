@@ -8,10 +8,7 @@ export function assistantCitationPromptLengthError(prompt: string): string | nul
   const length = Math.max(prompt.length, expandAssistantCitationsForProvider(prompt).length);
   return length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS
     ? m(
-        msg(
-          "The prompt exceeds the {value1}-character limit. Shorten the quote, comment or prompt and try again.",
-          { value1: PROVIDER_SEND_TURN_MAX_INPUT_CHARS.toLocaleString("en-US") },
-        ),
+        msg`The prompt exceeds the ${{ value1: PROVIDER_SEND_TURN_MAX_INPUT_CHARS.toLocaleString("en-US") }}-character limit. Shorten the quote, comment or prompt and try again.`,
       )
     : null;
 }

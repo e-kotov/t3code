@@ -13,10 +13,7 @@ export function validateCustomEditor(
     return buildCustomEditorUrl(editor.remoteUrl.trim(), "example-host", "/workspace/project")
       ? null
       : resolve(
-          msg(
-            "Use an app URL with {host} and {path} (or {pathQuery}), for example myeditor://ssh/{host}{path}.",
-            { host: "{host}", path: "{path}", pathQuery: "{pathQuery}" },
-          ),
+          msg`Use an app URL with ${{ host: "{host}" }} and ${{ path: "{path}" }} (or ${{ pathQuery: "{pathQuery}" }}), for example myeditor://ssh/${{ host: "{host}" }}${{ path: "{path}" }}.`,
         );
   }
   if (!editor.command.trim()) return resolve(msg("Enter an executable name or absolute path."));
@@ -24,11 +21,7 @@ export function validateCustomEditor(
     return resolve(msg("Commands and arguments cannot contain null characters."));
   if (editor.args.some((arg) => /\{(?!path\}|line\}|column\})[^}]*\}/.test(arg)))
     return resolve(
-      msg("Supported argument placeholders: {path}, {line}, {column}.", {
-        path: "{path}",
-        line: "{line}",
-        column: "{column}",
-      }),
+      msg`Supported argument placeholders: ${{ path: "{path}" }}, ${{ line: "{line}" }}, ${{ column: "{column}" }}.`,
     );
   return null;
 }

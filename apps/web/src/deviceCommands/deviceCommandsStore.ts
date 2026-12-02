@@ -48,14 +48,14 @@ function onRunUpdate(run: DeviceCommandRun): void {
     type: run.status === "succeeded" ? "success" : run.status === "stopped" ? "info" : "error",
     title:
       run.status === "succeeded"
-        ? m(msg("{name} finished"), { name: run.commandName })
+        ? m(msg`${{ name: run.commandName }} finished`)
         : run.status === "stopped"
-          ? m(msg("{name} stopped"), { name: run.commandName })
-          : m(msg("{name} failed"), { name: run.commandName }),
+          ? m(msg`${{ name: run.commandName }} stopped`)
+          : m(msg`${{ name: run.commandName }} failed`),
     description:
       run.error ??
       (run.exitCode !== null && run.exitCode !== 0
-        ? m(msg("Exit code {value0}"), { value0: run.exitCode })
+        ? m(msg`Exit code ${{ value0: run.exitCode }}`)
         : ""),
     actionProps: {
       children: m(msg("Show output")),
@@ -117,7 +117,7 @@ export async function runDeviceCommand(command: DeviceCommand): Promise<void> {
   if (!bridge) return;
   if (command.confirm) {
     const confirmed = await ensureLocalApi().dialogs.confirm(
-      m(msg('Run "{value0}"?\n{value1}'), { value0: command.name, value1: command.command }),
+      m(msg`Run "${{ value0: command.name }}"?\n${{ value1: command.command }}`),
     );
     if (!confirmed) return;
   }
@@ -131,7 +131,7 @@ export async function runDeviceCommand(command: DeviceCommand): Promise<void> {
   } catch (cause) {
     toastManager.add({
       type: "error",
-      title: m(msg("Could not run {value0}"), { value0: command.name }),
+      title: m(msg`Could not run ${{ value0: command.name }}`),
       description: errorText(cause),
     });
   }

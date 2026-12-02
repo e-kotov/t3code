@@ -37,10 +37,7 @@ export function MachineGroupSlurmTime(props: { readonly environmentId?: string }
   if (!label) return null;
   return (
     <AppText
-      accessibilityLabel={gt("Slurm job {value1}: {value2}. Scheduled walltime remaining.", {
-        value1: status!.jobId,
-        value2: label,
-      })}
+      accessibilityLabel={gt`Slurm job ${{ value1: status!.jobId }}: ${{ value2: label }}. Scheduled walltime remaining.`}
     >{` ${label}`}</AppText>
   );
 }

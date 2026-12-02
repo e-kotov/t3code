@@ -35,7 +35,7 @@ export function DeviceCommandOutputDialog() {
     >
       <DialogPopup className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>{run?.commandName ?? gt("Command")}</DialogTitle>
+          <DialogTitle>{run?.commandName ?? gt`Command`}</DialogTitle>
           <DialogDescription>
             {run ? describeRunOutcome(run, m) : null}
             {run?.error ? ` · ${run.error}` : null}
@@ -48,7 +48,7 @@ export function DeviceCommandOutputDialog() {
             </p>
           ) : null}
           <pre className="max-h-[60vh] min-h-24 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 font-mono text-xs select-text">
-            {run?.output || gt("No output yet.")}
+            {run?.output || gt`No output yet.`}
           </pre>
         </DialogPanel>
         <DialogFooter variant="bare">

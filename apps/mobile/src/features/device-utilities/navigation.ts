@@ -14,10 +14,7 @@ export function useUtilitiesNavigation(dark: boolean): UtilitiesNavigation {
   const utilities = useDeviceUtilities();
   const color = processColor(utilityColor(utilities.aggregate, dark));
   return {
-    utilitiesLabel: gt("Utilities, {aggregate}, {count} down", {
-      aggregate: utilities.aggregate,
-      count: utilities.statuses.filter((status) => status === "down").length,
-    }),
+    utilitiesLabel: gt`Utilities, ${{ aggregate: utilities.aggregate }}, ${{ count: utilities.statuses.filter((status) => status === "down").length }} down`,
     utilitiesColor: typeof color === "number" ? color : 0,
   };
 }

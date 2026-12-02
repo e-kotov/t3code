@@ -53,6 +53,30 @@ describe("citation source navigation", () => {
     });
   });
 
+  it("scrolls to proposed plan quotes and opens their run fold when hidden", () => {
+    const plan = {
+      id: "proposal-row",
+      type: "activity-group",
+      activities: [{ projectedItem: { item: { type: "proposed_plan", id: "plan" } } }],
+    };
+    const planCitation = { ...citation, messageId: MessageId.make("plan") };
+    const input = {
+      ...ready,
+      citation: planCitation,
+      feed: [plan],
+      requestedPages: new Set<string>(),
+    };
+    expect(assistantCitationSourceStep({ ...input, visible: [plan] })).toEqual({
+      kind: "scroll",
+      index: 0,
+      rowId: "proposal-row",
+    });
+    expect(assistantCitationSourceStep({ ...input, visible: [] })).toEqual({
+      kind: "expand",
+      runId: "run",
+    });
+  });
+
   it("uses the fold owner for runless and resumed source responses", () => {
     for (const runId of [null, "resumed-run"]) {
       const hidden = { ...source, message: { ...source.message, runId } };

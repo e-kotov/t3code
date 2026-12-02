@@ -1,23 +1,20 @@
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { getGT, initializeGT, type GT } from "gt-react-native/testing";
+import en from "../../i18n/translations/en.json";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { makeThreadShellFixture } from "../../test-fixtures";
 import { useNewThreadReferenceMenu } from "./useNewThreadReferenceMenu";
 
 const state = vi.hoisted(() => ({
   select: vi.fn(),
-  translations: {} as Record<string, string>,
+  gt: undefined as GT | undefined,
   projects: [] as { id: string; environmentId: string; isScratch?: true }[],
 }));
-// This unit harness invokes the menu hook directly and mocks its React-dependent
-// adapters. Keep GT's real ICU interpolation instead of returning source strings.
-vi.mock("gt-react-native", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("gt-react-native")>();
-  return {
-    ...actual,
-    useGT: () => (source: string, options?: Parameters<typeof actual.gtFallback>[1]) =>
-      actual.gtFallback(state.translations[source] ?? source, options),
-  };
-});
+// The harness invokes the hook directly; use the real translator without a React provider.
+vi.mock("gt-react-native", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("gt-react-native")>()),
+  useGT: () => state.gt!,
+}));
 vi.mock("../../state/atom-registry", () => ({
   appAtomRegistry: {
     get: (ref: { environmentId: string; projectId: string }) =>
@@ -29,11 +26,12 @@ vi.mock("../../state/atom-registry", () => ({
 vi.mock("../../state/projects", () => ({
   environmentProjects: { projectAtom: (ref: unknown) => ref },
 }));
-beforeEach(() => {
+beforeEach(async () => {
   state.projects = [];
-  state.translations = {};
+  state.gt = await getGT();
   state.select.mockClear();
 });
+afterEach(() => initializeGT());
 vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
   useSelectWorkspaceDetail: () => state.select,
 }));
@@ -182,12 +180,26 @@ it("opens a draft in the selected scope when its project is not in the client ca
   });
 });
 
-it("resolves localized menu copy and interpolates the branch without changing action IDs", () => {
-  state.translations = {
-    "New thread": "Neuer Thread",
-    "New thread with reference": "Neuer Thread mit Referenz",
-    "New thread on {value1} with reference": "Neuer Thread auf {value1} mit Referenz",
-  };
+it("resolves localized menu copy and interpolates the branch without changing action IDs", async () => {
+  const values = [
+    ["New thread", "Neuer Thread"],
+    ["New thread with reference", "Neuer Thread mit Referenz"],
+    [
+      ["New thread on ", ["value1"], " with reference"],
+      ["Neuer Thread auf ", ["value1"], " mit Referenz"],
+    ],
+  ] as const;
+  const translations = Object.fromEntries(
+    values.flatMap(([source, translated]) => {
+      const keys = Object.entries(en).filter(
+        ([, value]) => JSON.stringify(value) === JSON.stringify(source),
+      );
+      expect(keys.length).toBeGreaterThan(0);
+      return keys.map(([key]) => [key, translated]);
+    }),
+  );
+  initializeGT({ defaultLocale: "en", locale: "de", translations: { de: translations } });
+  state.gt = await getGT();
   const withoutBranch = useNewThreadReferenceMenu(makeThreadShellFixture({ branch: null }));
   expect(withoutBranch.actions.map((item) => [item.id, item.title])).toEqual([
     ["new-thread-in-project", "Neuer Thread"],

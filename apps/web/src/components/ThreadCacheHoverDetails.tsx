@@ -65,9 +65,7 @@ export function ThreadCacheHoverDetails(props: {
         <div className="flex min-w-0 items-start gap-2">
           <FlameIcon className="mt-0.5 size-3 shrink-0 stroke-muted-foreground" />
           <div className="min-w-0 flex-1 leading-4">
-            <div className="text-foreground/75">
-              {warming ? gt("Warming on") : gt("Warming off")}
-            </div>
+            <div className="text-foreground/75">{warming ? gt`Warming on` : gt`Warming off`}</div>
             <div className="text-2xs">{messages(CACHE_WARMING_EXPLANATION)}</div>
           </div>
         </div>

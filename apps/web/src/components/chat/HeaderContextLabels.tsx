@@ -39,7 +39,7 @@ export function HeaderMachineLabel({ threadRef }: { readonly threadRef: ScopedTh
             render={
               <button
                 type="button"
-                aria-label={gt("Machine: {label}. {status}", { label: label, status: status })}
+                aria-label={gt`Machine: ${{ label }}. ${{ status }}`}
                 onClick={
                   canStartThread
                     ? () => void startScratchThread(threadRef.environmentId)

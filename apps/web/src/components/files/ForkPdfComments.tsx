@@ -163,11 +163,8 @@ function PdfCommentSurface(props: {
   const rangeLabel = !pages
     ? ""
     : pages.startPage === pages.endPage
-      ? gt("Page {number}", { number: String(pages.startPage) })
-      : gt("Pages {start} to {end}", {
-          start: String(pages.startPage),
-          end: String(pages.endPage),
-        });
+      ? gt`Page ${{ number: String(pages.startPage) }}`
+      : gt`Pages ${{ start: String(pages.startPage) }} to ${{ end: String(pages.endPage) }}`;
 
   return (
     <div ref={setSurface} data-pdf-comment-surface className="contents">
@@ -181,7 +178,7 @@ function PdfCommentSurface(props: {
               variant="glass"
               disabled={tooLong}
               data-file-comment-ui
-              aria-label={tooLong ? gt("Shorten selection") : gt("Add a comment")}
+              aria-label={tooLong ? gt`Shorten selection` : gt`Add a comment`}
               className="fixed z-50 max-w-[calc(100vw-1rem)]"
               style={{ left: selection.position.x, top: selection.position.y }}
               onPointerDown={(event) => event.preventDefault()}
@@ -207,9 +204,7 @@ function PdfCommentSurface(props: {
               }}
             >
               <QuoteIcon aria-hidden="true" className="size-3.5" />
-              {tooLong
-                ? gt("Shorten selection")
-                : gt("Comment", { $context: "verb, submit button" })}
+              {tooLong ? gt`Shorten selection` : gt({ context: "verb, submit button" })`Comment`}
             </Button>,
             document.body,
           )

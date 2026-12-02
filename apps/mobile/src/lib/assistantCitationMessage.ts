@@ -3,9 +3,12 @@ import { msg } from "gt-react-native";
 import type { AssistantCitation } from "@t3tools/contracts";
 import type { ThreadContentPresentation } from "../features/threads/threadContentPresentation";
 
+import { threadFeedEntryMatchesSource } from "./threadActivity";
+
 interface CitationFeedRow {
   readonly id: string;
   readonly type: string;
+  readonly activities?: Parameters<typeof threadFeedEntryMatchesSource>[0]["activities"];
   readonly message?: {
     readonly id: string;
     readonly role: string;
@@ -52,11 +55,13 @@ export function assistantCitationSourceStep(input: {
   if (input.presentation.kind === "unavailable") {
     return { kind: "unavailable", reason: input.presentation.detail } as const;
   }
-  const source = input.feed.find(
-    (row) => row.type === "message" && row.message?.id === input.citation.messageId,
+  const source = input.feed.find((row) =>
+    row.type === "message"
+      ? row.message?.id === input.citation.messageId
+      : threadFeedEntryMatchesSource(row, input.citation.messageId),
   );
   if (source) {
-    if (source.message?.role !== "assistant") {
+    if (source.type === "message" && source.message?.role !== "assistant") {
       return {
         kind: "unavailable",
         reason: "The citation does not refer to an assistant response.",

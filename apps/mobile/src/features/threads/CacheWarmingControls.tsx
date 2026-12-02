@@ -64,21 +64,17 @@ function EnvironmentControl(props: {
           <T>Warm cache</T>
         </Text>
         <Text className="text-[9px] text-muted-foreground">
-          {gt("{machine} · billable turns", { machine: machineLabel })}
+          {gt`${{ machine: machineLabel }} · billable turns`}
         </Text>
       </View>
       <Pressable
         accessibilityRole="switch"
         accessibilityLabel={
           enabled
-            ? gt("Disable warming for all hot conversations on {machine}", {
-                machine: machineLabel,
-              })
-            : gt("Enable warming for all hot conversations on {machine}", { machine: machineLabel })
+            ? gt`Disable warming for all hot conversations on ${{ machine: machineLabel }}`
+            : gt`Enable warming for all hot conversations on ${{ machine: machineLabel }}`
         }
-        accessibilityHint={gt(
-          "May send a short visible, billable cache-warm turn near cache expiry when enabled for this conversation. Updates each hot conversation's toggle.",
-        )}
+        accessibilityHint={gt`May send a short visible, billable cache-warm turn near cache expiry when enabled for this conversation. Updates each hot conversation's toggle.`}
         accessibilityState={{ checked: enabled, disabled: !canWrite || hotThreadIds.length === 0 }}
         disabled={!canWrite || hotThreadIds.length === 0}
         onPress={() => {
@@ -95,7 +91,7 @@ function EnvironmentControl(props: {
         className={`rounded-full border px-3 py-1.5 ${enabled ? "border-primary bg-primary" : "border-border bg-surface"} ${!canWrite || hotThreadIds.length === 0 ? "opacity-40" : ""}`}
       >
         <Text className={`text-xs ${enabled ? "text-primary-foreground" : "text-foreground"}`}>
-          {enabled ? gt("Warm all: On") : gt("Warm all: Off")}
+          {enabled ? gt`Warm all: On` : gt`Warm all: Off`}
         </Text>
       </Pressable>
     </View>
@@ -128,14 +124,12 @@ export function CacheWarmingMachineControl(props: { readonly environmentId: Envi
       accessibilityRole="switch"
       accessibilityLabel={
         state === "mixed"
-          ? gt("Warming is on for some warm conversations on this machine; enable it for all")
+          ? gt`Warming is on for some warm conversations on this machine; enable it for all`
           : state === "on"
-            ? gt("Disable warming for all warm conversations on this machine")
-            : gt("Enable warming for all warm conversations on this machine")
+            ? gt`Disable warming for all warm conversations on this machine`
+            : gt`Enable warming for all warm conversations on this machine`
       }
-      accessibilityHint={gt(
-        "May send a short visible, billable cache-warm turn near cache expiry when enabled for this conversation.",
-      )}
+      accessibilityHint={gt`May send a short visible, billable cache-warm turn near cache expiry when enabled for this conversation.`}
       accessibilityState={{
         checked: state === "mixed" ? "mixed" : state === "on",
         disabled: !canWrite,
@@ -158,7 +152,7 @@ export function CacheWarmingMachineControl(props: { readonly environmentId: Envi
       <Text
         className={`text-[11px] font-t3-medium ${state === "on" ? "text-primary-foreground" : "text-foreground-muted"}`}
       >
-        {state === "mixed" ? gt("Warm: Mixed") : state === "on" ? gt("Warm: On") : gt("Warm: Off")}
+        {state === "mixed" ? gt`Warm: Mixed` : state === "on" ? gt`Warm: On` : gt`Warm: Off`}
       </Text>
     </Pressable>
   );

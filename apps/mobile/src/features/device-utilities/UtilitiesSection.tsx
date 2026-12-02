@@ -45,8 +45,8 @@ function Service({
         accessibilityRole="button"
         accessibilityLabel={
           expanded
-            ? gt("{name}, {status}, hide details", { name: service.name, status: observed.status })
-            : gt("{name}, {status}, show details", { name: service.name, status: observed.status })
+            ? gt`${{ name: service.name }}, ${{ status: observed.status }}, hide details`
+            : gt`${{ name: service.name }}, ${{ status: observed.status }}, show details`
         }
         accessibilityState={{ expanded }}
         onPress={() => setExpanded(!expanded)}
@@ -62,7 +62,7 @@ function Service({
             {observed.status}
           </Text>
           <Text className="text-foreground-muted">
-            {expanded ? gt("Hide details ⌄") : gt("Details ›")}
+            {expanded ? gt`Hide details ⌄` : gt`Details ›`}
           </Text>
         </View>
       </Pressable>
@@ -70,9 +70,7 @@ function Service({
         <View className="gap-3">
           <Text>{observed.reason}</Text>
           <Text className="text-foreground-muted">
-            {gt("Last check: {time}", {
-              time: run ? new Date(run.startedAt).toLocaleString() : gt("Never"),
-            })}
+            {gt`Last check: ${{ time: run ? new Date(run.startedAt).toLocaleString() : gt`Never` }}`}
           </Text>
           <View>
             <Text className="text-foreground-muted">
@@ -91,7 +89,7 @@ function Service({
               <View className="flex-row flex-wrap justify-between gap-2">
                 <Text>
                   {check.name}
-                  {!check.required ? gt(" · advisory") : ""}
+                  {!check.required ? gt` · advisory` : ""}
                 </Text>
                 <Text style={{ color: utilityColor(check.status, themeAppearance === "dark") }}>
                   {check.status}
@@ -112,19 +110,17 @@ function Service({
                         runUtilityAction(service.id, action.id, snapshot.revision);
                       if (action.confirm || action.scope === "shared")
                         Alert.alert(
-                          gt("{action}?", { action: action.name }),
+                          gt`${{ action: action.name }}?`,
                           action.scope === "shared"
-                            ? gt(
-                                "Run on this phone through Termux → {target}\nAffects: shared service (other devices may be affected)\n{command}",
-                                { target: service.target, command: action.command },
-                              )
-                            : gt(
-                                "Run on this phone through Termux → {target}\nAffects: this device\n{command}",
-                                { target: service.target, command: action.command },
-                              ),
+                            ? gt`Run on this phone through Termux → ${{ target: service.target }}
+Affects: shared service (other devices may be affected)
+${{ command: action.command }}`
+                            : gt`Run on this phone through Termux → ${{ target: service.target }}
+Affects: this device
+${{ command: action.command }}`,
                           [
-                            { text: gt("Cancel"), style: "cancel" },
-                            { text: gt("Run"), onPress: execute },
+                            { text: gt`Cancel`, style: "cancel" },
+                            { text: gt`Run`, onPress: execute },
                           ],
                         );
                       else execute();
@@ -133,24 +129,24 @@ function Service({
                 ))
               : null}
             <Button
-              label={output ? gt("Hide output") : gt("Check and action output")}
+              label={output ? gt`Hide output` : gt`Check and action output`}
               onPress={() => setOutput(!output)}
             />
           </View>
           {actionRun ? (
             <Text>
-              {gt("Action: {result}", {
+              {gt`Action: ${{
                 result:
                   actionRun.finishedAt === null
-                    ? gt("running; awaiting fresh check")
+                    ? gt`running; awaiting fresh check`
                     : (actionRun.error ??
                       (actionRun.exitCode === 0
-                        ? gt("completed; health checked separately")
-                        : gt("failed ({code})", { code: actionRun.exitCode }))),
-              })}
+                        ? gt`completed; health checked separately`
+                        : gt`failed (${{ code: actionRun.exitCode }})`)),
+              }}`}
             </Text>
           ) : null}
-          {output ? <Text selectable>{outputText || gt("No output.")}</Text> : null}
+          {output ? <Text selectable>{outputText || gt`No output.`}</Text> : null}
         </View>
       ) : null}
     </View>
@@ -181,7 +177,7 @@ export function UtilitiesSection() {
         <Text className="font-t3-medium">
           <T>Services</T>
         </Text>
-        <Button label={gt("Check now")} onPress={() => refreshUtilities(true)} />
+        <Button label={gt`Check now`} onPress={() => refreshUtilities(true)} />
       </View>
       {counts ? <Text accessibilityLiveRegion="polite">{counts}</Text> : null}
       {error || snapshot?.error ? (
@@ -196,7 +192,7 @@ export function UtilitiesSection() {
         />
       ))}
       <Button
-        label={settings ? gt("Hide configuration") : gt("Configure utilities…")}
+        label={settings ? gt`Hide configuration` : gt`Configure utilities…`}
         onPress={() => setSettings(!settings)}
       />
       {settings || !snapshot?.config ? (
@@ -211,7 +207,7 @@ export function UtilitiesSection() {
               Termux. Install coreutils in Termux for bounded checks.
             </T>
           </Text>
-          <Button label={gt("Import / reload from Termux")} onPress={importUtilities} />
+          <Button label={gt`Import / reload from Termux`} onPress={importUtilities} />
           <Text className="text-foreground-muted">
             <T>
               Refresh and expiry intervals come from the file. Checks pause while T3 is in the

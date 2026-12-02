@@ -220,10 +220,16 @@ it.effect(
 );
 
 it.effect.each([
-  { label: "fails a send that starts a turn", running: false, mode: "auto" },
-  { label: "still steers a running turn", running: true, mode: "auto" },
-  { label: "still dispatches an idle-only check", running: false, mode: "idle-only" },
-] as const)("sendToThread with an unrestorable worktree $label", ({ running, mode }) => {
+  { label: "fails a send that starts a turn", running: false },
+  { label: "still steers a running turn", running: true },
+  { label: "fails a fresh send while a turn runs", running: true, extra: { freshContext: true } },
+  {
+    label: "fails an output-schema send while a turn runs",
+    running: true,
+    extra: { outputSchema: { type: "object" } },
+  },
+  { label: "still dispatches an idle-only check", running: false, idleOnly: true },
+])("sendToThread with an unrestorable worktree $label", ({ running, extra, idleOnly }) => {
   const projectId = ProjectId.make("project:thread-management:worktree-gone");
   const threadId = ThreadId.make("thread:thread-management:worktree-gone");
   const dispatched: Array<string> = [];
@@ -301,13 +307,14 @@ it.effect.each([
         messageId: MessageId.make("message:thread-management:worktree-gone"),
         text: "Reply with ok.",
         attachments: [],
-        mode,
-        createdBy: mode === "idle-only" ? "system" : "agent",
-        creationSource: mode === "idle-only" ? "server" : "mcp",
+        mode: idleOnly ? "idle-only" : "auto",
+        ...extra,
+        createdBy: idleOnly ? "system" : "agent",
+        creationSource: idleOnly ? "server" : "mcp",
       }),
     );
     // The mock records no message, so a dispatched send ends in the projection read.
-    const reachesDispatch = running || mode === "idle-only";
+    const reachesDispatch = (running && extra === undefined) || idleOnly === true;
     expect(error._tag).toBe(
       reachesDispatch
         ? "ThreadManagementDurableRunProjectionError"

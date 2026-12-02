@@ -24,7 +24,7 @@ export function useHeaderSearch(): AppBarSearch {
   return {
     value: query,
     onChangeText: (next) => setInput({ query: next, includePrompts }),
-    placeholder: gt("Search scheduled tasks"),
+    placeholder: gt`Search scheduled tasks`,
     // Android's inline search covers the toolbar and hides the New task action.
     mode: Platform.OS === "android" ? "collapsible" : "inline",
     compactToolbar: false,
@@ -37,7 +37,7 @@ export function Options() {
   return (
     <SettingsSection>
       <SettingsSwitchRow
-        label={gt("Search prompts too")}
+        label={gt`Search prompts too`}
         value={includePrompts}
         onValueChange={(next) => setInput({ query, includePrompts: next })}
       />
@@ -53,8 +53,8 @@ export function useMatcher(environmentId: EnvironmentId) {
 export function EmptyText({ projectSelected }: { readonly projectSelected: boolean }) {
   const gt = useGT();
   const { active } = useSearch();
-  if (active) return gt("No matching tasks");
-  return projectSelected ? gt("No tasks in this project.") : gt("No scheduled tasks yet.");
+  if (active) return gt`No matching tasks`;
+  return projectSelected ? gt`No tasks in this project.` : gt`No scheduled tasks yet.`;
 }
 
 /** While searching, shows what a match can come from that the row does not already show. */

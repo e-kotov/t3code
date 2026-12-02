@@ -147,12 +147,10 @@ export function CacheWarmingMachineToggle(props: {
         disabled={!canWrite}
         aria-label={
           enabled === "mixed"
-            ? gt(
-                "Warming is enabled for some warm conversations on this machine; enable it for all",
-              )
+            ? gt`Warming is enabled for some warm conversations on this machine; enable it for all`
             : enabled === "on"
-              ? gt("Disable warming for all warm conversations on this machine")
-              : gt("Enable warming for all warm conversations on this machine")
+              ? gt`Disable warming for all warm conversations on this machine`
+              : gt`Enable warming for all warm conversations on this machine`
         }
         aria-pressed={enabled === "mixed" ? "mixed" : enabled === "on"}
         onPointerDown={(event) => event.stopPropagation()}
@@ -162,11 +160,7 @@ export function CacheWarmingMachineToggle(props: {
           toggleAll();
         }}
       >
-        {enabled === "mixed"
-          ? gt("Warm: Mixed")
-          : enabled === "on"
-            ? gt("Warm: On")
-            : gt("Warm: Off")}
+        {enabled === "mixed" ? gt`Warm: Mixed` : enabled === "on" ? gt`Warm: On` : gt`Warm: Off`}
       </Button>
     </span>
   );
@@ -184,7 +178,7 @@ function EnvironmentToggle(props: {
   const isOn = enabled === "on";
   const isMixed = enabled === "mixed";
   // Name the machine: with several connected, "this server" does not say which one it is.
-  const machineLabel = useEnvironment(props.environmentId)?.label ?? gt("this server");
+  const machineLabel = useEnvironment(props.environmentId)?.label ?? gt`this server`;
   if (!legacy) return null;
   return (
     <div className="flex min-h-8 items-center gap-2 px-2 text-2xs text-sidebar-muted-foreground">
@@ -204,19 +198,16 @@ function EnvironmentToggle(props: {
         disabled={!canWrite || activeIds.length === 0}
         aria-label={
           isMixed
-            ? gt(
-                "Warming is enabled for some hot conversations on {machineLabel}; enable it for all",
-                { machineLabel: machineLabel },
-              )
+            ? gt`Warming is enabled for some hot conversations on ${{ machineLabel }}; enable it for all`
             : isOn
-              ? gt("Disable warming for all hot conversations on {machineLabel}", { machineLabel })
-              : gt("Enable warming for all hot conversations on {machineLabel}", { machineLabel })
+              ? gt`Disable warming for all hot conversations on ${{ machineLabel }}`
+              : gt`Enable warming for all hot conversations on ${{ machineLabel }}`
         }
         aria-pressed={isMixed ? "mixed" : isOn}
         onClick={toggleAll}
       >
         {isMixed ? <span aria-hidden>−</span> : null}
-        {isMixed ? gt("Warm all: Mixed") : isOn ? gt("Warm all: On") : gt("Warm all: Off")}
+        {isMixed ? gt`Warm all: Mixed` : isOn ? gt`Warm all: On` : gt`Warm all: Off`}
       </Button>
     </div>
   );

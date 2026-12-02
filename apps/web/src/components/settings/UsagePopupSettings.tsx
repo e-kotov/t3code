@@ -47,14 +47,12 @@ export function UsagePopupSettings() {
   return (
     <>
       <SettingsRow
-        title={gt("Usage quota preview")}
-        description={gt(
-          "Show remaining model quota details when hovering over the header usage indicator.",
-        )}
+        title={gt`Usage quota preview`}
+        description={gt`Show remaining model quota details when hovering over the header usage indicator.`}
         resetAction={
           settings.usagePopupEnabled !== DEFAULT_CLIENT_SETTINGS.usagePopupEnabled ? (
             <SettingResetButton
-              ariaLabel={gt("Reset usage quota preview to default")}
+              ariaLabel={gt`Reset usage quota preview to default`}
               onClick={() =>
                 updateSettings({ usagePopupEnabled: DEFAULT_CLIENT_SETTINGS.usagePopupEnabled })
               }
@@ -65,18 +63,18 @@ export function UsagePopupSettings() {
           <Switch
             checked={settings.usagePopupEnabled}
             onCheckedChange={(checked) => updateSettings({ usagePopupEnabled: Boolean(checked) })}
-            aria-label={gt("Usage quota preview")}
+            aria-label={gt`Usage quota preview`}
           />
         }
       />
       <SettingsRow
-        title={gt("Usage popup hover delay")}
-        description={gt("Delay in milliseconds before the quota details popup opens on hover.")}
+        title={gt`Usage popup hover delay`}
+        description={gt`Delay in milliseconds before the quota details popup opens on hover.`}
         resetAction={
           settings.usagePopupEnabled &&
           settings.usagePopupHoverDelayMs !== DEFAULT_CLIENT_SETTINGS.usagePopupHoverDelayMs ? (
             <SettingResetButton
-              ariaLabel={gt("Reset usage popup hover delay to default")}
+              ariaLabel={gt`Reset usage popup hover delay to default`}
               onClick={() =>
                 updateSettings({
                   usagePopupHoverDelayMs: DEFAULT_CLIENT_SETTINGS.usagePopupHoverDelayMs,
@@ -103,7 +101,7 @@ export function UsagePopupSettings() {
                   event.currentTarget.blur();
                 }
               }}
-              aria-label={gt("Usage popup hover delay in milliseconds")}
+              aria-label={gt`Usage popup hover delay in milliseconds`}
             />
             <span className="text-xs text-muted-foreground">
               <T>ms</T>

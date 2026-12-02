@@ -16,13 +16,13 @@ export function useNewThreadReferenceMenu(thread: EnvironmentThreadShell) {
   const selectDetail = useSelectWorkspaceDetail();
   const actions: MenuAction[] = [
     ...(!thread.branch
-      ? [{ id: NEW_THREAD_IN_PROJECT, title: gt("New thread"), image: "square.and.pencil" }]
+      ? [{ id: NEW_THREAD_IN_PROJECT, title: gt`New thread`, image: "square.and.pencil" }]
       : []),
     {
       id: ACTION,
       title: thread.branch
-        ? gt("New thread on {value1} with reference", { value1: thread.branch })
-        : gt("New thread with reference"),
+        ? gt`New thread on ${{ value1: thread.branch }} with reference`
+        : gt`New thread with reference`,
       image: "square.and.pencil",
     },
   ];

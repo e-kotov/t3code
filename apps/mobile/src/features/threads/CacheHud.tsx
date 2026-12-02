@@ -67,7 +67,7 @@ export function CacheHud(props: {
       {usageWindows.map((window) => {
         const label =
           window.kind === "weekly"
-            ? gt("Week", { $context: "weekly usage window" })
+            ? gt({ context: "weekly usage window" })`Week`
             : window.windowDurationMins === 300
               ? "5h"
               : window.label;
@@ -101,7 +101,7 @@ export function CacheHud(props: {
               <Text
                 className="font-mono text-[10px] text-foreground-muted"
                 numberOfLines={1}
-                accessibilityLabel={gt("Model effort: {value1}", { value1: props.effortLabel })}
+                accessibilityLabel={gt`Model effort: ${{ value1: props.effortLabel }}`}
               >
                 {props.effortLabel}
               </Text>

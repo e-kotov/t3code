@@ -109,8 +109,10 @@ export function useAssistantCitationSourceTarget(input: {
     const fail = (reason: string) => {
       finishAssistantCitationNavigation(request.id);
       Dialog.alert(
-        gt("Source response unavailable"),
-        gt("{value1}\n\nYour saved quote is unchanged.", { value1: reason }),
+        gt`Source response unavailable`,
+        gt`${{ value1: reason }}
+
+Your saved quote is unchanged.`,
       );
     };
     const step = assistantCitationSourceStep({

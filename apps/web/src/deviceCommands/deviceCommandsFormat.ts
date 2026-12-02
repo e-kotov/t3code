@@ -5,10 +5,10 @@ export function formatRunAge(timestamp: number, now: number, resolve: MessageRes
   const seconds = Math.max(0, Math.round((now - timestamp) / 1000));
   if (seconds < 60) return resolve(msg("now"));
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return resolve(msg("{minutes}m"), { minutes });
+  if (minutes < 60) return resolve(msg`${{ minutes }}m`);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return resolve(msg("{hours}h"), { hours });
-  return resolve(msg("{days}d"), { days: Math.floor(hours / 24) });
+  if (hours < 24) return resolve(msg`${{ hours }}h`);
+  return resolve(msg`${{ days: Math.floor(hours / 24) }}d`);
 }
 
 export function describeRunOutcome(
@@ -28,6 +28,6 @@ export function describeRunOutcome(
     case "failed":
       return run.exitCode === null
         ? resolve(msg("Failed"))
-        : resolve(msg("Failed with exit code {exitCode}"), { exitCode: run.exitCode });
+        : resolve(msg`Failed with exit code ${{ exitCode: run.exitCode }}`);
   }
 }

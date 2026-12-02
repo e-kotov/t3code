@@ -33,7 +33,7 @@ export function SettleNavigationSetting() {
       resetAction={
         settings.settleNavigation !== DEFAULT_CLIENT_SETTINGS.settleNavigation ? (
           <SettingResetButton
-            ariaLabel={gt("Reset after settling to default")}
+            ariaLabel={gt`Reset after settling to default`}
             onClick={() =>
               updateSettings({ settleNavigation: DEFAULT_CLIENT_SETTINGS.settleNavigation })
             }
@@ -48,7 +48,7 @@ export function SettleNavigationSetting() {
             if (choice) updateSettings({ settleNavigation: choice });
           }}
         >
-          <SelectTrigger size="sm" className="w-full sm:w-52" aria-label={gt("After settling")}>
+          <SelectTrigger size="sm" className="w-full sm:w-52" aria-label={gt`After settling`}>
             <SelectValue>{m(SETTLE_NAVIGATION_LABELS[settings.settleNavigation])}</SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>

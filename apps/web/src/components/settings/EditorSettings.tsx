@@ -97,23 +97,21 @@ function ClientEditorSettings() {
   const [editing, setEditing] = useState<CustomEditor | null>(null);
   const targetLabel = remote ? "this device" : (environment?.label ?? "the selected environment");
   const choices = [
-    { value: "remote", label: gt("Remote links on this device") },
+    { value: "remote", label: gt`Remote links on this device` },
     ...environments.map((entry) => ({
       value: entry.environmentId,
-      label: gt("Local commands on {value1}", { value1: entry.label }),
+      label: gt`Local commands on ${{ value1: entry.label }}`,
     })),
   ];
   return (
-    <SettingsSection id="editors" title={gt("Editors")}>
+    <SettingsSection id="editors" title={gt`Editors`}>
       <SettingsRow
-        title={gt("Open in editor")}
-        description={gt(
-          "Choose which editors appear in Open in. These preferences are saved in this app or browser profile; commands are kept separately for each environment.",
-        )}
+        title={gt`Open in editor`}
+        description={gt`Choose which editors appear in Open in. These preferences are saved in this app or browser profile; commands are kept separately for each environment.`}
       >
         <div className="space-y-4 py-3">
           <EditorSelect
-            label={gt("Editor configuration target")}
+            label={gt`Editor configuration target`}
             value={scope}
             choices={choices}
             onChange={(value) => {
@@ -123,13 +121,8 @@ function ClientEditorSettings() {
           />
           <p className="text-sm text-muted-foreground">
             {remote
-              ? gt(
-                  "Links open an editor on this device and connect to the project over SSH. Browsers cannot detect installed editors; choose Always show for the ones you use. Automatic falls back to VS Code when detection is unavailable.",
-                )
-              : gt(
-                  "Used when opening projects locally on {targetLabel}. Remote connections use this device’s editor links instead.",
-                  { targetLabel: targetLabel },
-                )}
+              ? gt`Links open an editor on this device and connect to the project over SSH. Browsers cannot detect installed editors; choose Always show for the ones you use. Automatic falls back to VS Code when detection is unavailable.`
+              : gt`Used when opening projects locally on ${{ targetLabel }}. Remote connections use this device’s editor links instead.`}
           </p>
           {!remote && !environment ? (
             <p role="status">
@@ -143,14 +136,14 @@ function ClientEditorSettings() {
                 </span>
                 <div className="min-w-48 flex-1">
                   <EditorSelect
-                    label={gt("Default editor")}
+                    label={gt`Default editor`}
                     value={
                       entries.some((entry) => entry.id === preferences.preferred)
                         ? preferences.preferred!
                         : "automatic"
                     }
                     choices={[
-                      { value: "automatic", label: gt("Automatic") },
+                      { value: "automatic", label: gt`Automatic` },
                       ...entries.map((entry) => ({ value: entry.id, label: entry.name })),
                     ]}
                     onChange={(value) =>
@@ -209,7 +202,7 @@ function ClientEditorSettings() {
                         }))
                       }
                     >
-                      {editor.enabled ? gt("Hide") : gt("Show")}
+                      {editor.enabled ? gt`Hide` : gt`Show`}
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => setEditing(editor)}>
                       <T>Edit</T>
@@ -329,8 +322,8 @@ function CustomEditorDialog({
           </DialogTitle>
           <DialogDescription>
             {remote
-              ? gt("Open an editor on {targetLabel} over SSH.", { targetLabel: targetLabel })
-              : gt("Run an editor command on {targetLabel}.", { targetLabel: targetLabel })}
+              ? gt`Open an editor on ${{ targetLabel }} over SSH.`
+              : gt`Run an editor command on ${{ targetLabel }}.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>

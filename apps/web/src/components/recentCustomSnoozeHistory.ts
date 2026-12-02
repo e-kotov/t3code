@@ -55,13 +55,13 @@ export function recentSnoozePresets(
   return readHistory(now).map((snoozedUntil) => ({
     id: `recent:${snoozedUntil}`,
     label: resolve(
-      msg("Recent: {date}", {
+      msg`Recent: ${{
         date: new Date(snoozedUntil).toLocaleDateString(undefined, {
           month: "short",
           day: "numeric",
           year: "numeric",
         }),
-      }),
+      }}`,
     ),
     whenLabel: formatShortTimestamp(snoozedUntil, timestampFormat),
     snoozedUntil,

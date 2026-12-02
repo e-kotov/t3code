@@ -30,7 +30,7 @@ export async function showThreadReferenceContextMenu<T extends string>(
   const referenceItem: ContextMenuItem<string> = {
     id: NEW_THREAD_WITH_REFERENCE,
     label: thread.branch
-      ? m(msg("New thread on {value1} with reference", { value1: thread.branch }))
+      ? m(msg`New thread on ${{ value1: thread.branch }} with reference`)
       : m(msg("New thread with reference")),
     icon: "message-square-plus",
   };

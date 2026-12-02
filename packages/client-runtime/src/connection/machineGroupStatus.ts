@@ -1,5 +1,4 @@
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type M } from "gt-i18n";
 
 import type { EnvironmentConnectionPhase } from "./presentation.ts";
 
@@ -7,24 +6,24 @@ import type { EnvironmentConnectionPhase } from "./presentation.ts";
 export function machineGroupConnectionStatus(
   label: string,
   phase: EnvironmentConnectionPhase | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   switch (phase) {
     case "connecting":
-      return { label: resolve(msg("{label} is connecting"), { label }), pulse: true };
+      return { label: resolve(msg`${{ label }} is connecting`), pulse: true };
     case "reconnecting":
-      return { label: resolve(msg("{label} is reconnecting"), { label }), pulse: true };
+      return { label: resolve(msg`${{ label }} is reconnecting`), pulse: true };
     case "offline":
-      return { label: resolve(msg("{label} is offline"), { label }), pulse: false };
+      return { label: resolve(msg`${{ label }} is offline`), pulse: false };
     case "error":
-      return { label: resolve(msg("Connection to {label} failed"), { label }), pulse: false };
+      return { label: resolve(msg`Connection to ${{ label }} failed`), pulse: false };
     case "unsupported":
       return {
-        label: resolve(msg("{label} requires a compatible client"), { label }),
+        label: resolve(msg`${{ label }} requires a compatible client`),
         pulse: false,
       };
     case "available":
-      return { label: resolve(msg("{label} is not connected"), { label }), pulse: false };
+      return { label: resolve(msg`${{ label }} is not connected`), pulse: false };
     case "connected":
     case undefined:
       return null;

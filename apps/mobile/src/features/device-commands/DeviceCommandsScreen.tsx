@@ -89,10 +89,10 @@ export function DeviceCommandsScreen() {
   const [editBaseline, setEditBaseline] = useState<ReadonlyArray<DeviceCommand>>([]);
   const dirty = editing && draft !== null && !sameDeviceCommands(draft, editBaseline);
   usePreventRemove(dirty, ({ data }) => {
-    Alert.alert(gt("Discard command changes?"), gt("Your unsaved command edits will be lost."), [
-      { text: gt("Keep editing"), style: "cancel" },
+    Alert.alert(gt`Discard command changes?`, gt`Your unsaved command edits will be lost.`, [
+      { text: gt`Keep editing`, style: "cancel" },
       {
-        text: gt("Discard"),
+        text: gt`Discard`,
         style: "destructive",
         onPress: () => navigation.dispatch(data.action),
       },
@@ -132,9 +132,9 @@ export function DeviceCommandsScreen() {
   function run(command: DeviceCommand) {
     const execute = () => perform(() => runTermuxCommand(command.id));
     if (command.confirm)
-      Alert.alert(gt("Run {name}?", { name: command.name }), command.command, [
-        { text: gt("Cancel"), style: "cancel" },
-        { text: gt("Run"), onPress: execute },
+      Alert.alert(gt`Run ${{ name: command.name }}?`, command.command, [
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Run`, onPress: execute },
       ]);
     else execute();
   }
@@ -158,26 +158,26 @@ export function DeviceCommandsScreen() {
     }
   }
   function resultLabel(run: DeviceCommandRun | undefined) {
-    if (!run) return gt("Ready");
-    if (run.status === "running") return gt("Running · waiting for Termux result");
-    if (run.status === "succeeded") return gt("Finished");
+    if (!run) return gt`Ready`;
+    if (run.status === "running") return gt`Running · waiting for Termux result`;
+    if (run.status === "succeeded") return gt`Finished`;
     return (
       run.error ??
-      (run.exitCode === null ? gt("Failed") : gt("Failed · exit {code}", { code: run.exitCode }))
+      (run.exitCode === null ? gt`Failed` : gt`Failed · exit ${{ code: run.exitCode }}`)
     );
   }
   return (
     <View className="flex-1 bg-screen" style={{ paddingLeft: left, paddingRight: right }}>
       <AppBar
         onClose={close}
-        closeAccessibilityLabel={gt("Close utilities")}
-        title={gt("Utilities")}
+        closeAccessibilityLabel={gt`Close utilities`}
+        title={gt`Utilities`}
         actions={
           state
             ? [
                 {
                   icon: editing ? "checkmark" : "pencil",
-                  accessibilityLabel: editing ? gt("Save commands") : gt("Edit commands"),
+                  accessibilityLabel: editing ? gt`Save commands` : gt`Edit commands`,
                   onPress: edit,
                   disabled:
                     editing && items.some((item) => !item.name.trim() || !item.command.trim()),
@@ -221,8 +221,8 @@ export function DeviceCommandsScreen() {
                   <T>Termux setup</T>
                 </Text>
                 <Text>
-                  {state.installed ? gt("Termux installed") : gt("Install Termux first")} ·{" "}
-                  {state.permissionGranted ? gt("Permission granted") : gt("Permission needed")}
+                  {state.installed ? gt`Termux installed` : gt`Install Termux first`} ·{" "}
+                  {state.permissionGranted ? gt`Permission granted` : gt`Permission needed`}
                 </Text>
                 <Text className="text-foreground-muted">
                   <T>
@@ -233,7 +233,7 @@ export function DeviceCommandsScreen() {
                 <View className="flex-row flex-wrap gap-2">
                   {!state.permissionGranted && state.installed ? (
                     <Button
-                      label={gt("Grant permission")}
+                      label={gt`Grant permission`}
                       onPress={() =>
                         void requestTermuxPermission()
                           .then(refresh)
@@ -242,11 +242,11 @@ export function DeviceCommandsScreen() {
                     />
                   ) : null}
                   <Button
-                    label={gt("Android settings")}
+                    label={gt`Android settings`}
                     onPress={() => void Linking.openSettings()}
                   />
                   <Button
-                    label={probe?.status === "running" ? gt("Testing…") : gt("Test connection")}
+                    label={probe?.status === "running" ? gt`Testing…` : gt`Test connection`}
                     disabled={
                       !state.installed || !state.permissionGranted || probe?.status === "running"
                     }
@@ -274,7 +274,7 @@ export function DeviceCommandsScreen() {
                       <T>Name</T>
                     </Text>
                     <TextInput
-                      accessibilityLabel={gt("Command name")}
+                      accessibilityLabel={gt`Command name`}
                       value={command.name}
                       onChangeText={(name) => update(command.id, { name })}
                       className="rounded-lg border border-border p-3 text-foreground"
@@ -283,7 +283,7 @@ export function DeviceCommandsScreen() {
                       <T>Shell command</T>
                     </Text>
                     <TextInput
-                      accessibilityLabel={gt("Shell command")}
+                      accessibilityLabel={gt`Shell command`}
                       value={command.command}
                       onChangeText={(value) => update(command.id, { command: value })}
                       multiline
@@ -318,24 +318,24 @@ export function DeviceCommandsScreen() {
                         <T>Ask before running</T>
                       </Text>
                       <ThemedSwitch
-                        accessibilityLabel={gt("Ask before running")}
+                        accessibilityLabel={gt`Ask before running`}
                         value={command.confirm}
                         onValueChange={(confirm) => update(command.id, { confirm })}
                       />
                     </View>
                     <View className="flex-row flex-wrap gap-2">
                       <Button
-                        label={gt("Move up")}
+                        label={gt`Move up`}
                         disabled={index === 0}
                         onPress={() => setDraft(reorderDeviceCommand(items, index, index - 1))}
                       />
                       <Button
-                        label={gt("Move down")}
+                        label={gt`Move down`}
                         disabled={index === items.length - 1}
                         onPress={() => setDraft(reorderDeviceCommand(items, index, index + 1))}
                       />
                       <Button
-                        label={gt("Delete", { $context: "verb, deletes a command" })}
+                        label={gt({ context: "verb, deletes a command" })`Delete`}
                         tone="danger"
                         onPress={() => setDraft(items.filter((item) => item.id !== command.id))}
                       />
@@ -365,8 +365,8 @@ export function DeviceCommandsScreen() {
                     <Button
                       label={
                         runs[command.id]?.status === "running"
-                          ? gt("Running…")
-                          : gt("Run", { $context: "verb, executes a shell command" })
+                          ? gt`Running…`
+                          : gt({ context: "verb, executes a shell command" })`Run`
                       }
                       disabled={
                         !state?.installed ||
@@ -382,12 +382,12 @@ export function DeviceCommandsScreen() {
             {editing ? (
               <View className="flex-row flex-wrap gap-2">
                 <Button
-                  label={gt("Add command")}
+                  label={gt`Add command`}
                   disabled={items.length >= DEVICE_COMMANDS_MAX_COUNT}
                   onPress={() => setDraft([...items, createDeviceCommand(items)])}
                 />
                 <Button
-                  label={gt("Discard changes")}
+                  label={gt`Discard changes`}
                   onPress={() => {
                     setDraft(null);
                     setEditing(false);
@@ -407,9 +407,9 @@ export function DeviceCommandsScreen() {
             >
               <SheetHeader
                 presentation="inline"
-                title={output?.commandName ?? gt("Output")}
+                title={output?.commandName ?? gt`Output`}
                 onClose={() => setOutputId(null)}
-                accessibilityLabel={gt("Close output")}
+                accessibilityLabel={gt`Close output`}
               />
               <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
                 <Text>{resultLabel(output)}</Text>
@@ -421,24 +421,20 @@ export function DeviceCommandsScreen() {
                 <Text selectable>
                   {output?.output ||
                     (output?.status === "running"
-                      ? gt(
-                          "Termux returns output when the command finishes. Closing T3 does not stop it.",
-                        )
-                      : gt("No output."))}
+                      ? gt`Termux returns output when the command finishes. Closing T3 does not stop it.`
+                      : gt`No output.`)}
                 </Text>
                 {output?.status === "running" ? (
                   <Button
-                    label={gt("Clear waiting status")}
+                    label={gt`Clear waiting status`}
                     onPress={() =>
                       Alert.alert(
-                        gt("Clear waiting status?"),
-                        gt(
-                          "This does not stop the Termux command. Confirm it has stopped before running it again.",
-                        ),
+                        gt`Clear waiting status?`,
+                        gt`This does not stop the Termux command. Confirm it has stopped before running it again.`,
                         [
-                          { text: gt("Cancel"), style: "cancel" },
+                          { text: gt`Cancel`, style: "cancel" },
                           {
-                            text: gt("Clear status"),
+                            text: gt`Clear status`,
                             onPress: () => perform(() => clearTermuxWaitingStatus(output.runId)),
                           },
                         ],

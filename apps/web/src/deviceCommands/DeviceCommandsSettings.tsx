@@ -59,7 +59,7 @@ export function DeviceCommandsSettings() {
   const valid = items.every((item) => item.name.trim() && item.command.trim());
   return (
     <SettingsPageContainer>
-      <SettingsSection title={gt("Commands")} id="device-commands">
+      <SettingsSection title={gt`Commands`} id="device-commands">
         {!getDeviceCommandsBridge() ? (
           <p>
             <T>
@@ -100,7 +100,7 @@ export function DeviceCommandsSettings() {
                     draggable={!saving}
                     onDragStart={() => setDragId(item.id)}
                     onDragEnd={() => setDragId(null)}
-                    aria-label={gt("Drag to reorder")}
+                    aria-label={gt`Drag to reorder`}
                     className="cursor-grab"
                   >
                     <GripVerticalIcon className="size-4" />
@@ -108,17 +108,17 @@ export function DeviceCommandsSettings() {
                   <DeviceCommandGlyph icon={item.icon} />
                   <div className="flex-1">
                     <Input
-                      aria-label={gt("Command name")}
+                      aria-label={gt`Command name`}
                       value={item.name}
                       disabled={saving}
                       onChange={(event) => update(item.id, { name: event.target.value })}
-                      placeholder={gt("Command name")}
+                      placeholder={gt`Command name`}
                     />
                   </div>
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={gt("Move {value0} up", { value0: item.name })}
+                    aria-label={gt`Move ${{ value0: item.name }} up`}
                     disabled={saving || index === 0}
                     onClick={() => setDraft(moveDeviceCommand(items, index, index - 1))}
                   >
@@ -127,7 +127,7 @@ export function DeviceCommandsSettings() {
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={gt("Move {value0} down", { value0: item.name })}
+                    aria-label={gt`Move ${{ value0: item.name }} down`}
                     disabled={saving || index === items.length - 1}
                     onClick={() => setDraft(moveDeviceCommand(items, index, index + 1))}
                   >
@@ -142,10 +142,10 @@ export function DeviceCommandsSettings() {
                     value={item.command}
                     disabled={saving}
                     onChange={(event) => update(item.id, { command: event.target.value })}
-                    placeholder={gt("Your shell command")}
+                    placeholder={gt`Your shell command`}
                   />
                 </label>
-                <div className="flex flex-wrap gap-1" role="group" aria-label={gt("Command icon")}>
+                <div className="flex flex-wrap gap-1" role="group" aria-label={gt`Command icon`}>
                   {DEVICE_COMMAND_ICON_OPTIONS.map(({ id, label, Icon }) => (
                     <Button
                       key={id}
@@ -234,7 +234,7 @@ export function DeviceCommandsSettings() {
                 disabled={!draft || saving || !valid || !!loadError}
                 onClick={() => void persist()}
               >
-                {saving ? gt("Saving…") : gt("Save changes")}
+                {saving ? gt`Saving…` : gt`Save changes`}
               </Button>
               {draft ? (
                 <Button variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
@@ -244,7 +244,7 @@ export function DeviceCommandsSettings() {
             </div>
             {storagePath ? (
               <p className="break-all text-xs text-muted-foreground">
-                {gt("Saved on this device: {storagePath}", { storagePath })}
+                {gt`Saved on this device: ${{ storagePath }}`}
               </p>
             ) : null}
           </div>

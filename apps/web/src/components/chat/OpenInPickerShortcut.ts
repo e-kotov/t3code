@@ -64,7 +64,7 @@ export function useOpenFavoriteEditorShortcut({
       event.preventDefault();
       const label = configuredEditorLabel(preferredEditor, navigator.platform);
       void open(openInCwd).then((result) => {
-        if (result._tag === "Success") announce(m(msg("Opened in {editor}", { editor: label })));
+        if (result._tag === "Success") announce(m(msg`Opened in ${{ editor: label }}`));
       });
     };
     window.addEventListener("keydown", handler);
