@@ -7,15 +7,10 @@ on:
       - ".github/workflows/fork-macos-history-swipe.yml"
       - "apps/desktop/scripts/build-fork-history-swipe.mjs"
       - "apps/desktop/src/historySwipe/**"
-      - "apps/desktop/src/preload.ts"
-      - "apps/desktop/src/window/DesktopWindow.ts"
-      - "apps/desktop/vite.config.ts"
-      - "apps/web/src/components/AppSidebarLayout.tsx"
       - "apps/web/src/components/HistorySwipeNavigation*"
       - "apps/web/src/components/historySwipe/**"
       - "native/fork-history-swipe/**"
       - "packages/contracts/src/forkHistorySwipe.ts"
-      - "scripts/build-desktop-artifact.ts"
       - "scripts/forkMacHistorySwipeBuild.ts"
   workflow_dispatch:
 
@@ -61,7 +56,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           sparse-checkout: |
-            apps/desktop/scripts/build-fork-history-swipe.mjs
+            apps/desktop/scripts
             native/fork-history-swipe
       - name: Build and verify both macOS architectures
         run: |
