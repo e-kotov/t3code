@@ -1,0 +1,91 @@
+.fork-history-swipe {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fork-history-swipe-indicator {
+  display: none;
+  position: absolute;
+  top: 50%;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 18%);
+  --swipe-offset: calc((56px * var(--swipe-progress) - 48px) * var(--swipe-direction));
+  --swipe-hidden: calc(-48px * var(--swipe-direction));
+  --swipe-scale: calc(0.88 + 0.12 * var(--swipe-progress));
+  transform: translate(var(--swipe-offset), -50%) scale(var(--swipe-scale));
+  opacity: clamp(0, calc(var(--swipe-progress) * 5), 1);
+}
+
+.fork-history-swipe[data-direction="back"] {
+  --swipe-direction: 1;
+}
+
+.fork-history-swipe[data-direction="forward"] {
+  --swipe-direction: -1;
+}
+
+.fork-history-swipe[data-direction="back"] .fork-history-swipe-indicator {
+  left: 0;
+}
+
+.fork-history-swipe[data-direction="forward"] .fork-history-swipe-indicator {
+  right: 0;
+}
+
+.fork-history-swipe[data-direction="back"] .fork-history-swipe-forward,
+.fork-history-swipe[data-direction="forward"] .fork-history-swipe-back {
+  display: none;
+}
+
+.fork-history-swipe[data-phase] .fork-history-swipe-indicator {
+  display: grid;
+}
+
+.fork-history-swipe[data-ready="true"] .fork-history-swipe-indicator {
+  --swipe-scale: 1.08;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.fork-history-swipe[data-phase="committed"] .fork-history-swipe-indicator {
+  animation: fork-history-swipe-commit 150ms ease-out both;
+}
+
+.fork-history-swipe[data-phase="cancelled"] .fork-history-swipe-indicator {
+  animation: fork-history-swipe-cancel 180ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+@keyframes fork-history-swipe-commit {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fork-history-swipe-cancel {
+  to {
+    transform: translate(var(--swipe-hidden), -50%) scale(0.88);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fork-history-swipe .fork-history-swipe-indicator {
+    --swipe-offset: calc(8px * var(--swipe-direction));
+    --swipe-scale: 1;
+  }
+
+  .fork-history-swipe:is([data-phase="committed"], [data-phase="cancelled"])
+    .fork-history-swipe-indicator {
+    animation: none;
+    opacity: 0;
+  }
+}
