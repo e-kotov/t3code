@@ -16,7 +16,8 @@ export const CustomEditorUrlInput = Schema.Struct({
 export type CustomEditorUrlInput = typeof CustomEditorUrlInput.Type;
 
 export const CustomLaunchEditorInput = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  /** Untrimmed: file names may start or end with spaces. */
+  cwd: Schema.NonEmptyString,
   editor: Schema.Literal("custom"),
   customEditor: CustomEditorCommand,
   position: Schema.optional(
