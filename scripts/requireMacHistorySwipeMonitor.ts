@@ -3,7 +3,7 @@ import type { Page } from "playwright-core";
 
 export async function requireMacHistorySwipeMonitor(page: Page): Promise<void> {
   const available = await page.evaluate(() => {
-    const { desktopBridge } = window as Window & { desktopBridge?: DesktopBridge };
+    const { desktopBridge } = globalThis as { desktopBridge?: DesktopBridge };
     return desktopBridge?.forkHistorySwipe?.isAvailable();
   });
   if (available !== true) {
