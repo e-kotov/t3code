@@ -8,6 +8,7 @@ import * as NodeModule from "node:module";
 import Plist from "plist";
 import { usesHomebrewUpdates } from "./forkDesktopUpdatePolicy.ts";
 import { FORK_DESKTOP_APP_ID } from "./forkDesktopIdentity.ts";
+import { FORK_HISTORY_SWIPE_RESOURCE, forkSwipeBuildCommand } from "./forkMacHistorySwipeBuild.ts";
 
 import {
   createPackageWithOptions,
@@ -1001,6 +1002,8 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/browser-secret/**/*",
   "!apps/desktop/prod-resources/apple-speech",
   "!apps/desktop/prod-resources/apple-speech/**/*",
+  "!apps/desktop/prod-resources/fork-history-swipe",
+  "!apps/desktop/prod-resources/fork-history-swipe/**/*",
   "!apps/desktop/prod-resources/windows-server",
   "!apps/desktop/prod-resources/windows-server/**/*",
   "!apps/desktop/prod-resources/wsl-runtime.tar.gz",
@@ -2863,7 +2866,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       ...DESKTOP_EXTRA_RESOURCES,
       ...(platform === "linux" ? LINUX_CAPTURE_EXTRA_RESOURCES : []),
       ...(platform === "linux" ? LINUX_BROWSER_SECRET_EXTRA_RESOURCES : []),
-      ...(platform === "mac" ? MAC_APPLE_SPEECH_EXTRA_RESOURCES : []),
+      ...(platform === "mac"
+        ? [...MAC_APPLE_SPEECH_EXTRA_RESOURCES, FORK_HISTORY_SWIPE_RESOURCE]
+        : []),
       ...(platform === "win" ? WINDOWS_SERVER_EXTRA_RESOURCES : []),
       ...(platform === "win" && wslRuntimeBundled ? WSL_RUNTIME_EXTRA_RESOURCES : []),
     ],
@@ -3896,6 +3901,12 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     arch: options.arch,
     verbose: options.verbose,
   });
+  if (options.platform === "mac") {
+    yield* runCommand(forkSwipeBuildCommand(path, repoRoot, stageResourcesDir, options.arch), {
+      label: "build macOS history swipe monitor",
+      verbose: options.verbose,
+    });
+  }
   yield* stageAppleSpeech({
     repoRoot,
     stageResourcesDir,

@@ -16,6 +16,7 @@ import { mergeLegacyLocalStorage } from "./legacyLocalStorageMerge.ts";
 import { makeDeviceCommandsBridge } from "./deviceCommands/deviceCommandsPreload.ts";
 import { viewerFallbackBridge } from "./betterWrightViewerFallback/viewerFallbackPreload.ts";
 import { pdfOpenWithBridge } from "./pdfOpenWith/pdfOpenWithPreload.ts";
+import { forkHistorySwipePreload } from "./historySwipe/forkHistorySwipePreload.ts";
 
 const SNAP_SHOT_EVENT_TYPES = new Set([
   "requested",
@@ -352,6 +353,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   ...(clientPlatform === "win32" ? {} : { deviceCommands: makeDeviceCommandsBridge(ipcRenderer) }),
   ...viewerFallbackBridge(ipcRenderer, clientPlatform),
   ...pdfOpenWithBridge(ipcRenderer, clientPlatform),
+  ...forkHistorySwipePreload(ipcRenderer, clientPlatform),
   cliCommand: {
     getState: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_GET_STATE_CHANNEL),
     install: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_INSTALL_CHANNEL),
