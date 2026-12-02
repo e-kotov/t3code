@@ -236,7 +236,9 @@ it.effect.each([
   const layerTest = ThreadManagementService.layerWithLegacyImporter.pipe(
     Layer.provide(
       Layer.succeed(ThreadWorktreeRestore, {
+        hasPendingSetup: () => Effect.succeed(false),
         takeRecreated: () => Effect.undefined,
+        restoreLeased: () => Effect.void,
         restore: () =>
           Effect.fail(
             new WorktreeRecreateError({

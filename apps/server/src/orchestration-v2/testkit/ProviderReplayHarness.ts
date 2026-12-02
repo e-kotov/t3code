@@ -494,7 +494,10 @@ export function layerWithRegistry<Error>(
         layerRuntime,
         layerServerConfig,
         layerServerSettings,
-        Layer.mock(ThreadWorktreeRestore)({ takeRecreated: () => Effect.undefined }),
+        Layer.mock(ThreadWorktreeRestore)({
+          hasPendingSetup: () => Effect.succeed(false),
+          takeRecreated: () => Effect.undefined,
+        }),
       ),
     ),
   );
