@@ -6,7 +6,7 @@ import { buildCustomEditorUrl, customEditorArguments } from "./customEditorTempl
 
 it("accepts a custom executable without widening the detected-editor catalog", () => {
   const input = {
-    cwd: "/my project",
+    cwd: "/my project/ notes.txt ",
     editor: "custom",
     customEditor: {
       name: "My editor",
