@@ -316,6 +316,7 @@
     "pnpm-lock.yaml": 26,
     "pnpm-workspace.yaml": 3,
     "scripts/build-desktop-artifact.ts": 30,
-    "scripts/check-changed.ts": 15
+    "scripts/check-changed.ts": 15,
+    "scripts/smoke-desktop-app.ts": 6
   }
 }
