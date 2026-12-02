@@ -50,6 +50,21 @@ jobs:
       - name: Check existing swipe and tab-strip behavior
         run: vp test run apps/web/src/components/HistorySwipeNavigation.browser.test.tsx apps/web/src/components/RightPanelTabs.browser.test.tsx -t 'swipe|swiping|scrolling|flick|trackpad|Shift-scroll'
 
+      - name: Build the release-style JavaScript bundle on Linux
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          vp run build:desktop:bundle
+          cp apps/server/dist/client/.vite/manifest.json apps/server/dist/client/vite-manifest.release.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          name: swipe-js-bundle
+          path: |
+            apps/server/dist
+            apps/desktop/dist-electron
+          retention-days: 3
+          if-no-files-found: error
+
   native-monitor:
     if: github.repository == 'e-kotov/t3code'
     runs-on: macos-26
@@ -85,7 +100,7 @@ jobs:
 
   mac-package:
     if: github.repository == 'e-kotov/t3code' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
-    needs: native-monitor
+    needs: [renderer, native-monitor]
     runs-on: macos-26
     timeout-minutes: 35
     steps:
@@ -105,18 +120,16 @@ jobs:
         with:
           toolchain: stable
           targets: aarch64-apple-darwin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: swipe-js-bundle
+          path: apps
       - name: Build the Apple Silicon test package
         run: |
-          vp run build:desktop:bundle
+          client=apps/server/dist/client
+          mkdir -p "$client/.vite"
+          mv "$client/vite-manifest.release.json" "$client/.vite/manifest.json"
           vp run dist:desktop:artifact --platform mac --target dmg --arch arm64 --skip-build --output-dir "$RUNNER_TEMP/swipe-package"
-      - name: Upload the test DMG
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: macos-history-swipe-test-dmg
-          path: ${{ runner.temp }}/swipe-package/*.dmg
-          compression-level: 0
-          retention-days: 7
-          if-no-files-found: error
       - name: Verify the packaged monitor and launch the app
         run: |
           set -euo pipefail
@@ -133,3 +146,11 @@ jobs:
           executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
           node scripts/smoke-desktop-app.ts --executable "$app/Contents/MacOS/$executable" \
             --require-mac-history-swipe --artifacts-dir "$RUNNER_TEMP/swipe-launch-check"
+      - name: Upload the test DMG
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: macos-history-swipe-test-dmg
+          path: ${{ runner.temp }}/swipe-package/*.dmg
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

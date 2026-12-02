@@ -1,9 +1,9 @@
-import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import * as path from "node:path";
-import { test } from "node:test";
+import * as NodeAssert from "node:assert/strict";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as NodeTest from "node:test";
 
 import { bindForkHistorySwipeMonitor } from "../../apps/desktop/src/historySwipe/ForkHistorySwipeMonitor.ts";
 import {
@@ -11,25 +11,33 @@ import {
   FORK_HISTORY_SWIPE_PHASE,
 } from "../../apps/desktop/src/historySwipe/forkHistorySwipeChannels.ts";
 
-test(
+// oxlint-disable-next-line t3code/no-global-process-runtime -- This standalone Node smoke test needs the actual build host and runs without the workspace runtime.
+const isMacOS = process.platform === "darwin";
+
+NodeTest.test(
   "the native history swipe callback reports both directions and cancellation",
-  { skip: process.platform !== "darwin" && "The callback fixture builds a macOS dylib." },
+  { skip: !isMacOS && "The callback fixture builds a macOS dylib." },
   async () => {
-    const resourcesPath = mkdtempSync(path.join(tmpdir(), "t3-history-swipe-callback-"));
-    const directory = path.join(resourcesPath, "fork-history-swipe");
+    const resourcesPath = NodeFS.mkdtempSync(
+      NodePath.join(NodeOS.tmpdir(), "t3-history-swipe-callback-"),
+    );
+    const directory = NodePath.join(resourcesPath, "fork-history-swipe");
     let close: (() => void) | undefined;
 
     try {
-      mkdirSync(directory);
-      execFileSync("xcrun", [
+      NodeFS.mkdirSync(directory);
+      NodeChildProcess.execFileSync("xcrun", [
         "clang",
         "-dynamiclib",
         "-Wall",
         "-Wextra",
         "-Werror",
-        path.join(import.meta.dirname, "../../native/fork-history-swipe/test/CallbackFixture.c"),
+        NodePath.join(
+          import.meta.dirname,
+          "../../native/fork-history-swipe/test/CallbackFixture.c",
+        ),
         "-o",
-        path.join(directory, "libt3-history-swipe.dylib"),
+        NodePath.join(directory, "libt3-history-swipe.dylib"),
       ]);
 
       const phases: unknown[] = [];
@@ -43,7 +51,7 @@ test(
           return handle;
         },
         once(event: string, handler: () => void) {
-          assert.equal(event, "closed");
+          NodeAssert.equal(event, "closed");
           close = handler;
         },
         webContents: {
@@ -51,12 +59,12 @@ test(
           getZoomFactor: () => 2,
           ipc: {
             handle(channel: string, handler: () => Promise<boolean>) {
-              assert.equal(channel, FORK_HISTORY_SWIPE_AVAILABLE);
+              NodeAssert.equal(channel, FORK_HISTORY_SWIPE_AVAILABLE);
               ready = handler;
             },
           },
           send(channel: string, phase: unknown) {
-            assert.equal(channel, FORK_HISTORY_SWIPE_PHASE);
+            NodeAssert.equal(channel, FORK_HISTORY_SWIPE_PHASE);
             phases.push(phase);
             if (phases.length === 6) received.resolve();
           },
@@ -69,7 +77,7 @@ test(
         {
           platform: "darwin",
           isPackaged: true,
-          path,
+          path: NodePath,
           resourcesPath,
         } as MonitorArguments[1],
         (cause) => {
@@ -77,10 +85,10 @@ test(
         },
       );
 
-      assert.ok(ready);
-      assert.equal(await ready(), true, String(failure));
+      NodeAssert.ok(ready);
+      NodeAssert.equal(await ready(), true, String(failure));
       await received.promise;
-      assert.deepEqual(phases, [
+      NodeAssert.deepEqual(phases, [
         { kind: "begin", at: 1000 },
         { kind: "end", at: 1020, deltaX: -160, travelX: 170, travelY: 6 },
         { kind: "begin", at: 1040 },
@@ -88,10 +96,10 @@ test(
         { kind: "begin", at: 1080 },
         { kind: "cancel", at: 1100 },
       ]);
-      assert.ok(close);
+      NodeAssert.ok(close);
     } finally {
       close?.();
-      rmSync(resourcesPath, { recursive: true, force: true });
+      NodeFS.rmSync(resourcesPath, { recursive: true, force: true });
     }
   },
 );
