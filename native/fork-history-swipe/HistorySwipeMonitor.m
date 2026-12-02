@@ -1,10 +1,8 @@
 #import <AppKit/AppKit.h>
 #import <CoreGraphics/CoreGraphics.h>
 #include <math.h>
-#include <stdint.h>
 
-typedef void (*SwipePhase)(int32_t phase, double at, double deltaX,
-                           double travelX, double travelY);
+#include "HistorySwipeMonitor.h"
 
 uint64_t t3_start_history_swipe_monitor(uint64_t windowHandle, SwipePhase report) {
   // Electron's macOS native window handle points to its NSView.

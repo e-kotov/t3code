@@ -527,7 +527,10 @@
       "id": "macos-history-swipe",
       "group": "Composer and chat",
       "summary": "macOS back and forward trackpad swipes with finger-lift timing and clearer progress",
-      "tests": ["apps/web/src/components/historySwipe/ForkHistorySwipeNavigation.browser.test.tsx"]
+      "tests": [
+        "apps/web/src/components/historySwipe/ForkHistorySwipeNavigation.browser.test.tsx",
+        ".github/scripts/fork-history-swipe-callback.test.ts"
+      ]
     }
   ]
 }

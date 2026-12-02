@@ -88,7 +88,11 @@ async function startMonitor(
       funcName: "t3_start_history_swipe_monitor",
       retType: ffi.DataType.BigInt,
       paramsType: [ffi.DataType.BigInt, ffi.DataType.External],
-      paramsValue: [window.getNativeWindowHandle().readBigUInt64LE(), pointer[0]],
+      // ffi-rs owns the wrapper; AppKit needs the callable function address inside it.
+      paramsValue: [
+        window.getNativeWindowHandle().readBigUInt64LE(),
+        ...ffi.unwrapPointer(pointer),
+      ],
     });
     if (monitor === 0n) {
       freePointer();
