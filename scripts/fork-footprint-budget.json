@@ -85,7 +85,7 @@
     "apps/mobile/src/i18n/translations/sv.json": 324,
     "apps/mobile/src/i18n/translations/zh.json": 324,
     "apps/mobile/src/lib/composerContext.ts": 4,
-    "apps/mobile/src/lib/threadActivity.ts": 8,
+    "apps/mobile/src/lib/threadActivity.ts": 13,
     "apps/mobile/src/persistence/mobile-preferences.ts": 11,
     "apps/mobile/src/state/server.ts": 1,
     "apps/mobile/src/state/thread-outbox-model.ts": 7,
