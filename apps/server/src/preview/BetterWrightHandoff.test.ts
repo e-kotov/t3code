@@ -234,7 +234,7 @@ it.live(
       const server = Context.get(serverContext, HttpServer.HttpServer);
       const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
       const controlled = Promise.withResolvers<void>();
-      const frame = Promise.withResolvers<void>();
+      const frame = Promise.withResolvers<Uint8Array>();
       const probe = Promise.withResolvers<boolean>();
       const socket = yield* Effect.acquireRelease(
         Effect.sync(
@@ -246,9 +246,10 @@ it.live(
       socket.binaryType = "arraybuffer";
       socket.addEventListener("message", (event) => {
         if (typeof event.data !== "string") {
-          expect([...new Uint8Array(event.data as ArrayBuffer)]).toEqual([255, 216, 255, 217]);
-          frame.resolve();
+          const bytes = new Uint8Array(event.data as ArrayBuffer);
+          // Empty binary messages are latency probes, not JPEG frames.
           socket.send(JSON.stringify({ type: "ack" }));
+          if (bytes.byteLength > 0) frame.resolve(bytes);
           return;
         }
         const message = JSON.parse(event.data);
@@ -257,7 +258,10 @@ it.live(
         if (message.type === "control" && message.controller === "agent")
           socket.send(JSON.stringify({ type: "takeControl" }));
       });
-      yield* Effect.promise(() => Promise.all([controlled.promise, frame.promise]));
+      const [, jpeg] = yield* Effect.promise(() =>
+        Promise.all([controlled.promise, frame.promise]),
+      );
+      expect([...jpeg]).toEqual([255, 216, 255, 217]);
       socket.send(JSON.stringify({ type: "probe", x: 20, y: 20 }));
       expect(yield* Effect.promise(() => probe.promise)).toBe(false);
       socket.send(JSON.stringify({ type: "text", text: "human response" }));
