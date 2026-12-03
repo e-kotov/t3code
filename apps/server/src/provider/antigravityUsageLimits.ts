@@ -27,6 +27,7 @@ import {
   resolveAntigravityCaBundle,
 } from "./antigravityAuthSupport.ts";
 import type { AntigravityInstallationError } from "./AntigravityInstallation.ts";
+import { withForkAntigravityQuotaIdentity } from "./forkAntigravityQuotaIdentity.ts";
 
 /** The first release with `agy usage`. */
 const ANTIGRAVITY_USAGE_MIN_VERSION = "1.5.22";
@@ -184,7 +185,13 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       ],
       { concurrency: "unbounded" },
     );
-    if (Number(exitCode) === 0) return antigravityUsageOutputToLimits(stdout.text, checkedAt);
+    if (Number(exitCode) === 0) {
+      return yield* withForkAntigravityQuotaIdentity(
+        antigravityUsageOutputToLimits(stdout.text, checkedAt),
+        input.authMethod,
+        fs.readFileString(usageTokenPath),
+      );
+    }
     if (/please sign in/i.test(stderr.text)) {
       return makeUnavailableUsageLimits({
         checkedAt,
