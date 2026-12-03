@@ -258,7 +258,9 @@ it.live(
         if (message.type === "control" && message.controller === "agent")
           socket.send(JSON.stringify({ type: "takeControl" }));
       });
-      const [, jpeg] = yield* Effect.promise(() => Promise.all([controlled.promise, frame.promise]));
+      const [, jpeg] = yield* Effect.promise(() =>
+        Promise.all([controlled.promise, frame.promise]),
+      );
       expect([...jpeg]).toEqual([255, 216, 255, 217]);
       socket.send(JSON.stringify({ type: "probe", x: 20, y: 20 }));
       expect(yield* Effect.promise(() => probe.promise)).toBe(false);
