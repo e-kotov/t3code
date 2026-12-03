@@ -8,6 +8,9 @@ on:
       - "apps/server/src/binMain.ts"
       - "apps/server/src/process/**"
       - "apps/server/src/processRunner.test.ts"
+      - "apps/server/src/storageCleanup.ts"
+      - "apps/server/src/storageCleanup.test.ts"
+      - "apps/server/src/workspace/TaskFolders.ts"
       - "patches/@effect__platform-node-shared@*.patch"
       - "scripts/fork-process-helper-shutdown.test.py"
       - "packages/shared/src/envTrampoline.ts"
@@ -53,5 +56,7 @@ jobs:
             apps/server/src/process/NonBlockingSpawner.test.ts \
             apps/server/src/process/forkIsolatedAccess.test.ts \
             apps/server/src/process/forkHungMount.test.ts
+      - name: Check cleanup keeps task checkouts that gain new work
+        run: vp test run apps/server/src/storageCleanup.test.ts
       - name: Verify shutdown with a syscall-blocked helper and ineffective kill
         run: python3 scripts/fork-process-helper-shutdown.test.py

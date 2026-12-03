@@ -451,7 +451,9 @@ const subscribeConfig = () =>
   Stream.unwrap(
     awaitConfig.pipe(
       Effect.as(
-        subscribe([{ version: 1 as const, type: "snapshot" as const, config: serverConfigSnapshot() }]),
+        subscribe([
+          { version: 1 as const, type: "snapshot" as const, config: serverConfigSnapshot() },
+        ]),
       ),
     ),
   );
