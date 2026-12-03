@@ -744,7 +744,11 @@ describe("sidebar settle and advance", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      sidebarWorkingShelfEnabled: false,
+      settleNavigation: "next-thread",
+    });
 
     const local = project("local-work");
     const current = { ...threadShell(local.id, 0), activeOrderKey: "aa" };
