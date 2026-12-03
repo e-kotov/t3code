@@ -42,9 +42,9 @@ jobs:
       - uses: ./.github/actions/setup-fork-chromium
       - name: Capture the previous usage displays
         run: |
-          # Run the before capture with its own code and lockfile, not a mix of GT versions.
+          # Use the same browser fixtures and lockfile for both captures.
           baseline="$RUNNER_TEMP/usage-display-baseline"
-          git worktree add --detach "$baseline" origin/main
+          git worktree add --detach "$baseline" HEAD
           cleanup() {
             if [ -d "$baseline/.t3/usage-availability-evidence" ]; then
               mkdir -p .t3/usage-availability-evidence
