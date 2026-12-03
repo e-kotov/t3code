@@ -391,7 +391,7 @@ describe("compact usage", () => {
     expect(res[0]?.remaining).toBe(0);
   });
 
-  it("groups reported Family · Window labels without renaming other windows", () => {
+  it("shows Gemini's 5-hour and weekly windows together before Claude and GPT", () => {
     const agy = account("antigravity", 0);
     const pool = compactUsage(
       [
@@ -400,9 +400,30 @@ describe("compact usage", () => {
           limits: {
             ...agy.limits,
             windows: [
-              { id: "gemini-5h", kind: "session", label: "Gemini · 5-hour", usedPercent: 0 },
-              { id: "gemini-weekly", kind: "weekly", label: "Gemini · Weekly", usedPercent: 0 },
-              { id: "3p-weekly", kind: "weekly", label: "Claude & GPT · Weekly", usedPercent: 0 },
+              {
+                id: "3p-5h",
+                kind: "session",
+                label: "Claude and GPT models · 5-hour",
+                usedPercent: 0,
+              },
+              {
+                id: "gemini-5h",
+                kind: "session",
+                label: "Gemini Models · 5-hour",
+                usedPercent: 0,
+              },
+              {
+                id: "3p-weekly",
+                kind: "weekly",
+                label: "Claude and GPT models · Weekly",
+                usedPercent: 0,
+              },
+              {
+                id: "gemini-weekly",
+                kind: "weekly",
+                label: "Gemini Models · Weekly",
+                usedPercent: 0,
+              },
             ],
           },
         },
@@ -416,8 +437,8 @@ describe("compact usage", () => {
         group.rows.map((row) => row.label),
       ]),
     ).toEqual([
-      ["Gemini", ["5-hour", "Weekly"]],
-      ["Claude & GPT", ["Weekly"]],
+      ["Gemini Models", ["5-hour", "Weekly"]],
+      ["Claude and GPT models", ["5-hour", "Weekly"]],
     ]);
     expect(groupUsageWindows(pool[0]!.windows)).toEqual([
       { title: null, rows: [{ label: "5h", window: pool[0]!.windows[0] }] },

@@ -134,11 +134,15 @@ it("shows read-only resets in the popup and all pace states after opening Usage"
     router: false,
   });
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
-  const trigger = page.getByRole("button", { name: /^Usage remaining/ });
+  const capture = import.meta.env.VITE_USAGE_AVAILABILITY_CAPTURE;
+  // The historical component predates the current GT syntax for the trigger name.
+  const trigger =
+    capture === "before"
+      ? page.getByRole("button").filter({ hasText: "Pool B" })
+      : page.getByRole("button", { name: /^Usage remaining/ });
   await userEvent.hover(trigger);
   const popup = page.getByRole("dialog");
   await expect.element(popup.getByText("Quota remaining", { exact: true })).toBeVisible();
-  const capture = import.meta.env.VITE_USAGE_AVAILABILITY_CAPTURE;
   if (capture) {
     await document.fonts.ready;
     await popup.screenshot({
@@ -209,10 +213,12 @@ it("keeps the thread header clear of a usage control that grows with quota sourc
     router: false,
   });
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
-  await expect
-    .element(page.getByRole("button", { name: /^Usage remaining: .*Pool B/ }))
-    .toBeVisible();
   const capture = import.meta.env.VITE_USAGE_AVAILABILITY_CAPTURE;
+  const trigger =
+    capture === "before"
+      ? page.getByRole("button").filter({ hasText: "Pool B" })
+      : page.getByRole("button", { name: /^Usage remaining: .*Pool B/ });
+  await expect.element(trigger).toBeVisible();
   if (capture) {
     await document.fonts.ready;
     const header = app.container.querySelector<HTMLElement>("[data-chat-header]")!;

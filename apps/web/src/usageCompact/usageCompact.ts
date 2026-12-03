@@ -59,6 +59,11 @@ function isPrimaryGeminiWindow(w: LimitPoolWindow): boolean {
   return !isArgonWindow(w) && !isProxyWindow(w);
 }
 
+function antigravityWindowOrder(window: LimitPoolWindow): number {
+  if (isPrimaryGeminiWindow(window)) return 0;
+  return isProxyWindow(window) ? 1 : 2;
+}
+
 function selectRelevantWindows(
   windows: readonly LimitPoolWindow[],
   driver: string,
@@ -153,7 +158,12 @@ export function compactUsage(
     return {
       ...provider,
       accounts: pool?.accounts ?? [],
-      windows,
+      windows:
+        provider.driver === "antigravity"
+          ? windows.toSorted(
+              (left, right) => antigravityWindowOrder(left) - antigravityWindowOrder(right),
+            )
+          : windows,
       remaining,
       bars,
     };
