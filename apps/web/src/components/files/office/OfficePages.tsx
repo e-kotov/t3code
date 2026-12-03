@@ -80,8 +80,13 @@ export function OfficePages(props: {
       (index: number, y = 0) => {
         const row = rows.current.get(index);
         const page = props.pages[index];
-        pendingScroll.current = row && page ? undefined : { index, y };
-        if (row && page) scrollToRow(row, page, y);
+        // A zero-scale page still has a row, but its offset is not ready to use.
+        if (row && page && width > 48) {
+          pendingScroll.current = undefined;
+          scrollToRow(row, page, y);
+        } else {
+          pendingScroll.current = { index, y };
+        }
       },
     [props.pages, width],
   );
@@ -124,7 +129,7 @@ export function OfficePages(props: {
                 return;
               }
               rows.current.set(index, el);
-              if (pendingScroll.current?.index !== index) return;
+              if (pendingScroll.current?.index !== index || width <= 48) return;
               scrollToRow(el, page, pendingScroll.current.y);
               pendingScroll.current = undefined;
             }}

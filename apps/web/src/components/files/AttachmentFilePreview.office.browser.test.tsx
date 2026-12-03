@@ -283,7 +283,7 @@ it("scrolls to a page requested before layout adds it once its row mounts", asyn
   const { OfficePages } = await import("./office/OfficePages");
   const scroll = createRef<(index: number, y?: number) => void>();
   const container = document.createElement("div");
-  container.style.cssText = "display:flex;flex-direction:column;width:400px;height:400px";
+  container.style.cssText = "display:flex;flex-direction:column;width:0;height:400px";
   const pages = (count: number) => (
     <OfficePages
       pages={Array.from({ length: count }, () => ({ width: 400, height: 240 }))}
@@ -300,6 +300,11 @@ it("scrolls to a page requested before layout adds it once its row mounts", asyn
   await act(() => scroll.current?.(58));
   expect(scroller.scrollTop).toBe(0);
   await screen.rerender(pages(60));
+  await vi.waitFor(() => {
+    expect(screen.container.querySelector('[aria-label="Page 59"]')).not.toBeNull();
+  });
+  expect(scroller.scrollTop).toBe(0);
+  container.style.width = "400px";
   await vi.waitFor(() => {
     const row = screen.container.querySelector<HTMLElement>('[aria-label="Page 59"]');
     expect(row).not.toBeNull();
