@@ -1350,7 +1350,7 @@ function ThreadRouteContent(
         header={
           props.inspectorPresentation ? null : (
             <ThreadHeader
-              cacheThread={selectedThread}
+              cacheThread={selectedThreadWithDraftSettings ?? selectedThread}
               cacheServerConfig={serverConfig}
               title={selectedThread.title}
               subtitle={threadStatusLabel ?? headerSubtitle}

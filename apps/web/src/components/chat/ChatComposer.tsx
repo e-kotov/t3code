@@ -465,7 +465,7 @@ export interface ChatComposerProps {
   activePendingIsResponding: boolean;
   respondingRequestIds: RuntimeRequestId[];
   cacheHud?: Parameters<typeof CacheHud>[0]["hud"];
-  usageWindows?: Parameters<typeof CacheHud>[0]["usageWindows"];
+  cacheQuota?: Parameters<typeof CacheHud>[0]["quota"];
   runtimeMode: RuntimeMode;
   defaultRuntimeMode?: RuntimeMode;
 
@@ -3997,7 +3997,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </ComposerBanner.Root>
             </ComposerBanner.Attachment>
           ) : null}
-          <CacheHud hud={props.cacheHud} usageWindows={props.usageWindows} />
+          <CacheHud hud={props.cacheHud} quota={props.cacheQuota} />
         </ComposerBanner.Column>
         <ComposerStashBadge
           count={stashQueue.length}

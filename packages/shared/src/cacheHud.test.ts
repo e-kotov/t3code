@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 
 import {
+  cacheHudQuotaForModel,
   cacheHudUsageWindows,
   cacheWarmingState,
   deriveCacheHud,
@@ -473,4 +474,47 @@ it("does not expose stale quota windows before usage access is granted", () => {
   expect(cacheHudUsageWindows({ ...limits, needsUsageAccess: true })).toBeUndefined();
   expect(cacheHudUsageWindows(limits)).toBe(limits.windows);
   expect(cacheHudUsageWindows(undefined)).toBeUndefined();
+});
+
+describe("selected-model quota", () => {
+  const windows = [
+    { id: "3p-5h", kind: "session", label: "Claude and GPT models · 5-hour", usedPercent: 0 },
+    { id: "gemini-5h", kind: "session", label: "Gemini Models · 5-hour", usedPercent: 11 },
+    { id: "3p-weekly", kind: "weekly", label: "Claude and GPT models · Weekly", usedPercent: 0 },
+    { id: "gemini-weekly", kind: "weekly", label: "Gemini Models · Weekly", usedPercent: 7 },
+  ] as const;
+  const provider = {
+    driver: ProviderDriverKind.make("antigravity"),
+    usageLimits: { checkedAt: updatedAt, windows },
+  };
+
+  it.each([
+    ["gemini-4-neon", "Gemini", [windows[1], windows[3]]],
+    ["claude-opus-5-5", "Claude / GPT", [windows[0], windows[2]]],
+    ["gpt-6-luna", "Claude / GPT", [windows[0], windows[2]]],
+  ] as const)("shows only the applicable windows for %s", (model, poolLabel, expected) => {
+    expect(cacheHudQuotaForModel(provider, model)).toEqual({ poolLabel, windows: expected });
+  });
+
+  it("uses only the reported windows and does not substitute a different pool", () => {
+    const partial = { ...provider, usageLimits: { checkedAt: updatedAt, windows: [windows[1]] } };
+    expect(cacheHudQuotaForModel(partial, "gemini-4-neon")?.windows).toEqual([windows[1]]);
+    expect(cacheHudQuotaForModel(partial, "gpt-6-luna")?.windows).toEqual([]);
+  });
+
+  it("hides inline Antigravity quota without a known model or usage access", () => {
+    expect(cacheHudQuotaForModel(provider, null)).toBeUndefined();
+    expect(cacheHudQuotaForModel(provider, "auto")).toBeUndefined();
+    expect(
+      cacheHudQuotaForModel(
+        { ...provider, usageLimits: { ...provider.usageLimits, needsUsageAccess: true } },
+        "gemini-4-neon",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("keeps other providers' current quota windows", () => {
+    const other = { ...provider, driver: ProviderDriverKind.make("codex") };
+    expect(cacheHudQuotaForModel(other, "gpt-6-luna")?.windows).toBe(windows);
+  });
 });
