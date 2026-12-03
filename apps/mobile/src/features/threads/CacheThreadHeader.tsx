@@ -1,4 +1,4 @@
-import { cacheHudUsageWindows, focusedCacheHud } from "@t3tools/shared/cacheHud";
+import { cacheHudQuotaForModel, focusedCacheHud } from "@t3tools/shared/cacheHud";
 import {
   deriveReportedModelSelection,
   formatModelSelectionEffort,
@@ -34,25 +34,23 @@ export function CacheThreadHeader({
   );
   const hud = focusedCacheHud(cacheThread.cacheHud, detail?.projection);
   const threadActions = useThreadHeaderActionsMenu(cacheThread);
+  const modelSelection = cacheThread.modelSelection;
+  const provider = cacheServerConfig?.providers.find(
+    (entry) => entry.instanceId === modelSelection.instanceId,
+  );
   return (
     <ThreadHeader {...props} headerMenu={threadActions.menu}>
       {threadActions.sheet}
       <CacheHud
         hud={hud}
         contextControl={<MobileContextControl hud={hud} thread={cacheThread} />}
-        modelLabel={cacheThread.modelSelection.model}
+        modelLabel={modelSelection.model}
         effortLabel={formatModelSelectionEffort(
-          cacheThread.modelSelection,
-          cacheServerConfig?.providers.find(
-            (provider) => provider.instanceId === cacheThread.modelSelection.instanceId,
-          )?.models,
+          modelSelection,
+          provider?.models,
           detail ? deriveReportedModelSelection(detail.projection) : null,
         )}
-        usageWindows={cacheHudUsageWindows(
-          cacheServerConfig?.providers.find(
-            (provider) => provider.instanceId === cacheThread.modelSelection.instanceId,
-          )?.usageLimits,
-        )}
+        quota={cacheHudQuotaForModel(provider, modelSelection.model)}
       />
     </ThreadHeader>
   );

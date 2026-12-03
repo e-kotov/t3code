@@ -1,4 +1,4 @@
-import { cacheHudUsageWindows, focusedCacheHud } from "@t3tools/shared/cacheHud";
+import { cacheHudQuotaForModel, focusedCacheHud } from "@t3tools/shared/cacheHud";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
@@ -4149,8 +4149,9 @@ export default function ChatView(props: ChatViewProps) {
                                 activeProjectId={activeProject?.id ?? null}
                                 projectName={activeProject?.title}
                                 cacheHud={activeCacheHud}
-                                usageWindows={cacheHudUsageWindows(
-                                  activeProviderStatus?.usageLimits,
+                                cacheQuota={cacheHudQuotaForModel(
+                                  activeProviderStatus,
+                                  activeUsageModel,
                                 )}
                                 compactThreadUnavailable={compactThreadUnavailable}
                                 compactDisabled={compactDisabled}

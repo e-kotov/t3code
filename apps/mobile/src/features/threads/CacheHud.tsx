@@ -2,8 +2,12 @@ import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useIsFocused } from "@react-navigation/native";
 import { AppState, View } from "react-native";
-import type { OrchestrationV2CacheHud, ServerProviderUsageWindow } from "@t3tools/contracts";
-import { createCacheHudClock, createCacheHudSnapshot } from "@t3tools/shared/cacheHud";
+import type { OrchestrationV2CacheHud } from "@t3tools/contracts";
+import {
+  type cacheHudQuotaForModel,
+  createCacheHudClock,
+  createCacheHudSnapshot,
+} from "@t3tools/shared/cacheHud";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useNowMinuteMs } from "../../lib/clock";
@@ -20,7 +24,7 @@ const subscribe = createCacheHudClock(
 export function CacheHud(props: {
   hud: OrchestrationV2CacheHud | null | undefined;
   compact?: boolean;
-  usageWindows?: readonly ServerProviderUsageWindow[];
+  quota?: ReturnType<typeof cacheHudQuotaForModel>;
   modelLabel?: string;
   effortLabel?: string | null;
   contextControl?: ReactNode;
@@ -42,8 +46,9 @@ export function CacheHud(props: {
   const snapshot = useMemo(() => createCacheHudSnapshot(hud), [hud]);
   const view = useSyncExternalStore(clockSubscribe, snapshot, snapshot);
   const usageWindows =
-    props.usageWindows?.filter((window) => window.kind === "session" || window.kind === "weekly") ??
-    [];
+    props.quota?.windows.filter(
+      (window) => window.kind === "session" || window.kind === "weekly",
+    ) ?? [];
   if (!view && usageWindows.length === 0 && !props.modelLabel) return null;
   const color =
     view?.state === "expiring"
@@ -63,7 +68,10 @@ export function CacheHud(props: {
     <View className="min-w-0 flex-1" />
   );
   const windows = (
-    <View className="flex-row items-center gap-2">
+    <View className="flex-row flex-wrap items-center gap-x-2 gap-y-0.5">
+      {props.quota?.poolLabel ? (
+        <Text className="text-xs font-t3-medium text-foreground">{props.quota.poolLabel}</Text>
+      ) : null}
       {usageWindows.map((window) => {
         const label =
           window.kind === "weekly"
@@ -109,7 +117,7 @@ export function CacheHud(props: {
           </View>
         ) : null}
       </View>
-      {usageWindows.length > 0 ? <View className="flex-row items-center">{windows}</View> : null}
+      {usageWindows.length > 0 ? windows : null}
     </View>
   );
 }

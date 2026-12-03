@@ -4,7 +4,11 @@ import type { OrchestrationV2CacheHud, ServerProviderUsageWindow } from "@t3tool
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useNowAfter } from "../../hooks/useDeadline";
-import { createCacheHudClock, createCacheHudSnapshot } from "@t3tools/shared/cacheHud";
+import {
+  type cacheHudQuotaForModel,
+  createCacheHudClock,
+  createCacheHudSnapshot,
+} from "@t3tools/shared/cacheHud";
 import type { ReactNode } from "react";
 import { ComposerBanner } from "./ComposerBanner";
 
@@ -23,19 +27,20 @@ const subscribe = createCacheHudClock(
 export function CacheHud(props: {
   hud: OrchestrationV2CacheHud | null | undefined;
   compact?: boolean;
-  usageWindows?: readonly ServerProviderUsageWindow[] | undefined;
+  quota?: ReturnType<typeof cacheHudQuotaForModel>;
 }) {
   const hud = props.hud;
   const view = useCacheHudView(hud);
   const usageWindows =
-    props.usageWindows?.filter((window) => window.kind === "session" || window.kind === "weekly") ??
-    [];
+    props.quota?.windows.filter(
+      (window) => window.kind === "session" || window.kind === "weekly",
+    ) ?? [];
   if (!view && usageWindows.length === 0) return null;
   if (!view) {
     return (
       <HudTab>
         <span className="min-w-0 flex-1" />
-        <UsageWindows windows={usageWindows} />
+        <UsageWindows windows={usageWindows} poolLabel={props.quota?.poolLabel} />
       </HudTab>
     );
   }
@@ -59,10 +64,10 @@ export function CacheHud(props: {
     );
   return (
     <HudTab>
-      <span className="min-w-0 flex-1 truncate" aria-label={view.description}>
+      <span className="min-w-0 flex-auto truncate" aria-label={view.description}>
         {content}
       </span>
-      <UsageWindows windows={usageWindows} />
+      <UsageWindows windows={usageWindows} poolLabel={props.quota?.poolLabel} />
     </HudTab>
   );
 }
@@ -92,13 +97,20 @@ function useCacheHudView(hud: OrchestrationV2CacheHud | null | undefined) {
   return useSyncExternalStore(clockSubscribe, snapshot, snapshot);
 }
 
-function UsageWindows({ windows }: { windows: readonly ServerProviderUsageWindow[] }) {
+function UsageWindows({
+  windows,
+  poolLabel,
+}: {
+  windows: readonly ServerProviderUsageWindow[];
+  poolLabel: string | undefined;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const now = useNowAfter(Date.parse(useNowMinute()));
   if (windows.length === 0) return null;
   return (
-    <span className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-muted-foreground">
+    <span className="flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-muted-foreground">
+      {poolLabel ? <span className="font-medium text-foreground">{poolLabel}</span> : null}
       {windows.map((window) => {
         const label = usageWindowLabel(window);
         const remaining = Math.max(0, 100 - Math.round(window.usedPercent));

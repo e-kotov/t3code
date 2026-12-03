@@ -4,6 +4,7 @@ import type {
   OrchestrationV2ProviderTurnTokenUsage,
   OrchestrationV2ThreadProjection,
   ProviderDriverKind,
+  ServerProvider,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
   ThreadId,
@@ -11,6 +12,7 @@ import type {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
+import { antigravityModelUsagePool, antigravityWindowUsagePool } from "./antigravityUsagePool.ts";
 import { isNeonCacheModel } from "./threadCachePolicy.ts";
 import { formatResetsIn } from "./usageLimitsCopy.ts";
 
@@ -318,6 +320,24 @@ export function describeCacheHud(hud: OrchestrationV2CacheHud, nowMs: number) {
 /** Subscription bars are private until provider usage access is granted. */
 export function cacheHudUsageWindows(limits: ServerProviderUsageLimits | undefined) {
   return limits?.needsUsageAccess ? undefined : limits?.windows;
+}
+
+export function cacheHudQuotaForModel(
+  provider: Pick<ServerProvider, "driver" | "usageLimits"> | null | undefined,
+  model: string | null,
+):
+  | { readonly windows: readonly ServerProviderUsageWindow[]; readonly poolLabel?: string }
+  | undefined {
+  const windows = cacheHudUsageWindows(provider?.usageLimits);
+  if (!windows?.length) return undefined;
+  if (provider?.driver !== "antigravity") return { windows };
+
+  const pool = antigravityModelUsagePool(model);
+  if (!pool) return undefined;
+  return {
+    windows: windows.filter((window) => antigravityWindowUsagePool(window.id) === pool),
+    poolLabel: pool === "gemini" ? "Gemini" : "Claude / GPT",
+  };
 }
 
 /** Spelled-out subscription limits for hover cards, e.g.

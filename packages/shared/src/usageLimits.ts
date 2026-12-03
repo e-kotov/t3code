@@ -20,6 +20,7 @@ import {
 
 import * as DateTime from "effect/DateTime";
 
+import { antigravityModelUsagePool, antigravityWindowUsagePool } from "./antigravityUsagePool.ts";
 import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
 
 const MINUTE = 60_000;
@@ -49,15 +50,10 @@ export function exhaustedUsageWindow(
       return /^(auto|default|grok|composer)/.test(model) ? auto && api : api;
     }
     case "antigravity": {
-      // `agy usage` meters Gemini and Claude/GPT ("3p-") models in separate buckets.
-      const family = model.match(/^(gemini|claude|gpt)-/)?.[1];
+      const pool = antigravityModelUsagePool(model);
       return exhausted.find((window) => {
-        const pool = window.id.match(/^(gemini|3p)-/)?.[1];
-        return (
-          pool === undefined ||
-          family === undefined ||
-          (pool === "gemini") === (family === "gemini")
-        );
+        const windowPool = antigravityWindowUsagePool(window.id);
+        return !windowPool || !pool || windowPool === pool;
       });
     }
     case "codex": {
