@@ -1019,35 +1019,45 @@ export const layer: Layer.Layer<
         });
         return;
       }
+      if (recreateResult.success !== undefined)
+        yield* worktreeRestore.markSetupPending(recreateResult.success.worktreePath);
       // Idle maintenance must neither run setup nor consume the checkout's setup marker.
-      const recreatedBeforeDispatch = backgroundIdle
+      const recreated = backgroundIdle
         ? undefined
-        : yield* worktreeRestore.takeRecreated(projection.thread);
-      const recreated = recreateResult.success ?? recreatedBeforeDispatch;
+        : (recreateResult.success ?? (yield* worktreeRestore.pendingSetup(projection.thread)));
       if (recreated !== undefined) {
         const { project, worktreePath } = recreated;
         // Opening the setup terminal takes its own workspace lease.
         return {
           worktreeSetup: Effect.gen(function* () {
             const setupResult = yield* Effect.result(
-              Effect.gen(function* () {
-                const setup = yield* setupScripts.runForThread({
-                  threadId: projection.thread.id,
-                  projectId: project.id,
-                  projectCwd: project.workspaceRoot,
-                  worktreePath,
-                  project,
-                  observeCompletion: {},
-                });
-                if (setup.status !== "started" || !setup.completion) return;
-                if (setup.async) {
-                  yield* setup.completion.pipe(Effect.forkDetach);
-                } else {
-                  const { exitCode } = yield* setup.completion;
-                  if (exitCode !== 0)
-                    return yield* new WorktreeSetupScriptFailedError({ worktreePath, exitCode });
-                }
-              }),
+              worktreeRestore.runSetupOnce(
+                worktreePath,
+                Effect.gen(function* () {
+                  const setup = yield* setupScripts.runForThread({
+                    threadId: projection.thread.id,
+                    projectId: project.id,
+                    projectCwd: project.workspaceRoot,
+                    worktreePath,
+                    project,
+                    observeCompletion: {},
+                  });
+                  if (setup.status === "started" && setup.completion) {
+                    if (setup.async) {
+                      yield* setup.completion.pipe(Effect.forkDetach);
+                    } else {
+                      const { exitCode } = yield* setup.completion;
+                      if (exitCode !== 0)
+                        return yield* new WorktreeSetupScriptFailedError({
+                          worktreePath,
+                          exitCode,
+                        });
+                    }
+                  }
+                  yield* worktreeRestore.setupDone(worktreePath);
+                }),
+                { recreated: recreateResult.success !== undefined },
+              ),
             );
             if (setupResult._tag === "Failure") {
               yield* settleStartFailure({

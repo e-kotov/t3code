@@ -237,7 +237,10 @@ it.effect.each([
     Layer.provide(
       Layer.succeed(ThreadWorktreeRestore, {
         hasPendingSetup: () => Effect.succeed(false),
-        takeRecreated: () => Effect.undefined,
+        markSetupPending: () => Effect.void,
+        pendingSetup: () => Effect.undefined,
+        setupDone: () => Effect.void,
+        runSetupOnce: (_worktreePath, setup) => setup,
         restoreLeased: () => Effect.void,
         restore: () =>
           Effect.fail(
