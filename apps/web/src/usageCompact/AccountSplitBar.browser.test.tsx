@@ -1,0 +1,108 @@
+import { expect, it } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+import { ProviderDriverKind } from "@t3tools/contracts";
+import type { LimitAccount } from "@t3tools/shared/usageLimits";
+import { render } from "../../test/render";
+import { CompactUsageControl } from "./CompactUsageControl";
+import "../index.css";
+
+const NOW = Date.parse("2026-12-04T16:10:00Z");
+
+function agy(displayName: string | null, weeklyUsed: number | null, key = displayName ?? "agy") {
+  return {
+    key,
+    driver: ProviderDriverKind.make("antigravity"),
+    displayName,
+    email: undefined,
+    plan: undefined,
+    accentColor: undefined,
+    environments: [],
+    sourceLabel: null,
+    redeem: null,
+    limits: {
+      checkedAt: "2026-12-04T16:08:00Z",
+      windows: [
+        {
+          id: "gemini-5h",
+          kind: "session",
+          label: "Gemini · 5-hour",
+          usedPercent: 2,
+          resetsAt: "2026-12-04T20:42:00Z",
+        },
+        ...(weeklyUsed === null
+          ? []
+          : [
+              {
+                id: "gemini-weekly",
+                kind: "weekly" as const,
+                label: "Gemini · Weekly",
+                usedPercent: weeklyUsed,
+                resetsAt: "2026-12-08T07:10:00Z",
+              },
+            ]),
+      ],
+    },
+  } satisfies LimitAccount;
+}
+
+async function openAntigravity(accounts: readonly LimitAccount[]) {
+  const screen = await render(
+    <CompactUsageControl
+      accounts={accounts}
+      drivers={new Set(["antigravity"])}
+      now={NOW}
+      onOpenFullView={() => {}}
+    />,
+  );
+  await userEvent.hover(page.getByRole("button", { name: /^Usage remaining/ }));
+  return { screen, agy: page.getByRole("dialog").getByRole("region", { name: "Antigravity" }) };
+}
+
+it("splits a pooled window into one bar per account and labels them where they differ", async () => {
+  const { screen, agy: column } = await openAntigravity([agy("Personal", 88), agy("Lab", 16)]);
+  await using _screen = screen;
+  await expect.element(column.getByText("Personal", { exact: true })).toBeVisible();
+  await expect.element(column.getByText("Lab", { exact: true })).toBeVisible();
+  // The header and the weekly row both show the pooled 48%.
+  expect(column.getByText("48%", { exact: true }).elements()).toHaveLength(2);
+  await expect.element(column.getByRole("img", { name: "Personal: 12% left" })).toBeVisible();
+  await expect.element(column.getByRole("img", { name: "Lab: 84% left" })).toBeVisible();
+  await expect.element(column.getByText("12%", { exact: true })).toBeVisible();
+  await expect.element(column.getByText("84%", { exact: true })).toBeVisible();
+  // The 5-hour windows agree (98% each), so they get bars but no per-account labels.
+  await expect.element(column.getByText("98%", { exact: true })).toBeVisible();
+  expect(column.getByRole("img", { name: "Personal: 98% left" }).elements()).toHaveLength(1);
+  expect(column.getByText(/^98%$/).elements()).toHaveLength(1);
+});
+
+it("keeps a single account's plain bar", async () => {
+  const { screen, agy: column } = await openAntigravity([agy("Personal", 88)]);
+  await using _screen = screen;
+  await expect.element(column.getByText("Weekly", { exact: true })).toBeVisible();
+  expect(column.getByText("12%", { exact: true }).elements()).toHaveLength(2);
+  expect(column.getByRole("img", { name: /% left$/ }).elements()).toHaveLength(0);
+  expect(column.getByText(/accounts · pooled/).elements()).toHaveLength(0);
+});
+
+it("names only the lowest account once four accounts share a column", async () => {
+  const { screen, agy: column } = await openAntigravity([
+    agy("Alpha", 10),
+    agy("Beta", 20),
+    agy("Gamma", 97),
+    agy("Delta", 40),
+  ]);
+  await using _screen = screen;
+  await expect.element(column.getByText("4 accounts · pooled", { exact: true })).toBeVisible();
+  expect(column.getByRole("img", { name: /: \d+% left$/ }).elements()).toHaveLength(8);
+  await expect.element(column.getByText("3%", { exact: true })).toBeVisible();
+  expect(column.getByText("90%", { exact: true }).elements()).toHaveLength(0);
+});
+
+it("marks an account that does not report a window as unavailable, not empty", async () => {
+  const { screen, agy: column } = await openAntigravity([agy("Personal", 88), agy("Lab", null)]);
+  await using _screen = screen;
+  await expect.element(column.getByRole("img", { name: "Lab: Unavailable" })).toBeVisible();
+  await expect.element(column.getByText("Unavailable", { exact: true })).toBeVisible();
+  expect(column.getByRole("img", { name: "Lab: 0% left" }).elements()).toHaveLength(0);
+  await expect.element(column.getByRole("img", { name: "Personal: 12% left" })).toBeVisible();
+});
