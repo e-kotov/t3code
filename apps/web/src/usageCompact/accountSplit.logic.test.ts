@@ -47,7 +47,7 @@ function weeklyPool(accounts: readonly LimitAccount[]) {
   return window;
 }
 
-it("keeps each account's own remaining quota and reset behind the pooled figure", () => {
+it("keeps each account's own quota and reset, soonest reset first", () => {
   const window = weeklyPool([
     account("Personal", [weekly(88, "2026-12-08T07:10:00Z")]),
     account("Lab", [weekly(16, "2026-12-10T17:10:00Z")]),
@@ -60,8 +60,8 @@ it("keeps each account's own remaining quota and reset behind the pooled figure"
       resetAt,
     ]),
   ).toEqual([
-    ["Lab", 84, Date.parse("2026-12-10T17:10:00Z")],
     ["Personal", 12, Date.parse("2026-12-08T07:10:00Z")],
+    ["Lab", 84, Date.parse("2026-12-10T17:10:00Z")],
   ]);
 });
 
@@ -79,8 +79,8 @@ it("drops reset times that have already passed", () => {
     account("Lab", [weekly(50, "2026-12-05T16:00:00Z")]),
   ]);
   expect(accountSegments(window, NOW).map(({ resetAt }) => resetAt)).toEqual([
-    Date.parse("2026-12-05T16:00:00Z"),
     null,
+    Date.parse("2026-12-05T16:00:00Z"),
   ]);
 });
 
@@ -109,16 +109,12 @@ it("finds the account with the least quota left", () => {
 
 it("shows only the time for a reset later today and adds the weekday otherwise", () => {
   const options = { hour12: false, locale: "en-GB", timeZone: "UTC" };
-  expect(formatAccountReset(Date.parse("2026-12-04T20:42:00Z"), NOW, false, options)).toBe(
-    "20:42",
-  );
+  expect(formatAccountReset(Date.parse("2026-12-04T20:42:00Z"), NOW, false, options)).toBe("20:42");
   expect(formatAccountReset(Date.parse("2026-12-08T07:10:00Z"), NOW, false, options)).toBe(
     "Tue 07:10",
   );
   expect(formatAccountReset(Date.parse("2026-12-08T07:10:00Z"), NOW, true, options)).toBe("Tue");
-  expect(formatAccountReset(Date.parse("2026-12-04T20:42:00Z"), NOW, true, options)).toBe(
-    "20:42",
-  );
+  expect(formatAccountReset(Date.parse("2026-12-04T20:42:00Z"), NOW, true, options)).toBe("20:42");
 });
 
 it("names accounts by display name, then email, then position", () => {
@@ -132,7 +128,7 @@ it("names accounts by display name, then email, then position", () => {
 it("uses an account's accent colour and otherwise a stable colour per account", () => {
   expect(accountColors(account("Lab", [], { accentColor: "#ffcc00" }))).toMatchObject({
     fill: "#ffcc00",
-    chipText: "#000000",
+    chipForeground: "#000000",
   });
   const first = accountColors(account("Lab", []));
   expect(accountColors(account("Lab", []))).toEqual(first);

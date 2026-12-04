@@ -21,7 +21,7 @@ function AccountChip({ account, position }: { account: LimitAccount; position: n
       role="img"
       aria-label={gt`Account ${{ initials }}`}
       className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full text-5xs leading-none font-semibold"
-      style={{ backgroundColor: colors.chip, color: colors.chipText }}
+      style={{ backgroundColor: colors.chip, color: colors.chipForeground }}
     >
       {initials}
     </span>

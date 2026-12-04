@@ -85,7 +85,7 @@ export function accountInitials(account: LimitAccount, position: number): string
 export function accountColors(account: LimitAccount) {
   const accent = normalizeProviderAccentColor(account.accentColor);
   if (accent) {
-    return { fill: accent, chip: accent, chipText: providerAccentForegroundColor(accent) };
+    return { fill: accent, chip: accent, chipForeground: providerAccentForegroundColor(accent) };
   }
   const identity = account.email ?? account.key;
   let hash = 0;
@@ -96,6 +96,6 @@ export function accountColors(account: LimitAccount) {
   return {
     fill: `oklch(0.68 0.14 ${hue})`,
     chip: `oklch(0.85 0.08 ${hue})`,
-    chipText: `oklch(0.35 0.1 ${hue})`,
+    chipForeground: `oklch(0.35 0.1 ${hue})`,
   };
 }
