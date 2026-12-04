@@ -66,7 +66,9 @@
         "apps/web/src/usageCompact/usageCompactReport.test.ts",
         "apps/web/src/components/settings/UsagePopupSettings.browser.test.tsx",
         "apps/server/src/provider/forkAntigravityQuotaIdentity.test.ts",
-        "apps/server/src/provider/CodexProvider.usageLimits.test.ts"
+        "apps/server/src/provider/CodexProvider.usageLimits.test.ts",
+        "packages/shared/src/antigravityUsagePool.test.ts",
+        "apps/mobile/src/features/usage/forkUsageLimitsOrder.test.tsx"
       ]
     },
     {
