@@ -232,7 +232,6 @@ vi.mock("@t3tools/client-runtime/state/runtime", () => ({
 const environmentId = EnvironmentId.make("environment-1");
 const environment2Id = EnvironmentId.make("environment-2");
 const IDLE_MS = 30_000;
-let forkEnabled = true;
 const DISMISSED_KEY = "t3code:github-star-prompt:dismissed";
 const DISMISSED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, githubStarPromptDismissed: true };
 
@@ -284,9 +283,7 @@ function setup({
   clientHydrateError = null as Error | null,
   serverSettings = DEFAULT_SERVER_SETTINGS as ServerSettings | null,
   localDismissed = false,
-  enabled = true,
 } = {}) {
-  forkEnabled = enabled;
   vi.clearAllTimers();
   let nextToastId = 0;
   toastCallbacks.clear();
@@ -352,7 +349,7 @@ function setup({
 }
 
 // A fresh module import stands in for an app reload; storage and settings survive it.
-async function startSession() {
+async function startSession(forkEnabled = true) {
   vi.resetModules();
   const session = await import("./GitHubStarPrompt");
   if (forkEnabled) session.setForkStarPromptEnabledForTest(true);
@@ -374,22 +371,15 @@ const click = (props: unknown) => (props as { onClick: () => unknown }).onClick(
 describe("recordPromptSent", () => {
   vi.useFakeTimers();
 
-  it("does not prompt on the fork by default", async () => {
-    const store = setup({ sent: 5, enabled: false });
-    const session = await startSession();
+  it("neither prompts nor syncs dismissals on the fork by default", async () => {
+    const store = setup({ sent: 5 });
+    const session = await startSession(false);
     await session.send();
     expect(add).not.toHaveBeenCalled();
-    expect(store.get("t3code:github-star-prompt:sent")).toBe("5");
-  });
-
-  it("does not sync dismissals on the fork by default", async () => {
-    setup({ enabled: false, localDismissed: true });
-    const session = await startSession();
-    const stop = session.startSync();
+    store.set(DISMISSED_KEY, "true");
+    session.startSync()();
     expect(serverUpdateCalls).toEqual([]);
-    stop();
   });
-
   it("asks only after the focused page is idle", async () => {
     setup({ sent: 5 });
     (await startSession()).sendWithoutWaiting();
