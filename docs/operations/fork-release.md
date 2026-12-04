@@ -198,8 +198,10 @@ and the local task-output build cache. `--build-cache` enables reuse of cacheabl
 task outputs. A separate 3 GB ccache retains C/C++ compiler results across `:app`
 and every CMake native library (`scripts/fork-sharing-tests.gradle` injects CMake
 `ccache` compiler launchers across all Android CMake modules, checks the release
-runtime classpath inside the single Gradle run, and skips release vital lint so R8
-gets full CPU and an 8 GB heap). Each build prints ccache hit/miss statistics in
+runtime classpath inside the single Gradle run, and skips release vital lint).
+R8 code shrinking is off (`-Pandroid.enableMinifyInReleaseBuilds=false`): it took about
+six minutes per release and could not be cached, while dex is under a tenth of the
+ARM64 APK. Upstream's app config is unchanged. Each build prints ccache hit/miss statistics in
 its job summary. Compiler contents and source inputs are validated by ccache,
 including when a fallback key restores an older entry.
 
