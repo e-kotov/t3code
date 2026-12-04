@@ -21,6 +21,7 @@ import {
 import * as DateTime from "effect/DateTime";
 
 import { antigravityModelUsagePool, antigravityWindowUsagePool } from "./antigravityUsagePool.ts";
+import { orderAntigravityUsageWindows } from "./antigravityUsagePool.ts";
 import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
 
 const MINUTE = 60_000;
@@ -550,8 +551,10 @@ function hasDuplicateCursorTotal(pool: LimitPool): boolean {
   );
 }
 
+export { orderAntigravityUsageWindows };
+
 export function displayLimitWindows(pool: LimitPool) {
-  if (pool.driver !== "cursor") return pool.windows;
+  if (pool.driver !== "cursor") return orderAntigravityUsageWindows(pool.windows);
   const hasAuto = pool.windows.some((window) => window.id === "autoPercentUsed");
   const hasApi = pool.windows.some((window) => window.id === "apiPercentUsed");
   const hideTotal = (hasAuto && hasApi) || hasDuplicateCursorTotal(pool);
