@@ -8,7 +8,7 @@ import "../index.css";
 
 const NOW = Date.parse("2026-12-04T16:10:00Z");
 
-function agy(displayName: string | null, weeklyUsed: number, key = displayName ?? "agy") {
+function agy(displayName: string | null, weeklyUsed: number | null, key = displayName ?? "agy") {
   return {
     key,
     driver: ProviderDriverKind.make("antigravity"),
@@ -29,13 +29,17 @@ function agy(displayName: string | null, weeklyUsed: number, key = displayName ?
           usedPercent: 2,
           resetsAt: "2026-12-04T20:42:00Z",
         },
-        {
-          id: "gemini-weekly",
-          kind: "weekly",
-          label: "Gemini · Weekly",
-          usedPercent: weeklyUsed,
-          resetsAt: "2026-12-08T07:10:00Z",
-        },
+        ...(weeklyUsed === null
+          ? []
+          : [
+              {
+                id: "gemini-weekly",
+                kind: "weekly" as const,
+                label: "Gemini · Weekly",
+                usedPercent: weeklyUsed,
+                resetsAt: "2026-12-08T07:10:00Z",
+              },
+            ]),
       ],
     },
   } satisfies LimitAccount;
@@ -92,4 +96,13 @@ it("names only the lowest account once four accounts share a column", async () =
   expect(column.getByRole("img", { name: /: \d+% left$/ }).elements()).toHaveLength(8);
   await expect.element(column.getByText("3%", { exact: true })).toBeVisible();
   expect(column.getByText("90%", { exact: true }).elements()).toHaveLength(0);
+});
+
+it("marks an account that does not report a window as unavailable, not empty", async () => {
+  const { screen, agy: column } = await openAntigravity([agy("Personal", 88), agy("Lab", null)]);
+  await using _screen = screen;
+  await expect.element(column.getByRole("img", { name: "Lab: Unavailable" })).toBeVisible();
+  await expect.element(column.getByText("Unavailable", { exact: true })).toBeVisible();
+  expect(column.getByRole("img", { name: "Lab: 0% left" }).elements()).toHaveLength(0);
+  await expect.element(column.getByRole("img", { name: "Personal: 12% left" })).toBeVisible();
 });

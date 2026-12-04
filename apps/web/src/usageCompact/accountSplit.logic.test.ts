@@ -95,12 +95,31 @@ it.each([
   { remaining: [50], expected: "none" },
   { remaining: [50, 60], expected: "none" },
   { remaining: [50, 61], expected: "full" },
-  { remaining: [12, null], expected: "none" },
+  { remaining: [12, null], expected: "full" },
+  { remaining: [null, null], expected: "none" },
   { remaining: [12, 84, 0], expected: "short" },
   { remaining: [12, 84, 0, 55], expected: "lowest" },
 ] as const)("labels $remaining as $expected", ({ remaining, expected }) => {
   expect(accountSplitDetail(segments(...remaining))).toBe(expected);
 });
+
+const HOUR = 60 * 60 * 1000;
+it.each([
+  { remaining: [0, 0], resets: [NOW + 2 * HOUR, NOW + 90 * HOUR], expected: "full" },
+  { remaining: [20, 25], resets: [NOW + 2 * HOUR, NOW + 90 * HOUR], expected: "full" },
+  { remaining: [0, 0], resets: [NOW + 2 * HOUR, NOW + 2.5 * HOUR], expected: "none" },
+  { remaining: [90, 95], resets: [NOW + 2 * HOUR, NOW + 90 * HOUR], expected: "none" },
+  { remaining: [0, 0], resets: [NOW + 2 * HOUR, null], expected: "none" },
+] as const)(
+  "labels $remaining resetting at $resets as $expected",
+  ({ remaining, resets, expected }) => {
+    const split = segments(...remaining).map((segment, index) => ({
+      ...segment,
+      resetAt: resets[index] ?? null,
+    }));
+    expect(accountSplitDetail(split)).toBe(expected);
+  },
+);
 
 it("finds the account with the least quota left", () => {
   expect(lowestSegment(segments(55, null, 3, 40))?.remaining).toBe(3);

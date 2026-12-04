@@ -19,6 +19,9 @@ export interface AccountSegment {
 export type AccountSplitDetail = "none" | "full" | "short" | "lowest";
 
 const AGREEING_SPREAD = 10;
+const RESET_GAP_MS = 60 * 60 * 1000;
+// The popup's warning threshold: below it, which account refills first decides what to use next.
+const LOW_REMAINING = 25;
 
 /** One segment per pool account, in the pool's account order so columns line up across rows. */
 export function accountSegments(window: LimitPoolWindow, now: number): AccountSegment[] {
@@ -33,11 +36,17 @@ export function accountSegments(window: LimitPoolWindow, now: number): AccountSe
   });
 }
 
+/** Per-account labels appear when a reading is missing, levels differ, or low quota refills apart. */
 export function accountSplitDetail(segments: readonly AccountSegment[]): AccountSplitDetail {
   const known = segments.flatMap(({ remaining }) => (remaining === null ? [] : [remaining]));
-  if (known.length < 2 || Math.max(...known) - Math.min(...known) <= AGREEING_SPREAD) {
-    return "none";
-  }
+  const resets = segments.flatMap(({ resetAt }) => (resetAt === null ? [] : [resetAt]));
+  const spread = (values: readonly number[]) =>
+    values.length < 2 ? 0 : Math.max(...values) - Math.min(...values);
+  const differs =
+    known.length < segments.length ||
+    spread(known) > AGREEING_SPREAD ||
+    (spread(resets) > RESET_GAP_MS && Math.min(...known) <= LOW_REMAINING);
+  if (segments.length < 2 || known.length === 0 || !differs) return "none";
   if (segments.length === 2) return "full";
   return segments.length === 3 ? "short" : "lowest";
 }

@@ -61,10 +61,14 @@ function SegmentLabel({
   short: boolean;
   hour12: boolean;
 }) {
+  const gt = useGT();
+  if (segment.remaining === null) {
+    return <span className="truncate">{gt`Unavailable`}</span>;
+  }
   return (
     <span className="truncate">
       <span className="font-mono font-semibold text-foreground tabular-nums">
-        {segment.remaining === null ? "?" : `${segment.remaining}%`}
+        {`${segment.remaining}%`}
       </span>
       {segment.resetAt === null
         ? null
@@ -82,25 +86,40 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
   const detail = accountSplitDetail(segments);
   const lowest = detail === "lowest" ? lowestSegment(segments) : null;
   const columns = { gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` };
+  const unavailable = gt`Unavailable`;
   return (
     <>
       <div className="mt-0.5 grid gap-0.5" style={columns}>
-        {segments.map((segment, position) => (
-          <span
-            key={segment.account.key}
-            role="img"
-            aria-label={gt`${{ name: segment.account.displayName ?? accountInitials(segment.account, position) }}: ${{ remaining: segment.remaining ?? 0 }}% left`}
-            className="h-1 overflow-hidden rounded-full bg-muted"
-          >
+        {segments.map((segment, position) => {
+          const name = segment.account.displayName ?? accountInitials(segment.account, position);
+          if (segment.remaining === null) {
+            // Keep the slot so columns stay aligned, but never draw it like an empty quota.
+            return (
+              <span
+                key={segment.account.key}
+                role="img"
+                aria-label={`${name}: ${unavailable}`}
+                className="h-1 rounded-full border border-dashed border-muted-foreground/60"
+              />
+            );
+          }
+          return (
             <span
-              className="block h-full rounded-full"
-              style={{
-                width: `${segment.remaining ?? 0}%`,
-                backgroundColor: accountColors(segment.account).fill,
-              }}
-            />
-          </span>
-        ))}
+              key={segment.account.key}
+              role="img"
+              aria-label={gt`${{ name }}: ${{ remaining: segment.remaining }}% left`}
+              className="h-1 overflow-hidden rounded-full bg-muted"
+            >
+              <span
+                className="block h-full rounded-full"
+                style={{
+                  width: `${segment.remaining}%`,
+                  backgroundColor: accountColors(segment.account).fill,
+                }}
+              />
+            </span>
+          );
+        })}
       </div>
       {detail === "full" || detail === "short" ? (
         <div className="grid gap-0.5 text-3xs text-muted-foreground" style={columns}>
