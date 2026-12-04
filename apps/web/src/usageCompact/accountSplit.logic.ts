@@ -1,0 +1,101 @@
+import {
+  normalizeProviderAccentColor,
+  providerAccentForegroundColor,
+  providerInstanceInitials,
+} from "@t3tools/client-runtime/state/provider-instance-display";
+import {
+  remainingPercent,
+  type LimitAccount,
+  type LimitPoolWindow,
+} from "@t3tools/shared/usageLimits";
+
+export interface AccountSegment {
+  readonly account: LimitAccount;
+  readonly remaining: number | null;
+  readonly resetAt: number | null;
+}
+
+/** How much per-account text fits under a bar in one popup column. */
+export type AccountSplitDetail = "none" | "full" | "short" | "lowest";
+
+const AGREEING_SPREAD = 10;
+
+/** One segment per pool account, in the pool's account order so columns line up across rows. */
+export function accountSegments(window: LimitPoolWindow, now: number): AccountSegment[] {
+  return window.columns.map(({ account, window: reported }) => {
+    if (!reported) return { account, remaining: null, resetAt: null };
+    const at = reported.resetsAt === undefined ? Number.NaN : Date.parse(reported.resetsAt);
+    return {
+      account,
+      remaining: Math.max(0, Math.min(100, remainingPercent(reported))),
+      resetAt: Number.isFinite(at) && at > now ? at : null,
+    };
+  });
+}
+
+export function accountSplitDetail(segments: readonly AccountSegment[]): AccountSplitDetail {
+  const known = segments.flatMap(({ remaining }) => (remaining === null ? [] : [remaining]));
+  if (known.length < 2 || Math.max(...known) - Math.min(...known) <= AGREEING_SPREAD) {
+    return "none";
+  }
+  if (segments.length === 2) return "full";
+  return segments.length === 3 ? "short" : "lowest";
+}
+
+export function lowestSegment(segments: readonly AccountSegment[]): AccountSegment | null {
+  let lowest: AccountSegment | null = null;
+  for (const segment of segments) {
+    if (segment.remaining === null) continue;
+    if (!lowest || segment.remaining < (lowest.remaining ?? 101)) lowest = segment;
+  }
+  return lowest;
+}
+
+/** Today's resets show only the time; later ones add the weekday, or show only it when short. */
+export function formatAccountReset(
+  at: number,
+  now: number,
+  short: boolean,
+  options: { readonly hour12?: boolean; readonly locale?: string; readonly timeZone?: string } = {},
+): string {
+  const { hour12, locale, timeZone } = options;
+  const day = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeZone });
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(hour12 === undefined ? {} : { hour12 }),
+    timeZone,
+  }).format(at);
+  if (day.format(at) === day.format(now)) return time;
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone }).format(at);
+  return short ? weekday : `${weekday} ${time}`;
+}
+
+export function accountInitials(account: LimitAccount, position: number): string {
+  if (account.displayName) return providerInstanceInitials(account.displayName);
+  if (account.email) {
+    const [local = "", domain = ""] = account.email.split("@");
+    const initials = `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase();
+    if (initials) return initials;
+  }
+  return String(position + 1);
+}
+
+/** The account's own accent colour, or a stable hue from its identity when none is set. */
+export function accountColors(account: LimitAccount) {
+  const accent = normalizeProviderAccentColor(account.accentColor);
+  if (accent) {
+    return { fill: accent, chip: accent, chipText: providerAccentForegroundColor(accent) };
+  }
+  const identity = account.email ?? account.key;
+  let hash = 0;
+  for (let index = 0; index < identity.length; index += 1) {
+    hash = (hash * 31 + identity.charCodeAt(index)) | 0;
+  }
+  const hue = Math.abs(hash) % 360;
+  return {
+    fill: `oklch(0.68 0.14 ${hue})`,
+    chip: `oklch(0.85 0.08 ${hue})`,
+    chipText: `oklch(0.35 0.1 ${hue})`,
+  };
+}

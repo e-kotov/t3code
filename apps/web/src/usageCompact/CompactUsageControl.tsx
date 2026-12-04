@@ -27,6 +27,7 @@ import {
   type CompactHttpQuotaSource,
 } from "./usageCompact";
 import { ResetAvailability } from "./ResetAvailability";
+import { AccountLegend, AccountSplitBar } from "./AccountSplitBar";
 
 // Four columns need the full popup width; narrower windows get two so quota labels stay readable.
 const GRID_COLUMNS = [
@@ -297,11 +298,7 @@ export function CompactUsageControl({
                     {percent(provider.remaining)}
                   </span>
                 </div>
-                {provider.accounts.length > 1 ? (
-                  <p className="text-3xs text-muted-foreground">
-                    {gt`${{ count: provider.accounts.length }} accounts · pooled`}
-                  </p>
-                ) : null}
+                <AccountLegend accounts={provider.accounts} />
                 <ResetAvailability accounts={provider.accounts} />
                 {provider.windows.length === 0 ? (
                   <p className="mt-1 text-3xs text-muted-foreground">
@@ -337,12 +334,16 @@ export function CompactUsageControl({
                                 {reset ? `↻ ${formatDuration(reset.at - now, m)}` : "n/a"}
                               </span>
                             </div>
-                            <div className="mt-0.5 h-0.5 overflow-hidden rounded-full bg-muted">
-                              <div
-                                className="h-full rounded-full bg-muted-foreground"
-                                style={{ width: `${remaining}%` }}
-                              />
-                            </div>
+                            {provider.accounts.length > 1 ? (
+                              <AccountSplitBar window={window} now={now} />
+                            ) : (
+                              <div className="mt-0.5 h-0.5 overflow-hidden rounded-full bg-muted">
+                                <div
+                                  className="h-full rounded-full bg-muted-foreground"
+                                  style={{ width: `${remaining}%` }}
+                                />
+                              </div>
+                            )}
                           </div>
                         );
                       })}

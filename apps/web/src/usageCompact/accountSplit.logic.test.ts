@@ -1,0 +1,140 @@
+import { expect, it } from "vite-plus/test";
+import { ProviderDriverKind } from "@t3tools/contracts";
+import { collectLimitPools, type LimitAccount } from "@t3tools/shared/usageLimits";
+import {
+  accountColors,
+  accountInitials,
+  accountSegments,
+  accountSplitDetail,
+  formatAccountReset,
+  lowestSegment,
+} from "./accountSplit.logic";
+
+const NOW = Date.parse("2026-12-04T16:10:00Z");
+
+function account(
+  name: string,
+  windows: LimitAccount["limits"]["windows"],
+  extra: Partial<LimitAccount> = {},
+): LimitAccount {
+  return {
+    key: `antigravity:${name}`,
+    driver: ProviderDriverKind.make("antigravity"),
+    displayName: name,
+    email: undefined,
+    plan: undefined,
+    accentColor: undefined,
+    environments: [],
+    sourceLabel: null,
+    redeem: null,
+    limits: { checkedAt: "2026-12-04T16:08:00Z", windows },
+    ...extra,
+  };
+}
+
+const weekly = (usedPercent: number, resetsAt?: string) => ({
+  id: "gemini-weekly",
+  kind: "weekly" as const,
+  label: "Gemini · Weekly",
+  usedPercent,
+  ...(resetsAt ? { resetsAt } : {}),
+});
+
+function weeklyPool(accounts: readonly LimitAccount[]) {
+  const [pool] = collectLimitPools(accounts, NOW);
+  const window = pool?.windows.find(({ id }) => id === "gemini-weekly");
+  if (!window) throw new Error("missing pooled weekly window");
+  return window;
+}
+
+it("keeps each account's own remaining quota and reset behind the pooled figure", () => {
+  const window = weeklyPool([
+    account("Personal", [weekly(88, "2026-12-08T07:10:00Z")]),
+    account("Lab", [weekly(16, "2026-12-10T17:10:00Z")]),
+  ]);
+  expect(window.remainingPercent).toBe(48);
+  expect(
+    accountSegments(window, NOW).map(({ account, remaining, resetAt }) => [
+      account.displayName,
+      remaining,
+      resetAt,
+    ]),
+  ).toEqual([
+    ["Lab", 84, Date.parse("2026-12-10T17:10:00Z")],
+    ["Personal", 12, Date.parse("2026-12-08T07:10:00Z")],
+  ]);
+});
+
+it("keeps a column for an account that does not report the window", () => {
+  const window = weeklyPool([
+    account("Personal", [weekly(88)]),
+    account("Lab", [{ id: "other", kind: "session", label: "Other", usedPercent: 0 }]),
+  ]);
+  expect(accountSegments(window, NOW).map(({ remaining }) => remaining)).toEqual([null, 12]);
+});
+
+it("drops reset times that have already passed", () => {
+  const window = weeklyPool([
+    account("Personal", [weekly(50, "2026-12-04T16:00:00Z")]),
+    account("Lab", [weekly(50, "2026-12-05T16:00:00Z")]),
+  ]);
+  expect(accountSegments(window, NOW).map(({ resetAt }) => resetAt)).toEqual([
+    Date.parse("2026-12-05T16:00:00Z"),
+    null,
+  ]);
+});
+
+const segments = (...remaining: Array<number | null>) =>
+  remaining.map((value, index) => ({
+    account: account(`A${index}`, []),
+    remaining: value,
+    resetAt: null,
+  }));
+
+it.each([
+  { remaining: [50], expected: "none" },
+  { remaining: [50, 60], expected: "none" },
+  { remaining: [50, 61], expected: "full" },
+  { remaining: [12, null], expected: "none" },
+  { remaining: [12, 84, 0], expected: "short" },
+  { remaining: [12, 84, 0, 55], expected: "lowest" },
+] as const)("labels $remaining as $expected", ({ remaining, expected }) => {
+  expect(accountSplitDetail(segments(...remaining))).toBe(expected);
+});
+
+it("finds the account with the least quota left", () => {
+  expect(lowestSegment(segments(55, null, 3, 40))?.remaining).toBe(3);
+  expect(lowestSegment(segments(null))).toBeNull();
+});
+
+it("shows only the time for a reset later today and adds the weekday otherwise", () => {
+  const options = { hour12: false, locale: "en-GB", timeZone: "UTC" };
+  expect(formatAccountReset(Date.parse("2026-12-04T20:42:00Z"), NOW, false, options)).toBe(
+    "20:42",
+  );
+  expect(formatAccountReset(Date.parse("2026-12-08T07:10:00Z"), NOW, false, options)).toBe(
+    "Tue 07:10",
+  );
+  expect(formatAccountReset(Date.parse("2026-12-08T07:10:00Z"), NOW, true, options)).toBe("Tue");
+  expect(formatAccountReset(Date.parse("2026-12-04T20:42:00Z"), NOW, true, options)).toBe(
+    "20:42",
+  );
+});
+
+it("names accounts by display name, then email, then position", () => {
+  expect(accountInitials(account("Lab Account", []), 0)).toBe("LA");
+  expect(
+    accountInitials(account("x", [], { displayName: null, email: "lina@example.org" }), 0),
+  ).toBe("LE");
+  expect(accountInitials(account("x", [], { displayName: null }), 2)).toBe("3");
+});
+
+it("uses an account's accent colour and otherwise a stable colour per account", () => {
+  expect(accountColors(account("Lab", [], { accentColor: "#ffcc00" }))).toMatchObject({
+    fill: "#ffcc00",
+    chipText: "#000000",
+  });
+  const first = accountColors(account("Lab", []));
+  expect(accountColors(account("Lab", []))).toEqual(first);
+  expect(accountColors(account("Personal", [])).fill).not.toBe(first.fill);
+});
