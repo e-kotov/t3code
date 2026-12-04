@@ -4,6 +4,7 @@ import { collectLimitPools, type LimitAccount } from "@t3tools/shared/usageLimit
 import {
   accountColors,
   accountInitials,
+  accountResetLabels,
   accountSegments,
   accountSplitDetail,
   formatAccountReset,
@@ -152,4 +153,27 @@ it("uses an account's accent colour and otherwise a stable colour per account", 
   const first = accountColors(account("Lab", []));
   expect(accountColors(account("Lab", []))).toEqual(first);
   expect(accountColors(account("Personal", [])).fill).not.toBe(first.fill);
+});
+
+it("adds the time to short labels when the weekday alone would repeat for different resets", () => {
+  const options = { hour12: false, locale: "en-GB", timeZone: "UTC" };
+  const resets = ["2026-12-08T07:10:00Z", "2026-12-08T17:10:00Z", "2026-12-08T21:10:00Z"];
+  const exhausted = segments(0, 0, 0).map((segment, index) => ({
+    ...segment,
+    resetAt: Date.parse(resets[index]!),
+  }));
+  expect(accountResetLabels(exhausted, NOW, true, options)).toEqual([
+    "Tue 07:10",
+    "Tue 17:10",
+    "Tue 21:10",
+  ]);
+  const distinctDays = exhausted.map((segment, index) => ({
+    ...segment,
+    resetAt: Date.parse(
+      ["2026-12-05T07:10:00Z", "2026-12-08T07:10:00Z", "2026-12-09T07:10:00Z"][index]!,
+    ),
+  }));
+  expect(accountResetLabels(distinctDays, NOW, true, options)).toEqual(["Sat", "Tue", "Wed"]);
+  const sameReset = exhausted.map((segment) => ({ ...segment, resetAt: Date.parse(resets[0]!) }));
+  expect(accountResetLabels(sameReset, NOW, true, options)).toEqual(["Tue", "Tue", "Tue"]);
 });

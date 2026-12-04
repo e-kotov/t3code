@@ -80,6 +80,31 @@ export function formatAccountReset(
   return short ? weekday : `${weekday} ${time}`;
 }
 
+/** Weekday-only labels in short mode, unless that would make different resets read the same. */
+export function accountResetLabels(
+  segments: readonly AccountSegment[],
+  now: number,
+  short: boolean,
+  options: Parameters<typeof formatAccountReset>[3] = {},
+): Array<string | null> {
+  const labels = (compact: boolean) =>
+    segments.map(({ resetAt }) =>
+      resetAt === null ? null : formatAccountReset(resetAt, now, compact, options),
+    );
+  if (!short) return labels(false);
+  const compact = labels(true);
+  const ambiguous = segments.some((segment, index) =>
+    segments.some(
+      (other, otherIndex) =>
+        otherIndex !== index &&
+        compact[index] !== null &&
+        compact[otherIndex] === compact[index] &&
+        other.resetAt !== segment.resetAt,
+    ),
+  );
+  return ambiguous ? labels(false) : compact;
+}
+
 export function accountInitials(account: LimitAccount, position: number): string {
   if (account.displayName) return providerInstanceInitials(account.displayName);
   if (account.email) {

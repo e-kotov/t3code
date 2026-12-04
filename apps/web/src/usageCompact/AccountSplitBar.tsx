@@ -5,9 +5,9 @@ import { resolveHour12 } from "../timestampFormat";
 import {
   accountColors,
   accountInitials,
+  accountResetLabels,
   accountSegments,
   accountSplitDetail,
-  formatAccountReset,
   lowestSegment,
   type AccountSegment,
 } from "./accountSplit.logic";
@@ -50,17 +50,7 @@ export function AccountLegend({ accounts }: { accounts: readonly LimitAccount[] 
   );
 }
 
-function SegmentLabel({
-  segment,
-  now,
-  short,
-  hour12,
-}: {
-  segment: AccountSegment;
-  now: number;
-  short: boolean;
-  hour12: boolean;
-}) {
+function SegmentLabel({ segment, reset }: { segment: AccountSegment; reset: string | null }) {
   const gt = useGT();
   if (segment.remaining === null) {
     return <span className="truncate">{gt`Unavailable`}</span>;
@@ -70,9 +60,7 @@ function SegmentLabel({
       <span className="font-mono font-semibold text-foreground tabular-nums">
         {`${segment.remaining}%`}
       </span>
-      {segment.resetAt === null
-        ? null
-        : ` ${formatAccountReset(segment.resetAt, now, short, { hour12 })}`}
+      {reset === null ? null : ` ${reset}`}
     </span>
   );
 }
@@ -85,6 +73,7 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
   const segments = accountSegments(window, now);
   const detail = accountSplitDetail(segments);
   const lowest = detail === "lowest" ? lowestSegment(segments) : null;
+  const resets = accountResetLabels(segments, now, detail === "short", { hour12 });
   const columns = { gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` };
   const unavailable = gt`Unavailable`;
   return (
@@ -123,13 +112,11 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
       </div>
       {detail === "full" || detail === "short" ? (
         <div className="grid gap-0.5 text-3xs text-muted-foreground" style={columns}>
-          {segments.map((segment) => (
+          {segments.map((segment, position) => (
             <SegmentLabel
               key={segment.account.key}
               segment={segment}
-              now={now}
-              short={detail === "short"}
-              hour12={hour12}
+              reset={resets[position] ?? null}
             />
           ))}
         </div>
@@ -137,7 +124,7 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
       {lowest ? (
         <div className="flex items-center gap-1 text-3xs text-muted-foreground">
           <AccountChip account={lowest.account} position={segments.indexOf(lowest)} />
-          <SegmentLabel segment={lowest} now={now} short={false} hour12={hour12} />
+          <SegmentLabel segment={lowest} reset={resets[segments.indexOf(lowest)] ?? null} />
         </div>
       ) : null}
     </>
