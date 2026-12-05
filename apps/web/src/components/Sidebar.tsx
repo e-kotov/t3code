@@ -1238,7 +1238,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     chosenEnvironmentIds,
     projectGroups.flatMap((project) => project.memberProjectRefs),
   );
-  const threads = useQuietThreadShells();
+  const isSearchingThreads = threadSearchQuery.trim().length > 0;
+  const threads = useQuietThreadShells(isSearchingThreads);
   const nonSettledCounts = computeSidebarNonSettledCounts(
     threads,
     delegatedUnderParent,
@@ -1259,7 +1260,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
   const { workingOnly, workingFirst } = useWorkingSidebarView();
   const conversationView = useSidebarConversationView(routeRowThreadKey);
-  const isSearchingThreads = threadSearchQuery.trim().length > 0;
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;

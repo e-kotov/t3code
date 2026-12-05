@@ -48,6 +48,7 @@ export function useAssistantCitationSourceTarget(input: {
   readonly listRef: RefObject<LegendListRef | null>;
   readonly listKey: string;
   readonly topInset: number;
+  readonly cancelReflow: () => void;
   readonly onExpandTurn: (runId: RunId) => void;
 }) {
   const gt = useGT();
@@ -80,6 +81,7 @@ export function useAssistantCitationSourceTarget(input: {
   } | null>(null);
   const scope = JSON.stringify([input.environmentId, input.threadId]);
   const cancel = () => {
+    input.cancelReflow();
     passageActivation.current.cancel();
     if (request) finishAssistantCitationNavigation(request.id);
     setSource(null);
@@ -187,6 +189,7 @@ Your saved quote is unchanged.`,
     void Promise.resolve()
       .then(() => {
         if (readAssistantCitationNavigation()?.id !== request.id) return;
+        input.cancelReflow();
         return list.scrollToIndex({
           index: step.index,
           viewPosition: 0,
@@ -247,6 +250,7 @@ Your saved quote is unchanged.`,
       const delta = passageActivation.current.consume(location);
       const list = input.listRef.current;
       if (delta === null || !list) return;
+      input.cancelReflow();
       void list.scrollToOffset({
         offset: Math.max(0, list.getState().scroll + delta),
         animated: true,
