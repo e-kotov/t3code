@@ -23,7 +23,7 @@ import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ForkThreadQuota } from "./ForkThreadQuota";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
-import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
+import { ThreadRelationshipsWithTree } from "./ThreadTree";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 import {
@@ -301,7 +301,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             ) : null,
           relationships:
             density === "full" && !props.draftId && (visible.lineage || visible.sideChats) ? (
-              <ThreadRelationshipsPanel
+              <ThreadRelationshipsWithTree
                 environmentId={props.environmentId}
                 threadId={props.threadId}
                 showLineage={visible.lineage}
