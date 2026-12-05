@@ -95,7 +95,7 @@ export function takePdfRenderTurn(
 }
 
 /** Pixels between a page and the visible part of its nearest scrolling ancestor; 0 when in view. */
-export function pdfPageDistanceFromView(node: Element | null): number {
+function pdfPageDistanceFromView(node: Element | null): number {
   if (!node?.isConnected) return Infinity;
   const page = node.getBoundingClientRect();
   let top = 0;
