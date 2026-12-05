@@ -30,7 +30,7 @@ import {
   settleSupersededReasoning,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
-} from "../../lib/threadActivity";
+} from "@t3tools/client-runtime/work-log/thread-feed";
 import type { AssistantCitationPassageTarget } from "./AssistantCitationPassage";
 import type { ThreadFeedHistoryControls } from "./ThreadFeed";
 import type { ThreadContentPresentation } from "./threadContentPresentation";

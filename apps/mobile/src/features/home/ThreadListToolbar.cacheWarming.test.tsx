@@ -92,6 +92,9 @@ vi.mock("../../components/ui/AppBar", () => ({
   },
 }));
 vi.mock("../layout/workspace/WorkspaceBrandTitle", () => ({ WorkspaceBrandTitle: () => null }));
+vi.mock("./useThreadSearchHistory", () => ({
+  useThreadSearchHistory: () => ({ remember: () => {}, menu: null }),
+}));
 
 function subscribe(listener: () => void) {
   harness.listeners.add(listener);
