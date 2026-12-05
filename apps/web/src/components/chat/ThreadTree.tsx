@@ -157,6 +157,7 @@ function TreeFromAncestor(props: {
   readonly current: ScopedThreadRef;
   readonly onOpen: (ref: ScopedThreadRef, shell: OpenableShell) => void;
 }) {
+  const gt = useGT();
   const top = props.path[0]!;
   const shell = useQuietThreadShell(top.ref);
   const recorded = threadTreeParent(shell, null);
@@ -186,7 +187,7 @@ function TreeFromAncestor(props: {
     );
   }
   return (
-    <ul role="tree" className="flex flex-col">
+    <ul aria-label={gt`Thread tree`} className="flex flex-col">
       <TreeNode
         node={top}
         depth={0}
@@ -219,12 +220,7 @@ function TreeNode(props: {
   const canExpand = props.depth + 1 < MAX_TREE_DEPTH;
   const elsewhere = node.ref.environmentId !== context.current.environmentId;
   return (
-    <li
-      role="treeitem"
-      aria-expanded={canExpand ? expanded : undefined}
-      aria-current={isCurrent ? "page" : undefined}
-      aria-label={title}
-    >
+    <li data-thread-tree-item={title} aria-current={isCurrent ? "page" : undefined}>
       <div
         className="flex min-w-0 items-center gap-1.5 rounded-md py-0.5 pe-2 hover:bg-accent/60 data-current:bg-accent"
         data-current={isCurrent || undefined}
@@ -234,11 +230,8 @@ function TreeNode(props: {
           <button
             type="button"
             className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
-            aria-label={
-              expanded
-                ? gt`Hide threads started from ${{ title }}`
-                : gt`Show threads started from ${{ title }}`
-            }
+            aria-label={gt`Threads started from ${{ title }}`}
+            aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? (
@@ -310,7 +303,7 @@ function TreeChildren(props: {
   }
   const visible = children.filter((child) => !props.visited.includes(scopedThreadKey(child.ref)));
   return (
-    <ul role="group" className="flex flex-col">
+    <ul className="flex flex-col">
       {visible.map((child) => (
         <TreeNode
           key={scopedThreadKey(child.ref)}

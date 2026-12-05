@@ -39,6 +39,7 @@ const at = (second: number) => DateTime.makeUnsafe(Date.UTC(2026, 0, 1, 0, 0, se
 const threadCreated = (
   threadId: ThreadId,
   creation: { readonly createdBy: "user" | "agent"; readonly creationSource: "web" | "mcp" },
+  fields: object = {},
 ) =>
   ({
     id: EventId.make(`event:${threadId}:created`),
@@ -67,6 +68,7 @@ const threadCreated = (
       settledAt: null,
       lastVisitedAt: null,
       deletedAt: null,
+      ...fields,
     },
   }) as never;
 
@@ -181,36 +183,35 @@ it.effect("finds launches older than the snapshot window, wherever they ran", ()
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("names the launcher from the first message only", () =>
+it.effect("names the launcher stored on the thread, never a message sender", () =>
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
+    const coordinator = ThreadId.make("thread:coordinator");
     const remoteWorker = ThreadId.make("mcp:launch:worker");
-    yield* store.apply(threadCreated(remoteWorker, { createdBy: "agent", creationSource: "mcp" }));
     yield* store.apply(
-      userMessage(remoteWorker, "follow-up", 5, { senderThreadId: ThreadId.make("thread:other") }),
+      threadCreated(
+        remoteWorker,
+        { createdBy: "agent", creationSource: "mcp" },
+        { launchedBy: { environmentId: server, threadId: coordinator, title: "Routing" } },
+      ),
     );
+    // Another thread sends the first message to a worker launched without a prompt.
     yield* store.apply(
-      userMessage(remoteWorker, "first", 2, {
-        linkedSender: {
-          environmentId: server,
-          threadId: ThreadId.make("thread:coordinator"),
-          title: "Routing",
-        },
-      }),
+      userMessage(remoteWorker, "first", 2, { senderThreadId: ThreadId.make("thread:other") }),
     );
     const worker = yield* ThreadTreeLinks.read(store, Effect.succeed(here), remoteWorker);
     assert.deepEqual(worker.parent, {
       environmentId: server,
-      threadId: ThreadId.make("thread:coordinator"),
+      threadId: coordinator,
       kind: "launched",
       title: "Routing",
     });
 
-    // A thread someone made by hand is nobody's child, whoever messaged it later.
-    const own = ThreadId.make("thread:own");
-    yield* store.apply(threadCreated(own, { createdBy: "user", creationSource: "web" }));
-    yield* store.apply(userMessage(own, "agent-note", 3, { senderThreadId: remoteWorker }));
-    const mine = yield* ThreadTreeLinks.read(store, Effect.succeed(here), own);
-    assert.isNull(mine.parent);
+    // Without a stored launcher, an agent's first message names no parent.
+    const unrecorded = ThreadId.make("mcp:launch:older");
+    yield* store.apply(threadCreated(unrecorded, { createdBy: "agent", creationSource: "mcp" }));
+    yield* store.apply(userMessage(unrecorded, "first", 2, { senderThreadId: coordinator }));
+    const older = yield* ThreadTreeLinks.read(store, Effect.succeed(here), unrecorded);
+    assert.isNull(older.parent);
   }).pipe(Effect.provide(layerTest)),
 );

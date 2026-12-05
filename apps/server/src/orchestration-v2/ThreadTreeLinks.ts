@@ -9,23 +9,19 @@ import {
 } from "@t3tools/contracts";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import type { ProjectionRecordFilter } from "./ProjectionStore.ts";
 
 export { THREAD_TREE_LINKS_WS_METHOD } from "@t3tools/contracts";
 
-type Records = Pick<
-  OrchestrationV2ThreadProjection,
-  "thread" | "messages" | "subagents" | "turnItems"
->;
+type Records = Pick<OrchestrationV2ThreadProjection, "thread" | "subagents" | "turnItems">;
 
 /** The thread management service, or the projection store it reads in tests. */
 interface ThreadRecordsReader<E> {
   readonly getThreadRecords: (
     threadId: ThreadId,
-    fields: ReadonlyArray<"messages" | "subagents" | "turnItems">,
+    fields: ReadonlyArray<"subagents" | "turnItems">,
     filter?: ProjectionRecordFilter,
   ) => Effect.Effect<Records, E>;
 }
@@ -77,27 +73,16 @@ function parentOf(here: EnvironmentId, records: Records): ThreadTreeLinkTarget |
       title: null,
     };
   }
-  if (thread.createdBy !== "agent" || thread.creationSource !== "mcp") return null;
-  // Only the first message names the launcher; later senders merely messaged the thread.
-  let first: Records["messages"][number] | undefined;
-  for (const message of records.messages) {
-    if (message.role !== "user") continue;
-    if (first === undefined || DateTime.isLessThan(message.createdAt, first.createdAt)) {
-      first = message;
-    }
-  }
-  if (first === undefined || first.createdBy !== "agent") return null;
-  if (first.linkedSender !== undefined) {
-    return {
-      environmentId: first.linkedSender.environmentId,
-      threadId: first.linkedSender.threadId,
-      kind: "launched",
-      title: first.linkedSender.title,
-    };
-  }
-  return first.senderThreadId === undefined || first.senderThreadId === thread.id
+  // A launch names its launcher on the thread when it creates it; whoever sends the first message
+  // may be someone else, so messages never decide the parent.
+  return thread.launchedBy === undefined
     ? null
-    : { environmentId: here, threadId: first.senderThreadId, kind: "launched", title: null };
+    : {
+        environmentId: thread.launchedBy.environmentId,
+        threadId: thread.launchedBy.threadId,
+        kind: "launched",
+        title: thread.launchedBy.title,
+      };
 }
 
 function launchedTarget(
@@ -183,8 +168,7 @@ export const read = Effect.fn("ThreadTreeLinks.read")(function* <E>(
 ) {
   const here = yield* environmentId;
   const records = yield* threads
-    .getThreadRecords(threadId, ["messages", "subagents", "turnItems"], {
-      messageRoles: ["user"],
+    .getThreadRecords(threadId, ["subagents", "turnItems"], {
       turnItemTypes: ["dynamic_tool", "thread_created"],
     })
     .pipe(

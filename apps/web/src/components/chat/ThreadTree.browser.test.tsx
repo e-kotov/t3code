@@ -150,11 +150,11 @@ it("shows the open thread inside the tree its launcher started, across environme
     />,
     { router: `/${cluster}/supervisor` },
   );
-  const tree = page.getByRole("tree");
+  const tree = page.getByRole("list", { name: "Thread tree" });
   await expect.element(tree).toBeVisible();
   const items = () =>
-    Array.from(tree.element().querySelectorAll<HTMLElement>("[role=treeitem]")).map((item) =>
-      item.getAttribute("aria-label"),
+    Array.from(tree.element().querySelectorAll<HTMLElement>("li[data-thread-tree-item]")).map(
+      (item) => item.dataset.threadTreeItem,
     );
   // The launcher is the root; the open thread sits under it with its own subagent shown.
   expect(items()).toEqual([
@@ -168,7 +168,7 @@ it("shows the open thread inside the tree its launcher started, across environme
   const current = tree.element().querySelector("[aria-current=page] > div");
   expect(current?.textContent).toBe("Supervisor: linkage PRlaunched");
   // Threads on another environment than the open one name it.
-  const root = tree.element().querySelector("[role=treeitem] > div");
+  const root = tree.element().querySelector("li[data-thread-tree-item] > div");
   expect(root?.textContent).toBe("Routing coordinatorLaptop");
   await expect.element(page.getByText("Not connected", { exact: true })).toBeVisible();
 
@@ -178,6 +178,19 @@ it("shows the open thread inside the tree its launcher started, across environme
       path: `../../../../../.t3/thread-tree-evidence/thread-tree-dialog.png`,
     });
   }
+
+  // Branches open and close from the keyboard; the button reports its state.
+  const supervisorBranch = page.getByRole("button", {
+    name: "Threads started from Supervisor: linkage PR",
+  });
+  await expect.element(supervisorBranch).toHaveAttribute("aria-expanded", "true");
+  supervisorBranch.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(supervisorBranch).toHaveAttribute("aria-expanded", "false");
+  expect(items()).not.toContain("Check the parity run");
+  await userEvent.keyboard(" ");
+  await expect.element(supervisorBranch).toHaveAttribute("aria-expanded", "true");
+  expect(items()).toContain("Check the parity run");
 
   // A thread elsewhere in the tree opens in place of the dialog.
   await userEvent.click(page.getByRole("button", { name: "Upstream stack test", exact: true }));
