@@ -30,11 +30,12 @@ export function accountSegments(window: LimitPoolWindow, now: number): AccountSe
   return window.columns.map(({ account, window: reported }) => {
     if (!reported) return { account, remaining: null, timeLeft: null, resetAt: null };
     const at = reported.resetsAt === undefined ? Number.NaN : Date.parse(reported.resetsAt);
+    const resetAt = Number.isFinite(at) && at > now ? at : null;
     return {
       account,
       remaining: Math.max(0, Math.min(100, remainingPercent(reported))),
-      timeLeft: paceRemainingPercent(reported, now),
-      resetAt: Number.isFinite(at) && at > now ? at : null,
+      timeLeft: resetAt === null ? null : paceRemainingPercent(reported, now),
+      resetAt,
     };
   });
 }

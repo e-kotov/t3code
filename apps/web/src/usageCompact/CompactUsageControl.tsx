@@ -344,7 +344,7 @@ export function CompactUsageControl({
                                   style={{ width: `${remaining}%` }}
                                 />
                                 <CompactPaceMark
-                                  timeLeft={window.paceRemainingPercent}
+                                  timeLeft={reset ? window.paceRemainingPercent : null}
                                   remaining={remaining}
                                 />
                               </div>

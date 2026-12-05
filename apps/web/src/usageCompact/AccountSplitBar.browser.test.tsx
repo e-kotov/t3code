@@ -104,6 +104,34 @@ it("keeps a single account's plain bar", async () => {
   expect(column.getByText(/accounts · pooled/).elements()).toHaveLength(0);
 });
 
+it.each([
+  { kind: "single-account", peers: [], reset: "2026-12-04T16:10:00Z" },
+  { kind: "pooled", peers: [agy("Lab", 16)], reset: "2026-12-04T16:09:00Z" },
+])(
+  "hides an expired pace mark in a $kind bar until the reset updates",
+  async ({ peers, reset }) => {
+    const control = (weeklyReset: string) => (
+      <CompactUsageControl
+        accounts={[agy("Personal", 88, "Personal", weeklyReset), ...peers]}
+        drivers={new Set(["antigravity"])}
+        now={NOW}
+        onOpenFullView={() => {}}
+      />
+    );
+    await using screen = await render(control(reset));
+    await userEvent.hover(page.getByRole("button", { name: /^Usage remaining/ }));
+    const column = page.getByRole("dialog").getByRole("region", { name: "Antigravity" });
+    await expect.element(column.getByText("Weekly", { exact: true })).toBeVisible();
+    expect(column.element().querySelectorAll('[data-pace-marker="0"]')).toHaveLength(0);
+    expect(column.element().querySelectorAll("[data-pace-marker]")).toHaveLength(peers.length);
+
+    await screen.rerender(control("2026-12-08T07:10:00Z"));
+    expect(column.element().querySelectorAll('[data-pace-marker="52"]')).toHaveLength(
+      peers.length + 1,
+    );
+  },
+);
+
 it("names only the lowest account once four accounts share a column", async () => {
   const { screen, agy: column } = await openAntigravity([
     agy("Alpha", 10),
