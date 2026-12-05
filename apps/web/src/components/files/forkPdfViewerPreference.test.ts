@@ -6,6 +6,8 @@ describe("allowsNativePdfViewer", () => {
     expect(allowsNativePdfViewer(false, false)).toBe(true);
     expect(allowsNativePdfViewer(true, false)).toBe(false);
     expect(allowsNativePdfViewer(true, true)).toBe(true);
+    expect(allowsNativePdfViewer(false, false, false)).toBe(false);
+    expect(allowsNativePdfViewer(true, true, false)).toBe(true);
   });
 });
 

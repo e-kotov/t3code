@@ -1,8 +1,5 @@
 import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@t3tools/contracts";
 import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
-import { ListSection } from "../../components/ui/ListSection";
-import { ListActionRow } from "../../components/ui/ListActionRow";
-import { Sheet } from "../../components/ui/Sheet";
 import { withAssistantCitationPassage } from "./AssistantCitationPassage";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
@@ -11,6 +8,9 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { resolveWorktreeSetupAnchorIndex } from "./worktree-setup-state";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { Sheet } from "../../components/ui/Sheet";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListSection } from "../../components/ui/ListSection";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
@@ -275,7 +275,11 @@ import {
   type ThreadHistoryGapSeam,
 } from "@t3tools/client-runtime/state/threads";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
-import { type ThreadWorkGroupScrollPosition } from "./thread-feed-scroll-position";
+import {
+  resolveThreadFeedReflowAnchor,
+  type ThreadFeedReflowAnchor,
+  type ThreadWorkGroupScrollPosition,
+} from "./thread-feed-scroll-position";
 import {
   collapsedWorkLogHeight,
   ThreadDisclosureChevron,
@@ -380,6 +384,8 @@ const WIDE_MARKDOWN_BLOCK_OPTIONS = {
 } as const;
 
 const TURN_FOLD_HEIGHT = 42;
+// Rows re-measure within a few frames of a width change.
+const REFLOW_ANCHOR_TTL_MS = 1_000;
 const FEED_PADDING_TOP = 12;
 const VIEWED_IMAGE_GAP = 8;
 const USER_BUBBLE_HORIZONTAL_PADDING = 3.5 * 3.5;
@@ -3255,6 +3261,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const disclosureMotionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const disclosureSettleFrameRef = useRef<number | null>(null);
   const disclosureSettleSecondFrameRef = useRef<number | null>(null);
+  const reflowAnchorRef = useRef<
+    (ThreadFeedReflowAnchor & { readonly rowTopOffset: number }) | null
+  >(null);
+  const reflowFrameRef = useRef<number | null>(null);
   const reduceMotion = useReduceMotionEnabled();
   const [interactionState, setInteractionState] = useState<{
     readonly copiedRowId: string | null;
@@ -4011,6 +4021,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     listRef,
     listKey: feedThreadKey,
     topInset: anchorTopInset + CHAT_LIST_ANCHOR_OFFSET,
+    cancelReflow: () => {
+      reflowAnchorRef.current = null;
+    },
     onExpandTurn: (runId) =>
       setInteractionState((current) => ({
         ...current,
@@ -4113,7 +4126,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
   }
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears copy feedback and disclosure animation timers and frames on unmount
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears copy feedback and disclosure animation timers and the disclosure and reflow frames on unmount
   useEffect(
     () => () => {
       if (copyFeedbackTimeoutRef.current) clearTimeout(copyFeedbackTimeoutRef.current);
@@ -4124,6 +4137,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       if (disclosureSettleSecondFrameRef.current !== null) {
         cancelAnimationFrame(disclosureSettleSecondFrameRef.current);
       }
+      if (reflowFrameRef.current !== null) cancelAnimationFrame(reflowFrameRef.current);
     },
     [],
   );
@@ -4199,10 +4213,29 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
   };
 
-  const handleItemSizeChanged = () => {
+  const handleItemSizeChanged = (info: { readonly itemKey: string; readonly size: number }) => {
     if (disclosureMotionRef.current && !disclosureMotionRef.current.playing) {
       settleDisclosureAfterLayout();
     }
+    const reflowAnchor = reflowAnchorRef.current;
+    if (reflowAnchor?.key !== info.itemKey) return;
+    // Positions update after this callback; correct once the batch has settled.
+    if (reflowFrameRef.current !== null) cancelAnimationFrame(reflowFrameRef.current);
+    reflowFrameRef.current = requestAnimationFrame(() => {
+      reflowFrameRef.current = null;
+      const list = listRef.current;
+      if (reflowAnchorRef.current !== reflowAnchor || !list) return;
+      reflowAnchorRef.current = null;
+      const state = list.getState();
+      const position = state.positionByKey(reflowAnchor.key);
+      const size = state.sizes.get(reflowAnchor.key);
+      if (position === undefined || size === undefined) return;
+      void list.scrollToOffset({
+        offset:
+          position + reflowAnchor.rowTopOffset + reflowAnchor.ratio * (size - reflowAnchor.size),
+        animated: false,
+      });
+    });
   };
 
   const onCopyWorkRow = (rowId: string, value: string) => {
@@ -4352,14 +4385,59 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     )
       return;
     previousRowGeometry.current = { textSizeKey, contentWidth, gapRowsKey };
+    const list = listRef.current;
+    // Rows re-wrap, so MVCP's hold on the first visible row's top would let a long message above
+    // the reading line move the passage being read. Take the row under the line while the list
+    // still has the old sizes, and put the same part of it back on the line once it re-measures.
+    reflowAnchorRef.current = null;
+    let reflowAnchor: ThreadFeedReflowAnchor | undefined;
+    if (list && (previous.textSizeKey !== textSizeKey || previous.contentWidth !== contentWidth)) {
+      const state = list.getState();
+      const first =
+        state.isFollowingEnd || state.isAtEnd || state.isAtStart
+          ? undefined
+          : list.anchorVisibleContent({ hold: false });
+      const firstPosition = first && state.positionByKey(first.key);
+      if (first && firstPosition !== undefined) {
+        const readingLine = anchorTopInset + (state.scrollLength - anchorTopInset) / 2;
+        reflowAnchor = resolveThreadFeedReflowAnchor(
+          groupedFeed,
+          state,
+          firstPosition + first.offset + readingLine,
+        );
+      }
+    }
     if (
       previous.textSizeKey !== textSizeKey ||
       previous.gapRowsKey !== gapRowsKey ||
       hasHtmlRenders
     ) {
-      listRef.current?.clearCaches({ mode: "sizes" });
+      list?.clearCaches({ mode: "sizes" });
     }
-  }, [textSizeKey, contentWidth, hasHtmlRenders, gapRowsKey, listRef, previousRowGeometry]);
+    if (list && reflowAnchor) {
+      list.anchorVisibleContent({ key: reflowAnchor.key });
+      const state = list.getState();
+      const position = state.positionByKey(reflowAnchor.key);
+      if (position !== undefined) {
+        const anchor = { ...reflowAnchor, rowTopOffset: state.scroll - position };
+        reflowAnchorRef.current = anchor;
+        // A row whose height did not change never reports; don't let a later change use this anchor.
+        setTimeout(() => {
+          if (reflowAnchorRef.current === anchor) reflowAnchorRef.current = null;
+        }, REFLOW_ANCHOR_TTL_MS);
+      }
+    }
+  }, [
+    textSizeKey,
+    contentWidth,
+    hasHtmlRenders,
+    gapRowsKey,
+    listRef,
+    previousRowGeometry,
+    anchorTopInset,
+    groupedFeed,
+    reflowAnchorRef,
+  ]);
 
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
     <CitationDisclosureRow

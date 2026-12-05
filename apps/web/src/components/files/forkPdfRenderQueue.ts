@@ -64,7 +64,12 @@ export function refreshPdfRenderPriority(document: object) {
  * Waits for this document's next turn. `distance` is read after scrolling, when a page joins, or when a turn ends,
  * so pages the reader scrolled to while others waited move ahead of them.
  */
-export function takePdfRenderTurn(document: object, distance: () => number): PdfRenderTurn {
+export function takePdfRenderTurn(
+  document: object,
+  target: (() => number) | { readonly current: Element | null },
+): PdfRenderTurn {
+  const distance =
+    typeof target === "function" ? target : () => pdfPageDistanceFromView(target.current);
   let queue = queues.get(document);
   if (!queue) {
     queue = { running: new Set(), waiting: new Set(), scheduled: false };

@@ -1,10 +1,9 @@
 import { expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
 import "~/index.css";
 
-// Vite serves the worker module through its transform with an inline source map (6.8 MB for
-// a 1.3 MB file), which dominated this test under CPU contention. A blob of the raw file is the
-// same code without the dev-server cost.
+// A blob of the raw worker avoids serving the 6.8 MB Vite transform with its inline source map.
 vi.mock(import("pdfjs-dist/build/pdf.worker.min.mjs?url"), async () => {
   const { default: source } = await import("pdfjs-dist/build/pdf.worker.min.mjs?raw");
   return {
@@ -95,15 +94,8 @@ it("starts a mounted page scrolled into view while the previous page holds its t
   const gate = Promise.withResolvers<void>();
   annotationGate.started = started.resolve;
   annotationGate.opened = gate.promise;
-  const url = URL.createObjectURL(
-    testPdf(
-      ["First page holds its turn", "Second page draws while first is blocked"].map((text) => ({
-        box: "0 0 612 792",
-        rotate: 0,
-        text: `BT /F1 24 Tf 30 700 Td (${text}) Tj ET`,
-      })),
-    ),
-  );
+  const page = { box: "0 0 612 792", rotate: 0, text: "BT /F1 24 Tf 30 700 Td (Page) Tj ET" };
+  const url = URL.createObjectURL(testPdf([page, page]));
   try {
     const container = document.createElement("div");
     container.style.cssText = "display:flex;width:500px;height:340px";
@@ -132,6 +124,8 @@ it("starts a mounted page scrolled into view while the previous page holds its t
       expect(viewport.querySelector('canvas[aria-label="Page 2"]')).toBe(second);
       expect(second.width).toBeGreaterThan(300);
     });
+    await screen.getByRole("button", { name: "Find in PDF" }).click();
+    await expect.element(screen.getByRole("searchbox", { name: "Find in PDF" })).toHaveFocus();
   } finally {
     annotationGate.started = undefined;
     annotationGate.opened = undefined;
@@ -159,6 +153,10 @@ it("fits the width, then finds split and rotated text and jumps to its page", as
     });
 
     const find = screen.getByRole("searchbox", { name: "Find in PDF" });
+    await expect.element(find).not.toBeInTheDocument();
+    region.focus();
+    await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
+    await expect.element(find).toHaveFocus();
     await find.fill("quarterly outlook");
     await expect.element(screen.getByRole("status")).toHaveTextContent("1/1");
     await vi.waitFor(() =>
@@ -195,9 +193,74 @@ it("fits the width, then finds split and rotated text and jumps to its page", as
     expect(selection.toString()).toBe("Budget and risks");
     selection.removeAllRanges();
 
-    await find.fill(" ");
-    await expect.element(screen.getByRole("status")).toHaveTextContent("0/0");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(find).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("region", { name: "Planning PDF" })).toHaveFocus();
+    await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
+    await expect.element(find).toHaveFocus();
+    await expect.element(find).toHaveValue("");
   } finally {
     URL.revokeObjectURL(url);
+  }
+});
+
+it("offers to load a large remote PDF and reports an unavailable PDF separately", async () => {
+  const url = "https://files.example.test/planning.pdf";
+  const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(
+    async () =>
+      new Response(testPdf(), {
+        headers: { "content-length": String(51 * 1024 * 1024) },
+      }),
+  );
+  const originalFetch = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    input === url ? fetch(input, init) : originalFetch(input, init),
+  );
+  try {
+    await using screen = await render(
+      <PdfViewer src={url} title="Remote PDF" actions={<button type="button">Save file</button>} />,
+    );
+    const saveFile = screen.getByRole("button", { name: "Save file", exact: true });
+    await expect
+      .element(screen.getByText("This file is too large to preview.", { exact: true }))
+      .toBeVisible();
+    await expect.element(screen.getByText("51.0 MB", { exact: true })).toBeVisible();
+    await expect.element(saveFile).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Next page" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Zoom in" })).not.toBeInTheDocument();
+    const region = screen.getByRole("region", { name: "Remote PDF" });
+    (region.element() as HTMLElement).focus();
+    await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
+    await expect
+      .element(screen.getByRole("searchbox", { name: "Find in PDF" }))
+      .not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Load anyway" }).click();
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10_000 }).toBeVisible();
+    await expect.element(saveFile).toBeVisible();
+
+    await screen.rerender(<PdfViewer key="local" src={url} title="Local PDF" isLocalFile />);
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10_000 }).toBeVisible();
+    expect(fetch).toHaveBeenCalledTimes(3);
+
+    fetch.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await screen.rerender(<PdfViewer key="missing" src={url} title="Missing PDF" />);
+    await expect
+      .element(screen.getByText("This file is unavailable.", { exact: true }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Load anyway" }))
+      .not.toBeInTheDocument();
+
+    fetch
+      .mockResolvedValueOnce(new Response(null, { status: 413 }))
+      .mockResolvedValueOnce(
+        new Response(null, { headers: { "content-length": String(75 * 1024 * 1024) } }),
+      );
+    await screen.rerender(<PdfViewer key="probe" src={url} title="PDF with no size header" />);
+    await expect.element(screen.getByText("75.0 MB", { exact: true })).toBeVisible();
+    expect(fetch).toHaveBeenLastCalledWith(url, expect.objectContaining({ method: "HEAD" }));
+  } finally {
+    vi.unstubAllGlobals();
   }
 });

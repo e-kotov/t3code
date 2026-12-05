@@ -741,9 +741,10 @@ describe("workspace browser preview refresh", () => {
     using _native = vi.spyOn(navigator, "pdfViewerEnabled", "get").mockReturnValue(true);
     localStorage.setItem("t3code.fileExplorerOpen", "true");
     const isPdf = relativePath.endsWith(".pdf");
-    const mediaType = isPdf ? "application/pdf" : "text/html";
-    const v1Url = `data:${mediaType},v1`;
-    const v2Url = `data:${mediaType},v2`;
+    const previewUrl = (v: string) =>
+      isPdf ? `blob:http://environment.test/${v}` : `data:text/html,${v}`;
+    const v1Url = previewUrl("v1");
+    const v2Url = previewUrl("v2");
     if (!isPdf) {
       state.file = {
         relativePath,
@@ -804,20 +805,13 @@ describe("workspace large file preview refresh", () => {
     let waitingForRefresh = false;
     state.assetUrlForRevision = (revision) => {
       const refreshed = (revision ?? null) !== workspaceMutationId;
-      if (refreshed && waitingForRefresh) {
-        return {
-          _tag: "Success",
-          url: `${assetPath}?v=1`,
-          expiresAt: Number.MAX_SAFE_INTEGER,
-          waiting: true,
-          ...(withFileRevision ? { fileRevision: "rev-1" } : {}),
-        };
-      }
+      const updated = refreshed && !waitingForRefresh;
       return {
         _tag: "Success",
-        url: refreshed ? `${assetPath}?v=2` : `${assetPath}?v=1`,
+        url: `${assetPath}?v=${updated ? 2 : 1}`,
         expiresAt: Number.MAX_SAFE_INTEGER,
-        ...(withFileRevision ? { fileRevision: refreshed ? "rev-2" : "rev-1" } : {}),
+        ...(refreshed && waitingForRefresh ? { waiting: true } : {}),
+        ...(withFileRevision ? { fileRevision: updated ? "rev-2" : "rev-1" } : {}),
       };
     };
     const realFetch = globalThis.fetch;

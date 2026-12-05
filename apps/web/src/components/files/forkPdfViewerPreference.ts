@@ -14,8 +14,18 @@ export function useDesktopNativePdfViewer() {
 }
 
 /** Browsers may use their own viewer; the desktop shell only when the reader chose it. */
-export function allowsNativePdfViewer(isDesktopShell: boolean, desktopNativeViewer: boolean) {
-  return !isDesktopShell || desktopNativeViewer;
+export function allowsNativePdfViewer(
+  isDesktopShell: boolean,
+  desktopNativeViewer: boolean,
+  isLocalFile = true,
+) {
+  // Remote browser previews use pdf.js for the transfer limit and explicit large-file opt-in.
+  return isDesktopShell ? desktopNativeViewer : isLocalFile;
+}
+
+export function useAllowsNativePdfViewer(isDesktopShell: boolean, isLocalFile: boolean) {
+  const [desktopNativeViewer] = useDesktopNativePdfViewer();
+  return allowsNativePdfViewer(isDesktopShell, desktopNativeViewer, isLocalFile);
 }
 
 interface PdfViewerSource {
