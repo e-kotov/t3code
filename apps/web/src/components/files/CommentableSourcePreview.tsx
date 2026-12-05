@@ -10,7 +10,8 @@ import { fnv1a32, resolveDiffThemeName } from "~/lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { buildFileReviewComment } from "~/reviewCommentContext";
 
-import { DiffCommentAnnotation } from "../diffs/DiffCommentAnnotation";
+import { ForkFileCommentAnnotation } from "./ForkFileCommentAnnotation";
+import type { FileCommentInput } from "./forkFileCommentInput";
 import {
   type FileCommentAnnotationGroup,
   type FileCommentLineAnnotation,
@@ -70,6 +71,7 @@ function CommentableSource({ commentTarget, ...props }: Props & { commentTarget:
     startLine: number;
     endLine: number;
     selection?: SourceSelection | undefined;
+    input?: FileCommentInput | undefined;
   } | null>(null);
   const [draftText, setDraftText] = useState("");
   const [selectedLines, setSelectedLines] = useState<SelectedLineRange | null>(null);
@@ -127,14 +129,15 @@ function CommentableSource({ commentTarget, ...props }: Props & { commentTarget:
     setDraftText("");
     setDraft({ id: nextFileCommentId(), ...normalizeFileCommentRange(range) });
   };
-  const beginQuoteComment = (selection: SourceSelection) => {
+  const beginQuoteComment = (selection: SourceSelection, input?: FileCommentInput) => {
     setSelectedLines(null);
-    setDraftText("");
+    setDraftText(input?.text ?? "");
     setDraft({
       id: nextFileCommentId(),
       startLine: selection.startLine,
       endLine: selection.endLine,
       selection,
+      input,
     });
   };
   return (
@@ -190,7 +193,7 @@ function CommentableSource({ commentTarget, ...props }: Props & { commentTarget:
               return (
                 <div key={entry.id}>
                   {entryQuote ? <ForkSublineQuoteBadge text={entryQuote.text} /> : null}
-                  <DiffCommentAnnotation
+                  <ForkFileCommentAnnotation
                     environmentId={environmentId}
                     projectId={projectId}
                     ownerKey={JSON.stringify([commentTarget, props.name, entry.id])}
@@ -205,6 +208,7 @@ function CommentableSource({ commentTarget, ...props }: Props & { commentTarget:
                         : formatFileCommentRange(entry.startLine, entry.endLine)
                     }
                     text={entry.kind === "draft" ? draftText : entry.text}
+                    commentInput={entry.kind === "draft" ? draft?.input : undefined}
                     onTextChange={setDraftText}
                     onCancel={dismiss}
                     onComment={(text) => {

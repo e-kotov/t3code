@@ -1195,6 +1195,7 @@ function EditableFileSurface({
                     <ForkQuotedCommentAnnotation
                       key={entry.id}
                       quote={forkComments.quoteFor(entry)}
+                      commentInput={forkComments.inputFor(entry)}
                       environmentId={environmentId}
                       projectId={projectId}
                       ownerKey={JSON.stringify([

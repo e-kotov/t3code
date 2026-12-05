@@ -84,7 +84,11 @@ Mobile keeps local copies of draft attachments so you can preview them and queue
 
 - **Web and desktop**: Select text in an assistant message or an expanded proposed plan and click **Cite in composer**. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.
 
-In **Settings → Appearance**, **Typing with text selected** defaults to **Goes to the composer**. Choose **Cites the selection** to start a citation comment by typing or pasting plain text while Cite is available. Further typing continues at the end of the comment.
+In **Settings → Appearance**, **Typing with text selected** defaults to **Goes to the composer**.
+Choose **Cites the selection** to start a citation comment by typing or pasting plain text while **Cite** is available.
+The same setting starts a file sidebar comment when **Comment** is available for your selection.
+This includes rendered Markdown, source files, and PDFs with selectable text in the in-app viewer.
+Further typing continues at the end of the comment.
 
 On iOS and Android, select text in an assistant response or proposed plan and choose **Cite** to insert a quote.
 If the passage repeats, choose its occurrence or select more surrounding text.

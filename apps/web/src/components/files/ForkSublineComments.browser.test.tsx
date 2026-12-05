@@ -7,6 +7,11 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { reviewCommentContextRecord, reviewCommentFromRecord } from "~/lib/composerContextRecords";
+import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
+import { pasteTextToFocusComposer, shouldTypeToFocusComposer } from "../chat/composerFocusRedirect";
+import type { ChatComposerHandle } from "../chat/ChatComposer";
+import { useChatShortcuts } from "../chat/useChatShortcuts";
+import { usePasteToFocusComposer } from "../chat/usePasteToFocusComposer";
 import "../../index.css";
 import { act, render, type Screen } from "../../../test/render";
 
@@ -220,6 +225,134 @@ it("uses the large Markdown preview and retains full-document task offsets", asy
   await vi.waitFor(() => expect(state.optimistic?.contents).toBe(text.replace("- [ ]", "- [x]")));
 });
 
+function selectionTyping({ withProductionHooks = false } = {}) {
+  const previous = getClientSettings();
+  const keydown = (event: KeyboardEvent) => shouldTypeToFocusComposer(event);
+  const paste = (event: ClipboardEvent) => pasteTextToFocusComposer(event);
+  if (!withProductionHooks) {
+    window.addEventListener("keydown", keydown, true);
+    window.addEventListener("paste", paste, true);
+  }
+  return {
+    set(value: "cite" | "composer") {
+      __setClientSettingsForTests({ ...previous, typingWithSelection: value });
+    },
+    [Symbol.dispose]() {
+      window.removeEventListener("keydown", keydown, true);
+      window.removeEventListener("paste", paste, true);
+      __setClientSettingsForTests(previous);
+    },
+  };
+}
+
+const testComposerHandle: Partial<ChatComposerHandle> = {
+  insertTextAtEnd: () => false,
+  pasteTextAtEnd: () => false,
+  isModelPickerOpen: () => false,
+};
+
+function SidebarKeyboardHarness() {
+  const composerRef = { current: testComposerHandle as ChatComposerHandle };
+  useChatShortcuts({
+    enabled: true,
+    keybindings: [],
+    scriptKeybindings: [],
+    getShortcutContext: () => ({
+      terminalFocus: false,
+      terminalOpen: false,
+      previewFocus: true,
+      previewOpen: true,
+      isWeb: true,
+      isDesktop: false,
+      modelPickerOpen: false,
+    }),
+    threadFindActive: false,
+    composerRef,
+    branchToolbarRef: { current: null },
+    closeThreadFind: () => {},
+    commands: {},
+    fallback: () => undefined,
+  });
+  usePasteToFocusComposer(threadRef.threadId, composerRef);
+  return null;
+}
+
+it("starts a rendered Markdown comment only for a live selection with typing enabled", async () => {
+  using _settings = setup(true);
+  using typing = selectionTyping();
+  typing.set("composer");
+  await page.viewport(1200, 900);
+  await using screen = await render(preview("docs/guide.md", "# Guide\n\nPlease **read this**.\n"));
+
+  const phrase = screen.getByText("read this", { exact: true });
+  await expect.element(phrase).toBeVisible();
+  const surface = screen.container.querySelector<HTMLElement>("[data-markdown-comment-surface]")!;
+  const found = findTextNode(phrase.element(), "read this");
+  const select = () =>
+    selectDomRange(surface, found.node, found.index, found.node, found.index + "read this".length);
+  const button = page.getByRole("button", { name: "Add a comment" });
+  const input = page.getByRole("textbox", { name: 'Comment on lines L3 · "read this"' });
+  await select();
+  await expect.element(button).toBeVisible();
+  expect(
+    shouldTypeToFocusComposer(new KeyboardEvent("keydown", { key: "x", cancelable: true })),
+  ).toBe(true);
+  await expect.element(input).not.toBeInTheDocument();
+
+  typing.set("cite");
+  await select();
+  await expect.element(button).toBeVisible();
+  await act(async () => {
+    window.getSelection()?.removeAllRanges();
+    const stale = new KeyboardEvent("keydown", { key: "x", cancelable: true, bubbles: true });
+    surface.dispatchEvent(stale);
+    expect(stale.defaultPrevented).toBe(false);
+  });
+  await expect.element(input).not.toBeInTheDocument();
+
+  await select();
+  await expect.element(button).toBeVisible();
+  const unrelated = document.createElement("input");
+  screen.container.append(unrelated);
+  try {
+    const key = new KeyboardEvent("keydown", { key: "u", cancelable: true, bubbles: true });
+    unrelated.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(false);
+  } finally {
+    unrelated.remove();
+  }
+  await expect.element(input).not.toBeInTheDocument();
+
+  await act(async () => {
+    for (const init of [{ isComposing: true }, { keyCode: 229 }, { ctrlKey: true }]) {
+      const shortcut = new KeyboardEvent("keydown", {
+        key: "x",
+        cancelable: true,
+        bubbles: true,
+        ...init,
+      });
+      surface.dispatchEvent(shortcut);
+      expect(shortcut.defaultPrevented).toBe(false);
+    }
+    const key = new KeyboardEvent("keydown", { key: "A", cancelable: true, bubbles: true });
+    surface.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(true);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "sk why");
+    const chunk = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData });
+    surface.dispatchEvent(chunk);
+    expect(chunk.defaultPrevented).toBe(true);
+  });
+  await expect.element(input).toHaveFocus();
+  await userEvent.keyboard("?");
+  await expect.element(input).toHaveValue("Ask why?");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(input).not.toBeInTheDocument();
+  expect(
+    useComposerDraftStore.getState().getComposerDraft(threadRef)?.reviewComments ?? [],
+  ).toHaveLength(0);
+});
+
 it("creates, highlights, views, and deletes a subline comment in rendered Markdown", async () => {
   using _settings = setup(true);
   await page.viewport(1200, 900);
@@ -286,6 +419,8 @@ it("creates, highlights, views, and deletes a subline comment in rendered Markdo
 
 it("creates and restores subline comments from text selections in read-only external source files", async () => {
   using _settings = setup(false);
+  using typing = selectionTyping();
+  typing.set("cite");
   await page.viewport(1200, 900);
   await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["markdown"] });
   const path = "/outside/review-subline.qmd";
@@ -307,13 +442,14 @@ it("creates and restores subline comments from text selections in read-only exte
 
   const commentButton = page.getByRole("button", { name: "Add a comment" });
   await expect.element(commentButton).toBeVisible();
-  await userEvent.click(commentButton);
+  await userEvent.keyboard("S");
 
   const input = screen.getByRole("textbox", {
     name: 'Comment on lines L2 · "second sentence"',
   });
-  await expect.element(input).toBeVisible();
-  await input.fill("Split this clause.");
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveValue("S");
+  await userEvent.keyboard("plit this clause.");
   await userEvent.click(screen.getByRole("button", { name: "Comment", exact: true }));
 
   const comments =
@@ -353,30 +489,93 @@ it("creates and restores subline comments from text selections in read-only exte
 
 it("creates subline comments from text selections in editable workspace source files", async () => {
   using _settings = setup(false);
+  using typing = selectionTyping({ withProductionHooks: true });
+  typing.set("cite");
   await page.viewport(1200, 900);
   await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
   const contents = "const retryCount = 3;\nconst timeoutMs = 5000;\n";
-  await using screen = await render(preview("src/config.ts", contents));
+  await using screen = await render(
+    <>
+      {preview("src/config.ts", contents)}
+      <SidebarKeyboardHarness />
+    </>,
+  );
 
   const editor = screen.getByRole("textbox", { name: "src/config.ts" });
   await expect.element(editor).toBeVisible();
   await vi.waitFor(() =>
     expect(shadow(screen)?.querySelector('[data-line="1"]')?.textContent).toContain("retryCount"),
   );
-  await userEvent.click(editor);
-  const row = shadow(screen)!.querySelector<HTMLElement>('[data-line="1"]')!;
-  const found = findTextNode(row, "retryCount");
-  await selectDomRange(row, found.node, found.index, found.node, found.index + "retryCount".length);
-
   const commentButton = page.getByRole("button", { name: "Add a comment" });
-  await expect.element(commentButton).toBeVisible();
-  await userEvent.click(commentButton);
-
   const input = screen.getByRole("textbox", {
     name: 'Comment on lines L1 · "retryCount"',
   });
-  await expect.element(input).toBeVisible();
-  await input.fill("Rename to maxRetries.");
+  const selectRetryCount = async () => {
+    await userEvent.click(editor);
+    const row = shadow(screen)!.querySelector<HTMLElement>('[data-line="1"]')!;
+    const found = findTextNode(row, "retryCount");
+    await selectDomRange(
+      row,
+      found.node,
+      found.index,
+      found.node,
+      found.index + "retryCount".length,
+    );
+    await expect.element(commentButton).toBeVisible();
+  };
+  const activeElement = () => shadow(screen)?.activeElement ?? document.activeElement!;
+  const type = (target: EventTarget, key: string) => {
+    const event = new KeyboardEvent("keydown", {
+      key,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const paste = (text: string) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    const event = new ClipboardEvent("paste", {
+      clipboardData,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    activeElement().dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  await selectRetryCount();
+  await act(async () => {
+    expect(activeElement()).toBe(editor.element());
+    expect(type(activeElement(), "R")).toBe(true);
+    // Target the new focus owner during the gap between the editor blur and comment mount.
+    expect(activeElement()).not.toBe(editor.element());
+    expect(type(activeElement(), "e")).toBe(true);
+    expect(paste("name to ")).toBe(true);
+    const unrelated = document.createElement("textarea");
+    screen.container.append(unrelated);
+    try {
+      expect(type(unrelated, "X")).toBe(false);
+    } finally {
+      unrelated.remove();
+    }
+  });
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveValue("Rename to ");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(input).not.toBeInTheDocument();
+
+  await selectRetryCount();
+  await act(async () => {
+    expect(activeElement()).toBe(editor.element());
+    expect(paste("Rename to ")).toBe(true);
+  });
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveValue("Rename to ");
+  await userEvent.keyboard("maxRetries.");
   await userEvent.click(screen.getByRole("button", { name: "Comment", exact: true }));
 
   const comments =
@@ -395,7 +594,10 @@ it("creates subline comments from text selections in editable workspace source f
     },
   });
 
-  // Context import adds a comment, without its quote, while the file is open.
+  expect(state.optimistic).toBeNull();
+
+  // The rest of the test exercises native editing, including pasting over selected text.
+  typing.set("composer");
   const start = contents.indexOf("timeoutMs");
   const imported = buildSublineFileReviewComment({
     id: "imported-comment",
