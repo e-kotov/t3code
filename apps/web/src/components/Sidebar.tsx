@@ -3585,7 +3585,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         })
                       }
                     />
-                    <WorkingOnlyFilter />
+                    <WorkingOnlyFilter
+                      threads={listedThreads}
+                      scope={{ scopedProjectKeys, delegatedUnderParent }}
+                    />
                     <ComboboxEmpty>
                       <T>No matching projects or machines.</T>
                     </ComboboxEmpty>

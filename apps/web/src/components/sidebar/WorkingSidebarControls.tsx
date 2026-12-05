@@ -1,20 +1,35 @@
 import { T } from "gt-react";
 import type { ComponentProps } from "react";
-import { workingSidebarFilterActive } from "@t3tools/client-runtime/state/working-sidebar-view";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { FilterVisibleThreadListOptions } from "@t3tools/client-runtime/state/thread-list";
+import {
+  countWorkingThreads,
+  workingSidebarFilterActive,
+} from "@t3tools/client-runtime/state/working-sidebar-view";
 import { Checkbox } from "../ui/checkbox";
 import { MenuCheckboxItem, MenuSeparator } from "../ui/menu";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 import { useWorkingSidebarView } from "./useWorkingSidebarView";
 
-export function WorkingOnlyFilter() {
+export function WorkingOnlyFilter({
+  threads,
+  scope,
+}: {
+  readonly threads: readonly EnvironmentThreadShell[];
+  readonly scope: FilterVisibleThreadListOptions;
+}) {
   const { workingOnly, setWorkingOnly } = useWorkingSidebarView();
+  const count = countWorkingThreads(threads, scope);
   return (
     <div className="my-1 border-y border-border px-2 py-2">
       <label className="flex cursor-pointer items-center gap-2 text-sm">
         <T>
           <Checkbox checked={workingOnly} onCheckedChange={(checked) => setWorkingOnly(checked)} />
           Working only
-        </T>
+        </T>{" "}
+        <span className="shrink-0 text-muted-foreground tabular-nums">
+          ({count.toLocaleString()})
+        </span>
       </label>
     </div>
   );

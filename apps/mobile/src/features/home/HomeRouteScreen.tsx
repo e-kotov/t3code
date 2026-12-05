@@ -44,7 +44,7 @@ import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
-import { isConversationListCustomized } from "./conversationListOptions";
+import { countMobileWorkingThreads, isConversationListCustomized } from "./conversationListOptions";
 import { useMachineFilterEnvironments } from "./useMachineFilterEnvironments";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
 import { computeMobileNonSettledCounts } from "./mobileNonSettledCounts";
@@ -171,8 +171,8 @@ export function HomeRouteScreen() {
       })),
     [projectScopes, threads, nonSettledCounts],
   );
-  const selectedProjectKey =
-    resolveHomeProjectFilterScope(projectScopes, projects, listOptions)?.key ?? null;
+  const selectedProjectScope = resolveHomeProjectFilterScope(projectScopes, projects, listOptions);
+  const selectedProjectKey = selectedProjectScope?.key ?? null;
 
   if (layout.usesSplitView && !nativePrimaryColumn) {
     return (
@@ -211,6 +211,11 @@ export function HomeRouteScreen() {
                 onProjectChange: setSelectedProjectKey,
                 machineSummary: nonSettledCounts.machineSummary,
                 ...conversationList,
+                workingCount: countMobileWorkingThreads(
+                  threads,
+                  selectedEnvironmentId,
+                  selectedProjectScope?.projectRefs,
+                ),
               },
               m,
             ),
