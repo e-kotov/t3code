@@ -4,6 +4,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
+import { shouldTypeToFocusComposer } from "../chat/composerFocusRedirect";
 import { render } from "../../../test/render";
 import { capturePdfTextSelection } from "./forkPdfComments";
 import { ForkPdfComments } from "./ForkPdfComments";
@@ -61,16 +63,29 @@ describe("PDF comments", () => {
     });
   });
 
-  it("adds the selected passage with its pages to the composer draft", async () => {
+  it("types on a selected passage and adds its pages to the composer draft", async () => {
+    const previousSettings = getClientSettings();
+    __setClientSettingsForTests({ ...previousSettings, typingWithSelection: "cite" });
+    const handleKey = (event: KeyboardEvent) => shouldTypeToFocusComposer(event);
+    window.addEventListener("keydown", handleKey, true);
+    using _typing = {
+      [Symbol.dispose]() {
+        window.removeEventListener("keydown", handleKey, true);
+        __setClientSettingsForTests(previousSettings);
+      },
+    };
     await using screen = await render(
       <ForkPdfComments target={TARGET}>
         <Pages />
       </ForkPdfComments>,
     );
     select(screen.container);
-    await page.getByRole("button", { name: "Add a comment" }).click();
+    await expect.element(page.getByRole("button", { name: "Add a comment" })).toBeVisible();
+    await userEvent.keyboard("I");
     const draft = page.getByRole("textbox", { name: "Comment on lines Pages 3 to 4" });
-    await draft.fill("Is this supported?");
+    await expect.element(draft).toHaveFocus();
+    await expect.element(draft).toHaveValue("I");
+    await userEvent.keyboard("s this supported?");
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
     await expect.element(draft).not.toBeInTheDocument();
     const comments = useComposerDraftStore.getState().getComposerDraft(THREAD)?.reviewComments;

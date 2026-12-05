@@ -1,10 +1,15 @@
+import {
+  fileCommentSelection,
+  useTypeToFileComment,
+  type FileCommentInput,
+} from "./forkFileCommentInput";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { QuoteIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { DiffCommentAnnotation } from "~/components/diffs/DiffCommentAnnotation";
+import { ForkFileCommentAnnotation } from "./ForkFileCommentAnnotation";
 import { Button } from "~/components/ui/button";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import {
@@ -35,6 +40,7 @@ interface PdfCommentDraft {
   readonly selection: PdfTextSelection;
   readonly anchor: SelectionActionPoint;
   readonly text: string;
+  readonly input?: FileCommentInput | undefined;
 }
 
 /**
@@ -74,6 +80,7 @@ function PdfCommentSurface(props: {
   const [selection, setSelection] = useState<{
     readonly quote: PdfTextSelection;
     readonly position: SelectionActionPoint;
+    readonly range: NonNullable<ReturnType<typeof fileCommentSelection>>;
   } | null>(null);
   const [draft, setDraft] = useState<PdfCommentDraft | null>(null);
   const toolbarRef = useRef<HTMLButtonElement>(null);
@@ -108,7 +115,8 @@ function PdfCommentSurface(props: {
     const update = (pointer: SelectionActionPoint | null) => {
       const native = window.getSelection();
       const quote = capturePdfTextSelection(surface, native);
-      if (!quote || !native) {
+      const endpoints = fileCommentSelection();
+      if (!quote || !endpoints || !native) {
         clear();
         return;
       }
@@ -133,6 +141,7 @@ function PdfCommentSurface(props: {
         pointer.y >= rect.top - 12 &&
         pointer.y <= rect.bottom + 12;
       setSelection({
+        range: endpoints,
         quote,
         position: resolveSelectionActionPosition({
           bounds,
@@ -159,6 +168,23 @@ function PdfCommentSurface(props: {
   }, [surface]);
 
   const tooLong = (selection?.quote.text.length ?? 0) > FILE_TEXT_QUOTE_MAX_LENGTH;
+  const begin = (input?: FileCommentInput) => {
+    if (!selection || tooLong) return;
+    window.getSelection()?.removeAllRanges();
+    actionsRef.current?.cancel();
+    setSelection(null);
+    setDraft({
+      id: nextFileCommentId(),
+      selection: selection.quote,
+      anchor: selection.position,
+      text: input?.text ?? "",
+      input,
+    });
+  };
+  useTypeToFileComment(surface, () =>
+    selection && !tooLong && !draft ? { range: selection.range, begin } : null,
+  );
+
   const pages = draft?.selection;
   const rangeLabel = !pages
     ? ""
@@ -182,18 +208,7 @@ function PdfCommentSurface(props: {
               className="fixed z-50 max-w-[calc(100vw-1rem)]"
               style={{ left: selection.position.x, top: selection.position.y }}
               onPointerDown={(event) => event.preventDefault()}
-              onClick={() => {
-                if (tooLong) return;
-                window.getSelection()?.removeAllRanges();
-                actionsRef.current?.cancel();
-                setSelection(null);
-                setDraft({
-                  id: nextFileCommentId(),
-                  selection: selection.quote,
-                  anchor: selection.position,
-                  text: "",
-                });
-              }}
+              onClick={() => begin()}
               onKeyDown={(event) => {
                 event.stopPropagation();
                 if (event.key === "Escape" && !event.nativeEvent.isComposing) {
@@ -222,13 +237,14 @@ function PdfCommentSurface(props: {
                 {rangeLabel}
               </div>
               <ForkSublineQuoteBadge text={draft.selection.text} />
-              <DiffCommentAnnotation
+              <ForkFileCommentAnnotation
                 environmentId={environmentId}
                 projectId={projectId}
                 ownerKey={JSON.stringify([composerDraftTarget, relativePath, draft.id])}
                 kind="draft"
                 rangeLabel={rangeLabel}
                 text={draft.text}
+                commentInput={draft.input}
                 onTextChange={(text) =>
                   setDraft((current) => (current?.id === draft.id ? { ...current, text } : current))
                 }

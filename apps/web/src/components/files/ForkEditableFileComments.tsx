@@ -2,7 +2,8 @@ import { type SelectedLineRange, uniformLineEndings } from "@pierre/diffs";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 
-import { DiffCommentAnnotation } from "~/components/diffs/DiffCommentAnnotation";
+import { ForkFileCommentAnnotation } from "./ForkFileCommentAnnotation";
+import type { FileCommentInput } from "./forkFileCommentInput";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type {
@@ -42,14 +43,19 @@ export function useForkFileReviewComments(
   return fileReviewCommentsFor(usePromptReviewComments(composerDraftTarget), filePath, contents);
 }
 
+type StagedSourceComment = {
+  readonly selection: SourceSelection;
+  readonly input?: FileCommentInput | undefined;
+};
+
 function draftSelectionOf(
   lineAnnotations: ReadonlyArray<FileCommentLineAnnotation>,
-  stagedSelections: ReadonlyMap<string, SourceSelection>,
+  stagedSelections: ReadonlyMap<string, StagedSourceComment>,
 ) {
   const draft = lineAnnotations
     .flatMap((annotation) => annotation.metadata.entries)
     .find((entry) => entry.kind === "draft");
-  return (draft && stagedSelections.get(draft.id)) ?? null;
+  return (draft && stagedSelections.get(draft.id)?.selection) ?? null;
 }
 
 type EditEvent = {
@@ -106,10 +112,10 @@ export function useForkEditableFileComments(
     annotationState,
     comments.filter((comment) => !detachedIds.has(comment.id)),
   );
-  const [stagedSelections, setStagedSelections] = useState<ReadonlyMap<string, SourceSelection>>(
-    () => new Map(),
-  );
-  const pendingSelectionRef = useRef<SourceSelection | null>(null);
+  const [stagedSelections, setStagedSelections] = useState<
+    ReadonlyMap<string, StagedSourceComment>
+  >(() => new Map());
+  const pendingSelectionRef = useRef<StagedSourceComment | null>(null);
   const editChangesRef = useRef<ReadonlyArray<FileTextChange> | null>(null);
   const rebuildRef = useRef<Rebuild | null>(null);
   // The editor's text before its next change event, which may come before the next render.
@@ -121,7 +127,7 @@ export function useForkEditableFileComments(
   const quoteOf = (entryId: string) =>
     inPrompt(entryId)
       ? comments.find((comment) => comment.id === entryId)?.quote
-      : stagedSelections.get(entryId)?.quote;
+      : stagedSelections.get(entryId)?.selection.quote;
 
   return {
     surfaceKey,
@@ -202,7 +208,7 @@ export function useForkEditableFileComments(
         const previous = quote ? { ...stored, quote } : stored;
         next = carryQuotedFileComment(previous, editChangesRef.current ?? [], comment);
       } else {
-        const selection = stagedSelections.get(comment.id);
+        const selection = stagedSelections.get(comment.id)?.selection;
         if (selection) next = quoteSubmittedFileComment(comment, selection, contents);
       }
       addReviewComment(target, next, options);
@@ -214,9 +220,11 @@ export function useForkEditableFileComments(
       if (selection) setStagedSelections((current) => new Map(current).set(id, selection));
       return id;
     },
-    stageSelection: (selection: SourceSelection) => {
-      pendingSelectionRef.current = selection;
+    stageSelection: (selection: SourceSelection, input?: FileCommentInput) => {
+      pendingSelectionRef.current = { selection, input };
     },
+    inputFor: (entry: Pick<FileCommentAnnotationEntry, "id" | "kind">) =>
+      entry.kind === "draft" ? stagedSelections.get(entry.id)?.input : undefined,
     quoteFor: (entry: Pick<FileCommentAnnotationEntry, "id" | "startLine" | "endLine">) => {
       const quote = quoteOf(entry.id);
       if (!quote) return undefined;
@@ -278,8 +286,8 @@ export function ForkEditableSourceComments({
         portalTarget={surfaceEl}
         contents={contents}
         disabled={disabled}
-        onComment={(selection) => {
-          stageSelection(selection);
+        onComment={(selection, input) => {
+          stageSelection(selection, input);
           onComment({ start: selection.startLine, end: selection.endLine });
         }}
       />
@@ -291,13 +299,13 @@ export function ForkQuotedCommentAnnotation({
   quote,
   rangeLabel,
   ...props
-}: ComponentProps<typeof DiffCommentAnnotation> & {
+}: ComponentProps<typeof ForkFileCommentAnnotation> & {
   readonly quote: { readonly text: string; readonly rangeLabel: string } | undefined;
 }) {
   return (
     <>
       {quote ? <ForkSublineQuoteBadge text={quote.text} /> : null}
-      <DiffCommentAnnotation {...props} rangeLabel={quote?.rangeLabel ?? rangeLabel} />
+      <ForkFileCommentAnnotation {...props} rangeLabel={quote?.rangeLabel ?? rangeLabel} />
     </>
   );
 }

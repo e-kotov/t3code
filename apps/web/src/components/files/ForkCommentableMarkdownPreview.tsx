@@ -1,3 +1,8 @@
+import {
+  fileCommentSelection,
+  useTypeToFileComment,
+  type FileCommentInput,
+} from "./forkFileCommentInput";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 import { plural as gtPlural, part as gtPart, useGT } from "gt-react";
@@ -13,7 +18,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { DiffCommentAnnotation } from "~/components/diffs/DiffCommentAnnotation";
+import { ForkFileCommentAnnotation } from "./ForkFileCommentAnnotation";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
@@ -57,6 +62,7 @@ type MarkdownCommentPopoverState =
       readonly endLine: number | undefined;
       readonly rangeLabel: string;
       readonly text: string;
+      readonly input?: FileCommentInput | undefined;
     }
   | {
       readonly kind: "comment";
@@ -143,6 +149,7 @@ function ForkCommentableMarkdownPreview({
   const [selection, setSelection] = useState<{
     readonly quote: FileTextQuote;
     readonly position: SelectionActionPoint;
+    readonly range: NonNullable<ReturnType<typeof fileCommentSelection>>;
   } | null>(null);
   const [activePopover, setActivePopover] = useState<MarkdownCommentPopoverState | null>(null);
 
@@ -179,7 +186,8 @@ function ForkCommentableMarkdownPreview({
     const clear = () => setSelection(null);
     const update = (pointer: SelectionActionPoint | null) => {
       const captured = captureContainerTextSelection(surfaceEl, window.getSelection());
-      if (!captured) {
+      const range = fileCommentSelection();
+      if (!captured || !range) {
         clear();
         return;
       }
@@ -200,6 +208,7 @@ function ForkCommentableMarkdownPreview({
             pointer.y <= line.bottom + 8,
         );
       setSelection({
+        range,
         quote: captured.quote,
         position: resolveSelectionActionPosition({
           bounds,
@@ -335,7 +344,13 @@ function ForkCommentableMarkdownPreview({
     };
   }, [draftIsEmpty, popoverKind, popoverOpen]);
 
-  const beginDraftFromSelection = (quote: FileTextQuote) => {
+  const tooLong = (selection?.quote.text.length ?? 0) > FILE_TEXT_QUOTE_MAX_LENGTH;
+  const beginDraftFromSelection = (input?: FileCommentInput) => {
+    if (!selection || tooLong) return;
+    const { quote } = selection;
+    window.getSelection()?.removeAllRanges();
+    actionsRef.current?.cancel();
+    setSelection(null);
     const inferred = inferMarkdownSourceLineRange(contents, quote);
     setActivePopover({
       kind: "draft",
@@ -348,7 +363,8 @@ function ForkCommentableMarkdownPreview({
         startLine: inferred?.startLine,
         endLine: inferred?.endLine,
       }),
-      text: "",
+      text: input?.text ?? "",
+      input,
     });
   };
 
@@ -400,7 +416,11 @@ function ForkCommentableMarkdownPreview({
     }
   };
 
-  const tooLong = (selection?.quote.text.length ?? 0) > FILE_TEXT_QUOTE_MAX_LENGTH;
+  useTypeToFileComment(surfaceEl, () =>
+    selection && !tooLong && !activeDraft
+      ? { range: selection.range, begin: beginDraftFromSelection }
+      : null,
+  );
 
   return (
     <div
@@ -454,14 +474,7 @@ function ForkCommentableMarkdownPreview({
               className="fixed z-50 max-w-[calc(100vw-1rem)]"
               style={{ left: selection.position.x, top: selection.position.y }}
               onPointerDown={(event) => event.preventDefault()}
-              onClick={() => {
-                if (tooLong) return;
-                const quote = selection.quote;
-                window.getSelection()?.removeAllRanges();
-                actionsRef.current?.cancel();
-                setSelection(null);
-                beginDraftFromSelection(quote);
-              }}
+              onClick={() => beginDraftFromSelection()}
               onKeyDown={(event) => {
                 event.stopPropagation();
                 if (event.key === "Escape" && !event.nativeEvent.isComposing) {
@@ -506,13 +519,14 @@ function ForkCommentableMarkdownPreview({
               </div>
               {activeQuote ? <ForkSublineQuoteBadge text={activeQuote.text} /> : null}
               {activeDraft ? (
-                <DiffCommentAnnotation
+                <ForkFileCommentAnnotation
                   environmentId={environmentId}
                   projectId={projectId}
                   ownerKey={JSON.stringify([composerDraftTarget, relativePath, activeDraft.id])}
                   kind="draft"
                   rangeLabel={activeDraft.rangeLabel}
                   text={activeDraft.text}
+                  commentInput={activeDraft.input}
                   onTextChange={(nextText) =>
                     setActivePopover((current) =>
                       current?.kind === "draft" && current.id === activeDraft.id
@@ -539,7 +553,7 @@ function ForkCommentableMarkdownPreview({
                   }}
                 />
               ) : inspectedComment ? (
-                <DiffCommentAnnotation
+                <ForkFileCommentAnnotation
                   environmentId={environmentId}
                   projectId={projectId}
                   ownerKey={JSON.stringify([

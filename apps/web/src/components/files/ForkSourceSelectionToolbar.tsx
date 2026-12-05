@@ -16,8 +16,16 @@ import {
   type SourceSelection,
 } from "./forkFileSublineComments";
 
+import {
+  fileCommentSelection,
+  useTypeToFileComment,
+  type FileCommentInput,
+} from "./forkFileCommentInput";
+
 interface CapturedSourceSelection {
   readonly selection: SourceSelection;
+  readonly range: NonNullable<ReturnType<typeof fileCommentSelection>>;
+  readonly shadowRoot: ShadowRoot;
   readonly position: SelectionActionPoint;
 }
 
@@ -46,7 +54,7 @@ export function ForkSourceSelectionToolbar({
   readonly portalTarget?: HTMLElement | null | undefined;
   readonly contents: string;
   readonly disabled?: boolean | undefined;
-  readonly onComment: (selection: SourceSelection) => void;
+  readonly onComment: (selection: SourceSelection, input?: FileCommentInput) => void;
 }) {
   const gt = useGT();
   const [selection, setSelection] = useState<CapturedSourceSelection | null>(null);
@@ -77,7 +85,8 @@ export function ForkSourceSelectionToolbar({
         contents,
         window.getSelection(),
       );
-      if (!captured) {
+      const range = fileCommentSelection(shadowRoot);
+      if (!captured || !range) {
         clear();
         return;
       }
@@ -96,6 +105,8 @@ export function ForkSourceSelectionToolbar({
         pointer.y >= captured.rect.top - 12 &&
         pointer.y <= captured.rect.bottom + 12;
       setSelection({
+        range,
+        shadowRoot,
         selection: {
           contents,
           startLine: captured.startLine,
@@ -128,8 +139,20 @@ export function ForkSourceSelectionToolbar({
     };
   }, [contents, disabled, surfaceEl]);
 
+  const tooLong = (selection?.selection.quote.text.length ?? 0) > FILE_TEXT_QUOTE_MAX_LENGTH;
+  const begin = (input?: FileCommentInput) => {
+    if (!selection || tooLong || disabled) return;
+    window.getSelection()?.removeAllRanges();
+    actionsRef.current?.cancel();
+    setSelection(null);
+    onComment(selection.selection, input);
+  };
+  useTypeToFileComment(surfaceEl, () =>
+    selection && !tooLong && !disabled
+      ? { range: selection.range, shadowRoot: selection.shadowRoot, begin }
+      : null,
+  );
   if (!selection || disabled) return null;
-  const tooLong = selection.selection.quote.text.length > FILE_TEXT_QUOTE_MAX_LENGTH;
   const button = (
     <Button
       ref={toolbarRef}
@@ -142,13 +165,7 @@ export function ForkSourceSelectionToolbar({
       className="fixed z-50 max-w-[calc(100vw-1rem)]"
       style={{ left: selection.position.x, top: selection.position.y }}
       onPointerDown={(event) => event.preventDefault()}
-      onClick={() => {
-        if (tooLong) return;
-        window.getSelection()?.removeAllRanges();
-        actionsRef.current?.cancel();
-        setSelection(null);
-        onComment(selection.selection);
-      }}
+      onClick={() => begin()}
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {

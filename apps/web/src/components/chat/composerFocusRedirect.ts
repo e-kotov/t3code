@@ -3,6 +3,7 @@ import {
   handlePendingCitationKey,
   hasBlockingCitationLayer,
 } from "./forkCitationInputRouting";
+import { routeFileCommentInput } from "../files/forkFileCommentInput";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 
 import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
@@ -101,14 +102,26 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
   return true;
 }
 
+function typeToFileComment(event: Event, text: string | null) {
+  if (eventPathContainsSelector(event, SECRET_REQUEST_SELECTOR)) return false;
+  return routeFileCommentInput(
+    event,
+    text,
+    TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
+    TYPE_TO_FOCUS_EDITABLE_SELECTOR,
+    TYPE_TO_FOCUS_INTERACTIVE_SELECTOR,
+  );
+}
+
 export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   if (event.isComposing || event.keyCode === 229) return false;
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
+  const printable = Array.from(event.key).length === 1;
+  if (printable && (isSurfaceLauncherKey(event) || isKeyClaimedInPath(event))) return false;
+  if (typeToFileComment(event, printable ? event.key : null)) return false;
   if (!shouldRedirectInputToComposer(event)) return false;
   if (handlePendingCitationKey(event)) return false;
   if (event.key.length !== 1) return false;
-  if (isSurfaceLauncherKey(event)) return false;
-  if (isKeyClaimedInPath(event)) return false;
   if (citeSelectionInput(event, event.key)) return false;
 
   return true;
@@ -116,9 +129,12 @@ export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
 
 export function pasteTextToFocusComposer(event: ClipboardEvent): string | null {
   if (!event.clipboardData || event.clipboardData.files.length > 0) return null;
-  if (!shouldRedirectInputToComposer(event)) return null;
+  if (event.defaultPrevented) return null;
   const text = event.clipboardData.getData("text/plain");
   const { context } = readPastedComposerClipboard(event.clipboardData);
-  if (!context?.records.length && text.length > 0 && citeSelectionInput(event, text)) return null;
+  const plainText = !context?.records.length && text.length > 0;
+  if (plainText && typeToFileComment(event, text)) return null;
+  if (!shouldRedirectInputToComposer(event)) return null;
+  if (plainText && citeSelectionInput(event, text)) return null;
   return text.length > 0 ? text : null;
 }
