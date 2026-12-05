@@ -7,6 +7,10 @@ import { makeThreadShellFixture } from "../../test-fixtures";
 import { useMachineGroupCollapse } from "./machineGroupCollapse";
 import { useConversationThreadListV2 } from "./useConversationThreadListV2";
 import { hasWorkingDivider } from "./workingSidebarList";
+import { insertThreadListShelfSpacer } from "./thread-list-shelf-anchor";
+
+// The spacer order test uses the real list transform, not a native view.
+vi.mock("react-native", () => ({ View: "div" }));
 
 // These fixtures are already loaded; paging uses the native runtime outside this test.
 vi.mock("../../state/olderSettledShelf", () => ({
@@ -265,4 +269,17 @@ it("filters Working in scope and search with either shelf setting, and moves it 
   expect(host.querySelector('[data-divider="true"]')).toBeNull();
   expect(rows()).toContain("main-idle");
   expect(rows()).toContain("waiting-for-user");
+});
+
+it("keeps a promoted Working shelf at the top and anchors the parked shelves", () => {
+  const items = [{ type: "v2-working-shelf" }, { type: "v2-thread" }, { type: "v2-settled-shelf" }];
+  expect(insertThreadListShelfSpacer(items, true).map((item) => item.type)).toEqual([
+    "v2-working-shelf",
+    "v2-thread",
+    "v2-shelf-spacer",
+    "v2-settled-shelf",
+  ]);
+  expect(insertThreadListShelfSpacer(items)[0]?.type).toBe("v2-shelf-spacer");
+  const withoutParked = items.slice(0, 2);
+  expect(insertThreadListShelfSpacer(withoutParked, true)).toBe(withoutParked);
 });

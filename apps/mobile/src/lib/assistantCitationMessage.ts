@@ -3,7 +3,7 @@ import { msg } from "gt-react-native";
 import type { AssistantCitation } from "@t3tools/contracts";
 import type { ThreadContentPresentation } from "../features/threads/threadContentPresentation";
 
-import { threadFeedEntryMatchesSource } from "./threadActivity";
+import { threadFeedEntryMatchesSource } from "@t3tools/client-runtime/work-log/thread-feed";
 
 interface CitationFeedRow {
   readonly id: string;

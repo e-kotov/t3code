@@ -1,6 +1,6 @@
 import { useGT } from "gt-react-native";
 import { EnvironmentId, type EnvironmentMachineKind } from "@t3tools/contracts";
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
@@ -10,7 +10,7 @@ import { CacheWarmingMachineControl } from "./CacheWarmingControls";
 import type { ThreadListV2MachineHeaderListItem } from "./conversationListOrder";
 import { MachineGroupConnectionStatus } from "./MachineGroupConnectionStatus";
 import { MachineGroupSlurmTime } from "./MachineGroupSlurmTime";
-import { ThreadListV2Section } from "./thread-list-v2-items";
+import { AppText as Text } from "../../components/ui/AppText";
 
 import {
   machineGroupKey,
@@ -77,7 +77,7 @@ const ThreadListV2MachineHeader = memo(function ThreadListV2MachineHeader(props:
         />
       ) : null}
       <View className="flex-1">
-        <ThreadListV2Section
+        <MachineGroupDivider
           label={
             <>
               {props.label}
@@ -144,3 +144,27 @@ const ThreadListV2MachineHeader = memo(function ThreadListV2MachineHeader(props:
     </View>
   );
 });
+
+// The machine heading carries fork-only actions; the upstream section divider is
+// left unchanged for regular thread rows.
+function MachineGroupDivider(props: {
+  readonly label: ReactNode;
+  readonly pane?: "screen" | "sidebar" | undefined;
+  readonly accessory: ReactNode;
+}) {
+  const sidebar = props.pane === "sidebar";
+  return (
+    <View className={cn("mb-1.5 mt-4 flex-row items-center gap-2.5", sidebar ? "px-3" : "px-5")}>
+      <Text
+        className={cn(
+          "text-xs font-t3-medium",
+          sidebar ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
+        )}
+      >
+        {props.label}
+      </Text>
+      <View className={cn("h-px flex-1", sidebar ? "bg-drawer-border" : "bg-border")} />
+      {props.accessory}
+    </View>
+  );
+}
