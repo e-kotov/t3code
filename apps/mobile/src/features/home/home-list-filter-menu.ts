@@ -1,6 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   buildConversationListFilterSubmenus,
+  workingOnlyFilterTitle,
   type ConversationListControls,
 } from "./conversationListOptions";
 import { formatFilterOptionTitle, formatFilterOptionSubtitle } from "./mobileNonSettledCounts";
@@ -51,6 +52,7 @@ export function buildHomeListFilterMenuItems(
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
     readonly onProjectChange: (projectKey: string | null) => void;
     readonly machineSummary?: string;
+    readonly workingCount?: number;
   } & Partial<ConversationListControls>,
   resolve: MessageResolver = m,
 ): AppBarMenuItem[] {
@@ -103,7 +105,7 @@ export function buildHomeListFilterMenuItems(
   if (props.onWorkingOnlyChange) {
     items.push({
       id: "working:only",
-      title: resolve(msg("Working only")),
+      title: workingOnlyFilterTitle(props.workingCount ?? 0, resolve),
       selected: props.workingOnly ?? false,
       onPress: () => props.onWorkingOnlyChange?.(!props.workingOnly),
     });

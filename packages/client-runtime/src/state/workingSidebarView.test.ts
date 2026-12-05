@@ -1,6 +1,7 @@
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  countWorkingThreads,
   filterWorkingThreads,
   orderWorkingSections,
   workingSidebarFilterActive,
@@ -37,6 +38,35 @@ describe("Working sidebar view", () => {
       "monitor",
     ]);
     expect(filterWorkingThreads(threads, false)).toBe(threads);
+  });
+
+  it("counts the Working-only list within the selected machine and project", () => {
+    const local = EnvironmentId.make("local");
+    const remote = EnvironmentId.make("remote");
+    const working = (name: string, environmentId = local, projectId = "project") => {
+      const id = ThreadId.make(name);
+      return {
+        ...running,
+        id,
+        environmentId,
+        projectId,
+        archivedAt: null,
+        lineage: { rootThreadId: id, parentThreadId: null, relationshipToParent: null },
+      };
+    };
+    const threads = [
+      working("running"),
+      { ...working("remote", remote), runtime: null, remoteWorking: true },
+      working("other-project", local, "other"),
+      { ...working("archived"), archivedAt: running.runtime.updatedAt },
+      { ...working("waiting-for-approval"), hasPendingApprovals: true },
+      { ...working("finished"), runtime: null },
+    ];
+
+    expect(countWorkingThreads(threads)).toBe(3);
+    expect(countWorkingThreads(threads, { environmentId: local })).toBe(2);
+    expect(countWorkingThreads(threads, { scopedProjectKeys: new Set(["local:project"]) })).toBe(1);
+    expect(countWorkingThreads(threads, { scopedProjectKeys: new Set() })).toBe(0);
   });
 
   it("keeps the indicator active for an independent scope after Working is unchecked", () => {

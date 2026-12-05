@@ -1,6 +1,8 @@
 import { m, type MessageResolver } from "../../i18n/messages";
 import { msg } from "gt-react-native";
 import type { MenuAction } from "@react-native-menu/menu";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { countWorkingThreads } from "@t3tools/client-runtime/state/working-sidebar-view";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import {
   getSidebarConversationSortCriterion,
@@ -11,6 +13,8 @@ import {
 import {
   isSidebarMachineGrouping,
   toggleSidebarGroupingDimension,
+  type EnvironmentId,
+  type ScopedProjectRef,
   type SidebarConversationGrouping,
   type SidebarConversationSortOrder,
 } from "@t3tools/contracts";
@@ -217,7 +221,23 @@ function directionLabel(
 
 export type WorkingStatusFilterControls = Partial<
   Pick<ConversationListControls, "workingOnly" | "onWorkingOnlyChange">
->;
+> & { readonly workingCount?: number };
+
+export function countMobileWorkingThreads(
+  threads: readonly EnvironmentThreadShell[],
+  environmentId: EnvironmentId | null,
+  projectRefs: readonly ScopedProjectRef[] | undefined,
+): number {
+  return countWorkingThreads(threads, {
+    environmentId,
+    scopedProjectKeys:
+      projectRefs && new Set(projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`)),
+  });
+}
+
+export function workingOnlyFilterTitle(count: number, resolve: MessageResolver): string {
+  return `${resolve(msg("Working only"))} (${count.toLocaleString()})`;
+}
 
 export function workingStatusActions(
   controls: WorkingStatusFilterControls,
@@ -227,7 +247,7 @@ export function workingStatusActions(
     ? [
         {
           id: "working:only",
-          title: resolve(msg("Working only")),
+          title: workingOnlyFilterTitle(controls.workingCount ?? 0, resolve),
           state: controls.workingOnly ? "on" : "off",
         },
       ]
