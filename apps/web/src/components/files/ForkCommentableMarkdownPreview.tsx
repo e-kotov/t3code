@@ -17,6 +17,7 @@ import { DiffCommentAnnotation } from "~/components/diffs/DiffCommentAnnotation"
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { useClientSettings } from "~/hooks/useSettings";
 import { isMacPlatform } from "~/lib/utils";
 import { observeResize } from "~/lib/observeResize";
 import {
@@ -652,10 +653,11 @@ export function ForkWorkspaceMarkdownPreview({
   text,
   ...previewProps
 }: WorkspaceMarkdownProps) {
+  const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   // Exact rendered quotes need one complete DOM. Keep that mode bounded; larger Markdown
   // uses upstream virtualization and can still be commented on in the source view.
   if (text.length > 32 * 1024) {
-    return <ChunkedMarkdown {...splitMarkdown(text)} {...previewProps} />;
+    return <ChunkedMarkdown {...splitMarkdown(text, undefined, { math })} {...previewProps} />;
   }
   return (
     <ScrollableCommentableMarkdown text={text} commentTarget={commentTarget} {...previewProps} />
