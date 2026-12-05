@@ -27,7 +27,8 @@ jobs:
   renderer:
     if: github.repository == 'e-kotov/t3code'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # Keep one full changed-file run for large upstream syncs. Small runs still finish early.
+    timeout-minutes: 120
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       CHECK_CHANGED_TIMEOUT: "1800"

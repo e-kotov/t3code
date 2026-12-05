@@ -79,6 +79,24 @@ describe("fork browser process batches", () => {
     assert.deepStrictEqual(commands[0]!.args.slice(3), files);
   });
 
+  it("batches a large unit run without dropping files or splitting overlapping filters", () => {
+    const ts = "apps/mobile/src/home.test.ts";
+    const tsx = `${ts}x`;
+    const files = [
+      ts,
+      ...Array.from({ length: 321 }, (_, index) => `apps/server/src/fixture-${index}.test.ts`),
+      tsx,
+    ];
+    const { commands, steps } = plan([...files, browserFile(0)]);
+    const unit = commands.slice(0, -1);
+    assert.strictEqual(unit.length, 3);
+    assert.deepStrictEqual(unit.flatMap(({ args }) => args.slice(4)).toSorted(), files.toSorted());
+    assert.isTrue(unit.every(({ args }) => args[3] === "--maxWorkers=2" && args.length <= 164));
+    assert.isTrue(unit.some(({ args }) => args.includes(ts) && args.includes(tsx)));
+    assert.isTrue(steps.slice(0, -1).every((step) => step.weight === 2 && step.serial));
+    assert.deepStrictEqual(commands.at(-1)?.args.slice(3), [browserFile(0)]);
+  });
+
   it("rejects an overlapping path that would span browser and non-browser commands", () => {
     assert.throws(
       () => plan(["apps/web/src/a.browser.test.tsx", "other/apps/web/src/a.browser.test.tsx"]),
