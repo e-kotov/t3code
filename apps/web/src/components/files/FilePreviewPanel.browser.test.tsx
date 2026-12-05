@@ -6,6 +6,7 @@ import {
   ProjectReadFileError,
   type ProjectReadFileResult,
 } from "@t3tools/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { AsyncResult } from "effect/reactivity";
 import JSZip from "jszip";
 import { StrictMode, type ReactNode } from "react";
@@ -194,6 +195,7 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
 
 import {
   __resetClientSettingsPersistenceForTests,
+  __setClientSettingsForTests,
   updateClientSettings,
 } from "~/hooks/useSettings";
 import { I18nProvider } from "~/i18n/I18nProvider";
@@ -1888,9 +1890,8 @@ describe("rendered Markdown footnotes across chunks", () => {
   it("keeps literal math footnotes in the large-file preview with math off", async () => {
     using _settings = setup();
     using _style = withAppCss();
-    __resetClientSettingsPersistenceForTests();
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, mathRenderingEnabled: false });
     try {
-      await updateClientSettings({ mathRenderingEnabled: false });
       const markdown = [
         "Tickets cost $5[^1]-$10 and $x[^2]+y$.",
         "",
