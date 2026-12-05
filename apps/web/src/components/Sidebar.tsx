@@ -5,6 +5,7 @@ import {
 import { useWorkingSidebarView } from "./sidebar/useWorkingSidebarView";
 import { SidebarFilterButton, WorkingOnlyFilter } from "./sidebar/WorkingSidebarControls";
 import { arrangeWorkingSidebarItems } from "./sidebar/workingSidebarOrder";
+import { useSidebarFilterByProjectShortcut } from "./sidebar/useSidebarProjectFilterShortcut";
 import { showThreadCachePolicyMenu } from "./threadCachePolicyContextMenu";
 import { SidebarThreadListControls } from "./sidebar/SidebarThreadListControls";
 import { SidebarCacheWarmingToggle } from "./CacheWarmingToggle";
@@ -1291,6 +1292,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : undefined,
   });
   const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
+  useSidebarFilterByProjectShortcut({
+    routeTarget,
+    projectGroups,
+    projectScopeKeys,
+    setProjectScopeKeys,
+  });
   const environmentScopeIds = revealWidensScope ? [] : chosenEnvironmentIds;
   const environmentScopeId = environmentScopeIds.length === 1 ? environmentScopeIds[0]! : null;
   const includesEnvironment = (id: EnvironmentId) =>
