@@ -1885,6 +1885,28 @@ describe("rendered Markdown scroll position", () => {
 });
 
 describe("rendered Markdown footnotes across chunks", () => {
+  it("keeps literal math footnotes in the large-file preview with math off", async () => {
+    using _settings = setup();
+    using _style = withAppCss();
+    __resetClientSettingsPersistenceForTests();
+    try {
+      await updateClientSettings({ mathRenderingEnabled: false });
+      const markdown = [
+        "Tickets cost $5[^1]-$10 and $x[^2]+y$.",
+        "",
+        "Filler paragraph for the chunked preview.\n\n".repeat(900),
+        "[^1]: Price note.",
+        "[^2]: Literal formula note.",
+      ].join("\n");
+      await using screen = await render(sized(markdownPreview(false, markdown, "prices.md")));
+      await vi.waitFor(() => {
+        expect(screen.container.querySelectorAll("a[data-footnote-ref]")).toHaveLength(2);
+      });
+    } finally {
+      __resetClientSettingsPersistenceForTests();
+    }
+  });
+
   it("renders cross-chunk footnotes with document-wide numbering and one footnotes section", async () => {
     using _settings = setup();
     using _style = withAppCss();
