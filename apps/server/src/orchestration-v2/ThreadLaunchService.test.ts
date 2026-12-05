@@ -74,6 +74,7 @@ import {
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
+import * as ThreadTreeLinks from "./ThreadTreeLinks.ts";
 import * as ThreadTitleRegeneration from "./ThreadTitleRegenerationService.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
@@ -3333,3 +3334,46 @@ it.effect.each([{ requested: "werkstatt/baseline", blocking: "werkstatt" }])(
       }).pipe(Effect.provide(harness.layer));
     }),
 );
+
+it.effect("keeps the launching thread as a worker's parent when another thread sends first", () => {
+  const harness = makeHarness();
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const environmentId = EnvironmentId.make("environment:tree");
+    const launcherA = { environmentId, threadId: ThreadId.make("thread:tree:a"), title: "A" };
+    // A launches a worker without a prompt; B then sends the worker's first message.
+    const worker = yield* launches.launch({
+      ...launchInput({ command: "command:tree:empty-worker", thread: "thread:tree:worker" }),
+      createdBy: "agent",
+      creationSource: "mcp",
+      launchedBy: launcherA,
+    });
+    yield* threads.sendToThread({
+      projectId,
+      commandId: CommandId.make("command:tree:first-from-b"),
+      threadId: worker.threadId,
+      messageId: MessageId.make("message:tree:first-from-b"),
+      senderThreadId: ThreadId.make("thread:tree:b"),
+      text: "Start with the parity run",
+      attachments: [],
+      mode: "auto",
+      createdBy: "agent",
+      creationSource: "mcp",
+    });
+    const projection = yield* threads.getThreadProjection(worker.threadId);
+    assert.equal(projection.messages[0]?.senderThreadId, ThreadId.make("thread:tree:b"));
+
+    const links = yield* ThreadTreeLinks.read(
+      threads,
+      Effect.succeed(environmentId),
+      worker.threadId,
+    );
+    assert.deepStrictEqual(links.parent, {
+      environmentId,
+      threadId: launcherA.threadId,
+      kind: "launched",
+      title: "A",
+    });
+  }).pipe(Effect.provide(harness.layer));
+});

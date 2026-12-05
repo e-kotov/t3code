@@ -550,6 +550,19 @@
         "apps/web/src/components/historySwipe/ForkHistorySwipeNavigation.browser.test.tsx",
         ".github/scripts/fork-history-swipe-callback.test.ts"
       ]
+    },
+    {
+      "id": "thread-tree",
+      "group": "Composer and chat",
+      "summary": "Thread tree: see the thread an agent launched a thread from and every thread it started, across linked environments",
+      "tests": [
+        "apps/server/src/orchestration-v2/ThreadTreeLinks.test.ts",
+        "apps/server/src/mcp/toolkits/project/launchSender.test.ts",
+        "packages/client-runtime/src/state/threadTree.test.ts",
+        "apps/web/src/components/chat/ThreadTree.browser.test.tsx",
+        "apps/server/src/orchestration-v2/ThreadLaunchService.test.ts",
+        "apps/server/src/mcp/toolkits/project/handlers.test.ts"
+      ]
     }
   ]
 }

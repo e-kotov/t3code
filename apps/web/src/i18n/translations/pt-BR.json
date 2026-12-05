@@ -23276,5 +23276,17 @@
     "Working only"
   ],
   "6dac4493495429e1": "Show Working above main list",
-  "4ffc7bec32e0b867": ["Itens de navegação: ", ["enabled"], " de ", ["total"], " ativados"]
+  "4ffc7bec32e0b867": ["Itens de navegação: ", ["enabled"], " de ", ["total"], " ativados"],
+  "54ff0bafaf69d858": "Thread tree",
+  "a490a15b51336867": "Thread tree",
+  "8204f2298fd0baa3": "Where this thread came from and the threads started from it, in every connected environment.",
+  "f777bbe8ef750214": "Threads this one launched cannot be read from its environment.",
+  "796798458870e15b": "No threads started from here.",
+  "0976d32c00bd31e6": "subagent",
+  "9dc80ac84dd26861": "fork",
+  "db16abe658461375": "side chat",
+  "601a139d9f393197": "delegated task",
+  "2149b72e6753702e": "launched",
+  "f702928b1a640833": "Reading related threads…",
+  "4cae477f23dc1821": ["Threads started from ", ["title"]]
 }

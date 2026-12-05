@@ -314,6 +314,7 @@ import {
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
+import * as ThreadTreeLinks from "./orchestration-v2/ThreadTreeLinks.ts";
 import * as SlurmJob from "./environment/SlurmJob.ts";
 import { requestUrl } from "./requestUrl.ts";
 
@@ -2300,6 +2301,10 @@ export const layerWsRpc = (
             { location: "active", familyOf: input.threadId },
             "Failed to load the thread family",
           ),
+        [ThreadTreeLinks.THREAD_TREE_LINKS_WS_METHOD]: ThreadTreeLinks.rpc(
+          threadManagement,
+          serverEnvironment,
+        ),
         [ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata]: (input) =>
           threadManagement.getThreadLinkMetadata(input.threadIds).pipe(
             Effect.mapError(
