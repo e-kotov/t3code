@@ -19236,7 +19236,6 @@
   "df39fd80b3b9e7e7": "Résultats de la recherche dans les paramètres",
   "be82bbfef472ab44": "Aucun paramètre trouvé",
   "6dc60d2bf74253b3": "Afficher tous les éléments de navigation",
-  "16e1ad980b8f2122": ["Afficher ", ["entry"], " dans la navigation"],
   "e164e8883d084536": "Choisissez les liens de la barre latérale. Les paramètres restent toujours visibles. Enregistré sur cet appareil.",
   "f9f538bd9cc68303": "Choisissez ce qu’affichent les cartes de fil de la barre latérale, et où.",
   "333f3ccf5decfe2b": "Réinitialiser les lignes de fil de la barre latérale",
@@ -23372,6 +23371,7 @@
     "Working only"
   ],
   "6dac4493495429e1": "Show Working above main list",
+  "4ffc7bec32e0b867": ["Éléments de navigation : ", ["enabled"], " sur ", ["total"], " activés"],
   "54ff0bafaf69d858": "Thread tree",
   "a490a15b51336867": "Thread tree",
   "8204f2298fd0baa3": "Where this thread came from and the threads started from it, in every connected environment.",

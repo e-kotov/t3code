@@ -30,7 +30,8 @@ jobs:
   checks:
     if: github.repository == 'e-kotov/t3code'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # Keep one full changed-file run for large upstream syncs. Small runs still finish early.
+    timeout-minutes: 120
     env:
       # Keep full test coverage while limiting concurrent browser/worker memory.
       VITEST_MAX_WORKERS: "1"

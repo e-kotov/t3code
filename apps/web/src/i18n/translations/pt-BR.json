@@ -19166,7 +19166,6 @@
   "df39fd80b3b9e7e7": "Resultados da pesquisa de configurações",
   "be82bbfef472ab44": "Nenhuma configuração encontrada",
   "6dc60d2bf74253b3": "Mostrar todos os itens de navegação",
-  "16e1ad980b8f2122": ["Mostrar ", ["entry"], " na navegação"],
   "e164e8883d084536": "Escolha os links da barra lateral. Configurações fica sempre visível. Salvo neste dispositivo.",
   "f9f538bd9cc68303": "Escolha o que os cartões de thread da barra lateral mostram e onde.",
   "333f3ccf5decfe2b": "Redefinir as linhas de thread da barra lateral para o padrão",
@@ -23277,6 +23276,7 @@
     "Working only"
   ],
   "6dac4493495429e1": "Show Working above main list",
+  "4ffc7bec32e0b867": ["Itens de navegação: ", ["enabled"], " de ", ["total"], " ativados"],
   "54ff0bafaf69d858": "Thread tree",
   "a490a15b51336867": "Thread tree",
   "8204f2298fd0baa3": "Where this thread came from and the threads started from it, in every connected environment.",

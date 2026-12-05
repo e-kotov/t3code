@@ -18149,7 +18149,6 @@
   "df39fd80b3b9e7e7": "설정 검색 결과",
   "be82bbfef472ab44": "일치하는 설정이 없습니다",
   "6dc60d2bf74253b3": "모든 탐색 항목 표시",
-  "16e1ad980b8f2122": ["탐색에 ", ["entry"], " 표시"],
   "e164e8883d084536": "사이드바에 표시할 링크를 선택하세요. 설정은 항상 표시됩니다. 이 기기에 저장됩니다.",
   "f9f538bd9cc68303": "사이드바 스레드 카드에 무엇을 어디에 표시할지 선택하세요.",
   "333f3ccf5decfe2b": "사이드바 스레드 행을 기본값으로 재설정",
@@ -22102,6 +22101,7 @@
     "Working only"
   ],
   "6dac4493495429e1": "Show Working above main list",
+  "4ffc7bec32e0b867": ["탐색 항목: ", ["total"], "개 중 ", ["enabled"], "개 켜짐"],
   "54ff0bafaf69d858": "Thread tree",
   "a490a15b51336867": "Thread tree",
   "8204f2298fd0baa3": "Where this thread came from and the threads started from it, in every connected environment.",

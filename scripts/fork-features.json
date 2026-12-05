@@ -154,6 +154,7 @@
       "group": "Browser",
       "summary": "togglable browser proxy defaults and per-request routes",
       "tests": [
+        "evals/shared/proxy.test.ts",
         "apps/server/src/preview/BrowserProxyManager.test.ts",
         "apps/server/src/preview/BrowserProxyContexts.test.ts",
         "apps/server/src/preview/BrowserProxySettings.test.ts",
@@ -402,6 +403,7 @@
       "group": "Everyday tools",
       "summary": "settling the open thread stays on it by default, or opens a new chat or the next thread",
       "tests": [
+        "apps/web/src/settleAndAdvance.test.ts",
         "packages/contracts/src/settleNavigationSettings.test.ts",
         "apps/web/src/components/sidebar/settleNavigation.logic.test.ts",
         "apps/web/src/components/sidebar/settleNavigation.app.browser.test.tsx",
@@ -448,6 +450,7 @@
       "summary": "direct pairings renew themselves while in use, up to a yearly cap",
       "docs": "docs/user/connection-renewal.md",
       "tests": [
+        "packages/provider-fx/src/server/driver.test.ts",
         "apps/server/src/auth/ForkSessionRenewal.test.ts",
         "apps/server/src/auth/ForkSessionRenewalHttp.test.ts",
         "packages/client-runtime/src/connection/forkCredentialCatalog.test.ts",
@@ -484,6 +487,7 @@
       "docs": "docs/operations/upstream-sync.md",
       "readme": false,
       "tests": [
+        "infra/task-cache/src/Cleanup.test.ts",
         "apps/server/src/process/NonBlockingSpawner.test.ts",
         "apps/server/src/process/forkIsolatedAccess.test.ts",
         "apps/server/src/process/forkHungMount.test.ts",
