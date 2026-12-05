@@ -2,6 +2,7 @@ import { useGT } from "gt-react";
 import type { LimitAccount, LimitPoolWindow } from "@t3tools/shared/usageLimits";
 import { usePrimarySettings } from "../hooks/useSettings";
 import { resolveHour12 } from "../timestampFormat";
+import { CompactPaceMark } from "./CompactPaceMark";
 import {
   accountColors,
   accountInitials,
@@ -97,7 +98,7 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
               key={segment.account.key}
               role="img"
               aria-label={gt`${{ name }}: ${{ remaining: segment.remaining }}% left`}
-              className="h-1 overflow-hidden rounded-full bg-muted"
+              className="relative h-1 rounded-full bg-muted"
             >
               <span
                 className="block h-full rounded-full"
@@ -106,6 +107,7 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
                   backgroundColor: accountColors(segment.account).fill,
                 }}
               />
+              <CompactPaceMark timeLeft={segment.timeLeft} remaining={segment.remaining} />
             </span>
           );
         })}

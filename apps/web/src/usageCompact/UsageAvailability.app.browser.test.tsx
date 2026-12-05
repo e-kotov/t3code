@@ -143,6 +143,18 @@ it("shows read-only resets in the popup and all pace states after opening Usage"
   await userEvent.hover(trigger);
   const popup = page.getByRole("dialog");
   await expect.element(popup.getByText("Quota remaining", { exact: true })).toBeVisible();
+  if (capture !== "before") {
+    const markers = popup.element().querySelectorAll('[data-pace-marker="50"]');
+    expect(markers).toHaveLength(3);
+    for (const marker of markers) {
+      await expect.element(page.elementLocator(marker)).toBeVisible();
+      const { left, width } = marker.getBoundingClientRect();
+      const track = marker.parentElement!.getBoundingClientRect();
+      expect(left + width / 2 - track.left).toBeCloseTo(track.width / 2, 0);
+    }
+    // Fable and the HTTP quotas have no window duration.
+    expect(popup.element().querySelectorAll("[data-pace-marker]")).toHaveLength(3);
+  }
   if (capture) {
     await document.fonts.ready;
     await popup.screenshot({
