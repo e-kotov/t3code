@@ -28,6 +28,7 @@ import {
 } from "./usageCompact";
 import { ResetAvailability } from "./ResetAvailability";
 import { AccountLegend, AccountSplitBar } from "./AccountSplitBar";
+import { CompactPaceMark } from "./CompactPaceMark";
 
 // Four columns need the full popup width; narrower windows get two so quota labels stay readable.
 const GRID_COLUMNS = [
@@ -337,10 +338,14 @@ export function CompactUsageControl({
                             {provider.accounts.length > 1 ? (
                               <AccountSplitBar window={window} now={now} />
                             ) : (
-                              <div className="mt-0.5 h-0.5 overflow-hidden rounded-full bg-muted">
+                              <div className="relative mt-0.5 h-0.5 rounded-full bg-muted">
                                 <div
                                   className="h-full rounded-full bg-muted-foreground"
                                   style={{ width: `${remaining}%` }}
+                                />
+                                <CompactPaceMark
+                                  timeLeft={reset ? window.paceRemainingPercent : null}
+                                  remaining={remaining}
                                 />
                               </div>
                             )}

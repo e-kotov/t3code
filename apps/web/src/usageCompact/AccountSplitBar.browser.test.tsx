@@ -8,7 +8,12 @@ import "../index.css";
 
 const NOW = Date.parse("2026-12-04T16:10:00Z");
 
-function agy(displayName: string | null, weeklyUsed: number | null, key = displayName ?? "agy") {
+function agy(
+  displayName: string | null,
+  weeklyUsed: number | null,
+  key = displayName ?? "agy",
+  weeklyReset = "2026-12-08T07:10:00Z",
+) {
   return {
     key,
     driver: ProviderDriverKind.make("antigravity"),
@@ -37,7 +42,8 @@ function agy(displayName: string | null, weeklyUsed: number | null, key = displa
                 kind: "weekly" as const,
                 label: "Gemini · Weekly",
                 usedPercent: weeklyUsed,
-                resetsAt: "2026-12-08T07:10:00Z",
+                resetsAt: weeklyReset,
+                windowDurationMins: 7 * 24 * 60,
               },
             ]),
       ],
@@ -59,7 +65,10 @@ async function openAntigravity(accounts: readonly LimitAccount[]) {
 }
 
 it("splits a pooled window into one bar per account and labels them where they differ", async () => {
-  const { screen, agy: column } = await openAntigravity([agy("Personal", 88), agy("Lab", 16)]);
+  const { screen, agy: column } = await openAntigravity([
+    agy("Personal", 88),
+    agy("Lab", 16, "Lab", "2026-12-09T22:10:00Z"),
+  ]);
   await using _screen = screen;
   await expect.element(column.getByText("Personal", { exact: true })).toBeVisible();
   await expect.element(column.getByText("Lab", { exact: true })).toBeVisible();
@@ -67,6 +76,17 @@ it("splits a pooled window into one bar per account and labels them where they d
   expect(column.getByText("48%", { exact: true }).elements()).toHaveLength(2);
   await expect.element(column.getByRole("img", { name: "Personal: 12% left" })).toBeVisible();
   await expect.element(column.getByRole("img", { name: "Lab: 84% left" })).toBeVisible();
+  for (const [name, timeLeft] of [
+    ["Personal: 12% left", 52],
+    ["Lab: 84% left", 75],
+  ] as const) {
+    const segment = column.getByRole("img", { name }).element();
+    const marker = segment.querySelector(`[data-pace-marker="${timeLeft}"]`)!;
+    await expect.element(page.elementLocator(marker)).toBeVisible();
+    const { left, width } = marker.getBoundingClientRect();
+    const track = segment.getBoundingClientRect();
+    expect(left + width / 2 - track.left).toBeCloseTo((track.width * timeLeft) / 100, 0);
+  }
   await expect.element(column.getByText("12%", { exact: true })).toBeVisible();
   await expect.element(column.getByText("84%", { exact: true })).toBeVisible();
   // The 5-hour windows agree (98% each), so they get bars but no per-account labels.
@@ -83,6 +103,34 @@ it("keeps a single account's plain bar", async () => {
   expect(column.getByRole("img", { name: /% left$/ }).elements()).toHaveLength(0);
   expect(column.getByText(/accounts · pooled/).elements()).toHaveLength(0);
 });
+
+it.each([
+  { kind: "single-account", peers: [], reset: "2026-12-04T16:10:00Z" },
+  { kind: "pooled", peers: [agy("Lab", 16)], reset: "2026-12-04T16:09:00Z" },
+])(
+  "hides an expired pace mark in a $kind bar until the reset updates",
+  async ({ peers, reset }) => {
+    const control = (weeklyReset: string) => (
+      <CompactUsageControl
+        accounts={[agy("Personal", 88, "Personal", weeklyReset), ...peers]}
+        drivers={new Set(["antigravity"])}
+        now={NOW}
+        onOpenFullView={() => {}}
+      />
+    );
+    await using screen = await render(control(reset));
+    await userEvent.hover(page.getByRole("button", { name: /^Usage remaining/ }));
+    const column = page.getByRole("dialog").getByRole("region", { name: "Antigravity" });
+    await expect.element(column.getByText("Weekly", { exact: true })).toBeVisible();
+    expect(column.element().querySelectorAll('[data-pace-marker="0"]')).toHaveLength(0);
+    expect(column.element().querySelectorAll("[data-pace-marker]")).toHaveLength(peers.length);
+
+    await screen.rerender(control("2026-12-08T07:10:00Z"));
+    expect(column.element().querySelectorAll('[data-pace-marker="52"]')).toHaveLength(
+      peers.length + 1,
+    );
+  },
+);
 
 it("names only the lowest account once four accounts share a column", async () => {
   const { screen, agy: column } = await openAntigravity([

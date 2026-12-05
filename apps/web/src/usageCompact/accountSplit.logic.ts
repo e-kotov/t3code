@@ -4,6 +4,7 @@ import {
   providerInstanceInitials,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
+  paceRemainingPercent,
   remainingPercent,
   type LimitAccount,
   type LimitPoolWindow,
@@ -12,6 +13,7 @@ import {
 export interface AccountSegment {
   readonly account: LimitAccount;
   readonly remaining: number | null;
+  readonly timeLeft: number | null;
   readonly resetAt: number | null;
 }
 
@@ -26,12 +28,14 @@ const LOW_REMAINING = 25;
 /** One segment per pool account, in the pool's account order so columns line up across rows. */
 export function accountSegments(window: LimitPoolWindow, now: number): AccountSegment[] {
   return window.columns.map(({ account, window: reported }) => {
-    if (!reported) return { account, remaining: null, resetAt: null };
+    if (!reported) return { account, remaining: null, timeLeft: null, resetAt: null };
     const at = reported.resetsAt === undefined ? Number.NaN : Date.parse(reported.resetsAt);
+    const resetAt = Number.isFinite(at) && at > now ? at : null;
     return {
       account,
       remaining: Math.max(0, Math.min(100, remainingPercent(reported))),
-      resetAt: Number.isFinite(at) && at > now ? at : null,
+      timeLeft: resetAt === null ? null : paceRemainingPercent(reported, now),
+      resetAt,
     };
   });
 }

@@ -89,6 +89,7 @@ const segments = (...remaining: Array<number | null>) =>
   remaining.map((value, index) => ({
     account: account(`A${index}`, []),
     remaining: value,
+    timeLeft: null,
     resetAt: null,
   }));
 
