@@ -121,7 +121,10 @@ import { ConversationThreadListFilters as ThreadListFilters } from "./Conversati
 import { computeMobileNonSettledCounts } from "./mobileNonSettledCounts";
 import { renderMachineGroupHeader } from "../threads/MachineGroupHeader";
 import { useConversationMachineOrder } from "../threads/useConversationMachineOrder";
-import type { ConversationListControls } from "./conversationListOptions";
+import {
+  countMobileWorkingThreads,
+  type ConversationListControls,
+} from "./conversationListOptions";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
@@ -807,6 +810,11 @@ export function HomeScreen(props: HomeScreenProps) {
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           conversationList={props}
+          workingCount={countMobileWorkingThreads(
+            props.threads,
+            props.selectedEnvironmentId,
+            v2ScopedProjectGroup?.projectRefs,
+          )}
           machineSummary={nonSettledCounts.machineSummary}
           gutter={sidebarSurface ? 8 : 0}
           environments={props.environments.map((env) => ({

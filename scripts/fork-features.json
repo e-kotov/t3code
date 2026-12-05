@@ -434,6 +434,15 @@
       ]
     },
     {
+      "id": "sidebar-project-shortcut",
+      "group": "Everyday tools",
+      "summary": "a keyboard shortcut (Option+Command+F, Ctrl+Alt+F elsewhere) that filters the sidebar to the open thread's project or clears that filter",
+      "tests": [
+        "apps/web/src/components/sidebar/sidebarProjectFilterShortcut.logic.test.ts",
+        "apps/web/src/components/sidebar/SidebarProjectFilterShortcut.browser.test.tsx"
+      ]
+    },
+    {
       "id": "session-renewal",
       "group": "Connections",
       "summary": "direct pairings renew themselves while in use, up to a yearly cap",

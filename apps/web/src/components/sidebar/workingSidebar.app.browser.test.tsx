@@ -66,7 +66,7 @@ it("filters Working through the existing menu, preserves project scope, and move
   await userEvent.click(
     page.getByRole("combobox", { name: /^Filter threads by project or machine/ }),
   );
-  const workingCheckbox = page.getByRole("checkbox", { name: "Working only" });
+  const workingCheckbox = page.getByRole("checkbox", { name: "Working only (1)" });
   workingCheckbox.element().focus();
   await vi.waitFor(() => expect(document.activeElement).toBe(workingCheckbox.element()));
   await userEvent.keyboard(" ");
@@ -85,7 +85,7 @@ it("filters Working through the existing menu, preserves project scope, and move
   await userEvent.click(
     page.getByRole("combobox", { name: /^Filter threads by project or machine/ }),
   );
-  await userEvent.click(page.getByRole("checkbox", { name: "Working only" }));
+  await userEvent.click(page.getByRole("checkbox", { name: "Working only (1)" }));
   await userEvent.click(page.getByRole("option", { name: /^render/ }));
   await expect.element(page.getByTestId("sidebar-filter-active")).toBeInTheDocument();
   await expect.element(row(idle.title)).toBeVisible();

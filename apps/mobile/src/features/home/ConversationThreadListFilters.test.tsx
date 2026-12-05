@@ -64,6 +64,7 @@ function HomeFilters() {
   return (
     <ConversationThreadListFilters
       gutter={0}
+      workingCount={0}
       environments={[]}
       projects={[]}
       selectedEnvironmentId={null}
@@ -97,6 +98,7 @@ it("lets the iOS filter row change sort and grouping independently and return to
   };
   act(() => choice("sort:cache_expiry").click());
   act(() => choice("grouping:machine").click());
+  expect(choice("working:only").textContent).toBe("Working only (0)");
   act(() => choice("working:only").click());
   act(() => choice("working:first").click());
   expect(choice("working:only").getAttribute("aria-checked")).toBe("true");

@@ -106,11 +106,12 @@ describe("conversationListOptions", () => {
       ...base,
       ...list,
       machineSummary: "1 machine · 3 active",
+      workingCount: 2,
     });
     expect(items.map((item) => item.title)).toEqual([
       "Environment",
       "Project",
-      "Working only",
+      "Working only (2)",
       "Sort conversations",
       "Group conversations",
     ]);

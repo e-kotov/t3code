@@ -3,7 +3,10 @@ import {
   WorkingSidebarHeader as ThreadListV2WorkingShelfHeader,
 } from "./WorkingSidebarRows";
 import { hasWorkingDivider } from "./workingSidebarList";
-import { isConversationListCustomized } from "../home/conversationListOptions";
+import {
+  countMobileWorkingThreads,
+  isConversationListCustomized,
+} from "../home/conversationListOptions";
 import { computeMobileNonSettledCounts } from "../home/mobileNonSettledCounts";
 import { CacheWarmingEnvironmentControl } from "./CacheWarmingControls";
 import { resolveCacheWarmingEnvironmentId } from "./cacheWarmingTarget";
@@ -687,6 +690,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             onProjectChange: setSelectedProjectKey,
             machineSummary: nonSettledCounts.machineSummary,
             ...conversationList,
+            workingCount: countMobileWorkingThreads(
+              launchingThreads,
+              options.selectedEnvironmentId,
+              selectedProjectScope?.projectRefs,
+            ),
           },
           messages,
         ),
