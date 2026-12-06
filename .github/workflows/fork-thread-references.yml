@@ -1,0 +1,72 @@
+name: Fork thread references
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &thread-reference-paths
+      - ".github/workflows/fork-thread-references.yml"
+      - "apps/server/src/orchestration-v2/ThreadReferenceIndex*"
+      - "apps/server/src/orchestration-v2/threadReferenceExtraction.ts"
+      - "apps/server/src/orchestration-v2/ThreadTreeLinks*"
+      - "apps/server/src/server.ts"
+      - "apps/server/src/ws.ts"
+      - "apps/web/src/closedViewStore.ts"
+      - "apps/web/src/rightPanelStore.ts"
+      - "apps/web/src/components/RightPanelTabs.tsx"
+      - "apps/web/src/components/chat/RightPanelSurfaceContent.tsx"
+      - "apps/web/src/components/chat/ThreadTree*"
+      - "apps/web/src/components/chat/ThreadsPanel.tsx"
+      - "apps/web/src/state/threadTree.ts"
+      - "apps/web/src/i18n/translations/**"
+      - "packages/client-runtime/src/state/threadTree*"
+      - "packages/contracts/src/threadTree.ts"
+      - "scripts/fork-footprint-budget.json"
+  push:
+    branches: [main]
+    paths: *thread-reference-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thread-references-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      VITEST_MAX_WORKERS: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      CHECK_CHANGED_TIMEOUT: "1800"
+    steps:
+      - name: Checkout without vendored gitlinks
+        env:
+          CHECKOUT_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch --no-tags origin main "$CHECKOUT_REF"
+          git checkout --detach "$CHECKOUT_REF"
+      - name: Check fork footprint
+        run: |
+          git fetch --no-tags https://github.com/pingdotgg/t3code.git main:refs/remotes/upstream/main
+          python3 scripts/fork-footprint-budget.py
+      - uses: ./.github/actions/setup-ci-deps
+      - uses: ./.github/actions/setup-fork-chromium
+      - name: Check changed code
+        run: vp run check:changed origin/main
+      - name: Check translation catalogs
+        run: vp run i18n:check
+      - name: Run thread tree and reference tests
+        run: >-
+          vp test run
+          apps/server/src/orchestration-v2/ThreadReferenceIndex.test.ts
+          apps/server/src/orchestration-v2/ThreadTreeLinks.test.ts
+          packages/client-runtime/src/state/threadTree.test.ts
+          apps/web/src/components/chat/ThreadTree.browser.test.tsx
