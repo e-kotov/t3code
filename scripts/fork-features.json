@@ -575,6 +575,12 @@
       ]
     },
     {
+      "id": "thread-references",
+      "group": "Composer and chat",
+      "summary": "Threads tab: the thread tree beside the chat, plus the threads that launched, messaged, linked or read a thread, across linked environments",
+      "tests": ["apps/server/src/orchestration-v2/ThreadReferenceIndex.test.ts"]
+    },
+    {
       "id": "thread-link-guidance",
       "group": "Composer and chat",
       "summary": "agent guidance that keeps thread links out of code spans so they render as thread chips",

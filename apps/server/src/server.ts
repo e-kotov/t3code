@@ -251,6 +251,7 @@ import * as PendingSettleScripts from "./orchestration-v2/PendingSettleScripts.t
 import * as ThreadSettlementService from "./orchestration-v2/ThreadSettlementService.ts";
 import * as CacheWarmingService from "./orchestration-v2/CacheWarmingService.ts";
 import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService.ts";
+import * as ThreadReferenceIndex from "./orchestration-v2/ThreadReferenceIndex.ts";
 import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as RunFinalizationService from "./orchestration-v2/RunFinalizationService.ts";
@@ -714,6 +715,9 @@ const layerCacheWarmingWorker = Layer.effectDiscard(
 const layerIdleCompactionWorker = Layer.effectDiscard(
   IdleCompactionService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(ProjectionStoreV2.layer));
+const layerThreadReferenceIndexWorker = Layer.effectDiscard(ThreadReferenceIndex.start()).pipe(
+  Layer.provide(RuntimeLayer.layerEventSink),
+);
 
 const layerThreadPullRequestWorker = Layer.effectDiscard(
   ThreadPullRequestService.make.pipe(Effect.flatMap((service) => service.start())),
@@ -772,6 +776,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerThreadSettlementWorker,
   layerCacheWarmingWorker,
   layerIdleCompactionWorker,
+  layerThreadReferenceIndexWorker,
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),

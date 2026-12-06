@@ -2,6 +2,7 @@ import {
   EnvironmentId,
   ThreadId,
   type ScopedThreadRef,
+  type ThreadReference,
   type ThreadTreeLinks,
 } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
@@ -15,8 +16,9 @@ const laptop = EnvironmentId.make("env-laptop");
 const cluster = EnvironmentId.make("env-cluster");
 const offline = EnvironmentId.make("env-offline");
 
-const { links } = vi.hoisted(() => ({
+const { links, references } = vi.hoisted(() => ({
   links: new Map<string, { readonly data: unknown; readonly error: string | null }>(),
+  references: new Map<string, unknown>(),
 }));
 const linkKey = (environmentId: string, threadId: string) => `${environmentId}/${threadId}`;
 
@@ -60,6 +62,10 @@ const shells = [
     },
   }),
   shell(laptop, "stack-test", "Upstream stack test", { createdAt: "2026-12-05T08:52:00.000Z" }),
+  shell(cluster, "older-worker", "Worker launched before launches were recorded", {
+    createdAt: "2026-12-05T08:55:00.000Z",
+  }),
+  shell(laptop, "poller", "Status poller", { createdAt: "2026-12-05T08:56:00.000Z" }),
 ];
 
 const tree = (data: ThreadTreeLinks) => ({ data, error: null });
@@ -102,11 +108,55 @@ links.set(
   }),
 );
 links.set(linkKey(laptop, "stack-test"), tree({ parent: null, children: [] }));
+links.set(linkKey(cluster, "older-worker"), tree({ parent: null, children: [] }));
+
+const merged = (items: ReadonlyArray<ThreadReference>, failed: ReadonlyArray<string> = []) => ({
+  items,
+  pending: [],
+  indexing: [],
+  failed,
+  outdated: [],
+});
+const reference = (
+  environmentId: EnvironmentId,
+  id: string,
+  direction: ThreadReference["direction"],
+  kinds: ThreadReference["kinds"],
+): ThreadReference => ({
+  environmentId,
+  threadId: ThreadId.make(id),
+  direction,
+  kinds,
+  lastAt: "2026-12-05T10:00:00.000Z",
+});
+// Only the launcher's environment recorded this launch; the worker itself names no parent.
+references.set(
+  linkKey(cluster, "older-worker"),
+  merged([reference(cluster, "supervisor", "incoming", [{ kind: "launched", count: 1 }])]),
+);
+references.set(
+  linkKey(laptop, "stack-test"),
+  merged(
+    [
+      reference(laptop, "coordinator", "incoming", [
+        { kind: "message", count: 2 },
+        { kind: "read", count: 5 },
+      ]),
+      reference(laptop, "poller", "incoming", [{ kind: "read", count: 7 }]),
+      reference(cluster, "supervisor", "outgoing", [{ kind: "link", count: 1 }]),
+    ],
+    [offline],
+  ),
+);
 links.set(linkKey(offline, "far-away"), { data: null, error: "The environment has no session." });
 
 vi.mock(import("../../state/threadTree"), () => ({
   threadTreeLinks: ((target: { environmentId: string; input: { threadId: string } }) =>
     linkKey(target.environmentId, target.input.threadId)) as never,
+  useThreadReferences: ((ref: ScopedThreadRef | null) =>
+    ref === null
+      ? null
+      : (references.get(linkKey(ref.environmentId, ref.threadId)) ?? merged([]))) as never,
 }));
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
@@ -139,25 +189,27 @@ vi.mock(import("../../state/environments"), async (original) => ({
         : null) as never,
 }));
 
-import { ThreadTreeDialog } from "./ThreadTree";
+import { ThreadTreeView } from "./ThreadTree";
+import { ThreadsPanel } from "./ThreadsPanel";
+
+const treeItems = (tree: { element: () => Element }) =>
+  Array.from(tree.element().querySelectorAll<HTMLElement>("li[data-thread-tree-item]")).map(
+    (item) => item.dataset.threadTreeItem,
+  );
 
 it("shows the open thread inside the tree its launcher started, across environments", async () => {
-  const onClose = vi.fn();
-  await using screen = await render(
-    <ThreadTreeDialog
+  const onOpen = vi.fn();
+  await using _screen = await render(
+    <ThreadTreeView
       current={{ environmentId: cluster, threadId: ThreadId.make("supervisor") }}
-      onClose={onClose}
+      onOpen={onOpen}
     />,
     { router: `/${cluster}/supervisor` },
   );
   const tree = page.getByRole("list", { name: "Thread tree" });
   await expect.element(tree).toBeVisible();
-  const items = () =>
-    Array.from(tree.element().querySelectorAll<HTMLElement>("li[data-thread-tree-item]")).map(
-      (item) => item.dataset.threadTreeItem,
-    );
   // The launcher is the root; the open thread sits under it with its own subagent shown.
-  expect(items()).toEqual([
+  expect(treeItems(tree)).toEqual([
     "Routing coordinator",
     "Supervisor: linkage PR",
     "Check the parity run",
@@ -172,13 +224,6 @@ it("shows the open thread inside the tree its launcher started, across environme
   expect(root?.textContent).toBe("Routing coordinatorLaptop");
   await expect.element(page.getByText("Not connected", { exact: true })).toBeVisible();
 
-  if (import.meta.env.VITE_THREAD_TREE_CAPTURE) {
-    await document.fonts.ready;
-    await page.getByRole("dialog").screenshot({
-      path: `../../../../../.t3/thread-tree-evidence/thread-tree-dialog.png`,
-    });
-  }
-
   // Branches open and close from the keyboard; the button reports its state.
   const supervisorBranch = page.getByRole("button", {
     name: "Threads started from Supervisor: linkage PR",
@@ -187,24 +232,23 @@ it("shows the open thread inside the tree its launcher started, across environme
   supervisorBranch.element().focus();
   await userEvent.keyboard("{Enter}");
   await expect.element(supervisorBranch).toHaveAttribute("aria-expanded", "false");
-  expect(items()).not.toContain("Check the parity run");
+  expect(treeItems(tree)).not.toContain("Check the parity run");
   await userEvent.keyboard(" ");
   await expect.element(supervisorBranch).toHaveAttribute("aria-expanded", "true");
-  expect(items()).toContain("Check the parity run");
+  expect(treeItems(tree)).toContain("Check the parity run");
 
-  // A thread elsewhere in the tree opens in place of the dialog.
+  // A thread elsewhere in the tree is handed to the opener with how it was clicked.
   await userEvent.click(page.getByRole("button", { name: "Upstream stack test", exact: true }));
-  expect(onClose).toHaveBeenCalledOnce();
-  await vi.waitFor(() =>
-    expect(screen.router?.state.location.pathname).toBe(`/${laptop}/stack-test`),
-  );
+  expect(onOpen).toHaveBeenCalledOnce();
+  expect(onOpen.mock.calls[0]?.[0]).toEqual({ environmentId: laptop, threadId: "stack-test" });
+  expect(onOpen.mock.calls[0]?.[2]).toBe("primary");
 });
 
 it("says when a branch cannot be read instead of showing it as empty", async () => {
   await using _screen = await render(
-    <ThreadTreeDialog
+    <ThreadTreeView
       current={{ environmentId: offline, threadId: ThreadId.make("far-away") }}
-      onClose={() => {}}
+      onOpen={() => {}}
     />,
     { router: `/${offline}/far-away` },
   );
@@ -212,4 +256,51 @@ it("says when a branch cannot be read instead of showing it as empty", async () 
     .element(page.getByText("Threads this one launched cannot be read from its environment."))
     .toBeVisible();
   expect(page.getByText("No threads started from here.").elements()).toHaveLength(0);
+});
+
+it("finds the launcher of a thread that records none from another environment's references", async () => {
+  await using _screen = await render(
+    <ThreadTreeView
+      current={{ environmentId: cluster, threadId: ThreadId.make("older-worker") }}
+      onOpen={() => {}}
+    />,
+    { router: `/${cluster}/older-worker` },
+  );
+  const tree = page.getByRole("list", { name: "Thread tree" });
+  await expect.element(tree).toBeVisible();
+  await vi.waitFor(() =>
+    expect(treeItems(tree).slice(0, 2)).toEqual(["Routing coordinator", "Supervisor: linkage PR"]),
+  );
+  const current = tree.element().querySelector("[aria-current=page] > div");
+  expect(current?.textContent).toBe("Worker launched before launches were recordedlaunched");
+});
+
+it("lists references apart from the tree, with reads only on request", async () => {
+  await using _screen = await render(
+    <ThreadsPanel threadRef={{ environmentId: laptop, threadId: ThreadId.make("stack-test") }} />,
+    { router: `/${laptop}/stack-test` },
+  );
+  const incoming = page.getByRole("list", { name: "Threads that refer to this one" });
+  const outgoing = page.getByRole("list", { name: "Threads this one refers to" });
+  await expect.element(incoming).toBeVisible();
+  const rows = (list: { element: () => Element }) =>
+    Array.from(list.element().querySelectorAll<HTMLElement>("li[data-thread-reference]")).map(
+      (row) => row.dataset.threadReference,
+    );
+  expect(rows(incoming)).toEqual(["Routing coordinator"]);
+  await expect.element(incoming.getByText("2 messages")).toBeVisible();
+  expect(incoming.getByText("read 5 times").elements()).toHaveLength(0);
+  expect(rows(outgoing)).toEqual(["Supervisor: linkage PR"]);
+  await expect.element(outgoing.getByText("linked 1 time")).toBeVisible();
+  // A machine that could not answer says so rather than looking like it has nothing.
+  await expect
+    .element(page.getByText(`References from ${offline} could not be read.`))
+    .toBeVisible();
+
+  await userEvent.click(page.getByText("Include reads"));
+  await vi.waitFor(() => expect(rows(incoming)).toEqual(["Routing coordinator", "Status poller"]));
+  await expect.element(incoming.getByText("read 7 times")).toBeVisible();
+  // The tree above is the dependency tree; references never add rows to it.
+  const tree = page.getByRole("list", { name: "Thread tree" });
+  expect(treeItems(tree)).not.toContain("Status poller");
 });
