@@ -160,7 +160,8 @@ describe("ForkMarkdownBlockquote copy controls", () => {
 
     await screen.getByRole("button", { name: "Copy quote", exact: true }).click();
     await vi.waitFor(() => expect(clipboard.written).toHaveLength(1));
-    expect(clipboard.written[0]?.["text/plain"]).toBe("Run this:\n\n```python\n# setup\nx = 1\n```");
+    const expected = "Run this:\n\n```python\n# setup\nx = 1\n```";
+    expect(clipboard.written[0]?.["text/plain"]).toBe(expected);
     expect(clipboard.written[0]?.["text/html"]).toContain("<pre><code># setup\nx = 1");
     expect(clipboard.written[0]?.["text/html"]).not.toContain("<h1");
 

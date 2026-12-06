@@ -432,7 +432,7 @@ function codeBlockLanguageOf(pre: Element): string | null {
 }
 
 function preserveCodeFencesInClone(container: Element): void {
-  for (const pre of [...container.querySelectorAll("pre")]) {
+  for (const pre of container.querySelectorAll("pre")) {
     if (pre.closest("[data-markdown-mermaid], td, th")) continue;
     const rawCode = (pre.textContent ?? "").replace(/\r?\n$/, "");
     const fenced = serializeCodeBlockToMarkdown(rawCode, codeBlockLanguageOf(pre));
