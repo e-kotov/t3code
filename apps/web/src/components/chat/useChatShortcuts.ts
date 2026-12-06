@@ -147,7 +147,8 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       return cachedShortcutContext;
     };
 
-    if (!inSideChatPane && shouldTypeToFocusComposer(event, terminalFocusOwner, input.composerRef)) {
+    const composer = input.composerRef;
+    if (!inSideChatPane && shouldTypeToFocusComposer(event, terminalFocusOwner, composer)) {
       const shortcutContext = getShortcutContext();
       if (
         !shortcutContext.terminalFocus &&
