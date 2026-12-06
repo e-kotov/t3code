@@ -14,7 +14,7 @@ import { ProposedPlanCard } from "./ProposedPlanCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
-import { MessageCopyButton } from "./MessageCopyButton";
+import { ForkAssistantCopyButtons } from "./ForkCopyButtonPair";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
@@ -327,7 +327,7 @@ function AssistantCopyButton({
     return null;
   }
 
-  return <MessageCopyButton text={assistantCopyState.text ?? ""} variant="ghost" />;
+  return <ForkAssistantCopyButtons text={assistantCopyState.text ?? ""} />;
 }
 
 export function ProposedPlanTimelineRow({
