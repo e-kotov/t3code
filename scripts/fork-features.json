@@ -564,6 +564,12 @@
         "apps/server/src/orchestration-v2/ThreadLaunchService.test.ts",
         "apps/server/src/mcp/toolkits/project/handlers.test.ts"
       ]
+    },
+    {
+      "id": "thread-references",
+      "group": "Composer and chat",
+      "summary": "Threads tab: the thread tree beside the chat, plus the threads that launched, messaged, linked or read a thread, across linked environments",
+      "tests": ["apps/server/src/orchestration-v2/ThreadReferenceIndex.test.ts"]
     }
   ]
 }
