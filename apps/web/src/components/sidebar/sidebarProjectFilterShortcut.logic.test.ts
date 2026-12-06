@@ -30,8 +30,9 @@ describe("sidebar.filterByProject default binding", () => {
     expect(resolve(ctrlAltF, "Linux x86_64")).toBe("sidebar.filterByProject");
   });
 
-  it("leaves the chord to a focused terminal", () => {
-    expect(resolve(optionCommandF, "MacIntel", true)).not.toBe("sidebar.filterByProject");
+  it("works from a focused terminal on macOS but leaves Ctrl+Alt+F to terminals elsewhere", () => {
+    expect(resolve(optionCommandF, "MacIntel", true)).toBe("sidebar.filterByProject");
+    expect(resolve(ctrlAltF, "Linux x86_64", true)).not.toBe("sidebar.filterByProject");
   });
 });
 

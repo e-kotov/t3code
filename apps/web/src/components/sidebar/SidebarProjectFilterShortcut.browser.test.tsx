@@ -80,13 +80,13 @@ it("toggles the sidebar filter to the open thread's project with the default cho
   await press();
   await vi.waitFor(() => expect(scope()).toEqual([]));
 
-  // A focused terminal keeps the chord, and the filter stays as it was.
+  // On macOS the chord never reaches the shell, so it also works from a focused terminal.
   const terminal = document.createElement("input");
   terminal.setAttribute("data-terminal-owner", "drawer");
   document.body.append(terminal);
   using _terminal = { [Symbol.dispose]: () => terminal.remove() };
   terminal.focus();
   await press();
-  expect(scope()).toEqual([]);
-  expect(events.at(-1)?.defaultPrevented).toBe(false);
+  await vi.waitFor(() => expect(scope()).toHaveLength(1));
+  expect(events.at(-1)?.defaultPrevented).toBe(true);
 });
