@@ -59,6 +59,20 @@ jobs:
           python3 scripts/fork-footprint-budget.py
       - uses: ./.github/actions/setup-ci-deps
       - uses: ./.github/actions/setup-fork-chromium
+      # The checker exits before a piped stdout drains, so its output goes to a file and only
+      # diagnostics above the suggestion level are printed.
+      - name: Typecheck the feature's packages
+        run: |
+          status=0
+          for package in packages/contracts packages/client-runtime apps/server apps/web; do
+            if ! (cd "$package" && vp exec effect-tsgo tsrs --noEmit --pretty false > "$RUNNER_TEMP/typecheck.txt" 2>&1); then
+              status=1
+              echo "::group::$package"
+              grep -v "TS377141" "$RUNNER_TEMP/typecheck.txt" | grep -E "error|warning" | head -100 || true
+              echo "::endgroup::"
+            fi
+          done
+          exit "$status"
       - name: Check changed code
         run: vp run check:changed origin/main
       - name: Check translation catalogs

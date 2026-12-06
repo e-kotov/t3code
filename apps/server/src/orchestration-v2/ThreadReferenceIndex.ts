@@ -47,10 +47,11 @@ interface ReferenceRow {
   readonly last_at: string;
 }
 
-const ensureSchema = (sql: SqlClient.SqlClient) =>
-  Effect.gen(function* () {
-    // Fork-owned tables, created here rather than in a numbered migration upstream would collide with.
-    yield* sql`
+const ensureSchema = Effect.fn("ThreadReferenceIndex.ensureSchema")(function* (
+  sql: SqlClient.SqlClient,
+) {
+  // Fork-owned tables, created here rather than in a numbered migration upstream would collide with.
+  yield* sql`
       CREATE TABLE IF NOT EXISTS fork_thread_references (
         source_item_id TEXT NOT NULL,
         recorded_thread_id TEXT NOT NULL,
@@ -66,21 +67,21 @@ const ensureSchema = (sql: SqlClient.SqlClient) =>
         )
       ) WITHOUT ROWID
     `;
-    yield* sql`
+  yield* sql`
       CREATE INDEX IF NOT EXISTS fork_thread_references_target
       ON fork_thread_references(target_environment_id, target_thread_id)
     `;
-    yield* sql`
+  yield* sql`
       CREATE INDEX IF NOT EXISTS fork_thread_references_source
       ON fork_thread_references(source_environment_id, source_thread_id)
     `;
-    yield* sql`
+  yield* sql`
       CREATE TABLE IF NOT EXISTS fork_thread_reference_state (
         key TEXT PRIMARY KEY,
         value INTEGER NOT NULL
       )
     `;
-  });
+});
 
 const readState = (sql: SqlClient.SqlClient, key: string) =>
   sql<{ readonly value: number }>`
@@ -97,7 +98,7 @@ const messageItemId = (id: string) => `message:${id}`;
 const turnItemId = (id: string) => `item:${id}`;
 
 /** Replaces what one message or item recorded, so a later update of it never adds a duplicate. */
-const replaceSource = (
+const replaceSource = Effect.fn("ThreadReferenceIndex.replaceSource")(function* (
   sql: SqlClient.SqlClient,
   source: {
     readonly itemId: string;
@@ -105,11 +106,10 @@ const replaceSource = (
     readonly at: string;
     readonly references: ReadonlyArray<ExtractedReference>;
   },
-) =>
-  Effect.gen(function* () {
-    yield* sql`DELETE FROM fork_thread_references WHERE source_item_id = ${source.itemId}`;
-    for (const reference of source.references) {
-      yield* sql`
+) {
+  yield* sql`DELETE FROM fork_thread_references WHERE source_item_id = ${source.itemId}`;
+  for (const reference of source.references) {
+    yield* sql`
         INSERT OR IGNORE INTO fork_thread_references (
           source_item_id, recorded_thread_id, source_environment_id, source_thread_id,
           target_environment_id, target_thread_id, kind, at
@@ -120,8 +120,8 @@ const replaceSource = (
           ${reference.kind}, ${source.at}
         )
       `;
-    }
-  });
+  }
+});
 
 const parsePayload = (payload: string): Record<string, unknown> | null => {
   try {
@@ -136,18 +136,20 @@ const parsePayload = (payload: string): Record<string, unknown> | null => {
  * Reads the stored history once. Only rows that can name another thread are read: finished
  * messages that carry a link, chip or sender, and completed T3 thread tool calls.
  */
-const backfill = (sql: SqlClient.SqlClient, here: EnvironmentId) =>
-  Effect.gen(function* () {
-    yield* sql`DELETE FROM fork_thread_references`;
-    let afterRowId = 0;
-    while (true) {
-      const rows = yield* sql<{
-        readonly row_id: number;
-        readonly message_id: string;
-        readonly thread_id: string;
-        readonly updated_at: string;
-        readonly payload_json: string;
-      }>`
+const backfill = Effect.fn("ThreadReferenceIndex.backfill")(function* (
+  sql: SqlClient.SqlClient,
+  here: EnvironmentId,
+) {
+  yield* sql`DELETE FROM fork_thread_references`;
+  let afterRowId = 0;
+  while (true) {
+    const rows = yield* sql<{
+      readonly row_id: number;
+      readonly message_id: string;
+      readonly thread_id: string;
+      readonly updated_at: string;
+      readonly payload_json: string;
+    }>`
         SELECT rowid AS row_id, message_id, thread_id, updated_at, payload_json
         FROM orchestration_v2_projection_messages
         WHERE rowid > ${afterRowId}
@@ -162,35 +164,35 @@ const backfill = (sql: SqlClient.SqlClient, here: EnvironmentId) =>
         ORDER BY rowid
         LIMIT ${BACKFILL_PAGE_ROWS}
       `.pipe(NodeSqliteClient.readOnly);
-      if (rows.length === 0) break;
-      yield* sql.withTransaction(
-        Effect.forEach(
-          rows,
-          (row) => {
-            const payload = parsePayload(row.payload_json);
-            if (payload === null) return Effect.void;
-            return replaceSource(sql, {
-              itemId: messageItemId(row.message_id),
-              recordedThreadId: row.thread_id,
-              at: row.updated_at,
-              references: messageReferences(here, { ...payload, threadId: row.thread_id }),
-            });
-          },
-          { discard: true },
-        ),
-      );
-      afterRowId = rows[rows.length - 1]?.row_id ?? Number.MAX_SAFE_INTEGER;
-    }
+    if (rows.length === 0) break;
+    yield* sql.withTransaction(
+      Effect.forEach(
+        rows,
+        (row) => {
+          const payload = parsePayload(row.payload_json);
+          if (payload === null) return Effect.void;
+          return replaceSource(sql, {
+            itemId: messageItemId(row.message_id),
+            recordedThreadId: row.thread_id,
+            at: row.updated_at,
+            references: messageReferences(here, { ...payload, threadId: row.thread_id }),
+          });
+        },
+        { discard: true },
+      ),
+    );
+    afterRowId = rows[rows.length - 1]?.row_id ?? Number.MAX_SAFE_INTEGER;
+  }
 
-    afterRowId = 0;
-    while (true) {
-      const rows = yield* sql<{
-        readonly row_id: number;
-        readonly turn_item_id: string;
-        readonly thread_id: string;
-        readonly updated_at: string;
-        readonly payload_json: string;
-      }>`
+  afterRowId = 0;
+  while (true) {
+    const rows = yield* sql<{
+      readonly row_id: number;
+      readonly turn_item_id: string;
+      readonly thread_id: string;
+      readonly updated_at: string;
+      readonly payload_json: string;
+    }>`
         SELECT rowid AS row_id, turn_item_id, thread_id, updated_at, payload_json
         FROM orchestration_v2_projection_turn_items
         WHERE rowid > ${afterRowId}
@@ -202,37 +204,40 @@ const backfill = (sql: SqlClient.SqlClient, here: EnvironmentId) =>
         ORDER BY rowid
         LIMIT ${BACKFILL_PAGE_ROWS}
       `.pipe(NodeSqliteClient.readOnly);
-      if (rows.length === 0) break;
-      yield* sql.withTransaction(
-        Effect.forEach(
-          rows,
-          (row) => {
-            const payload = parsePayload(row.payload_json);
-            if (payload === null) return Effect.void;
-            return replaceSource(sql, {
-              itemId: turnItemId(row.turn_item_id),
-              recordedThreadId: row.thread_id,
-              at: row.updated_at,
-              references: turnItemReferences(here, { ...payload, threadId: row.thread_id }),
-            });
-          },
-          { discard: true },
-        ),
-      );
-      afterRowId = rows[rows.length - 1]?.row_id ?? Number.MAX_SAFE_INTEGER;
-    }
-  });
+    if (rows.length === 0) break;
+    yield* sql.withTransaction(
+      Effect.forEach(
+        rows,
+        (row) => {
+          const payload = parsePayload(row.payload_json);
+          if (payload === null) return Effect.void;
+          return replaceSource(sql, {
+            itemId: turnItemId(row.turn_item_id),
+            recordedThreadId: row.thread_id,
+            at: row.updated_at,
+            references: turnItemReferences(here, { ...payload, threadId: row.thread_id }),
+          });
+        },
+        { discard: true },
+      ),
+    );
+    afterRowId = rows[rows.length - 1]?.row_id ?? Number.MAX_SAFE_INTEGER;
+  }
+});
 
 /** Reads the history again; events after `throughSequence` are applied afterwards. */
-export const rebuild = (sql: SqlClient.SqlClient, here: EnvironmentId, throughSequence: number) =>
-  Effect.gen(function* () {
-    yield* ensureSchema(sql);
-    yield* writeState(sql, STATE_READY, 0);
-    yield* backfill(sql, here);
-    yield* writeState(sql, STATE_VERSION, EXTRACTION_VERSION);
-    yield* writeState(sql, STATE_SEQUENCE, throughSequence);
-    yield* writeState(sql, STATE_READY, 1);
-  });
+export const rebuild = Effect.fn("ThreadReferenceIndex.rebuild")(function* (
+  sql: SqlClient.SqlClient,
+  here: EnvironmentId,
+  throughSequence: number,
+) {
+  yield* ensureSchema(sql);
+  yield* writeState(sql, STATE_READY, 0);
+  yield* backfill(sql, here);
+  yield* writeState(sql, STATE_VERSION, EXTRACTION_VERSION);
+  yield* writeState(sql, STATE_SEQUENCE, throughSequence);
+  yield* writeState(sql, STATE_READY, 1);
+});
 
 /** The T3 thread tools whose calls name another thread; other tool updates are never read. */
 const REFERENCE_TOOLS = new Set([
@@ -287,38 +292,37 @@ export const applyEvent = (
 };
 
 /** Builds the table when it is missing, outdated or behind pruned events, then keeps it current. Exported for tests. */
-export const run = (
+export const run = Effect.fn("ThreadReferenceIndex.run")(function* (
   sql: SqlClient.SqlClient,
   here: EnvironmentId,
   eventSink: EventSink.EventSinkV2Shape,
-) =>
-  Effect.gen(function* () {
-    yield* ensureSchema(sql);
-    const version = yield* readState(sql, STATE_VERSION);
-    const saved = yield* readState(sql, STATE_SEQUENCE);
-    const prunedThrough = yield* sql<{ readonly last_sequence: number }>`
+) {
+  yield* ensureSchema(sql);
+  const version = yield* readState(sql, STATE_VERSION);
+  const saved = yield* readState(sql, STATE_SEQUENCE);
+  const prunedThrough = yield* sql<{ readonly last_sequence: number }>`
       SELECT last_sequence FROM orchestration_v2_projection_metadata
       WHERE projection_name = ${EVENT_LOG_PRUNED_THROUGH}
     `.pipe(Effect.map((rows) => rows[0]?.last_sequence ?? 0));
-    let sequence: number;
-    if (version !== EXTRACTION_VERSION || saved === undefined || saved < prunedThrough) {
-      sequence = yield* eventSink.latestSequence();
-      yield* rebuild(sql, here, sequence);
-    } else {
-      sequence = saved;
-    }
-    let unsaved = 0;
-    yield* Stream.runForEach(eventSink.stream({ afterSequence: sequence }), (stored) =>
-      Effect.gen(function* () {
-        yield* applyEvent(sql, here, stored.event);
-        unsaved += 1;
-        if (unsaved >= SEQUENCE_SAVE_EVERY) {
-          unsaved = 0;
-          yield* writeState(sql, STATE_SEQUENCE, stored.sequence);
-        }
-      }),
-    );
-  });
+  let sequence: number;
+  if (version !== EXTRACTION_VERSION || saved === undefined || saved < prunedThrough) {
+    sequence = yield* eventSink.latestSequence();
+    yield* rebuild(sql, here, sequence);
+  } else {
+    sequence = saved;
+  }
+  let unsaved = 0;
+  yield* Stream.runForEach(eventSink.stream({ afterSequence: sequence }), (stored) =>
+    Effect.gen(function* () {
+      yield* applyEvent(sql, here, stored.event);
+      unsaved += 1;
+      if (unsaved >= SEQUENCE_SAVE_EVERY) {
+        unsaved = 0;
+        yield* writeState(sql, STATE_SEQUENCE, stored.sequence);
+      }
+    }),
+  );
+});
 
 export const start = Effect.fn("ThreadReferenceIndex.start")(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -343,16 +347,18 @@ const publicKind = (kind: StoredReferenceKind): ThreadReferenceKind =>
  * The references this environment recorded to and from `target`, from threads that still exist
  * here. A send both sides recorded counts once: the larger of the two counts is kept.
  */
-export const query = (sql: SqlClient.SqlClient, target: ScopedThreadRef) =>
-  Effect.gen(function* () {
-    const exists = yield* sql<{ readonly name: string }>`
+export const query = Effect.fn("ThreadReferenceIndex.query")(function* (
+  sql: SqlClient.SqlClient,
+  target: ScopedThreadRef,
+) {
+  const exists = yield* sql<{ readonly name: string }>`
       SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'fork_thread_references'
     `.pipe(NodeSqliteClient.readOnly);
-    if (exists.length === 0) return { ...EMPTY, indexing: true };
-    const ready = yield* sql<{ readonly value: number }>`
+  if (exists.length === 0) return { ...EMPTY, indexing: true };
+  const ready = yield* sql<{ readonly value: number }>`
       SELECT value FROM fork_thread_reference_state WHERE key = ${STATE_READY}
     `.pipe(NodeSqliteClient.readOnly);
-    const rows = yield* sql<ReferenceRow>`
+  const rows = yield* sql<ReferenceRow>`
       SELECT
         refs.source_environment_id, refs.source_thread_id,
         refs.target_environment_id, refs.target_thread_id,
@@ -366,11 +372,11 @@ export const query = (sql: SqlClient.SqlClient, target: ScopedThreadRef) =>
           AND refs.source_thread_id = ${target.threadId})
       GROUP BY 1, 2, 3, 4, 5
     `.pipe(NodeSqliteClient.readOnly);
-    return {
-      items: summarizeReferenceRows(target, rows),
-      indexing: ready[0]?.value !== 1,
-    } satisfies ThreadReferences;
-  });
+  return {
+    items: summarizeReferenceRows(target, rows),
+    indexing: ready[0]?.value !== 1,
+  } satisfies ThreadReferences;
+});
 
 function summarizeReferenceRows(
   target: ScopedThreadRef,
