@@ -7,12 +7,14 @@ import * as Layer from "effect/Layer";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { layerLinkDeniedFileSystem } from "../testUtils/linkDeniedFileSystem.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 
 const layerLinkDeniedServerEnvironment = (baseDir: string) =>
   ServerEnvironment.layer.pipe(
     Layer.provide(ServerSecretStore.layer),
+    Layer.provide(ServerSettings.layerTest()),
     Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
     Layer.provide(layerLinkDeniedFileSystem()),
   );

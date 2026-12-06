@@ -1,4 +1,5 @@
 export * from "./baseSchemas.ts";
+export * from "./canonicalDigest.ts";
 export * from "./assistantCitations.ts";
 export * from "./composerContext.ts";
 export * from "./composerContextClipboard.ts";
@@ -89,3 +90,5 @@ export * from "./deviceCommands.ts";
 export * from "./deviceUtilities.ts";
 export * from "./betterWrightViewerFallback.ts";
 export * from "./forkPdfOpenWith.ts";
+
+export * from "./readAloud.ts";

@@ -61,7 +61,7 @@ export const makeFreshCatalogStore = Effect.fn("ForkCredentialCatalog.makeFreshC
           Effect.flatMap(remember),
         ),
       );
-    return { read, readFresh, update };
+    return { read, readFresh, readStored: readFresh, update };
   },
 );
 

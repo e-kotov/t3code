@@ -6,6 +6,8 @@ import {
   NodeId,
   type OrchestrationV2CacheHud,
   type OrchestrationV2ProviderTurnTokenUsage,
+  OrchestrationV2ShellHttpSnapshot,
+  OrchestrationV2ShellStreamItem,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -16,6 +18,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -73,11 +76,36 @@ it.effect("SQL shells derive the cache HUD from the active provider thread's rec
     const nextEventId = () => EventId.make(`event:cache-hud:${++eventCount}`);
 
     const assertCacheHud = Effect.fnUntraced(function* (expected: OrchestrationV2CacheHud | null) {
-      const listed = (yield* store.getShellSnapshot()).threads.find(
-        (thread) => thread.id === threadId,
-      );
+      const snapshot = yield* store.getShellSnapshot();
+      const listed = snapshot.threads.find((thread) => thread.id === threadId);
       assert.deepEqual((yield* store.getThreadShell(threadId))?.cacheHud, expected);
       assert.deepEqual(listed?.cacheHud, expected);
+
+      const snapshotCodec = Schema.toCodecJson(OrchestrationV2ShellHttpSnapshot);
+      const packedSnapshot = yield* Schema.encodeEffect(snapshotCodec)({
+        ...snapshot,
+        projects: [],
+        compactShell: true,
+      });
+      const decoded = yield* Schema.decodeEffect(snapshotCodec)(packedSnapshot);
+      assert.deepEqual(
+        decoded.threads.find((thread) => thread.id === threadId)?.cacheHud,
+        expected,
+      );
+      const patchCodec = Schema.toCodecJson(OrchestrationV2ShellStreamItem);
+      const packedPatch = yield* Schema.encodeEffect(patchCodec)({
+        kind: "thread.patched",
+        sequence: 1,
+        location: "active",
+        threadId,
+        patch: { cacheHud: expected },
+      });
+      const patch = yield* Schema.decodeEffect(patchCodec)(packedPatch);
+      assert.equal(patch.kind, "thread.patched");
+      assert.deepEqual(
+        patch.kind === "thread.patched" ? patch.patch.cacheHud : undefined,
+        expected,
+      );
     });
     const activateProviderThread = (providerThreadId: ProviderThreadId) =>
       store.apply({
