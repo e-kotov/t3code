@@ -265,16 +265,34 @@ export const make = Effect.fn("BetterWrightHandoff.make")(function* (
     });
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
     const id = NodeCrypto.randomUUID();
+    let paused = input.paused === true;
+    let latestFrame: Extract<ServerBrowserViewerOutput, { _tag: "frame" }> | undefined;
+    const push = (value: ServerBrowserViewerOutput) => {
+      runFork(Queue.offer(output, value));
+    };
     const detach = bridge.attach(id, {
       canOperate: input.canOperate,
       push: (value) => {
-        runFork(
-          Queue.offer(output, value._tag === "frame" ? { ...value, ack: Effect.void } : value),
-        );
+        if (value._tag === "frame") {
+          latestFrame = { ...value, ack: Effect.void };
+          if (!paused) push(latestFrame);
+        } else {
+          push(value);
+        }
       },
     });
     yield* Effect.addFinalizer(() => Effect.sync(detach));
-    return { output, input: (message: unknown) => Effect.sync(() => bridge.input(id, message)) };
+    return {
+      output,
+      input: (message: unknown) => Effect.sync(() => bridge.input(id, message)),
+      setPaused: (next: boolean) =>
+        Effect.sync(() => {
+          if (paused === next) return;
+          paused = next;
+          // Only pause this viewer's frames. The shared bridge and its input stay active.
+          if (!paused && latestFrame !== undefined) push(latestFrame);
+        }),
+    };
   });
 
   const leaseViewer = Effect.fn("BetterWrightHandoff.leaseViewer")(function* (input: {
