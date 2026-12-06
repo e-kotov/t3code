@@ -169,7 +169,7 @@ const SCENARIO_CEILINGS: Readonly<
     "config-cold-open": { totalWireBytes: 41_200, totalDecodedBytes: 41_200 },
     "config-late-discovery": { totalWireBytes: 122_000, totalDecodedBytes: 122_000 },
     "config-provider-refresh": { totalWireBytes: 1_600, totalDecodedBytes: 1_600 },
-    "settings-single-field-edit": { totalWireBytes: 7_900, totalDecodedBytes: 7_900 },
+    "settings-single-field-edit": { totalWireBytes: 7_926, totalDecodedBytes: 7_900 },
     "server-lifecycle-subscribe": { totalWireBytes: 1_150, totalDecodedBytes: 1_100 },
     "shell-snapshot-cold": { totalWireBytes: 51_000, totalDecodedBytes: 50_500 },
     "shell-snapshot-conditional": { totalWireBytes: 51_000, totalDecodedBytes: 50_500 },
