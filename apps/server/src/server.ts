@@ -715,7 +715,9 @@ const layerCacheWarmingWorker = Layer.effectDiscard(
 const layerIdleCompactionWorker = Layer.effectDiscard(
   IdleCompactionService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(ProjectionStoreV2.layer));
-const layerThreadReferenceIndexWorker = Layer.effectDiscard(ThreadReferenceIndex.start());
+const layerThreadReferenceIndexWorker = Layer.effectDiscard(ThreadReferenceIndex.start()).pipe(
+  Layer.provide(RuntimeLayer.layerEventSink),
+);
 
 const layerThreadPullRequestWorker = Layer.effectDiscard(
   ThreadPullRequestService.make.pipe(Effect.flatMap((service) => service.start())),

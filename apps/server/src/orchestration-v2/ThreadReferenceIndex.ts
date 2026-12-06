@@ -8,6 +8,7 @@ import {
   type ThreadReferences,
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -233,7 +234,19 @@ export const rebuild = (sql: SqlClient.SqlClient, here: EnvironmentId, throughSe
     yield* writeState(sql, STATE_READY, 1);
   });
 
-/** Records what one live event says; other events name no thread. */
+/** The T3 thread tools whose calls name another thread; other tool updates are never read. */
+const REFERENCE_TOOLS = new Set([
+  "t3_thread_launch",
+  "t3_thread_send",
+  "t3_thread_read",
+  "t3_thread_wait",
+]);
+
+/**
+ * Records what one live event says; other events name no thread. Only an item that can name one
+ * is written, so streaming output and unrelated tools cost no write. A finished message that names
+ * no thread is skipped too: messages do not lose their links after they finish.
+ */
 export const applyEvent = (
   sql: SqlClient.SqlClient,
   here: EnvironmentId,
@@ -242,18 +255,25 @@ export const applyEvent = (
   if (event.type === "message.updated") {
     const message = event.payload;
     if (message.streaming) return Effect.void;
+    const references = messageReferences(here, message);
+    if (references.length === 0) return Effect.void;
     return sql.withTransaction(
       replaceSource(sql, {
         itemId: messageItemId(message.id),
         recordedThreadId: message.threadId,
         at: DateTime.formatIso(message.updatedAt),
-        references: messageReferences(here, message),
+        references,
       }),
     );
   }
   if (event.type === "turn-item.updated") {
     const item = event.payload;
-    if (item.type !== "thread_created" && item.type !== "dynamic_tool") return Effect.void;
+    const relevant =
+      item.type === "thread_created" ||
+      (item.type === "dynamic_tool" &&
+        item.status === "completed" &&
+        REFERENCE_TOOLS.has(resolveT3McpToolId(item.toolName) ?? ""));
+    if (!relevant) return Effect.void;
     return sql.withTransaction(
       replaceSource(sql, {
         itemId: turnItemId(item.id),
@@ -266,8 +286,8 @@ export const applyEvent = (
   return Effect.void;
 };
 
-/** Builds the table when it is missing, outdated or behind pruned events, then keeps it current. */
-const run = (
+/** Builds the table when it is missing, outdated or behind pruned events, then keeps it current. Exported for tests. */
+export const run = (
   sql: SqlClient.SqlClient,
   here: EnvironmentId,
   eventSink: EventSink.EventSinkV2Shape,

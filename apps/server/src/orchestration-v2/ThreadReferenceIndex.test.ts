@@ -15,9 +15,12 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { EVENT_LOG_PRUNED_THROUGH } from "../persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import type * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { messageReferences, turnItemReferences } from "./threadReferenceExtraction.ts";
 import * as ThreadReferenceIndex from "./ThreadReferenceIndex.ts";
@@ -357,4 +360,71 @@ it.effect("answers references for another environment's thread without reading i
       [remoteWorker],
     );
   }).pipe(Effect.provide(layerTest)),
+);
+
+/** A sink at `latest` whose stream replays `events`, recording where each start asked from. */
+const fakeSink = (latest: number, events: ReadonlyArray<unknown>, askedFrom: Array<number>) =>
+  ({
+    latestSequence: () => Effect.succeed(latest),
+    stream: (input?: { readonly afterSequence?: number }) => {
+      askedFrom.push(input?.afterSequence ?? 0);
+      return Stream.fromIterable(
+        events.map((event, index) => ({ sequence: latest + index + 1, commandId: null, event })),
+      );
+    },
+  }) as unknown as EventSink.EventSinkV2Shape;
+
+it.effect(
+  "rebuilds on first start, resumes from its saved position, and rebuilds behind pruning",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const sql = yield* SqlClient.SqlClient;
+      for (const threadId of [coordinator, worker, reviewer])
+        yield* store.apply(threadCreated(threadId));
+      yield* store.apply(
+        turnItem(coordinator, 1, 1, tool("mcp__t3-code__t3_thread_send", { threadId: worker }, {})),
+      );
+      const askedFrom: Array<number> = [];
+      const toWorker = () =>
+        ThreadReferenceIndex.query(sql, { environmentId: laptop, threadId: worker }).pipe(
+          Effect.map(summary),
+        );
+
+      // First start: history is read, then events after the position it read through.
+      const live = turnItem(
+        reviewer,
+        1,
+        2,
+        tool("mcp__t3-code__t3_thread_read", { threadId: worker }, {}),
+      );
+      yield* ThreadReferenceIndex.run(sql, laptop, fakeSink(10, [live], askedFrom));
+      assert.deepEqual(askedFrom, [10]);
+      assert.deepEqual(yield* toWorker(), [
+        `incoming ${laptop}/${coordinator} message:1`,
+        `incoming ${laptop}/${reviewer} read:1`,
+      ]);
+
+      // A restart resumes from the saved position instead of reading history again.
+      yield* store.apply(
+        turnItem(reviewer, 2, 3, tool("mcp__t3-code__t3_thread_send", { threadId: worker }, {})),
+      );
+      yield* ThreadReferenceIndex.run(sql, laptop, fakeSink(20, [], askedFrom));
+      assert.deepEqual(askedFrom, [10, 10]);
+      assert.notInclude(yield* toWorker(), `incoming ${laptop}/${reviewer} message:1,read:1`);
+
+      // Events it would replay were pruned, so it reads history again from the new head.
+      yield* sql`
+      INSERT OR REPLACE INTO orchestration_v2_projection_metadata (
+        projection_name, schema_version, last_sequence, updated_at
+      ) VALUES (${EVENT_LOG_PRUNED_THROUGH}, 1, 15, '2026-01-02T00:00:00.000Z')
+    `;
+      yield* ThreadReferenceIndex.run(sql, laptop, fakeSink(30, [], askedFrom));
+      assert.deepEqual(askedFrom, [10, 10, 30]);
+      // The live read was never stored as history, so only what history holds comes back.
+      assert.deepEqual(yield* toWorker(), [
+        `incoming ${laptop}/${coordinator} message:1`,
+        `incoming ${laptop}/${reviewer} message:1`,
+      ]);
+    }).pipe(Effect.provide(layerTest)),
 );
