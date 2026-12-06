@@ -3,6 +3,9 @@ import type {
   OrchestrationV2AppThread,
   ScopedThreadRef,
   ThreadId,
+  ThreadReference,
+  ThreadReferenceKind,
+  ThreadReferences,
   ThreadTreeLinkKind,
   ThreadTreeLinks,
   ThreadTreeLinkTarget,
@@ -121,4 +124,116 @@ export function threadTreeChildren(input: {
     }
     return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
   });
+}
+
+/** One environment's answer about a thread's references. */
+export type ThreadReferenceAnswer =
+  | { readonly environmentId: EnvironmentId; readonly status: "pending" }
+  | { readonly environmentId: EnvironmentId; readonly status: "failed" }
+  /** `references` is undefined when the environment runs a build without them. */
+  | {
+      readonly environmentId: EnvironmentId;
+      readonly status: "answered";
+      readonly references: ThreadReferences | undefined;
+    };
+
+export interface MergedThreadReferences {
+  readonly items: ReadonlyArray<ThreadReference>;
+  readonly pending: ReadonlyArray<EnvironmentId>;
+  readonly indexing: ReadonlyArray<EnvironmentId>;
+  readonly failed: ReadonlyArray<EnvironmentId>;
+  readonly outdated: ReadonlyArray<EnvironmentId>;
+}
+
+/**
+ * Every environment's references to one thread, merged. Two environments can record the same
+ * reference (a send is the sender's tool call and the recipient's message), so a kind's count is
+ * the largest any one of them saw, never their sum. Newest first.
+ */
+export function mergeThreadReferences(
+  answers: ReadonlyArray<ThreadReferenceAnswer>,
+): MergedThreadReferences {
+  const pending: Array<EnvironmentId> = [];
+  const indexing: Array<EnvironmentId> = [];
+  const failed: Array<EnvironmentId> = [];
+  const outdated: Array<EnvironmentId> = [];
+  const merged = new Map<
+    string,
+    { reference: ThreadReference; counts: Map<ThreadReferenceKind, number> }
+  >();
+  for (const answer of answers) {
+    if (answer.status === "pending") {
+      pending.push(answer.environmentId);
+      continue;
+    }
+    if (answer.status === "failed") {
+      failed.push(answer.environmentId);
+      continue;
+    }
+    if (answer.references === undefined) {
+      outdated.push(answer.environmentId);
+      continue;
+    }
+    if (answer.references.indexing) indexing.push(answer.environmentId);
+    for (const reference of answer.references.items) {
+      const key = `${reference.direction}\u001f${scopedThreadKey(reference)}`;
+      const entry = merged.get(key) ?? { reference, counts: new Map() };
+      for (const { kind, count } of reference.kinds) {
+        entry.counts.set(kind, Math.max(entry.counts.get(kind) ?? 0, count));
+      }
+      if (reference.lastAt > entry.reference.lastAt) entry.reference = reference;
+      merged.set(key, entry);
+    }
+  }
+  const items = [...merged.values()]
+    .map(({ reference, counts }) => ({
+      ...reference,
+      kinds: REFERENCE_KIND_ORDER.flatMap((kind) => {
+        const count = counts.get(kind);
+        return count === undefined ? [] : [{ kind, count }];
+      }),
+    }))
+    .sort((left, right) => (left.lastAt < right.lastAt ? 1 : left.lastAt > right.lastAt ? -1 : 0));
+  return { items, pending, indexing, failed, outdated };
+}
+
+const REFERENCE_KIND_ORDER: ReadonlyArray<ThreadReferenceKind> = [
+  "launched",
+  "message",
+  "link",
+  "read",
+];
+
+/** The references worth showing: reads are mostly a coordinator polling, so they are opt-in. */
+export function visibleThreadReferences(
+  items: ReadonlyArray<ThreadReference>,
+  includeReads: boolean,
+): ReadonlyArray<ThreadReference> {
+  if (includeReads) return items;
+  return items.flatMap((item) => {
+    const kinds = item.kinds.filter((entry) => entry.kind !== "read");
+    return kinds.length === 0 ? [] : [{ ...item, kinds }];
+  });
+}
+
+/**
+ * The thread that launched this one, as some environment's references recorded it. The tree uses it
+ * only when the thread records no parent itself; recorded lineage, delegation and launcher win.
+ */
+export function threadTreeParentFromReferences(
+  items: ReadonlyArray<ThreadReference>,
+): ThreadTreeLinkTarget | null {
+  const launchers = items.filter(
+    (item) =>
+      item.direction === "incoming" && item.kinds.some((entry) => entry.kind === "launched"),
+  );
+  if (launchers.length !== 1) return null;
+  const [launcher] = launchers;
+  if (launcher === undefined) return null;
+  return {
+    environmentId: launcher.environmentId,
+    threadId: launcher.threadId,
+    kind: "launched",
+    title: null,
+  };
 }
