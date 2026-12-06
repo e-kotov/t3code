@@ -1,7 +1,10 @@
 import type { Element as HastElement, ElementContent, Root, RootContent } from "hast";
 import { toHtml } from "hast-util-to-html";
 
-import { serializeRenderedMarkdownFragment } from "../../markdown-clipboard";
+import {
+  serializeCodeBlockToMarkdown,
+  serializeRenderedMarkdownFragment,
+} from "../../markdown-clipboard";
 import { wordsHast, type WordsHastOptions } from "../../markdown/wordsHast";
 
 const COPY_WORDS_OPTIONS: WordsHastOptions = {
@@ -128,9 +131,31 @@ function extractRawText(children: ReadonlyArray<ElementContent>): string {
   return out;
 }
 
-function normalizeUrlForComparison(value: string): string {
-  const trimmed = value.trim().toLowerCase();
-  return trimmed.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+function urlMatchesLabel(label: string, href: string): boolean {
+  if (label === href) return true;
+  let parsedHref: URL;
+  try {
+    parsedHref = new URL(href);
+  } catch {
+    return false;
+  }
+  const hasScheme = /^https?:\/\//i.test(label);
+  if (!hasScheme && !/^[^/\s?#]+\.[^/\s?#]+/.test(label)) return false;
+  let parsedLabel: URL;
+  try {
+    parsedLabel = new URL(hasScheme ? label : `${parsedHref.protocol}//${label}`);
+  } catch {
+    return false;
+  }
+  if (hasScheme && parsedLabel.protocol !== parsedHref.protocol) return false;
+  return (
+    parsedLabel.host === parsedHref.host &&
+    parsedLabel.username === parsedHref.username &&
+    parsedLabel.password === parsedHref.password &&
+    parsedLabel.pathname === parsedHref.pathname &&
+    parsedLabel.search === parsedHref.search &&
+    parsedLabel.hash === parsedHref.hash
+  );
 }
 
 function formatPlainLink(label: string, href: string): string {
@@ -139,7 +164,7 @@ function formatPlainLink(label: string, href: string): string {
 
   if (/^https?:\/\//i.test(cleanHref)) {
     if (!cleanLabel) return cleanHref;
-    if (normalizeUrlForComparison(cleanLabel) === normalizeUrlForComparison(cleanHref)) {
+    if (urlMatchesLabel(cleanLabel, cleanHref)) {
       return cleanLabel;
     }
     return `${cleanLabel} (${cleanHref})`;
@@ -397,6 +422,26 @@ export function markdownToPlainText(markdown: string): string {
   return renderBlockPlainText(root.children, 0).join("\n\n");
 }
 
+function codeBlockLanguageOf(pre: Element): string | null {
+  const codeClass = pre.querySelector("code")?.getAttribute("class") ?? "";
+  const classMatch = /(?:^|\s)language-([^\s]+)/.exec(codeClass);
+  if (classMatch?.[1]) return classMatch[1];
+  const dataLanguage = pre.closest("[data-language]")?.getAttribute("data-language")?.trim() ?? "";
+  if (dataLanguage && dataLanguage !== "text") return dataLanguage;
+  return null;
+}
+
+function preserveCodeFencesInClone(container: Element): void {
+  for (const pre of [...container.querySelectorAll("pre")]) {
+    if (pre.closest("[data-markdown-mermaid], td, th")) continue;
+    const rawCode = (pre.textContent ?? "").replace(/\r?\n$/, "");
+    const fenced = serializeCodeBlockToMarkdown(rawCode, codeBlockLanguageOf(pre));
+    const replacement = container.ownerDocument.createElement("div");
+    replacement.setAttribute("data-markdown-copy", fenced);
+    pre.replaceWith(replacement);
+  }
+}
+
 export function serializeBlockquoteForCopy(blockquote: Element): BlockquoteCopyPayloads | null {
   const clone = blockquote.ownerDocument.createElement("div");
   for (const child of blockquote.childNodes) {
@@ -409,6 +454,8 @@ export function serializeBlockquoteForCopy(blockquote: Element): BlockquoteCopyP
     }
     clone.appendChild(child.cloneNode(true));
   }
+  // Keep code block fences so reparsing for rich HTML and plain text never treats code as prose.
+  preserveCodeFencesInClone(clone);
   const markdown = serializeRenderedMarkdownFragment(clone);
   if (!markdown.trim()) return null;
   return {

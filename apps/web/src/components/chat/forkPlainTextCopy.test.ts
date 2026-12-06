@@ -76,6 +76,28 @@ describe("markdownToPlainText", () => {
     expect(markdownToPlainText(markdown)).toBe("See Thread title and me@example.com.");
   });
 
+  it("keeps the destination URL when path case, trailing slash, or query differs", () => {
+    const markdown = [
+      "[https://example.com/Docs](https://example.com/docs)",
+      "[https://example.com/docs/](https://example.com/docs)",
+      "[https://example.com/a?X=1](https://example.com/a?x=1)",
+      "[docs](https://docs/)",
+      "[www.example.com/Docs](http://www.example.com/Docs)",
+      "[https://Example.com/Docs](https://example.com/Docs)",
+    ].join("\n\n");
+
+    expect(markdownToPlainText(markdown)).toBe(
+      [
+        "https://example.com/Docs (https://example.com/docs)",
+        "https://example.com/docs/ (https://example.com/docs)",
+        "https://example.com/a?X=1 (https://example.com/a?x=1)",
+        "docs (https://docs/)",
+        "www.example.com/Docs",
+        "https://Example.com/Docs",
+      ].join("\n\n"),
+    );
+  });
+
   it("returns an empty string for whitespace-only input", () => {
     expect(markdownToPlainText("   \n\t  ")).toBe("");
   });

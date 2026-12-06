@@ -132,6 +132,44 @@ describe("ForkMarkdownBlockquote copy controls", () => {
     expect(clipboard.written[0]?.["text/html"]).toContain("<blockquote>");
   });
 
+  it("keeps fences for rich copy and exact bytes for plain copy on code-only quotes", async () => {
+    await ensureClientSettingsHydrated();
+    const text = ["> ```python", "> # setup", "> x = 1", "> ```"].join("\n");
+
+    await using screen = await render(<ChatMarkdown cwd="/tmp/project" text={text} />);
+    using clipboard = spyOnClipboard();
+
+    await screen.getByRole("button", { name: "Copy quote", exact: true }).click();
+    await vi.waitFor(() => expect(clipboard.written).toHaveLength(1));
+    expect(clipboard.written[0]?.["text/plain"]).toBe("```python\n# setup\nx = 1\n```");
+    expect(clipboard.written[0]?.["text/html"]).toContain("<pre><code># setup\nx = 1");
+    expect(clipboard.written[0]?.["text/html"]).not.toContain("<h1");
+
+    await screen.getByRole("button", { name: "Copy quote as plain text", exact: true }).click();
+    await vi.waitFor(() => expect(clipboard.written).toHaveLength(2));
+    expect(clipboard.written[1]?.["text/plain"]).toBe("# setup\nx = 1");
+    expect(clipboard.written[1]?.["text/html"]).toBeUndefined();
+  });
+
+  it("keeps code fences when a quote mixes prose and code blocks", async () => {
+    await ensureClientSettingsHydrated();
+    const text = ["> Run this:", ">", "> ```python", "> # setup", "> x = 1", "> ```"].join("\n");
+
+    await using screen = await render(<ChatMarkdown cwd="/tmp/project" text={text} />);
+    using clipboard = spyOnClipboard();
+
+    await screen.getByRole("button", { name: "Copy quote", exact: true }).click();
+    await vi.waitFor(() => expect(clipboard.written).toHaveLength(1));
+    expect(clipboard.written[0]?.["text/plain"]).toBe("Run this:\n\n```python\n# setup\nx = 1\n```");
+    expect(clipboard.written[0]?.["text/html"]).toContain("<pre><code># setup\nx = 1");
+    expect(clipboard.written[0]?.["text/html"]).not.toContain("<h1");
+
+    await screen.getByRole("button", { name: "Copy quote as plain text", exact: true }).click();
+    await vi.waitFor(() => expect(clipboard.written).toHaveLength(2));
+    expect(clipboard.written[1]?.["text/plain"]).toBe("Run this:\n\n# setup\nx = 1");
+    expect(clipboard.written[1]?.["text/html"]).toBeUndefined();
+  });
+
   it("does not attach blockquote copy buttons to GitHub alert callouts", async () => {
     await ensureClientSettingsHydrated();
     await using screen = await render(
