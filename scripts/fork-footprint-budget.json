@@ -322,7 +322,7 @@
     "packages/contracts/src/settings.ts": 65,
     "packages/issue-tracker-jira/src/server/JiraApi.ts": 11,
     "packages/issue-tracker-jira/src/server/JiraIssueTracker.test.ts": 17,
-    "packages/provider-core/src/server/orchestrationInstructions.ts": 3,
+    "packages/provider-core/src/server/orchestrationInstructions.ts": 5,
     "packages/provider-core/src/server/usageLimits.test.ts": 16,
     "packages/provider-core/src/server/usageLimits.ts": 8,
     "packages/provider-fx/package.json": 1,
