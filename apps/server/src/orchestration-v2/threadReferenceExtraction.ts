@@ -25,7 +25,7 @@ export interface ExtractedReference {
 }
 
 /** The fields a reference is read from, as an event carries them or a stored row holds them. */
-export interface ReferenceMessage {
+interface ReferenceMessage {
   readonly threadId: string;
   readonly text?: unknown;
   readonly streaming?: unknown;
@@ -34,7 +34,7 @@ export interface ReferenceMessage {
   readonly context?: unknown;
 }
 
-export interface ReferenceTurnItem {
+interface ReferenceTurnItem {
   readonly threadId: string;
   readonly type?: unknown;
   readonly status?: unknown;
@@ -44,7 +44,7 @@ export interface ReferenceTurnItem {
   readonly targetThreadId?: unknown;
 }
 
-export const asRecord = (value: unknown): Readonly<Record<string, unknown>> | undefined => {
+const asRecord = (value: unknown): Readonly<Record<string, unknown>> | undefined => {
   if (typeof value === "string") {
     try {
       return asRecord(JSON.parse(value));
@@ -57,7 +57,7 @@ export const asRecord = (value: unknown): Readonly<Record<string, unknown>> | un
     : undefined;
 };
 
-export const nonEmptyString = (value: unknown): string | undefined =>
+const nonEmptyString = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() !== "" ? value : undefined;
 
 const toolNameOf = (item: ReferenceTurnItem) =>

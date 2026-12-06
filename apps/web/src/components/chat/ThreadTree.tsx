@@ -46,7 +46,7 @@ interface TreeNodeInfo {
   readonly title: string | null;
 }
 
-export type OpenableShell = Parameters<typeof resolveThreadOpenRoute>[1];
+type OpenableShell = Parameters<typeof resolveThreadOpenRoute>[1];
 
 /** Opens a related thread where the click asked: beside the open thread or in its place. */
 export type RelatedThreadOpener = (

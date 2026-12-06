@@ -34,7 +34,7 @@ const NO_REFERENCES = Atom.make<MergedThreadReferences | null>(null).pipe(
  */
 const referencesAcrossEnvironments = Atom.family((key: string) => {
   const [environmentId = "", threadId = "", ...asked] = key.split("\n");
-  return Atom.make((get): MergedThreadReferences => {
+  return Atom.make((get): MergedThreadReferences | null => {
     const answers = asked.map((askedId): ThreadReferenceAnswer => {
       const environment = EnvironmentId.make(askedId);
       const result = get(

@@ -267,10 +267,10 @@ export const applyEvent = (
 };
 
 /** Builds the table when it is missing, outdated or behind pruned events, then keeps it current. */
-export const run = (
+const run = (
   sql: SqlClient.SqlClient,
   here: EnvironmentId,
-  eventSink: EventSink.EventSinkV2["Service"],
+  eventSink: EventSink.EventSinkV2Shape,
 ) =>
   Effect.gen(function* () {
     yield* ensureSchema(sql);
@@ -352,7 +352,7 @@ export const query = (sql: SqlClient.SqlClient, target: ScopedThreadRef) =>
     } satisfies ThreadReferences;
   });
 
-export function summarizeReferenceRows(
+function summarizeReferenceRows(
   target: ScopedThreadRef,
   rows: ReadonlyArray<ReferenceRow>,
 ): ReadonlyArray<ThreadReference> {
