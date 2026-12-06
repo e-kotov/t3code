@@ -82,23 +82,25 @@ it.effect("SQL shells derive the cache HUD from the active provider thread's rec
       assert.deepEqual(listed?.cacheHud, expected);
 
       const snapshotCodec = Schema.toCodecJson(OrchestrationV2ShellHttpSnapshot);
-      const decoded = Schema.decodeUnknownSync(snapshotCodec)(
-        Schema.encodeSync(snapshotCodec)({ ...snapshot, projects: [], compactShell: true }),
-      );
+      const packedSnapshot = yield* Schema.encodeEffect(snapshotCodec)({
+        ...snapshot,
+        projects: [],
+        compactShell: true,
+      });
+      const decoded = yield* Schema.decodeEffect(snapshotCodec)(packedSnapshot);
       assert.deepEqual(
         decoded.threads.find((thread) => thread.id === threadId)?.cacheHud,
         expected,
       );
       const patchCodec = Schema.toCodecJson(OrchestrationV2ShellStreamItem);
-      const patch = Schema.decodeUnknownSync(patchCodec)(
-        Schema.encodeSync(patchCodec)({
-          kind: "thread.patched",
-          sequence: 1,
-          location: "active",
-          threadId,
-          patch: { cacheHud: expected },
-        }),
-      );
+      const packedPatch = yield* Schema.encodeEffect(patchCodec)({
+        kind: "thread.patched",
+        sequence: 1,
+        location: "active",
+        threadId,
+        patch: { cacheHud: expected },
+      });
+      const patch = yield* Schema.decodeEffect(patchCodec)(packedPatch);
       assert.equal(patch.kind, "thread.patched");
       assert.deepEqual(
         patch.kind === "thread.patched" ? patch.patch.cacheHud : undefined,

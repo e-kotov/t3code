@@ -43,6 +43,7 @@ it("reveals and focuses the machine named by a connection-settings link", async 
           }}
           removingEnvironmentId={null}
           onSetEnabled={() => {}}
+          onSetPinned={() => {}}
           onRemove={() => {}}
           onAddRoute={() => {}}
         />

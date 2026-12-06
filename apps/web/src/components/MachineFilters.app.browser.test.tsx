@@ -71,6 +71,7 @@ vi.mock(import("~/state/environments"), async (original) => {
             label: p.entry.target.label,
             displayUrl: null,
             relayManaged: false,
+            pinned: p.entry.pinned === true,
           })),
         ],
       };
@@ -106,7 +107,7 @@ function machine(
       enabled: true,
       profile: Option.none(),
     },
-    pinned: false,
+    refusedRouteIds: [],
     connection: { phase, error: null, traceId: null },
     serverConfig: {
       newProjectsRoot: "/workspace",
@@ -119,8 +120,8 @@ function machine(
         observedAt: 0,
         serverNow: 0,
       },
-    },
-  } as EnvironmentPresentation;
+    } as EnvironmentPresentation["serverConfig"],
+  };
 }
 
 async function mount() {
