@@ -2352,6 +2352,7 @@ export const layerWsRpc = (
         [ThreadTreeLinks.THREAD_TREE_LINKS_WS_METHOD]: ThreadTreeLinks.rpc(
           threadManagement,
           serverEnvironment,
+          sql,
         ),
         [ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata]: (input) =>
           threadManagement.getThreadLinkMetadata(input.threadIds).pipe(

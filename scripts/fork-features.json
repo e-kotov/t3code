@@ -573,6 +573,12 @@
         "apps/web/src/components/chat/forkPlainTextCopy.test.ts",
         "apps/web/src/components/chat/ForkCopyButtonPair.browser.test.tsx"
       ]
+    },
+    {
+      "id": "thread-references",
+      "group": "Composer and chat",
+      "summary": "Threads tab: the thread tree beside the chat, plus the threads that launched, messaged, linked or read a thread, across linked environments",
+      "tests": ["apps/server/src/orchestration-v2/ThreadReferenceIndex.test.ts"]
     }
   ]
 }

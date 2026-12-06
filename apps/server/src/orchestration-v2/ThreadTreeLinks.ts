@@ -4,14 +4,16 @@ import {
   type OrchestrationV2ThreadProjection,
   type ThreadId,
   type ThreadTreeLinkKind,
+  type GetThreadTreeLinksInput,
   type ThreadTreeLinks,
   type ThreadTreeLinkTarget,
 } from "@t3tools/contracts";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
-import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import * as Effect from "effect/Effect";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { ProjectionRecordFilter } from "./ProjectionStore.ts";
+import { launchedTarget } from "./threadReferenceExtraction.ts";
+import * as ThreadReferenceIndex from "./ThreadReferenceIndex.ts";
 
 export { THREAD_TREE_LINKS_WS_METHOD } from "@t3tools/contracts";
 
@@ -33,22 +35,6 @@ const KIND_RANK: Readonly<Record<ThreadTreeLinkKind, number>> = {
   "side-chat": 3,
   launched: 4,
 };
-
-const asRecord = (value: unknown): Readonly<Record<string, unknown>> | undefined => {
-  if (typeof value === "string") {
-    try {
-      return asRecord(JSON.parse(value));
-    } catch {
-      return undefined;
-    }
-  }
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Readonly<Record<string, unknown>>)
-    : undefined;
-};
-
-const nonEmptyString = (value: unknown): string | undefined =>
-  typeof value === "string" && value.trim() !== "" ? value : undefined;
 
 function lineageKind(lineage: Records["thread"]["lineage"]): ThreadTreeLinkKind {
   if (lineage.sideChat === true) return "side-chat";
@@ -83,27 +69,6 @@ function parentOf(here: EnvironmentId, records: Records): ThreadTreeLinkTarget |
         kind: "launched",
         title: thread.launchedBy.title,
       };
-}
-
-function launchedTarget(
-  here: EnvironmentId,
-  item: Extract<Records["turnItems"][number], { readonly type: "dynamic_tool" }>,
-): ThreadTreeLinkTarget | null {
-  if (item.status !== "completed") return null;
-  if (resolveT3McpToolId(item.toolName) !== "t3_thread_launch") return null;
-  const output = compactDynamicToolOutput(item.output, item.toolName);
-  if (output === undefined || output.isError === true || output.status === "rolled_back") {
-    return null;
-  }
-  const threadId = nonEmptyString(output.threadId);
-  if (threadId === undefined) return null;
-  const named = nonEmptyString(asRecord(item.input)?.environmentId);
-  return {
-    environmentId: (named as EnvironmentId | undefined) ?? here,
-    threadId: threadId as ThreadId,
-    kind: "launched",
-    title: nonEmptyString(asRecord(item.input)?.title) ?? null,
-  };
 }
 
 function childrenOf(here: EnvironmentId, records: Records): ReadonlyArray<ThreadTreeLinkTarget> {
@@ -184,11 +149,34 @@ export const read = Effect.fn("ThreadTreeLinks.read")(function* <E>(
   return deriveThreadTreeLinks(here, records);
 });
 
-/** The WebSocket handler, so the RPC table mounts it in one line. */
+/**
+ * The WebSocket handler, so the RPC table mounts it in one line. Asked about another environment's
+ * thread, it reads no records and answers only the references this environment holds to it.
+ */
 export const rpc =
   <E>(
     threads: ThreadRecordsReader<E>,
     environment: { readonly getEnvironmentId: Effect.Effect<EnvironmentId> },
+    sql: SqlClient.SqlClient,
   ) =>
-  (input: { readonly threadId: ThreadId }) =>
-    read(threads, environment.getEnvironmentId, input.threadId);
+  (input: GetThreadTreeLinksInput) =>
+    Effect.gen(function* () {
+      const here = yield* environment.getEnvironmentId;
+      const target = { environmentId: input.environmentId ?? here, threadId: input.threadId };
+      const links =
+        target.environmentId === here
+          ? yield* read(threads, Effect.succeed(here), input.threadId)
+          : { parent: null, children: [] };
+      if (input.references !== true) return links;
+      const references = yield* ThreadReferenceIndex.query(sql, target).pipe(
+        Effect.mapError(
+          (cause) =>
+            new OrchestrationV2GetThreadProjectionError({
+              threadId: input.threadId,
+              message: `Failed to read the references of ${input.threadId}`,
+              cause,
+            }),
+        ),
+      );
+      return { ...links, references } satisfies ThreadTreeLinks;
+    });
