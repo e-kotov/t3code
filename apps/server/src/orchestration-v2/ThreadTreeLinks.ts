@@ -11,7 +11,7 @@ import {
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type { ProjectionRecordFilter } from "./ProjectionStore.ts";
+import type { ProjectionRecordFilter, ProjectionRecords } from "./ProjectionStore.ts";
 import { launchedTarget } from "./threadReferenceExtraction.ts";
 import * as ThreadReferenceIndex from "./ThreadReferenceIndex.ts";
 
@@ -21,11 +21,11 @@ type Records = Pick<OrchestrationV2ThreadProjection, "thread" | "subagents" | "t
 
 /** The thread management service, or the projection store it reads in tests. */
 interface ThreadRecordsReader<E> {
-  readonly getThreadRecords: (
+  readonly getThreadRecords: <K extends "subagents" | "turnItems" | "runs">(
     threadId: ThreadId,
-    fields: ReadonlyArray<"subagents" | "turnItems">,
+    fields: ReadonlyArray<K>,
     filter?: ProjectionRecordFilter,
-  ) => Effect.Effect<Records, E>;
+  ) => Effect.Effect<ProjectionRecords<K>, E>;
 }
 
 const KIND_RANK: Readonly<Record<ThreadTreeLinkKind, number>> = {
@@ -125,28 +125,39 @@ function deriveThreadTreeLinks(here: EnvironmentId, records: Records): ThreadTre
   return { parent: parentOf(here, records), children: childrenOf(here, records) };
 }
 
-/** Reads only the records that name related threads, across the thread's whole history. */
+/**
+ * Reads only the records that name related threads, across the thread's whole history. Items of a
+ * rewound run are left out, as the thread's history hides them.
+ */
 export const read = Effect.fn("ThreadTreeLinks.read")(function* <E>(
   threads: ThreadRecordsReader<E>,
   environmentId: Effect.Effect<EnvironmentId>,
   threadId: ThreadId,
 ) {
   const here = yield* environmentId;
-  const records = yield* threads
-    .getThreadRecords(threadId, ["subagents", "turnItems"], {
+  const [records, rewound] = yield* Effect.all([
+    threads.getThreadRecords(threadId, ["subagents", "turnItems"], {
       turnItemTypes: ["dynamic_tool", "thread_created"],
-    })
-    .pipe(
-      Effect.mapError(
-        (cause) =>
-          new OrchestrationV2GetThreadProjectionError({
-            threadId,
-            message: `Failed to read the related threads of ${threadId}`,
-            cause,
-          }),
-      ),
-    );
-  return deriveThreadTreeLinks(here, records);
+    }),
+    // Asked separately: with runs in the same read, the item type filter would not apply.
+    threads.getThreadRecords(threadId, ["runs"], { runStatuses: ["rolled_back"] }),
+  ]).pipe(
+    Effect.mapError(
+      (cause) =>
+        new OrchestrationV2GetThreadProjectionError({
+          threadId,
+          message: `Failed to read the related threads of ${threadId}`,
+          cause,
+        }),
+    ),
+  );
+  const rewoundRunIds = new Set<string>(rewound.runs.map((run) => run.id));
+  return deriveThreadTreeLinks(here, {
+    ...records,
+    turnItems: records.turnItems.filter(
+      (item) => item.runId === null || !rewoundRunIds.has(item.runId),
+    ),
+  });
 });
 
 /**

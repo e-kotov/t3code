@@ -27,8 +27,11 @@ import {
   type StoredReferenceKind,
 } from "./threadReferenceExtraction.ts";
 
-/** Raise when extraction changes, so every environment rebuilds its table from history once. */
-const EXTRACTION_VERSION = 1;
+/**
+ * Raise when extraction or the table changes, so every environment rebuilds its table from history
+ * once. 2: rows carry the run that recorded them, so a rewind hides them.
+ */
+const EXTRACTION_VERSION = 2;
 const BACKFILL_PAGE_ROWS = 400;
 /** A restart replays at most this many events, which the per-item replace makes harmless. */
 const SEQUENCE_SAVE_EVERY = 200;
@@ -55,6 +58,7 @@ const ensureSchema = Effect.fn("ThreadReferenceIndex.ensureSchema")(function* (
       CREATE TABLE IF NOT EXISTS fork_thread_references (
         source_item_id TEXT NOT NULL,
         recorded_thread_id TEXT NOT NULL,
+        run_id TEXT,
         source_environment_id TEXT NOT NULL,
         source_thread_id TEXT NOT NULL,
         target_environment_id TEXT NOT NULL,
@@ -103,6 +107,7 @@ const replaceSource = Effect.fn("ThreadReferenceIndex.replaceSource")(function* 
   source: {
     readonly itemId: string;
     readonly recordedThreadId: string;
+    readonly runId: string | null;
     readonly at: string;
     readonly references: ReadonlyArray<ExtractedReference>;
   },
@@ -111,10 +116,10 @@ const replaceSource = Effect.fn("ThreadReferenceIndex.replaceSource")(function* 
   for (const reference of source.references) {
     yield* sql`
         INSERT OR IGNORE INTO fork_thread_references (
-          source_item_id, recorded_thread_id, source_environment_id, source_thread_id,
+          source_item_id, recorded_thread_id, run_id, source_environment_id, source_thread_id,
           target_environment_id, target_thread_id, kind, at
         ) VALUES (
-          ${source.itemId}, ${source.recordedThreadId},
+          ${source.itemId}, ${source.recordedThreadId}, ${source.runId},
           ${reference.source.environmentId}, ${reference.source.threadId},
           ${reference.target.environmentId}, ${reference.target.threadId},
           ${reference.kind}, ${source.at}
@@ -140,17 +145,17 @@ const backfill = Effect.fn("ThreadReferenceIndex.backfill")(function* (
   sql: SqlClient.SqlClient,
   here: EnvironmentId,
 ) {
-  yield* sql`DELETE FROM fork_thread_references`;
   let afterRowId = 0;
   while (true) {
     const rows = yield* sql<{
       readonly row_id: number;
       readonly message_id: string;
       readonly thread_id: string;
+      readonly run_id: string | null;
       readonly updated_at: string;
       readonly payload_json: string;
     }>`
-        SELECT rowid AS row_id, message_id, thread_id, updated_at, payload_json
+        SELECT rowid AS row_id, message_id, thread_id, run_id, updated_at, payload_json
         FROM orchestration_v2_projection_messages
         WHERE rowid > ${afterRowId}
           AND streaming = 0
@@ -174,6 +179,7 @@ const backfill = Effect.fn("ThreadReferenceIndex.backfill")(function* (
           return replaceSource(sql, {
             itemId: messageItemId(row.message_id),
             recordedThreadId: row.thread_id,
+            runId: row.run_id,
             at: row.updated_at,
             references: messageReferences(here, { ...payload, threadId: row.thread_id }),
           });
@@ -190,10 +196,11 @@ const backfill = Effect.fn("ThreadReferenceIndex.backfill")(function* (
       readonly row_id: number;
       readonly turn_item_id: string;
       readonly thread_id: string;
+      readonly run_id: string | null;
       readonly updated_at: string;
       readonly payload_json: string;
     }>`
-        SELECT rowid AS row_id, turn_item_id, thread_id, updated_at, payload_json
+        SELECT rowid AS row_id, turn_item_id, thread_id, run_id, updated_at, payload_json
         FROM orchestration_v2_projection_turn_items
         WHERE rowid > ${afterRowId}
           AND (
@@ -214,6 +221,7 @@ const backfill = Effect.fn("ThreadReferenceIndex.backfill")(function* (
           return replaceSource(sql, {
             itemId: turnItemId(row.turn_item_id),
             recordedThreadId: row.thread_id,
+            runId: row.run_id,
             at: row.updated_at,
             references: turnItemReferences(here, { ...payload, threadId: row.thread_id }),
           });
@@ -225,7 +233,10 @@ const backfill = Effect.fn("ThreadReferenceIndex.backfill")(function* (
   }
 });
 
-/** Reads the history again; events after `throughSequence` are applied afterwards. */
+/**
+ * Reads the history again into a fresh table; events after `throughSequence` are applied
+ * afterwards. Until the last step commits the table is not ready, and `run` starts over.
+ */
 export const rebuild = Effect.fn("ThreadReferenceIndex.rebuild")(function* (
   sql: SqlClient.SqlClient,
   here: EnvironmentId,
@@ -233,10 +244,20 @@ export const rebuild = Effect.fn("ThreadReferenceIndex.rebuild")(function* (
 ) {
   yield* ensureSchema(sql);
   yield* writeState(sql, STATE_READY, 0);
+  // Dropped rather than emptied, so a table an older version created gets the current columns.
+  yield* sql`DROP TABLE IF EXISTS fork_thread_references`;
+  yield* ensureSchema(sql);
   yield* backfill(sql, here);
-  yield* writeState(sql, STATE_VERSION, EXTRACTION_VERSION);
-  yield* writeState(sql, STATE_SEQUENCE, throughSequence);
-  yield* writeState(sql, STATE_READY, 1);
+  yield* sql.withTransaction(
+    Effect.all(
+      [
+        writeState(sql, STATE_VERSION, EXTRACTION_VERSION),
+        writeState(sql, STATE_SEQUENCE, throughSequence),
+        writeState(sql, STATE_READY, 1),
+      ],
+      { discard: true },
+    ),
+  );
 });
 
 /** The T3 thread tools whose calls name another thread; other tool updates are never read. */
@@ -266,6 +287,7 @@ export const applyEvent = (
       replaceSource(sql, {
         itemId: messageItemId(message.id),
         recordedThreadId: message.threadId,
+        runId: message.runId,
         at: DateTime.formatIso(message.updatedAt),
         references,
       }),
@@ -283,6 +305,7 @@ export const applyEvent = (
       replaceSource(sql, {
         itemId: turnItemId(item.id),
         recordedThreadId: item.threadId,
+        runId: item.runId,
         at: DateTime.formatIso(item.updatedAt),
         references: turnItemReferences(here, item),
       }),
@@ -291,7 +314,10 @@ export const applyEvent = (
   return Effect.void;
 };
 
-/** Builds the table when it is missing, outdated or behind pruned events, then keeps it current. Exported for tests. */
+/**
+ * Builds the table when it is missing, outdated, behind pruned events or left unfinished by an
+ * interrupted rebuild, then keeps it current. Exported for tests.
+ */
 export const run = Effect.fn("ThreadReferenceIndex.run")(function* (
   sql: SqlClient.SqlClient,
   here: EnvironmentId,
@@ -300,12 +326,18 @@ export const run = Effect.fn("ThreadReferenceIndex.run")(function* (
   yield* ensureSchema(sql);
   const version = yield* readState(sql, STATE_VERSION);
   const saved = yield* readState(sql, STATE_SEQUENCE);
+  const ready = yield* readState(sql, STATE_READY);
   const prunedThrough = yield* sql<{ readonly last_sequence: number }>`
       SELECT last_sequence FROM orchestration_v2_projection_metadata
       WHERE projection_name = ${EVENT_LOG_PRUNED_THROUGH}
     `.pipe(Effect.map((rows) => rows[0]?.last_sequence ?? 0));
   let sequence: number;
-  if (version !== EXTRACTION_VERSION || saved === undefined || saved < prunedThrough) {
+  if (
+    version !== EXTRACTION_VERSION ||
+    ready !== 1 ||
+    saved === undefined ||
+    saved < prunedThrough
+  ) {
     sequence = yield* eventSink.latestSequence();
     yield* rebuild(sql, here, sequence);
   } else {
@@ -345,7 +377,8 @@ const publicKind = (kind: StoredReferenceKind): ThreadReferenceKind =>
 
 /**
  * The references this environment recorded to and from `target`, from threads that still exist
- * here. A send both sides recorded counts once: the larger of the two counts is kept.
+ * here and runs no rewind discarded. A send both sides recorded counts once: the larger of the two
+ * counts is kept.
  */
 export const query = Effect.fn("ThreadReferenceIndex.query")(function* (
   sql: SqlClient.SqlClient,
@@ -366,10 +399,15 @@ export const query = Effect.fn("ThreadReferenceIndex.query")(function* (
       FROM fork_thread_references AS refs
       JOIN orchestration_v2_projection_threads AS threads
         ON threads.thread_id = refs.recorded_thread_id AND threads.deleted_at IS NULL
-      WHERE (refs.target_environment_id = ${target.environmentId}
+      WHERE ((refs.target_environment_id = ${target.environmentId}
           AND refs.target_thread_id = ${target.threadId})
         OR (refs.source_environment_id = ${target.environmentId}
-          AND refs.source_thread_id = ${target.threadId})
+          AND refs.source_thread_id = ${target.threadId}))
+        -- A rewind keeps a run's messages and items but hides them; the same rule applies here.
+        AND NOT EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_runs AS run
+          WHERE run.run_id = refs.run_id AND run.status = 'rolled_back'
+        )
       GROUP BY 1, 2, 3, 4, 5
     `.pipe(NodeSqliteClient.readOnly);
   return {
