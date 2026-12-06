@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopedProjectKey } from "../../lib/scopedEntities";
@@ -66,4 +67,24 @@ export function formatFilterOptionTitle(label: string, count?: number): string {
 
 export function formatFilterOptionSubtitle(count?: number): string | undefined {
   return count !== undefined && count > 0 ? `${count} active` : undefined;
+}
+
+export function useMobileNonSettledCounts(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  projectScopes: ReadonlyArray<MobileProjectScopeLike>,
+) {
+  return useMemo(
+    () => computeMobileNonSettledCounts(threads, projectScopes),
+    [threads, projectScopes],
+  );
+}
+
+export function withEnvironmentCounts<T extends { readonly environmentId: EnvironmentId }>(
+  environments: readonly T[],
+  counts: MobileNonSettledCounts,
+) {
+  return environments.map((environment) => ({
+    ...environment,
+    nonSettledCount: counts.byEnvironment.get(String(environment.environmentId)) ?? 0,
+  }));
 }

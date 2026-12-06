@@ -126,7 +126,8 @@
         "apps/mobile/src/features/threads/conversationListOrder.test.ts",
         "apps/mobile/src/features/home/conversationListOptions.test.ts",
         "apps/mobile/src/features/home/ConversationThreadListFilters.test.tsx",
-        "apps/mobile/src/features/threads/useConversationThreadListV2.test.tsx"
+        "apps/mobile/src/features/threads/useConversationThreadListV2.test.tsx",
+        "apps/mobile/src/features/threads/useConversationScrollAnchor.test.ts"
       ]
     },
     {
