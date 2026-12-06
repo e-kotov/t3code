@@ -20,6 +20,11 @@ on:
         required: false
         type: boolean
         default: false
+      expected_sha:
+        description: "Exact commit to validate without promotion (automated repair PRs)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -39,7 +44,6 @@ jobs:
     timeout-minutes: 60
     outputs:
       changed: ${{ steps.merge.outputs.changed }}
-      approval: ${{ steps.approval.outputs.needed }}
     steps:
       - name: Checkout fork history without vendored gitlinks
         env:
@@ -61,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/mergiraf.tar.gz"
-          curl -fsSL -o "$archive" "https://codeberg.org/mergiraf/mergiraf/releases/download/v$MERGIRAF_VERSION/mergiraf_x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL --retry 1 --connect-timeout 15 --max-time 120 -o "$archive" "https://codeberg.org/mergiraf/mergiraf/releases/download/v$MERGIRAF_VERSION/mergiraf_x86_64-unknown-linux-musl.tar.gz"
           echo "$MERGIRAF_SHA256  $archive" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/bin"
           tar -xzf "$archive" -C "$RUNNER_TEMP/bin" mergiraf
@@ -69,7 +73,8 @@ jobs:
       - id: merge
         env:
           SYNC_BRANCH: ${{ inputs.branch }}
-          SYNC_PROMOTE_ONLY: ${{ inputs.promote_only && 'true' || 'false' }}
+          SYNC_PROMOTE_ONLY: ${{ (inputs.promote_only || startsWith(inputs.branch, 'sync/claude-') || inputs.expected_sha != '') && 'true' || 'false' }}
+          SYNC_EXPECTED_SHA: ${{ inputs.expected_sha }}
           SYNC_CONFLICT_BUNDLE: ${{ runner.temp }}/handoff.bundle
         run: scripts/fork-upstream-sync.sh merge
       - if: steps.merge.outputs.changed == 'true'
@@ -151,9 +156,19 @@ jobs:
       - if: failure() && steps.handoff.outcome == 'success'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: upstream-handoff
+          name: upstream-handoff-${{ github.run_attempt }}
           path: ${{ runner.temp }}/handoff.bundle
           retention-days: 3
+      - name: Require the checked repair to match the draft PR
+        if: inputs.expected_sha != ''
+        env:
+          HEAD_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$(git rev-parse HEAD)" != "$HEAD_SHA" ] || ! git diff --quiet HEAD --; then
+            echo "::error::Validation altered the candidate; review and push the changes before checking again."
+            exit 1
+          fi
       - if: steps.merge.outputs.changed == 'true'
         run: git bundle create "$RUNNER_TEMP/merge.bundle" refs/remotes/origin/main..main
       - if: steps.merge.outputs.changed == 'true'
@@ -191,59 +206,57 @@ jobs:
       - if: failure()
         run: echo "Fork Kotlin or Go tests failed after merging upstream; main was not changed." >> "$GITHUB_STEP_SUMMARY"
 
-  # Fresh runner that executes no repository code: it asks Egor to approve a held resolution.
-  request-approval:
+  # Native checks run after the candidate has been saved by the merge job.
+  native-handoff:
     needs: [merge, native]
-    if: needs.merge.outputs.approval == 'true'
+    if: always() && needs.merge.result == 'success' && needs.native.result == 'failure' && inputs.branch == ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      issues: write
+    timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          name: approval-reasons
+          name: upstream-merge
           path: ${{ runner.temp }}
-      - name: Open or update the approval issue
+      - run: mv "$RUNNER_TEMP/merge.bundle" "$RUNNER_TEMP/handoff.bundle"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: upstream-handoff-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/handoff.bundle
+          retention-days: 3
+
+  repair-status:
+    needs: [merge, native]
+    if: always() && startsWith(inputs.branch, 'sync/claude-') && inputs.expected_sha != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Report validation on the exact PR commit
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ inputs.branch }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ inputs.expected_sha }}
+          MERGE_RESULT: ${{ needs.merge.result }}
+          NATIVE_RESULT: ${{ needs.native.result }}
         run: |
           set -euo pipefail
-          title="Upstream sync awaiting approval: $BRANCH"
-          number=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number,title \
-            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
-          created=false
-          if [ -z "$number" ]; then
-            url=$(gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "Collecting the approval details...")
-            number=${url##*/}
-            created=true
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          state=failure
+          description="Repair checks did not pass; review the workflow logs"
+          if [ "$MERGE_RESULT" = success ] && [ "$NATIVE_RESULT" = success ]; then
+            state=success
+            description="Repair checks passed; independent review still required"
           fi
-          # The prefilled pull request closes this issue on merge; the repository deletes merged branches.
-          pr_title=$(jq -rn --arg v "Approve upstream sync $BRANCH" '$v | @uri')
-          pr_body=$(jq -rn --arg v "Closes #$number" '$v | @uri')
-          compare="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$BRANCH?expand=1&title=$pr_title&body=$pr_body"
-          {
-            echo "The automated upstream resolution in \`$BRANCH\` passed the fork checks ($RUN_URL), but it is held from main because:"
-            echo
-            cat "$RUNNER_TEMP/approval.md"
-            echo
-            echo "**Approve:** open [the prefilled pull request]($compare), review the diff and merge it."
-            echo "Merging closes this issue and deletes \`$BRANCH\`."
-            echo "**Reject:** delete \`$BRANCH\` and close this issue; the next sync starts a new resolution."
-            echo "While \`$BRANCH\` exists, no new automatic resolution starts."
-          } > "$RUNNER_TEMP/issue.md"
-          if [ "$created" = true ]; then
-            gh issue edit "$number" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/issue.md"
-          else
-            gh issue comment "$number" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/issue.md"
-          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state="$state" -f description="$description" -f context="Upstream repair / exact-head validation" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
 
   push:
     needs: [merge, native]
-    if: needs.merge.outputs.changed == 'true' && needs.merge.outputs.approval != 'true'
+    if: >-
+      needs.merge.outputs.changed == 'true' &&
+      !startsWith(inputs.branch, 'sync/claude-') && inputs.expected_sha == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

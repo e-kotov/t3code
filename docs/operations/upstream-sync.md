@@ -34,8 +34,7 @@ they are not tied to upstream stable releases.
    which holds that resolution for approval.
    A separate `native` job then runs the fork's Go engine tests and Kotlin unit tests
    (`.github/actions/fork-native-tests`, also run on pull requests by `fork-native-tests.yml`).
-   A native failure keeps `main` unchanged; on a scheduled sync it is not handed to the resolver,
-   which cannot run Gradle, so GitHub's failure email is the signal.
+   A native failure keeps `main` unchanged and passes the saved candidate to the resolver.
 4. If the checks pass, the merge commit is pushed to `main`. Upstream workflows that became active are
    disabled; fork-owned workflows (the kept list and every `fork-*.yml`) stay enabled.
 
@@ -43,7 +42,7 @@ they are not tied to upstream stable releases.
 
 When a sync started from `main` still has conflicts after mergiraf, the merge step commits the
 conflicted merge, markers included. When it merged cleanly but a check failed, its merge is kept
-as it is. Either way the run uploads it as `upstream-handoff`, and
+as it is. Either way the run uploads it as `upstream-handoff-<attempt>`, and
 `.github/workflows/claude-sync.yml` resolves it with Claude Code and Pi. The preferred agent and
 fallback order defaults to `claude,pi`; set the repository Actions variable
 `UPSTREAM_RESOLVER_ORDER` to `pi,claude` to prefer Pi. Set it in **Settings → Secrets and
@@ -70,30 +69,25 @@ follow-up stages; it does not trigger fallback by itself.
 2. **Review**: a second, read-only run by the first available resolver reviews only that fix
    ([`.github/claude/review-upstream-sync.md`](../../.github/claude/review-upstream-sync.md)) and
    returns a structured verdict.
-3. **Follow-up fix**, once: the first available resolver addresses the review's findings or, if
-   the review approved, a failed check of the resolution.
-4. A mandatory `vp install --frozen-lockfile` must pass after the fix/review cycle. Initial
-   installation failure never bypasses this gate. A requested product decision still stops the run.
-5. The workflow rebuilds one merge commit with the original parents (fork `main`, upstream), pushes
-   it as `sync/claude-<UTC time>` from a job that runs no repository code, and dispatches this
-   workflow with `promote_only`. The usual checks decide promotion; the branch is deleted after
-   it. A resolution that passes but changed fork-owned tests or guard files
-   (`scripts/fork-features.json`, `scripts/fork-footprint-budget.json`), or shrank fork mounts
-   in upstream files, is not pushed to `main`: `scripts/fork-feature-guard.py approval` lists
-   why, and the run opens an issue titled "Upstream sync awaiting approval: <branch>". Egor
-   approves by opening the prefilled pull request the issue links (it carries `Closes #<issue>`) and
-   merging it;
-   merging closes the issue, and the repository deletes merged branches. He rejects by deleting
-   the branch and closing the issue.
-   Replaying the syncs since 27 October, 8 of 11 resolutions would have waited.
-   If they fail after the follow-up is used, or the resolver writes
-   `.claude-needs-decision.md`, the run fails (GitHub emails it) and the branch stays for Egor.
-   Decision requests also appear in
-   the job log and the downloadable `claude-decision` artifact, so `gh run view --log-failed` or
-   `gh run download -n claude-decision` can retrieve them without a browser login. While a
-   `sync/claude-*` branch exists, no new resolution starts; delete it to re-enable automatic resolution.
+3. **Follow-up fix**, once, when model review requests changes. If the repair needs a decision,
+   the workflow saves a `claude-decision` artifact and stops.
+4. **Draft pull request.** After verifying dependencies and conflict markers, a separate job that
+   runs no candidate code pushes a new `sync/claude-*` branch and opens a draft PR. It invokes
+   Upstream sync from the workflow on `main`, with the exact repair SHA. This validation runs the
+   usual fork and native tests and posts a commit status linked to the run. A repair branch never
+   auto-promotes. Require independent review and passing checks on the final commit before merging.
+   If a check fails, inspect the linked log rather than starting an automatic edit loop.
 
-Each Claude CLI run has a spend cap (`--max-budget-usd`: fix 10, review 4, follow-up 8 US dollars).
+For a clean candidate with a recognized package-registry 429, gateway error, or npm network timeout,
+the resolver retries the failed sync jobs once, without making edits. If the error repeats, the
+workflow stops and links the failed run. Other failing checks get a model repair attempt. An old
+repair branch blocks new repairs only if it has an open PR or commits not in `main`. If you abandon
+unmerged repair work, close its PR and remove its branch before the next repair.
+
+The existing `UPSTREAM_SYNC_TOKEN` must allow workflow dispatch and reruns, pushing branches
+(including changes to workflow files), and creating draft pull requests. If draft creation fails,
+the branch is left intact and no validation or promotion is dispatched.
+
 Configure a separate, budgeted Vercel AI Gateway API key for Pi; Gateway key budgets are soft caps,
 and the request that crosses a limit may still finish. The Contributor model grants Meta permission
 to use submitted prompts, code, files, context, and responses to train future models; use the
@@ -101,7 +95,7 @@ standard Muse Spark model instead if that data use is not acceptable. See [Meta'
 terms](https://dev.meta.ai/docs/pricing-rate-limits) and [Vercel Gateway budgets](https://vercel.com/docs/ai-gateway/observability-and-spend/budgets).
 
 The resolver job runs repository code with the selected model credential in its environment and
-has no push credential. The separate promotion job runs no repository code. As before, keep the
+has no push credential. The separate draft-PR job runs no candidate code. As before, keep the
 Claude workspace spend limit and the Gateway key budget bounded.
 
 ### Upstream direct-session renewal
@@ -160,7 +154,7 @@ The push uses the `UPSTREAM_SYNC_TOKEN` repository secret, a fine-grained token 
 repository with **Actions**, **Contents** and **Workflows** read/write. `GITHUB_TOKEN` cannot push
 commits that change files under `.github/workflows/`. Claude sync also dispatches its check with
 this token: checks it dispatched with `GITHUB_TOKEN` completed without firing `workflow_run`, so a
-failed `sync/claude-*` check never reached the resolver workflow.
+failed `sync/claude-*` check did not reach the resolver workflow. The new draft validation never queues another model edit.
 
 ## Resolving a blocked sync
 

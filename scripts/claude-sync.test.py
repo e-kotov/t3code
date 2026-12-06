@@ -352,23 +352,41 @@ PYTHON
     @unittest.skipIf(LIVE, "Covered locally without a model call")
     def test_prepare_distinguishes_stale_and_active_repair_branches(self):
         base = self.command("git", "rev-parse", "HEAD").stdout.strip()
-        tree = self.command("git", "rev-parse", "HEAD^{tree}").stdout.strip()
-        upstream = self.command("git", "commit-tree", tree, "-p", base,
-                                "-m", "upstream").stdout.strip()
-        merge = self.command("git", "commit-tree", tree, "-p", base, "-p", upstream,
-                             "-m", "handoff", "-m", "Unresolved: package.json").stdout.strip()
+        self.command("git", "checkout", "-qb", "upstream")
+        (self.root / "pnpm-lock.yaml").write_text("upstream\n")
+        self.command("git", "commit", "-qam", "upstream changes lockfile")
+        upstream = self.command("git", "rev-parse", "HEAD").stdout.strip()
+        self.command("git", "checkout", "-q", "main")
+        (self.root / "pnpm-lock.yaml").write_text("fork\n")
+        self.command("git", "commit", "-qam", "fork changes lockfile")
+        fork = self.command("git", "rev-parse", "HEAD").stdout.strip()
+        conflict = self.command("git", "merge", "--no-edit", upstream, check=False)
+        self.assertNotEqual(conflict.returncode, 0)
+        self.assertIn("<<<<<<<", (self.root / "pnpm-lock.yaml").read_text())
+        self.command("git", "add", "pnpm-lock.yaml")
+        self.command("git", "commit", "-qm", "handoff", "-m", "Unresolved: pnpm-lock.yaml")
+        merge = self.command("git", "rev-parse", "HEAD").stdout.strip()
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts/fork-sync-excerpt.py").write_text(
+            "import pathlib, sys\nprint(pathlib.Path(sys.argv[1]).read_text())\n")
+        self.command("git", "add", "scripts")
+        self.command("git", "commit", "-qm", "fixture log excerpt")
+        (self.root / "pnpm-lock.yaml").write_text("resolved\n")
+        self.command("git", "add", "pnpm-lock.yaml")
+        clean_tree = self.command("git", "write-tree").stdout.strip()
+        clean = self.command("git", "commit-tree", clean_tree, "-p", fork, "-p", upstream,
+                             "-m", "clean candidate").stdout.strip()
         repository = "fixture/t3code"
         remote = self.temp / (repository + ".git")
         remote.parent.mkdir()
         self.command("git", "clone", "-q", "--bare", ".", str(remote))
-        self.command("git", "--git-dir", str(remote), "update-ref", "refs/heads/main", base)
-        self.command("git", "update-ref", "refs/heads/main", merge)
+        self.command("git", "--git-dir", str(remote), "update-ref", "refs/heads/main", fork)
         handoff = self.runtime / "handoff"
         handoff.mkdir()
-        self.command("git", "bundle", "create", str(handoff / "handoff.bundle"), base + "..main")
         self.executable("gh", r'''
 case "$1 $2" in
-  'run view'|'run download') ;;
+  'run view') printf '%s\n' "$MOCK_FAILURE" ;;
+  'run download') test "$*" = "run download 42 -R fixture/t3code -n upstream-handoff-$SOURCE_ATTEMPT -D $RUNNER_TEMP/handoff" ;;
   'api --method')
     test "$*" = "api --method GET repos/fixture/t3code/pulls -f state=open -f head=fixture:sync/claude-old --jq length"
     test "$MOCK_PRS" != error
@@ -378,13 +396,16 @@ case "$1 $2" in
 esac
 ''')
         self.env.update(GITHUB_REPOSITORY=repository, GITHUB_SERVER_URL=self.temp.as_uri(),
-                        TITLE="Upstream sync", RUN_ID="42", RUN_URL="https://example.test/42")
-        for label, tip, prs, expected in (
-            ("no repair branch", None, "error", ""),
-            ("stale", base, "0", ""),
-            ("unmerged", upstream, "error", "has commits not on main"),
-            ("open PR", base, "1", "has an open PR"),
-            ("PR lookup error", base, "error", None),
+                        SOURCE_ATTEMPT="1", RUN_ID="42", RUN_URL="https://example.test/42")
+        for label, candidate, tip, prs, attempt, failure, expected in (
+            ("conflict, no repair branch", merge, None, "error", "1", "", ""),
+            ("clean merge, failed check", clean, base, "0", "1", "FAIL fork test", ""),
+            ("conflict takes precedence", merge, base, "0", "1", "ERR_PNPM_FETCH_429", ""),
+            ("unmerged", merge, upstream, "error", "1", "", "has commits not on main"),
+            ("open PR", merge, base, "1", "1", "", "has an open PR"),
+            ("PR lookup error", merge, base, "error", "1", "", None),
+            ("registry retry", clean, base, "0", "1", "ERR_PNPM_FETCH_429", "retry"),
+            ("registry retry exhausted", clean, base, "0", "2", "ERR_PNPM_FETCH_429", None),
         ):
             with self.subTest(case=label):
                 if tip:
@@ -394,7 +415,11 @@ esac
                 summary = Path(self.env["GITHUB_STEP_SUMMARY"])
                 output.write_text("")
                 summary.write_text("")
-                self.env["MOCK_PRS"] = prs
+                bundle = handoff / "handoff.bundle"
+                bundle.unlink(missing_ok=True)
+                self.command("git", "update-ref", "refs/heads/main", candidate)
+                self.command("git", "bundle", "create", str(bundle), fork + "..main")
+                self.env.update(MOCK_PRS=prs, SOURCE_ATTEMPT=attempt, MOCK_FAILURE=failure)
                 with tempfile.TemporaryDirectory(dir=self.temp) as checkout:
                     result = subprocess.run(["bash", "-c", step_with_id("prepare")["run"]],
                                             cwd=checkout, env=self.env, text=True, capture_output=True)
@@ -403,16 +428,82 @@ esac
                     self.assertEqual(output.read_text(), "")
                 else:
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    if expected:
+                    if expected == "retry":
+                        self.assertEqual(output.read_text(), "retry=true\n")
+                    elif expected:
                         self.assertIn(expected, summary.read_text())
                         self.assertEqual(output.read_text(), "")
                     else:
                         self.assertIn("\nmode=fix\n", output.read_text())
-                        self.assertIn("merge=" + merge + "\n", output.read_text())
+                        self.assertIn("merge=" + candidate + "\n", output.read_text())
+                        context = (self.runtime / "context.md").read_text()
+                        if candidate == clean:
+                            self.assertIn("FAIL fork test", context)
+                        else:
+                            self.assertIn("Conflict markers remain in: pnpm-lock.yaml", context)
                 if tip:
                     actual = self.command("git", "--git-dir", str(remote), "rev-parse",
                                           "refs/heads/sync/claude-old").stdout.strip()
                     self.assertEqual(actual, tip)
+
+    @unittest.skipIf(LIVE, "Covered locally without a model call")
+    def test_submit_pushes_only_a_draft_branch_and_checks_exact_head(self):
+        main = self.command("git", "rev-parse", "HEAD").stdout.strip()
+        tree = self.command("git", "rev-parse", "HEAD^{tree}").stdout.strip()
+        head = self.command("git", "commit-tree", tree, "-p", main, "-m", "repair").stdout.strip()
+        branch = "sync/claude-20261206-1000-42-1"
+        repository = "fixture/t3code"
+        remote = self.temp / (repository + ".git")
+        remote.parent.mkdir()
+        self.command("git", "clone", "-q", "--bare", ".", str(remote))
+        self.command("git", "update-ref", "refs/heads/resolved", head)
+        self.command("git", "bundle", "create", str(self.runtime / "resolved.bundle"),
+                     main + "..resolved")
+        self.env.update(GITHUB_REPOSITORY=repository, GITHUB_SERVER_URL=self.temp.as_uri(),
+                        BRANCH=branch, SOURCE_URL="https://example.test/42", SYNC_TOKEN="fixture",
+                        REAL_GIT=shutil.which("git"), LOCAL_REMOTE=str(remote))
+        self.executable("git", r'''
+if [ "$1" = push ]; then
+  test "$#" = 4
+  test "$2" = -q
+  test "$4" = "refs/heads/resolved:refs/heads/$BRANCH"
+  exec "$REAL_GIT" push -q "$LOCAL_REMOTE" "$4"
+fi
+exec "$REAL_GIT" "$@"
+''')
+        self.executable("gh", r'''
+printf '%s\n' "$*" >> "$RUNNER_TEMP/gh-calls"
+case "$1 $2" in
+  'pr create') test "$MOCK_PR" = ok; echo "https://example.test/pull/42" ;;
+  'workflow run') test -e "$RUNNER_TEMP/gh-calls" ;;
+  *) exit 2 ;;
+esac
+''')
+        submit = WORKFLOW["jobs"]["submit"]["steps"][-1]
+        for pr_result in ("missing-permission", "ok"):
+            with self.subTest(pr_result=pr_result):
+                self.env["MOCK_PR"] = pr_result
+                calls = self.runtime / "gh-calls"
+                calls.unlink(missing_ok=True)
+                with tempfile.TemporaryDirectory(dir=self.temp) as checkout:
+                    result = subprocess.run(["bash", "-c", submit["run"]], cwd=checkout,
+                                            env=self.env, text=True, capture_output=True)
+                actual = self.command("git", "--git-dir", str(remote), "rev-parse",
+                                      "refs/heads/main", "refs/heads/" + branch).stdout.splitlines()
+                self.assertEqual(actual, [main, head])
+                self.assertIn(f"--base main --head {branch} --draft", calls.read_text())
+                if pr_result == "ok":
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn(f"--ref main -f branch={branch} -f promote_only=true "
+                                  f"-f expected_sha={head}", calls.read_text())
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertNotIn("workflow run", calls.read_text())
+
+        validation = yaml.safe_load((ROOT / ".github/workflows/upstream-sync.yml").read_text())
+        self.assertIn("!startsWith(inputs.branch, 'sync/claude-')", validation["jobs"]["push"]["if"])
+        self.assertIn("inputs.expected_sha == ''", validation["jobs"]["push"]["if"])
+        self.assertEqual(validation["jobs"]["repair-status"]["permissions"], {"statuses": "write"})
 
     @unittest.skipIf(LIVE, "Covered locally without a model call")
     def test_decision_request_is_logged_and_saved_without_rebuilding(self):
