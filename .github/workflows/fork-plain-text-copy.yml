@@ -38,11 +38,6 @@ jobs:
       - uses: ./.github/actions/setup-fork-chromium
       - name: Check changed code
         run: vp run check:changed "$(git merge-base origin/main HEAD)"
-      - name: Show missing i18n keys on failure
-        if: failure()
-        run: |
-          vp run --filter @t3tools/web i18n:generate || true
-          git diff apps/web/src/i18n/translations/en.json || true
       - name: Test plain-text and blockquote copy
         run: >-
           vp test run

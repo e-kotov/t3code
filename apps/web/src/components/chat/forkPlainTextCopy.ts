@@ -23,7 +23,7 @@ interface BlockquoteCopyPayloads {
 }
 
 function classListOf(node: HastElement): string[] {
-  const value = node.properties.className;
+  const value: unknown = node.properties.className;
   if (Array.isArray(value)) return value.map(String);
   if (typeof value === "string") return value.split(/\s+/).filter(Boolean);
   return [];
@@ -31,7 +31,7 @@ function classListOf(node: HastElement): string[] {
 
 function isSkippedElement(node: HastElement): boolean {
   if (SKIPPED_HTML_TAGS.has(node.tagName)) return true;
-  if (node.properties.ariaHidden === "true" || node.properties.ariaHidden === true) return true;
+  if (String(node.properties.ariaHidden) === "true") return true;
   if (node.properties.dataFootnoteBackref !== undefined) return true;
   return classListOf(node).some((name) => SKIPPED_CLASSES.has(name));
 }
@@ -75,11 +75,11 @@ function cleanHtmlAttributes(node: HastElement): HastElement["properties"] {
 function cleanHtmlChildren(children: ReadonlyArray<RootContent>): ElementContent[] {
   const result: ElementContent[] = [];
   for (const child of children) {
-    if (child.type === "comment" || child.type === "doctype") continue;
     if (child.type === "text") {
       result.push(child);
       continue;
     }
+    if (child.type !== "element") continue;
     if (isSkippedElement(child)) continue;
 
     const cleanedChildren = cleanHtmlChildren(child.children);
@@ -129,11 +129,8 @@ function extractRawText(children: ReadonlyArray<ElementContent>): string {
 }
 
 function normalizeUrlForComparison(value: string): string {
-  return value
-    .trim()
-    .replace(/^https?:\/\//i, "")
-    .replace(/\/+$/, "")
-    .toLowerCase();
+  const trimmed = value.trim().toLowerCase();
+  return trimmed.replace(/^https?:\/\//, "").replace(/\/+$/, "");
 }
 
 function formatPlainLink(label: string, href: string): string {
@@ -160,11 +157,11 @@ function formatPlainLink(label: string, href: string): string {
 function renderInlinePlainText(children: ReadonlyArray<ElementContent>): string {
   let out = "";
   for (const child of children) {
-    if (child.type === "comment") continue;
     if (child.type === "text") {
       out += child.value.replace(/\r?\n/g, " ");
       continue;
     }
+    if (child.type !== "element") continue;
     if (isSkippedElement(child)) continue;
 
     switch (child.tagName) {
@@ -221,11 +218,7 @@ function renderTablePlainText(table: HastElement): string {
       if (node.type !== "element" || isSkippedElement(node)) continue;
       if (node.tagName === "tr") {
         rows.push(node);
-      } else if (
-        node.tagName === "thead" ||
-        node.tagName === "tbody" ||
-        node.tagName === "tfoot"
-      ) {
+      } else if (node.tagName === "thead" || node.tagName === "tbody" || node.tagName === "tfoot") {
         collectRows(node.children);
       }
     }
@@ -264,11 +257,7 @@ function isBlockTag(tagName: string): boolean {
   );
 }
 
-function renderListItemPlainText(
-  item: HastElement,
-  prefix: string,
-  listDepth: number,
-): string {
+function renderListItemPlainText(item: HastElement, prefix: string, listDepth: number): string {
   const indent = "  ".repeat(listDepth);
   const continuationIndent = indent + " ".repeat(prefix.length);
   const lines: string[] = [];
@@ -339,10 +328,7 @@ function renderListPlainText(list: HastElement, listDepth: number): string {
   return items.join("\n");
 }
 
-function renderBlockPlainText(
-  nodes: ReadonlyArray<RootContent>,
-  listDepth: number,
-): string[] {
+function renderBlockPlainText(nodes: ReadonlyArray<RootContent>, listDepth: number): string[] {
   const blocks: string[] = [];
   const inlineBuffer: ElementContent[] = [];
 
@@ -354,11 +340,11 @@ function renderBlockPlainText(
   };
 
   for (const node of nodes) {
-    if (node.type === "comment" || node.type === "doctype") continue;
     if (node.type === "text") {
       if (node.value.trim().length > 0 || inlineBuffer.length > 0) inlineBuffer.push(node);
       continue;
     }
+    if (node.type !== "element") continue;
     if (isSkippedElement(node)) continue;
 
     if (!isBlockTag(node.tagName)) {

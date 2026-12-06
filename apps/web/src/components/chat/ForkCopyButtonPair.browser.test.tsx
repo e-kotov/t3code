@@ -33,10 +33,9 @@ function spyOnClipboard() {
 }
 
 describe("ForkAssistantCopyButtons", () => {
-  it("copies dual-format Markdown + HTML by default and stripped plain text from the second button", async () => {
+  it("copies dual-format Markdown + HTML and stripped plain text", async () => {
     await ensureClientSettingsHydrated();
-    const markdown =
-      "Check **bold** and [Transitous](https://transitous.org) with `/gtfs/`.";
+    const markdown = "Check **bold** and [Transitous](https://transitous.org) with `/gtfs/`.";
 
     await using screen = await render(<ForkAssistantCopyButtons text={markdown} />, {
       router: false,
@@ -69,7 +68,7 @@ describe("ForkAssistantCopyButtons", () => {
 });
 
 describe("ForkMarkdownBlockquote copy controls", () => {
-  it("copies a blockquote without outer quote markers as Markdown + HTML or stripped plain text", async () => {
+  it("copies a blockquote without outer markers as Markdown + HTML or plain text", async () => {
     await ensureClientSettingsHydrated();
     const text = [
       "Draft reply:",
@@ -94,7 +93,9 @@ describe("ForkMarkdownBlockquote copy controls", () => {
     expect(richPlain).not.toMatch(/^>/m);
     expect(richPlain).toContain("**Raw feeds**");
     expect(richPlain).toContain("`/source-data/raw/`");
-    expect(richPlain).toContain("[the repo](https://github.com/e-kotov/transitous-gtfs-netex-archive)");
+    expect(richPlain).toContain(
+      "[the repo](https://github.com/e-kotov/transitous-gtfs-netex-archive)",
+    );
     expect(richHtml).not.toContain("<blockquote");
     expect(richHtml).toContain("<strong>Raw feeds</strong>");
     expect(richHtml).toContain(
@@ -122,9 +123,8 @@ describe("ForkMarkdownBlockquote copy controls", () => {
     await using screen = await render(<ChatMarkdown cwd="/tmp/project" text={text} />);
     using clipboard = spyOnClipboard();
 
-    expect(screen.getByRole("button", { name: "Copy quote", exact: true }).elements()).toHaveLength(
-      1,
-    );
+    const quoteButtons = screen.getByRole("button", { name: "Copy quote", exact: true }).elements();
+    expect(quoteButtons).toHaveLength(1);
 
     await screen.getByRole("button", { name: "Copy quote", exact: true }).click();
     await vi.waitFor(() => expect(clipboard.written).toHaveLength(1));
