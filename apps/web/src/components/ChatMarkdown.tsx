@@ -220,6 +220,7 @@ import { collectComposerModelMentions } from "@t3tools/client-runtime/composer-m
 import { splitMarkdownBlocks } from "./chat/markdownStreamBlocks";
 import { MarkdownMermaidCodeBlock } from "./chat/MarkdownMermaidCodeBlock";
 import { MarkdownTable } from "./chat/MarkdownTable";
+import { ForkMarkdownBlockquote } from "./chat/ForkCopyButtonPair";
 import { MarkdownDetails } from "./chat/MarkdownDetails";
 import {
   authoredImageSizeStyle,
@@ -1285,7 +1286,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const alertKind = String((props as Record<string, unknown>)["data-alert"] ?? "");
     const alert = GITHUB_ALERT_PRESENTATIONS[alertKind];
     if (!alert) {
-      return <blockquote {...props}>{children}</blockquote>;
+      return <ForkMarkdownBlockquote {...props}>{children}</ForkMarkdownBlockquote>;
     }
     return (
       <div
@@ -2157,9 +2158,8 @@ function markdownIslandOptions(state: ChatMarkdownComponentState): MarkdownIslan
         case "pre":
         case "details":
         case "table":
-          return true;
         case "blockquote":
-          return GITHUB_ALERT_PRESENTATIONS[String(node.properties.dataAlert ?? "")] !== undefined;
+          return true;
         case "div":
           return artifactTemplateFromHastProperties(node.properties) !== null;
         case "input":

@@ -1,0 +1,51 @@
+name: Fork plain-text and blockquote copy
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/fork-plain-text-copy.yml"
+      - "apps/web/src/components/chat/forkPlainTextCopy.*"
+      - "apps/web/src/components/chat/ForkCopyButtonPair.*"
+      - "apps/web/src/components/chat/TimelineAssistantRows.tsx"
+      - "apps/web/src/components/ChatMarkdown.tsx"
+      - "apps/web/src/i18n/translations/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fork-plain-text-copy-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VITEST_MAX_WORKERS: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - name: Checkout without vendored gitlinks
+        env:
+          CHECKOUT_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch --no-tags origin main "$CHECKOUT_REF"
+          git checkout --detach "$CHECKOUT_REF"
+      - uses: ./.github/actions/setup-ci-deps
+      - uses: ./.github/actions/setup-fork-chromium
+      - name: Check changed code
+        run: vp run check:changed "$(git merge-base origin/main HEAD)"
+      - name: Show missing i18n keys on failure
+        if: failure()
+        run: |
+          vp run --filter @t3tools/web i18n:generate || true
+          git diff apps/web/src/i18n/translations/en.json || true
+      - name: Test plain-text and blockquote copy
+        run: >-
+          vp test run
+          apps/web/src/components/chat/forkPlainTextCopy.test.ts
+          apps/web/src/components/chat/ForkCopyButtonPair.browser.test.tsx
+          apps/web/src/components/ChatMarkdown.browser.test.tsx

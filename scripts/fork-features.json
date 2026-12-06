@@ -564,6 +564,15 @@
         "apps/server/src/orchestration-v2/ThreadLaunchService.test.ts",
         "apps/server/src/mcp/toolkits/project/handlers.test.ts"
       ]
+    },
+    {
+      "id": "plain-text-and-blockquote-copy",
+      "group": "Composer and chat",
+      "summary": "dual-format (Markdown + formatted HTML) and stripped plain-text copy buttons on assistant replies and blockquotes",
+      "tests": [
+        "apps/web/src/components/chat/forkPlainTextCopy.test.ts",
+        "apps/web/src/components/chat/ForkCopyButtonPair.browser.test.tsx"
+      ]
     }
   ]
 }
