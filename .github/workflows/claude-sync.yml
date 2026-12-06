@@ -89,8 +89,7 @@ jobs:
     if: >-
       github.repository == 'e-kotov/t3code' &&
       github.event.workflow_run.conclusion == 'failure' &&
-      (github.event.workflow_run.display_title == 'Upstream sync' ||
-       startsWith(github.event.workflow_run.display_title, 'Upstream sync sync/claude-'))
+      github.event.workflow_run.display_title == 'Upstream sync'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -99,12 +98,13 @@ jobs:
       pull-requests: read
     outputs:
       branch: ${{ steps.prepare.outputs.branch }}
+      retry: ${{ steps.prepare.outputs.retry }}
     steps:
       - name: Prepare the failed merge
         id: prepare
         env:
           GH_TOKEN: ${{ github.token }}
-          TITLE: ${{ github.event.workflow_run.display_title }}
+          SOURCE_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
@@ -116,58 +116,60 @@ jobs:
           git config user.name "t3code-ek upstream sync"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch -q --no-tags origin main:refs/remotes/origin/main
-          target=${TITLE#Upstream sync}
-          target=${target# }
-          gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --log-failed > "$RUNNER_TEMP/failed.log" || true
-          if [ -z "$target" ]; then
-            if ! gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n upstream-handoff -D "$RUNNER_TEMP/handoff"; then
-              summary "The sync failed before merging; nothing to resolve."
-              exit 0
-            fi
-            # Keep active repair work, but do not let an already-merged branch block a new repair.
-            repair_refs=$(git ls-remote --branches origin 'refs/heads/sync/claude-*')
-            while IFS=$'\t' read -r _ repair_ref; do
-              [ -n "$repair_ref" ] || continue
-              repair=${repair_ref#refs/heads/}
-              git fetch -q --no-tags origin "$repair_ref"
-              ancestry=0
-              git merge-base --is-ancestor FETCH_HEAD refs/remotes/origin/main || ancestry=$?
-              if [ "$ancestry" -gt 1 ]; then
-                exit "$ancestry"
-              fi
-              if [ "$ancestry" -eq 1 ]; then
-                summary "Repair branch \`$repair\` has commits not on main; skipping a new repair."
-                exit 0
-              fi
-              open_prs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
-                -f state=open -f "head=${GITHUB_REPOSITORY%%/*}:$repair" --jq 'length')
-              if [ "$open_prs" != 0 ]; then
-                summary "Repair branch \`$repair\` has an open PR; skipping a new repair."
-                exit 0
-              fi
-            done <<< "$repair_refs"
-            git fetch -q "$RUNNER_TEMP/handoff/handoff.bundle" main:refs/heads/work
-            branch="sync/claude-$(date -u +%Y%m%d-%H%M)"
-            mode=fix
-          else
-            git fetch -q --no-tags origin "refs/heads/$target:refs/heads/work"
-            if git log -1 --format=%B refs/heads/work | grep -q '^Claude-Follow-Up: used'; then
-              summary "The follow-up fix for \`$target\` is used up and its checks failed ($RUN_URL). Egor decides; delete the branch to re-enable automatic resolution."
-              exit 1
-            fi
-            branch=$target
-            mode=ci
+          if ! gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --attempt "$SOURCE_ATTEMPT" --log-failed > "$RUNNER_TEMP/failed.log"; then
+            summary "Blocked: could not read failed sync logs ($RUN_URL)."
+            exit 1
           fi
+          if ! gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "upstream-handoff-$SOURCE_ATTEMPT" -D "$RUNNER_TEMP/handoff"; then
+            summary "Blocked: no candidate artifact was available for repair ($RUN_URL)."
+            exit 1
+          fi
+          git fetch -q "$RUNNER_TEMP/handoff/handoff.bundle" main:refs/heads/work
           git checkout -q work
           merge=$(git rev-list --merges -1 HEAD)
+          unresolved=$(git log -1 --format=%B "$merge" | sed -n 's/^Unresolved: //p')
+          # Never substitute a network retry for a source conflict.
+          if [ -z "$unresolved" ] &&
+            grep -qE 'ERR_PNPM_FETCH_(429|502|503|504)([^0-9]|$)|npm error code (E429|E502|E503|E504|ETIMEDOUT|ECONNRESET)([^A-Z0-9]|$)' "$RUNNER_TEMP/failed.log"; then
+            if [ "$SOURCE_ATTEMPT" = 1 ]; then
+              echo 'retry=true' >> "$GITHUB_OUTPUT"
+              summary "Retrying a transient package-registry failure once; no code changes ($RUN_URL)."
+              exit 0
+            fi
+            summary "Blocked: package-registry failure persisted after retry ($RUN_URL)."
+            exit 1
+          fi
+
+          # Keep active repair work, but do not let an already-merged branch block a new repair.
+          repair_refs=$(git ls-remote --branches origin 'refs/heads/sync/claude-*')
+          while IFS=$'\t' read -r _ repair_ref; do
+            [ -n "$repair_ref" ] || continue
+            repair=${repair_ref#refs/heads/}
+            git fetch -q --no-tags origin "$repair_ref"
+            ancestry=0
+            git merge-base --is-ancestor FETCH_HEAD refs/remotes/origin/main || ancestry=$?
+            if [ "$ancestry" -gt 1 ]; then
+              exit "$ancestry"
+            fi
+            if [ "$ancestry" -eq 1 ]; then
+              summary "Repair branch \`$repair\` has commits not on main; skipping a new repair."
+              exit 0
+            fi
+            open_prs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=open -f "head=${GITHUB_REPOSITORY%%/*}:$repair" --jq 'length')
+            if [ "$open_prs" != 0 ]; then
+              summary "Repair branch \`$repair\` has an open PR; skipping a new repair."
+              exit 0
+            fi
+          done <<< "$repair_refs"
+          branch="sync/claude-$(date -u +%Y%m%d-%H%M)-$RUN_ID-$SOURCE_ATTEMPT"
           # The footprint and feature guards measure fork edits against the merged upstream commit.
           git update-ref refs/remotes/upstream/main "$merge^2"
-          unresolved=$(git log -1 --format=%B "$merge" | sed -n 's/^Unresolved: //p')
           {
             echo
             echo "## This run"
             echo
-            if [ "$mode" = fix ] && [ -n "$unresolved" ]; then
+            if [ -n "$unresolved" ]; then
               echo "Conflict markers remain in: $unresolved"
             else
               echo "The merge has no conflict markers, but the fork's checks failed ($RUN_URL). Error excerpt:"
@@ -177,8 +179,8 @@ jobs:
           } > "$RUNNER_TEMP/context.md"
           echo "$unresolved" > "$RUNNER_TEMP/unresolved"
           git rev-parse HEAD > "$RUNNER_TEMP/fix-base"
-          { echo "branch=$branch"; echo "mode=$mode"; echo "merge=$merge"; } >> "$GITHUB_OUTPUT"
-          summary "Resolving in \`$branch\` (mode: $mode) from $RUN_URL."
+          { echo "branch=$branch"; echo "mode=fix"; echo "merge=$merge"; } >> "$GITHUB_OUTPUT"
+          summary "Resolving in \`$branch\` (model repair) from $RUN_URL."
       - name: Mask credential names in logs
         id: mask-log-names
         if: steps.prepare.outputs.branch != ''
@@ -245,9 +247,7 @@ jobs:
         run: scripts/claude-sync.sh review 4
       - name: Follow-up fix
         id: follow-up
-        if: >-
-          steps.prepare.outputs.mode == 'ci' ||
-          (steps.prepare.outputs.mode == 'fix' && steps.review.outputs.verdict == 'changes')
+        if: steps.prepare.outputs.mode == 'fix' && steps.review.outputs.verdict == 'changes'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           AI_GATEWAY_API_KEY: ${{ secrets.VERCEL_AI_GATEWAY_API_KEY }}
@@ -263,7 +263,6 @@ jobs:
           MERGE: ${{ steps.prepare.outputs.merge }}
           VERDICT: ${{ steps.review.outputs.verdict }}
           FOLLOW_UP: ${{ steps.follow-up.outcome == 'success' && 'used' || 'unused' }}
-          MODE: ${{ steps.prepare.outputs.mode }}
           RESOLVER_ORDER: ${{ env.UPSTREAM_RESOLVER_ORDER }}
           FIX_AGENT: ${{ steps.fix.outputs.agent }}
           REVIEW_AGENT: ${{ steps.review.outputs.agent }}
@@ -285,12 +284,11 @@ jobs:
               exit 1
             fi
           done
-          [ "$MODE" = ci ] && review=$(git log -1 --format=%B "$MERGE" | sed -n 's/^Claude-Review: //p') || review=$VERDICT
           upstream=$(git rev-parse "$MERGE^2")
           merged=$(git commit-tree "HEAD^{tree}" -p "$MERGE^1" -p "$upstream" \
             -m "Merge upstream main ${upstream:0:10}" \
             -m "Resolved by fix=${FIX_AGENT:-none}, review=${REVIEW_AGENT:-skipped}, follow-up=${FOLLOW_UP_AGENT:-none} (priority $RESOLVER_ORDER); see the resolver run." \
-            -m "Claude-Review: ${review:-none}
+            -m "Claude-Review: ${VERDICT:-none}
           Claude-Follow-Up: $FOLLOW_UP")
           git branch -f resolved "$merged"
           git bundle create "$RUNNER_TEMP/resolved.bundle" refs/remotes/origin/main..resolved
@@ -310,8 +308,20 @@ jobs:
           path: ${{ runner.temp }}/resolved.bundle
           retention-days: 3
 
-  # Fresh runner that executes no repository code: it only pushes the resolution and asks
-  # upstream-sync.yml to check it without merging newer upstream code.
+  # Write-capable credentials stay on jobs that do not execute candidate code.
+  retry:
+    needs: resolve
+    if: needs.resolve.outputs.retry == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Retry the failed sync once
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh run rerun "$RUN_ID" -R "$GITHUB_REPOSITORY" --failed
+    permissions: {}
+
   submit:
     needs: resolve
     if: needs.resolve.outputs.branch != ''
@@ -319,27 +329,36 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: write
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: claude-resolved
           path: ${{ runner.temp }}
-      - name: Push and check the resolution
+      - name: Open a draft PR and dispatch check-only validation
         env:
-          # Runs dispatched with GITHUB_TOKEN have not fired workflow_run here, so their failures never reached this workflow.
           GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
           SYNC_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
           BRANCH: ${{ needs.resolve.outputs.branch }}
+          SOURCE_URL: ${{ github.event.workflow_run.html_url }}
           GIT_TERMINAL_PROMPT: "0"
         run: |
           set -euo pipefail
+          [[ "$BRANCH" =~ ^sync/claude-[0-9]{8}-[0-9]{4}-[0-9]+-[0-9]+$ ]]
           git init -q .
           git fetch -q --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main:refs/remotes/origin/main
           git fetch -q "$RUNNER_TEMP/resolved.bundle" resolved:refs/heads/resolved
-          git push -q -f "https://x-access-token:${SYNC_TOKEN}@github.com/$GITHUB_REPOSITORY.git" "refs/heads/resolved:refs/heads/$BRANCH"
-          if ! gh workflow run upstream-sync.yml -R "$GITHUB_REPOSITORY" -f branch="$BRANCH" -f promote_only=true; then
-            echo "::error::Pushed $BRANCH but could not dispatch its check. UPSTREAM_SYNC_TOKEN needs Actions read/write; then run: gh workflow run upstream-sync.yml -R $GITHUB_REPOSITORY -f branch=$BRANCH -f promote_only=true"
+          git merge-base --is-ancestor refs/remotes/origin/main refs/heads/resolved
+          head=$(git rev-parse refs/heads/resolved)
+          git push -q "https://x-access-token:$SYNC_TOKEN@github.com/$GITHUB_REPOSITORY.git" "refs/heads/resolved:refs/heads/$BRANCH"
+          if ! pr=$(gh pr create -R "$GITHUB_REPOSITORY" --base main --head "$BRANCH" --draft \
+            --title "Review upstream repair $(git rev-parse --short "$head")" \
+            --body "Prepared from $SOURCE_URL. Check-only validation targets $head. Require an independent review and passing checks on the final commit before merging. Review any fork guard findings in the validation summary. This workflow never promotes a repair branch."); then
+            echo "::error::Repair branch $BRANCH was saved, but draft PR creation failed. Check whether UPSTREAM_SYNC_TOKEN has pull requests write permission, or open a draft PR manually."
             exit 1
           fi
-          echo "Pushed \`$BRANCH\` and dispatched upstream-sync.yml to check and promote it." >> "$GITHUB_STEP_SUMMARY"
+          echo "Draft repair PR: $pr" >> "$GITHUB_STEP_SUMMARY"
+          if ! gh workflow run upstream-sync.yml -R "$GITHUB_REPOSITORY" --ref main \
+            -f branch="$BRANCH" -f promote_only=true -f expected_sha="$head"; then
+            echo "::error::The draft PR is open, but check-only validation could not be dispatched."
+            exit 1
+          fi

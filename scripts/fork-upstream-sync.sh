@@ -32,6 +32,10 @@ case "$cmd" in
       start=refs/fork-sync/branch
       summary "Checking branch \`$SYNC_BRANCH\` ($(git rev-parse --short "$start"))."
     fi
+    if [ -n "${SYNC_EXPECTED_SHA:-}" ] && [ "$(git rev-parse "$start")" != "$SYNC_EXPECTED_SHA" ]; then
+      summary "Repair branch changed before validation; check the new commit separately."
+      exit 1
+    fi
     git checkout -B main "$start"
     upstream=$(git rev-parse refs/remotes/upstream/main)
     if [ "${SYNC_PROMOTE_ONLY:-false}" = true ]; then
