@@ -239,17 +239,24 @@ it.live(
       const socket = yield* Effect.acquireRelease(
         Effect.sync(
           () =>
-            new WebSocket(`${origin}/api/preview-stream/ws?threadId=${threadId}&tabId=${tabId}`),
+            new WebSocket(
+              `${origin}/api/preview-stream/ws?threadId=${threadId}&tabId=${tabId}&paused=true`,
+            ),
         ),
         (socket) => Effect.sync(() => socket.close()),
       );
+      let resumeSent = false;
+      let receivedFrameWhilePaused = false;
       socket.binaryType = "arraybuffer";
       socket.addEventListener("message", (event) => {
         if (typeof event.data !== "string") {
           const bytes = new Uint8Array(event.data as ArrayBuffer);
           // Empty binary messages are latency probes, not JPEG frames.
           socket.send(JSON.stringify({ type: "ack" }));
-          if (bytes.byteLength > 0) frame.resolve(bytes);
+          if (bytes.byteLength > 0) {
+            if (!resumeSent) receivedFrameWhilePaused = true;
+            frame.resolve(bytes);
+          }
           return;
         }
         const message = JSON.parse(event.data);
@@ -258,9 +265,12 @@ it.live(
         if (message.type === "control" && message.controller === "agent")
           socket.send(JSON.stringify({ type: "takeControl" }));
       });
-      const [, jpeg] = yield* Effect.promise(() =>
-        Promise.all([controlled.promise, frame.promise]),
-      );
+      yield* Effect.promise(() => controlled.promise);
+      // The upstream fixture sends just one frame. A paused viewer must get it on resume.
+      resumeSent = true;
+      socket.send(JSON.stringify({ type: "resume" }));
+      const jpeg = yield* Effect.promise(() => frame.promise);
+      expect(receivedFrameWhilePaused).toBe(false);
       expect([...jpeg]).toEqual([255, 216, 255, 217]);
       socket.send(JSON.stringify({ type: "probe", x: 20, y: 20 }));
       expect(yield* Effect.promise(() => probe.promise)).toBe(false);

@@ -70,7 +70,10 @@ import {
   useConversationScrollAnchor as useThreadListScrollAnchor,
   useConversationThreadListV2 as useThreadListV2,
 } from "../threads/useConversationThreadListV2";
-import { useThreadListV2SnoozePresets } from "../threads/useThreadListV2";
+import {
+  useThreadListProjectFolders,
+  useThreadListV2SnoozePresets,
+} from "../threads/useThreadListV2";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { useThreadListNow } from "../threads/use-thread-list-now";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
@@ -84,6 +87,7 @@ import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
 import {
+  renderThreadListV2ProjectFolderRow,
   ThreadListV2PendingRow,
   ThreadListV2SettledShelfHeader,
   ThreadListV2ShowMoreRow,
@@ -447,10 +451,27 @@ export function HomeScreen(props: HomeScreenProps) {
     snoozedShelfExpanded,
     workingShelfEnabled,
     workingShelfExpanded,
+    boringSidebarEnabled,
+    collapsedProjectFolderKeys,
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
+    toggleProjectFolder,
   } = useThreadListV2ShelfPreferences();
+  const {
+    projectFolders,
+    scopeByKey: folderScopeByKey,
+    preferredProjectKey: preferredFolderProjectKey,
+    toggleShowAll: toggleProjectFolderShowAll,
+    resolveNewThreadProject,
+  } = useThreadListProjectFolders({
+    enabled: boringSidebarEnabled,
+    projectScopes,
+    threads: props.threads,
+    filterScope: v2ScopedProjectGroup,
+    collapsedKeys: collapsedProjectFolderKeys,
+    selectedThreadKey,
+  });
   const now = useThreadListNow(props.threads);
   const {
     providersByEnvironmentId,
@@ -496,6 +517,7 @@ export function HomeScreen(props: HomeScreenProps) {
     shelfPreferencesLoaded,
     workingShelfEnabled,
     workingShelfExpanded,
+    projectFolders,
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
@@ -508,7 +530,7 @@ export function HomeScreen(props: HomeScreenProps) {
   });
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
-  const { onSelectThread } = props;
+  const { onSelectThread, onNewThreadInProject } = props;
   // A row listed for a message match opens the thread at that message, by
   // tap or by shortcut.
   const selectThread = (thread: EnvironmentThreadShell) => {
@@ -525,7 +547,11 @@ export function HomeScreen(props: HomeScreenProps) {
   const hasAnyThreads =
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
-    threadListV2Layout.settledCount > 0;
+    threadListV2Layout.settledCount > 0 ||
+    (boringSidebarEnabled &&
+      (props.projects.some((project) => project.pinnedAt != null && project.archivedAt == null) ||
+        v2ScopedProjectGroup !== null ||
+        (threadListV2Layout.projectFolders?.length ?? 0) > 0));
   const listPaddingBottom = Math.max(
     props.noticeClearance,
     Platform.OS === "ios"
@@ -608,6 +634,21 @@ export function HomeScreen(props: HomeScreenProps) {
           activationKey={item.key}
         />
       );
+    }
+    if (item.type === "v2-project-folder" || item.type === "v2-project-folder-more") {
+      return renderThreadListV2ProjectFolderRow({
+        item,
+        scopeByKey: folderScopeByKey,
+        resolveNewThreadProject: (scope) =>
+          resolveNewThreadProject(
+            scope,
+            (id) => rowPermissionsByEnvironmentId.get(id)?.canOperateThread ?? false,
+          ),
+        onNewThreadInProject,
+        onToggle: toggleProjectFolder,
+        onToggleShowAll: toggleProjectFolderShowAll,
+        pane: sidebarSurface ? "sidebar" : "screen",
+      });
     }
     if (item.type === "v2-working-shelf") {
       return (
@@ -749,6 +790,8 @@ export function HomeScreen(props: HomeScreenProps) {
     environmentLabelsById,
     searchQuery: props.searchQuery,
     selectedThreadKey,
+    preferredFolderProjectKey,
+    folderScopeByKey,
     threadSearchMatchByKey,
     rowLayout,
   };

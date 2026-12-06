@@ -51,7 +51,10 @@ export function exhaustedUsageWindow(
       return /^(auto|default|grok|composer)/.test(model) ? auto && api : api;
     }
     case "antigravity": {
-      const pool = antigravityModelUsagePool(model);
+      // `agy usage` meters Gemini and Claude/GPT ("3p-") models in separate buckets.
+      // A saved default is an alias of the model the instance advertises as its default.
+      const slug = provider.models.find((entry) => entry.aliases?.includes(model))?.slug ?? model;
+      const pool = antigravityModelUsagePool(slug);
       return exhausted.find((window) => {
         const windowPool = antigravityWindowUsagePool(window.id);
         return !windowPool || !pool || windowPool === pool;
