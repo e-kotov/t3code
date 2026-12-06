@@ -428,3 +428,118 @@ it.effect(
       ]);
     }).pipe(Effect.provide(layerTest)),
 );
+
+it.effect("starts over after an interrupted rebuild instead of staying unready", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    for (const threadId of [coordinator, worker]) yield* store.apply(threadCreated(threadId));
+    yield* store.apply(
+      turnItem(coordinator, 1, 1, tool("mcp__t3-code__t3_thread_send", { threadId: worker }, {})),
+    );
+    const askedFrom: Array<number> = [];
+    yield* ThreadReferenceIndex.run(sql, laptop, fakeSink(10, [], askedFrom));
+
+    // A later rebuild stopped part-way: the table is not ready and holds only part of history.
+    yield* sql`UPDATE fork_thread_reference_state SET value = 0 WHERE key = 'ready'`;
+    yield* sql`DELETE FROM fork_thread_references`;
+    yield* ThreadReferenceIndex.run(sql, laptop, fakeSink(20, [], askedFrom));
+
+    assert.deepEqual(askedFrom, [10, 20]);
+    const toWorker = yield* ThreadReferenceIndex.query(sql, {
+      environmentId: laptop,
+      threadId: worker,
+    });
+    assert.isFalse(toWorker.indexing);
+    assert.deepEqual(summary(toWorker), [`incoming ${laptop}/${coordinator} message:1`]);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+/** What a rewind past `runId` records: the run stays, marked rolled back. */
+const runRolledBack = (threadId: ThreadId, runId: RunId, ordinal: number) =>
+  ({
+    id: EventId.make(`event:${runId}:rolled-back`),
+    type: "run.updated",
+    threadId,
+    runId,
+    providerInstanceId: modelSelection.instanceId,
+    occurredAt: at(9),
+    payload: {
+      id: runId,
+      threadId,
+      ordinal,
+      providerInstanceId: modelSelection.instanceId,
+      modelSelection,
+      providerThreadId: null,
+      userMessageId: MessageId.make(`message:${runId}`),
+      rootNodeId: null,
+      activeAttemptId: null,
+      status: "rolled_back",
+      requestedAt: at(1),
+      startedAt: at(1),
+      completedAt: at(9),
+      checkpointId: null,
+      contextHandoffId: null,
+    },
+  }) as never;
+
+it.effect("leaves out what a rewound run recorded, in references and in the tree", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    for (const threadId of [coordinator, worker, reviewer])
+      yield* store.apply(threadCreated(threadId));
+    const kept = RunId.make("run:coordinator:kept");
+    const rewound = RunId.make("run:coordinator:rewound");
+    yield* store.apply(
+      turnItem(coordinator, 1, 1, {
+        ...tool("mcp__t3-code__t3_thread_read", { threadId: worker }, {}),
+        runId: kept,
+      }),
+    );
+    yield* store.apply(
+      turnItem(coordinator, 2, 2, {
+        ...tool(
+          "mcp__t3-code__t3_thread_launch",
+          { environmentId: server },
+          { threadId: remoteWorker },
+        ),
+        runId: rewound,
+      }),
+    );
+    yield* store.apply(
+      message(coordinator, "rewound-link", 3, {
+        runId: rewound,
+        text: `Asked <t3-thread://v2/${laptop}/${reviewer}>.`,
+      }),
+    );
+    yield* ThreadReferenceIndex.rebuild(sql, laptop, 0);
+    // Recorded live, after the history was read.
+    yield* ThreadReferenceIndex.applyEvent(
+      sql,
+      laptop,
+      turnItem(coordinator, 3, 4, {
+        ...tool("mcp__t3-code__t3_thread_read", { threadId: reviewer }, {}),
+        runId: rewound,
+      }),
+    );
+    const fromCoordinator = () =>
+      ThreadReferenceIndex.query(sql, { environmentId: laptop, threadId: coordinator }).pipe(
+        Effect.map(summary),
+      );
+    const children = () =>
+      ThreadTreeLinks.read(store, Effect.succeed(laptop), coordinator).pipe(
+        Effect.map((links) => links.children.map((child) => child.threadId)),
+      );
+    assert.deepEqual(yield* fromCoordinator(), [
+      `outgoing ${laptop}/${reviewer} link:1,read:1`,
+      `outgoing ${laptop}/${worker} read:1`,
+      `outgoing ${server}/${remoteWorker} launched:1`,
+    ]);
+    assert.deepEqual(yield* children(), [remoteWorker]);
+
+    yield* store.apply(runRolledBack(coordinator, rewound, 2));
+    assert.deepEqual(yield* fromCoordinator(), [`outgoing ${laptop}/${worker} read:1`]);
+    assert.deepEqual(yield* children(), []);
+  }).pipe(Effect.provide(layerTest)),
+);
