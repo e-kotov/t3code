@@ -350,6 +350,71 @@ PYTHON
                     self.assertEqual(missing.stdout, "")
 
     @unittest.skipIf(LIVE, "Covered locally without a model call")
+    def test_prepare_distinguishes_stale_and_active_repair_branches(self):
+        base = self.command("git", "rev-parse", "HEAD").stdout.strip()
+        tree = self.command("git", "rev-parse", "HEAD^{tree}").stdout.strip()
+        upstream = self.command("git", "commit-tree", tree, "-p", base,
+                                "-m", "upstream").stdout.strip()
+        merge = self.command("git", "commit-tree", tree, "-p", base, "-p", upstream,
+                             "-m", "handoff", "-m", "Unresolved: package.json").stdout.strip()
+        repository = "fixture/t3code"
+        remote = self.temp / (repository + ".git")
+        remote.parent.mkdir()
+        self.command("git", "clone", "-q", "--bare", ".", str(remote))
+        self.command("git", "--git-dir", str(remote), "update-ref", "refs/heads/main", base)
+        self.command("git", "update-ref", "refs/heads/main", merge)
+        handoff = self.runtime / "handoff"
+        handoff.mkdir()
+        self.command("git", "bundle", "create", str(handoff / "handoff.bundle"), base + "..main")
+        self.executable("gh", r'''
+case "$1 $2" in
+  'run view'|'run download') ;;
+  'api --method')
+    test "$*" = "api --method GET repos/fixture/t3code/pulls -f state=open -f head=fixture:sync/claude-old --jq length"
+    test "$MOCK_PRS" != error
+    printf '%s\n' "$MOCK_PRS"
+    ;;
+  *) exit 2 ;;
+esac
+''')
+        self.env.update(GITHUB_REPOSITORY=repository, GITHUB_SERVER_URL=self.temp.as_uri(),
+                        TITLE="Upstream sync", RUN_ID="42", RUN_URL="https://example.test/42")
+        for label, tip, prs, expected in (
+            ("no repair branch", None, "error", ""),
+            ("stale", base, "0", ""),
+            ("unmerged", upstream, "error", "has commits not on main"),
+            ("open PR", base, "1", "has an open PR"),
+            ("PR lookup error", base, "error", None),
+        ):
+            with self.subTest(case=label):
+                if tip:
+                    self.command("git", "--git-dir", str(remote), "update-ref",
+                                 "refs/heads/sync/claude-old", tip)
+                output = Path(self.env["GITHUB_OUTPUT"])
+                summary = Path(self.env["GITHUB_STEP_SUMMARY"])
+                output.write_text("")
+                summary.write_text("")
+                self.env["MOCK_PRS"] = prs
+                with tempfile.TemporaryDirectory(dir=self.temp) as checkout:
+                    result = subprocess.run(["bash", "-c", step_with_id("prepare")["run"]],
+                                            cwd=checkout, env=self.env, text=True, capture_output=True)
+                if expected is None:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(output.read_text(), "")
+                else:
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    if expected:
+                        self.assertIn(expected, summary.read_text())
+                        self.assertEqual(output.read_text(), "")
+                    else:
+                        self.assertIn("\nmode=fix\n", output.read_text())
+                        self.assertIn("merge=" + merge + "\n", output.read_text())
+                if tip:
+                    actual = self.command("git", "--git-dir", str(remote), "rev-parse",
+                                          "refs/heads/sync/claude-old").stdout.strip()
+                    self.assertEqual(actual, tip)
+
+    @unittest.skipIf(LIVE, "Covered locally without a model call")
     def test_decision_request_is_logged_and_saved_without_rebuilding(self):
         question = "Choose upstream ACP 1.4.1 or keep the fork pin.\n"
         (self.root / ".claude-needs-decision.md").write_text(question)
