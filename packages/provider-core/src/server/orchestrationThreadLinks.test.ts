@@ -6,10 +6,10 @@ describe("T3 thread link guidance", () => {
   // Chat Markdown renders a link inside a code span as text, so the thread chip never appears.
   it("keeps thread links out of code spans", () => {
     const line = T3_CODE_ORCHESTRATION_INSTRUCTIONS.split("\n").find((text) =>
-      text.includes("use a thread's `link` verbatim"),
+      text.includes("use thread `link` verbatim"),
     );
     assert.isDefined(line);
-    assert.include(line, "as Markdown");
     assert.include(line, "not in backticks or code blocks");
+    assert.include(line, "No title or ID.");
   });
 });
