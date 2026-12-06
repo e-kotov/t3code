@@ -1,5 +1,13 @@
 import { getClientSettings } from "~/hooks/useSettings";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import { isInSideChatPane } from "~/lib/sideChatPane";
+
+export function isSideChatInput(event: Event): boolean {
+  return (
+    isInSideChatPane(event.target) ||
+    isInSideChatPane(window.getSelection()?.anchorNode?.parentElement ?? null)
+  );
+}
 
 let pendingCitation: AssistantCitationSourceAnchor | undefined;
 
