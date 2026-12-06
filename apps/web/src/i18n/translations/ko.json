@@ -22122,7 +22122,6 @@
   "6dac4493495429e1": "Show Working above main list",
   "54ff0bafaf69d858": "Thread tree",
   "a490a15b51336867": "Thread tree",
-  "8204f2298fd0baa3": "Where this thread came from and the threads started from it, in every connected environment.",
   "f777bbe8ef750214": "Threads this one launched cannot be read from its environment.",
   "796798458870e15b": "No threads started from here.",
   "0976d32c00bd31e6": "subagent",
@@ -22186,5 +22185,49 @@
   "826346d0d6895dd7": "컴퓨터 추가",
   "60886391b6fa0380": "이 요청의 키가 일치하지 않습니다. 거부하세요.",
   "53d86c6c1d6bd54c": "컴퓨터에 이 코드가 표시될 때만 추가하세요.",
-  "ed5a32eddd489a9d": "컴퓨터 연결을 기다리는 중"
+  "ed5a32eddd489a9d": "컴퓨터 연결을 기다리는 중",
+  "f6e250466a2a2054": "Threads",
+  "d485c8c9d995af1d": "Threads that refer to this one",
+  "105ca6908550295c": "Threads this one refers to",
+  "555b6cd70adc9a09": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " message"],
+        "other": [["count"], " messages"]
+      }
+    ]
+  ],
+  "1e93646c5fd0c0e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["linked ", ["count"], " time"],
+        "other": ["linked ", ["count"], " times"]
+      }
+    ]
+  ],
+  "16b76098ba1dd453": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["read ", ["count"], " time"],
+        "other": ["read ", ["count"], " times"]
+      }
+    ]
+  ],
+  "441ac5f5fad29ff3": [
+    ["label"],
+    " is still reading its history, so older references may be missing."
+  ],
+  "0f9d0c9a8540749c": ["References from ", ["label"], " could not be read."],
+  "2d5a16f06a0a0ce8": [["label"], " runs an older version that does not record references."],
+  "c73f21314f0b5e2b": "References",
+  "48fe3534e79d09d1": "Include reads",
+  "d597b5a686125cec": "No other thread refers to this one, and it refers to none.",
+  "827961a05ca4732d": "launched this thread",
+  "bbe680c4a57497d0": "launched by this thread"
 }
