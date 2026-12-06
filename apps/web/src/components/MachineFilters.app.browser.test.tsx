@@ -106,6 +106,7 @@ function machine(
       enabled: true,
       profile: Option.none(),
     },
+    pinned: false,
     connection: { phase, error: null, traceId: null },
     serverConfig: {
       newProjectsRoot: "/workspace",

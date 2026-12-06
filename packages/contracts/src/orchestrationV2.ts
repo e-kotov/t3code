@@ -2731,6 +2731,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   runningSubagentCount: OrchestrationV2ThreadShell.fields.runningSubagentCount,
   providerInstanceHistory: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   goal: OrchestrationV2ThreadShell.fields.goal,
+  cacheHud: OrchestrationV2ThreadShell.fields.cacheHud,
   itemCount: Schema.optionalKey(OrchestrationV2ThreadShell.fields.itemCount),
   visibleItemCount: Schema.optionalKey(OrchestrationV2ThreadShell.fields.visibleItemCount),
   createdAt: Schema.optionalKey(OrchestrationV2ThreadShell.fields.createdAt),

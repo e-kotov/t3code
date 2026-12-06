@@ -17,11 +17,10 @@ import { SidebarMachineProjectFolderHeader } from "./sidebar/SidebarMachineProje
 import {
   withConversationSort,
   groupSidebarRowsByMachine,
-  sidebarConversationRowsKey,
-  selectedSidebarScopeItem,
   visibleSidebarKeys,
   type SidebarConversationView,
 } from "./sidebar/sidebarConversationGroups";
+import { selectedScopeItem, threadRowsKey } from "./sidebar/sidebarConversationIntegration";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
@@ -1349,7 +1348,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     (item) => item.value,
     projectScopeMenuState.open,
   );
-  const selectedProjectScopeItem = selectedSidebarScopeItem(
+  const selectedProjectScopeItem = selectedScopeItem(
     projectScopeItems,
     projectScopeKeys,
     environmentScopeIds,
@@ -2294,7 +2293,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return arrangeWorkingSidebarItems(items, workingFirst);
   })();
   // Preserve the list while streamed updates leave order unchanged to retain row memoization.
-  const sidebarListItemsKey = sidebarConversationRowsKey(sidebarListItemsFresh);
+  const sidebarListItemsKey = threadRowsKey(sidebarListItemsFresh);
   const [sidebarListItemsState, setSidebarListItems] = useState(sidebarListItemsFresh);
   const [sidebarListItemsKeyState, setSidebarListItemsKeyState] = useState(sidebarListItemsKey);
   let sidebarListItems = sidebarListItemsState;
