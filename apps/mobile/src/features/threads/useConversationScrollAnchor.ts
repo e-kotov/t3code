@@ -27,17 +27,18 @@ export function conversationAnchorRows(items: readonly Row[]): readonly Row[] {
 
 export function useConversationScrollAnchor<Item extends Row>(
   items: readonly Item[],
-  ...options: [
-    enabled: boolean,
-    environmentId: string | null,
-    projectKey: string | null,
-    getListState: () => { readonly isAtStart: boolean; readonly scroll: number } | undefined,
-  ]
+  enabled: boolean,
+  environmentId: string | null,
+  projectKey: string | null,
+  getListState: () => { readonly isAtStart: boolean; readonly scroll: number } | undefined,
 ) {
   const normalized = useMemo(() => conversationAnchorRows(items), [items]);
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
     normalized,
-    ...options,
+    enabled,
+    environmentId,
+    projectKey,
+    getListState,
   );
   return {
     bindContainer,
