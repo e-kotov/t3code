@@ -2,11 +2,19 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   EnvironmentId,
   ThreadId,
+  type ThreadReference,
   type ThreadTreeLinks,
   type ThreadTreeLinkTarget,
 } from "@t3tools/contracts";
 
-import { threadTreeChildren, threadTreeParent, type ThreadTreeShell } from "./threadTree.ts";
+import {
+  mergeThreadReferences,
+  threadTreeChildren,
+  threadTreeParent,
+  threadTreeParentFromReferences,
+  visibleThreadReferences,
+  type ThreadTreeShell,
+} from "./threadTree.ts";
 
 const laptop = EnvironmentId.make("env-laptop");
 const server = EnvironmentId.make("env-server");
@@ -120,5 +128,126 @@ describe("threadTreeChildren", () => {
     expect(threadTreeChildren({ ref, shells, links })).toEqual([
       target(laptop, "task", "subagent", "Task"),
     ]);
+  });
+});
+
+const reference = (
+  id: string,
+  direction: ThreadReference["direction"],
+  kinds: ThreadReference["kinds"],
+  lastAt: string,
+): ThreadReference => ({
+  environmentId: laptop,
+  threadId: ThreadId.make(id),
+  direction,
+  kinds,
+  lastAt,
+});
+
+describe("mergeThreadReferences", () => {
+  it("keeps the larger count when two environments recorded the same send", () => {
+    const merged = mergeThreadReferences([
+      {
+        environmentId: laptop,
+        status: "answered",
+        references: {
+          indexing: false,
+          items: [
+            reference(
+              "coordinator",
+              "incoming",
+              [{ kind: "message", count: 3 }],
+              "2026-12-05T09:00:00Z",
+            ),
+          ],
+        },
+      },
+      {
+        environmentId: server,
+        status: "answered",
+        references: {
+          indexing: true,
+          items: [
+            reference(
+              "coordinator",
+              "incoming",
+              [
+                { kind: "read", count: 4 },
+                { kind: "message", count: 2 },
+                { kind: "launched", count: 1 },
+              ],
+              "2026-12-05T10:00:00Z",
+            ),
+            reference("reviewer", "outgoing", [{ kind: "link", count: 1 }], "2026-12-05T08:00:00Z"),
+          ],
+        },
+      },
+      { environmentId: EnvironmentId.make("env-old"), status: "answered", references: undefined },
+      { environmentId: EnvironmentId.make("env-down"), status: "failed" },
+      { environmentId: EnvironmentId.make("env-slow"), status: "pending" },
+    ]);
+    expect(
+      merged.items.map((item) => [item.threadId, item.direction, item.kinds, item.lastAt]),
+    ).toEqual([
+      [
+        "coordinator",
+        "incoming",
+        [
+          { kind: "launched", count: 1 },
+          { kind: "message", count: 3 },
+          { kind: "read", count: 4 },
+        ],
+        "2026-12-05T10:00:00Z",
+      ],
+      ["reviewer", "outgoing", [{ kind: "link", count: 1 }], "2026-12-05T08:00:00Z"],
+    ]);
+    expect(merged.indexing).toEqual([server]);
+    expect(merged.outdated).toEqual(["env-old"]);
+    expect(merged.failed).toEqual(["env-down"]);
+    expect(merged.pending).toEqual(["env-slow"]);
+  });
+
+  it("hides reads unless asked, and drops a thread that was only read", () => {
+    const items = [
+      reference("poller", "incoming", [{ kind: "read", count: 9 }], "2026-12-05T09:00:00Z"),
+      reference(
+        "coordinator",
+        "incoming",
+        [
+          { kind: "message", count: 1 },
+          { kind: "read", count: 2 },
+        ],
+        "2026-12-05T08:00:00Z",
+      ),
+    ];
+    expect(
+      visibleThreadReferences(items, false).map((item) => [item.threadId, item.kinds]),
+    ).toEqual([["coordinator", [{ kind: "message", count: 1 }]]]);
+    expect(visibleThreadReferences(items, true)).toEqual(items);
+  });
+});
+
+describe("threadTreeParentFromReferences", () => {
+  it("names the one thread that launched this one, and no parent when several claim it", () => {
+    const launcher = reference(
+      "coordinator",
+      "incoming",
+      [{ kind: "launched", count: 1 }],
+      "2026-12-05T08:00:00Z",
+    );
+    expect(threadTreeParentFromReferences([launcher])).toEqual(
+      target(laptop, "coordinator", "launched"),
+    );
+    expect(
+      threadTreeParentFromReferences([
+        reference("child", "outgoing", [{ kind: "launched", count: 1 }], "2026-12-05T08:00:00Z"),
+      ]),
+    ).toBeNull();
+    expect(
+      threadTreeParentFromReferences([
+        launcher,
+        reference("other", "incoming", [{ kind: "launched", count: 1 }], "2026-12-05T09:00:00Z"),
+      ]),
+    ).toBeNull();
   });
 });

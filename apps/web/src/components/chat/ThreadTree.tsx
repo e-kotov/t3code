@@ -1,7 +1,9 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import {
   threadTreeChildren,
   threadTreeParent,
+  threadTreeParentFromReferences,
   threadTreeTargetRef,
 } from "@t3tools/client-runtime/state/thread-tree";
 import {
@@ -11,25 +13,17 @@ import {
   type ThreadTreeLinkKind,
   type ThreadTreeLinkTarget,
 } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, ListTreeIcon } from "lucide-react";
 import { useState, type ComponentProps } from "react";
 
-import { resolveThreadOpenRoute } from "../../lib/sideChatPane";
+import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
+import type { resolveThreadOpenRoute } from "../../lib/sideChatPane";
+import { useRightPanelStore } from "../../rightPanelStore";
 import { useQuietThreadShell, useQuietThreadShells } from "../../state/entities";
 import { useEnvironment } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
-import { threadTreeLinks } from "../../state/threadTree";
-import { buildThreadRouteParams } from "../../threadRoutes";
-import {
-  Dialog,
-  DialogDescription,
-  DialogHeader,
-  DialogPanel,
-  DialogPopup,
-  DialogTitle,
-} from "../ui/dialog";
+import { threadTreeLinks, useThreadReferences } from "../../state/threadTree";
 import { Spinner } from "../ui/spinner";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -52,14 +46,21 @@ interface TreeNodeInfo {
   readonly title: string | null;
 }
 
+export type OpenableShell = Parameters<typeof resolveThreadOpenRoute>[1];
+
+/** Opens a related thread where the click asked: beside the open thread or in its place. */
+export type RelatedThreadOpener = (
+  ref: ScopedThreadRef,
+  shell: OpenableShell,
+  intent: SideThreadOpenIntent,
+) => void;
+
 interface TreeContext {
   /** The open thread, from the root down to it. */
   readonly path: ReadonlyArray<TreeNodeInfo>;
   readonly current: ScopedThreadRef;
-  readonly onOpen: (ref: ScopedThreadRef, shell: OpenableShell) => void;
+  readonly onOpen: RelatedThreadOpener;
 }
-
-type OpenableShell = Parameters<typeof resolveThreadOpenRoute>[1];
 
 const linksQuery = (ref: ScopedThreadRef) =>
   threadTreeLinks({ environmentId: ref.environmentId, input: { threadId: ref.threadId } });
@@ -84,12 +85,12 @@ export function ThreadRelationshipsWithTree(
   );
 }
 
+/** Opens the Threads tab beside the chat, where the tree and the thread's references stay in view. */
 function ThreadTreeEntry(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ScopedThreadRef["threadId"];
 }) {
   const gt = useGT();
-  const [open, setOpen] = useState(false);
   const current = { environmentId: props.environmentId, threadId: props.threadId };
   return (
     <ThreadDetailsSection
@@ -98,64 +99,42 @@ function ThreadTreeEntry(props: {
       showHeading={false}
     >
       <div>
-        <ThreadDetailsControl size="sm" variant="ghost" onClick={() => setOpen(true)}>
+        <ThreadDetailsControl
+          size="sm"
+          variant="ghost"
+          onClick={() => useRightPanelStore.getState().open(current, "threads")}
+        >
           <ListTreeIcon className="size-3.5" />
           <T>Thread tree</T>
         </ThreadDetailsControl>
-        {open ? <ThreadTreeDialog current={current} onClose={() => setOpen(false)} /> : null}
       </div>
     </ThreadDetailsSection>
   );
 }
 
-export function ThreadTreeDialog(props: {
+/** Where the open thread came from and what it started, rooted at the topmost thread found. */
+export function ThreadTreeView(props: {
   readonly current: ScopedThreadRef;
-  readonly onClose: () => void;
+  readonly onOpen: RelatedThreadOpener;
 }) {
-  const navigate = useNavigate();
-  const onOpen = (ref: ScopedThreadRef, shell: OpenableShell) => {
-    props.onClose();
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(resolveThreadOpenRoute(ref, shell)),
-    });
-  };
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) props.onClose();
-      }}
-    >
-      <DialogPopup className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
-            <T>Thread tree</T>
-          </DialogTitle>
-          <DialogDescription>
-            <T>
-              Where this thread came from and the threads started from it, in every connected
-              environment.
-            </T>
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <TreeFromAncestor
-            path={[{ ref: props.current, kind: null, title: null }]}
-            current={props.current}
-            onOpen={onOpen}
-          />
-        </DialogPanel>
-      </DialogPopup>
-    </Dialog>
+    <TreeFromAncestor
+      path={[{ ref: props.current, kind: null, title: null }]}
+      current={props.current}
+      onOpen={props.onOpen}
+    />
   );
 }
 
-/** Walks up one parent at a time; the topmost thread it can read becomes the root. */
+/**
+ * Walks up one parent at a time; the topmost thread it can read becomes the root. A thread that
+ * records no parent may still have been launched by an agent before launches were recorded on the
+ * thread, which only the launcher's environment knows, so its references are asked last.
+ */
 function TreeFromAncestor(props: {
   readonly path: ReadonlyArray<TreeNodeInfo>;
   readonly current: ScopedThreadRef;
-  readonly onOpen: (ref: ScopedThreadRef, shell: OpenableShell) => void;
+  readonly onOpen: RelatedThreadOpener;
 }) {
   const gt = useGT();
   const top = props.path[0]!;
@@ -163,8 +142,12 @@ function TreeFromAncestor(props: {
   const recorded = threadTreeParent(shell, null);
   // Only a thread without recorded lineage needs its history read for a launcher.
   const links = useEnvironmentQuery(recorded === null ? linksQuery(top.ref) : null);
-  const parent = recorded ?? threadTreeParent(null, links.data);
-  if (recorded === null && links.data === null && links.isPending) {
+  const linked = recorded ?? threadTreeParent(null, links.data);
+  const settled = recorded !== null || links.data !== null || !links.isPending;
+  const references = useThreadReferences(settled && linked === null ? top.ref : null);
+  const parent =
+    linked ?? (references === null ? null : threadTreeParentFromReferences(references.items));
+  if (!settled) {
     return <TreeLoading />;
   }
   const seen = new Set(props.path.map((node) => scopedThreadKey(node.ref)));
@@ -219,6 +202,7 @@ function TreeNode(props: {
   const running = status !== undefined && RUNNING_STATUSES.has(status);
   const canExpand = props.depth + 1 < MAX_TREE_DEPTH;
   const elsewhere = node.ref.environmentId !== context.current.environmentId;
+  const trigger = useSideThreadTrigger();
   return (
     <li data-thread-tree-item={title} aria-current={isCurrent ? "page" : undefined}>
       <div
@@ -250,7 +234,7 @@ function TreeNode(props: {
           type="button"
           className="min-w-0 flex-1 truncate text-start text-sm hover:underline disabled:no-underline"
           disabled={isCurrent || environment === null}
-          onClick={() => context.onOpen(node.ref, shell)}
+          {...trigger((intent) => context.onOpen(node.ref, shell, intent))}
         >
           {title}
         </button>
