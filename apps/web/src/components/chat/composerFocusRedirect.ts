@@ -2,12 +2,10 @@ import {
   citeSelectionInput,
   handlePendingCitationKey,
   hasBlockingCitationLayer,
+  isSideChatInput,
 } from "./forkCitationInputRouting";
 import { routeFileCommentInput } from "../files/forkFileCommentInput";
-import { isInSideChatPane } from "~/lib/sideChatPane";
-
 import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
-
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 
 export const TYPE_TO_FOCUS_EDITABLE_SELECTOR = [
@@ -51,10 +49,19 @@ export const TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR = [
 
 export function eventPathContainsSelector(event: Event, selector: string): boolean {
   const path = event.composedPath();
-  if (path.length === 0 && event.target) {
-    path.push(event.target);
+  if (path.length === 0) {
+    return event.target instanceof Element && event.target.closest(selector) !== null;
   }
-  return path.some((target) => target instanceof Element && target.closest(selector));
+  let lastElement: Element | null = null;
+  for (const target of path) {
+    if (!(target instanceof Element)) continue;
+    if (target.matches(selector)) return true;
+    lastElement = target;
+  }
+  // Real browser paths end at the root element (`parentElement === null`); truncated mocks fall back to `closest`.
+  return lastElement !== null && lastElement.parentElement !== null
+    ? lastElement.closest(selector) !== null
+    : false;
 }
 
 const SECRET_REQUEST_SELECTOR = '[data-v2-item-type="secret_request"]';
@@ -86,15 +93,10 @@ function isKeyClaimedInPath(event: KeyboardEvent): boolean {
 
 export function shouldRedirectInputToComposer(event: Event): boolean {
   if (event.defaultPrevented) return false;
-  const selection = window.getSelection();
-  if (
-    isInSideChatPane(event.target) ||
-    isInSideChatPane(selection?.anchorNode?.parentElement ?? null)
-  )
-    return false;
+  if (eventPathContainsSelector(event, TYPE_TO_FOCUS_EDITABLE_SELECTOR)) return false;
+  if (isSideChatInput(event)) return false;
   // Never persist or send secret-request typing through the composer.
   if (eventPathContainsSelector(event, SECRET_REQUEST_SELECTOR)) return false;
-  if (eventPathContainsSelector(event, TYPE_TO_FOCUS_EDITABLE_SELECTOR)) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) return false;
   if (document.querySelector('[data-chat-column-maximized-away="true"]')) return false;
   if (hasBlockingCitationLayer(document.querySelectorAll(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)))
@@ -113,11 +115,16 @@ function typeToFileComment(event: Event, text: string | null) {
   );
 }
 
-export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
+export function shouldTypeToFocusComposer(
+  event: KeyboardEvent,
+  terminalOwner?: string | null,
+  composer?: { current: { isModelPickerOpen?: () => boolean } | null },
+): boolean {
   if (event.isComposing || event.keyCode === 229) return false;
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
   const printable = Array.from(event.key).length === 1;
   if (printable && (isSurfaceLauncherKey(event) || isKeyClaimedInPath(event))) return false;
+  if (terminalOwner || composer?.current?.isModelPickerOpen?.()) return false;
   if (typeToFileComment(event, printable ? event.key : null)) return false;
   if (!shouldRedirectInputToComposer(event)) return false;
   if (handlePendingCitationKey(event)) return false;

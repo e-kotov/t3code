@@ -21,7 +21,11 @@ const shortcutContext = {
   modelPickerOpen: false,
 };
 
-function Chat(props: { composerKeys: string[]; stops?: string[] }) {
+function Chat(props: {
+  composerKeys: string[];
+  stops?: string[];
+  inputOwner?: "terminalFocus" | "modelPickerOpen";
+}) {
   useChatShortcuts({
     enabled: true,
     keybindings: [
@@ -43,6 +47,7 @@ function Chat(props: { composerKeys: string[]; stops?: string[] }) {
     // Type-to-focus only calls insertTextAtEnd, so the stand-in composer implements just that.
     composerRef: {
       current: {
+        isModelPickerOpen: () => props.inputOwner === "modelPickerOpen",
         insertTextAtEnd: (key: string) => {
           props.composerKeys.push(key);
           return true;
@@ -75,3 +80,34 @@ it("does not resolve a shortcut after citation input consumes its key", async ()
   expect(stops).toEqual([]);
   expect(composerKeys).toEqual([]);
 });
+
+it.each(["terminalFocus", "modelPickerOpen"] as const)(
+  "does not route citation input while %s owns typing",
+  async (inputOwner) => {
+    const composerKeys: string[] = [];
+    await using _screen = await render(
+      <Chat composerKeys={composerKeys} inputOwner={inputOwner} />,
+      options,
+    );
+    const cite = vi.fn(() => ({
+      source: document.body,
+      viewport: document.body,
+      range: document.createRange(),
+    }));
+    using _toolbar = { [Symbol.dispose]: registerActiveCite(cite) };
+    const target = document.createElement("div");
+    target.tabIndex = 0;
+    if (inputOwner === "terminalFocus") target.dataset.terminalOwner = "drawer";
+    document.body.append(target);
+    try {
+      target.focus();
+      const event = new KeyboardEvent("keydown", { key: "x", bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    } finally {
+      target.remove();
+    }
+    expect(cite).not.toHaveBeenCalled();
+    expect(composerKeys).toEqual([]);
+  },
+);
