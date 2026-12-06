@@ -96,6 +96,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       branch: ${{ steps.prepare.outputs.branch }}
     steps:
@@ -123,10 +124,28 @@ jobs:
               summary "The sync failed before merging; nothing to resolve."
               exit 0
             fi
-            if [ -n "$(git ls-remote origin 'refs/heads/sync/claude-*')" ]; then
-              summary "A sync/claude-* branch exists, so a resolution is in progress."
-              exit 0
-            fi
+            # Keep active repair work, but do not let an already-merged branch block a new repair.
+            repair_refs=$(git ls-remote --branches origin 'refs/heads/sync/claude-*')
+            while IFS=$'\t' read -r _ repair_ref; do
+              [ -n "$repair_ref" ] || continue
+              repair=${repair_ref#refs/heads/}
+              git fetch -q --no-tags origin "$repair_ref"
+              ancestry=0
+              git merge-base --is-ancestor FETCH_HEAD refs/remotes/origin/main || ancestry=$?
+              if [ "$ancestry" -gt 1 ]; then
+                exit "$ancestry"
+              fi
+              if [ "$ancestry" -eq 1 ]; then
+                summary "Repair branch \`$repair\` has commits not on main; skipping a new repair."
+                exit 0
+              fi
+              open_prs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+                -f state=open -f "head=${GITHUB_REPOSITORY%%/*}:$repair" --jq 'length')
+              if [ "$open_prs" != 0 ]; then
+                summary "Repair branch \`$repair\` has an open PR; skipping a new repair."
+                exit 0
+              fi
+            done <<< "$repair_refs"
             git fetch -q "$RUNNER_TEMP/handoff/handoff.bundle" main:refs/heads/work
             branch="sync/claude-$(date -u +%Y%m%d-%H%M)"
             mode=fix
