@@ -167,7 +167,7 @@
     "apps/server/src/provider/antigravityAuthSupport.ts": 17,
     "apps/server/src/provider/antigravityUsageLimits.ts": 9,
     "apps/server/src/scheduledTasks/ScheduledTaskService.ts": 8,
-    "apps/server/src/server.ts": 39,
+    "apps/server/src/server.ts": 41,
     "apps/server/src/serverSettings.test.ts": 46,
     "apps/server/src/serverSettings.ts": 11,
     "apps/server/src/storageCleanup.test.ts": 105,
