@@ -296,7 +296,6 @@
     "packages/client-runtime/src/connection/driver.ts": 6,
     "packages/client-runtime/src/connection/index.ts": 5,
     "packages/client-runtime/src/connection/layer.ts": 9,
-    "packages/client-runtime/src/connection/registry.ts": 41,
     "packages/client-runtime/src/connection/supervisor.test.ts": 27,
     "packages/client-runtime/src/connection/supervisor.ts": 23,
     "packages/client-runtime/src/rpc/session.ts": 9,

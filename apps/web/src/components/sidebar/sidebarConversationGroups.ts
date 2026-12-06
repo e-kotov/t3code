@@ -230,3 +230,28 @@ export function moveMachineGroup(
   [visibleIds[index], visibleIds[target]] = [visibleIds[target]!, visibleIds[index]!];
   return visibleIds;
 }
+
+/** A header's count also changes the rows to render, even when thread IDs stay the same. */
+export function sidebarConversationRowsKey(items: readonly SidebarListItem[]): string {
+  return items
+    .map((item) =>
+      item.kind === "thread"
+        ? item.section + ":" + item.key
+        : (item.key ?? item.marker) + (item.groupCount !== undefined ? `:${item.groupCount}` : ""),
+    )
+    .join("\n");
+}
+
+export function selectedSidebarScopeItem<T extends { readonly value: string }>(
+  items: ReadonlyArray<T>,
+  projectKeys: ReadonlyArray<string>,
+  environmentIds: ReadonlyArray<EnvironmentId>,
+): T | null {
+  if (projectKeys.length > 1 || environmentIds.length > 1) return null;
+  const environmentId = environmentIds[0];
+  const value =
+    projectKeys[0] ?? (environmentId === undefined ? "all" : `machine:${environmentId}`);
+  return (
+    items.find((item) => item.value === value) ?? items.find((item) => item.value === "all") ?? null
+  );
+}
