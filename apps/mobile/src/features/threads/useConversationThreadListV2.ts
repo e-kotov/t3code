@@ -42,3 +42,5 @@ export function useConversationThreadListV2(
     ),
   };
 }
+
+export { useConversationScrollAnchor } from "./useConversationScrollAnchor";
