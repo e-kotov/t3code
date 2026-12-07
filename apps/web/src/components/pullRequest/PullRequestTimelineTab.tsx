@@ -959,21 +959,28 @@ export function PullRequestTimelineTab({
     row.kind === "comments" ? row.events.some(matches) : matches(row.event),
   );
   const stopHolding = useRef<(() => void) | null>(null);
-  const reveal = useEffectEvent(() => {
+  const reveal = useEffectEvent((signal: AbortSignal) => {
     const list = listRef.current;
     const url = revealUrl;
     if (url === undefined || revealAnchor === null || targetIndex < 0 || !list) return;
     stopHolding.current?.();
-    void list.scrollToIndex({ index: targetIndex, viewPosition: 0, animated: false }).then(() => {
+    const scroll = list.scrollToIndex({ index: targetIndex, viewPosition: 0, animated: false });
+    const finish = scroll.then(() => {
+      if (signal.aborted || listRef.current !== list) return;
       const scroller = list.getScrollableNode();
       const node = scroller?.querySelector<HTMLElement>("[data-pr-link-target=true]");
       if (scroller && node) stopHolding.current = holdLinkedNodeInView(node, scroller, () => 16);
       onRevealSettled?.(url);
     });
+    void finish.catch((error: unknown) => {
+      if (!signal.aborted && listRef.current === list) console.error(error);
+    });
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveals a link destination after activity loading and virtual list mounting
   useEffect(() => {
-    reveal();
+    const controller = new AbortController();
+    reveal(controller.signal);
+    return () => controller.abort();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- runs for each clicked link and again when activity resolves its row
   }, [revealUrl, targetIndex]);
   const restoringScroll = useRef(false);
