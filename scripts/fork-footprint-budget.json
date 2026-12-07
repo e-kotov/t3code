@@ -340,7 +340,7 @@
     "packages/shared/src/orchestrationV2Timeline.test.ts": 30,
     "packages/shared/src/orchestrationV2Timeline.ts": 34,
     "packages/shared/src/serverSettings.ts": 27,
-    "packages/shared/src/usageLimits.ts": 58,
+    "packages/shared/src/usageLimits.ts": 60,
     "packages/ssh/src/launcherTestHarness.ts": 12,
     "packages/ssh/src/tunnel.test.ts": 389,
     "packages/ssh/src/tunnel.ts": 6,
