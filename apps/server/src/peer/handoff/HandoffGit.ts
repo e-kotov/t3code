@@ -950,10 +950,19 @@ const make = Effect.gen(function* () {
       // `:/` is the whole working tree, wherever in it the thread's checkout sits.
       yield* git(topLevel, [...NO_HOOKS_ARGS, "add", "--all", "--", ":/"], { env });
       // `add --all` skips ignored paths that HEAD lacks, even when the user force-added them.
-      // A directory now at a force-added path would pull in every ignored file beneath it.
-      const onDisk = yield* Effect.filter(forceAdded, (entry) =>
-        fileSystem.stat(path.join(topLevel, entry)).pipe(
-          Effect.map((info) => info.type !== "Directory"),
+      // Git adds a leaf symlink itself, but rejects paths through one and recurses into directories.
+      const onDisk = yield* Effect.filter(
+        forceAdded,
+        Effect.fnUntraced(
+          function* (entry: string) {
+            let parent = topLevel;
+            for (const component of entry.split("/").slice(0, -1)) {
+              parent = path.join(parent, component);
+              if ((yield* fileSystem.lstat(parent)).type !== "Directory") return false;
+            }
+            const { type } = yield* fileSystem.lstat(path.join(topLevel, entry));
+            return type === "File" || type === "SymbolicLink";
+          },
           Effect.orElseSucceed(() => false),
         ),
       );

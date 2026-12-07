@@ -2,6 +2,7 @@ import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -1291,6 +1292,45 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
         assert.notInclude(files.split("\n"), "fixture/secret.env");
       }),
     ),
+  );
+
+  it.effect.skipIf(!symlinksSupported)(
+    "carries a force-added symlink without traversing symlinked parents",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const handoff = yield* HandoffGit.HandoffGit;
+          const { laptop, root, outDir } = yield* repos;
+          const linkedParent = path.join(laptop, "skip");
+          const directLink = path.join(laptop, "keep");
+          const target = path.join(root, "external");
+          yield* fileSystem.writeFileString(path.join(laptop, ".gitignore"), "/skip\n/keep\n");
+          yield* fileSystem.makeDirectory(linkedParent);
+          yield* fileSystem.writeFileString(path.join(linkedParent, "file"), "staged file\n");
+          yield* fileSystem.symlink("staged-link-target", directLink);
+          yield* sh(laptop, ["add", "-f", "skip/file", "keep"]);
+
+          yield* fileSystem.remove(linkedParent, { recursive: true });
+          yield* fileSystem.makeDirectory(target);
+          yield* fileSystem.writeFileString(path.join(target, "file"), "external content\n");
+          yield* fileSystem.symlink(target, linkedParent);
+          yield* fileSystem.remove(directLink);
+          yield* fileSystem.symlink("unstaged-link-target", directLink);
+
+          const packed = yield* handoff.pack({ cwd: laptop, handoffId: "force-symlink", outDir });
+          const files = yield* sh(laptop, ["ls-tree", "-r", "--name-only", packed.snapshot]);
+          assert.notInclude(files.split("\n"), "skip/file");
+          assert.match(yield* sh(laptop, ["ls-tree", packed.snapshot, "keep"]), /^120000 /);
+          assert.equal(
+            yield* sh(laptop, ["show", `${packed.snapshot}:keep`]),
+            "unstaged-link-target",
+          );
+          assert.equal(yield* sh(laptop, ["show", ":keep"]), "staged-link-target");
+          assert.equal(yield* sh(laptop, ["show", ":skip/file"]), "staged file");
+        }),
+      ),
   );
 
   it.effect("applies a retried move over the ref an interrupted try left behind", () =>
