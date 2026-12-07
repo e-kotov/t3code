@@ -150,6 +150,8 @@
     "apps/server/src/orchestration-v2/ThreadManagementService.ts": 20,
     "apps/server/src/orchestration-v2/testkit/ProviderReplayHarness.ts": 1,
     "apps/server/src/persistence/initializeV2Database.ts": 4,
+    "apps/server/src/peer/handoff/HandoffGit.test.ts": 40,
+    "apps/server/src/peer/handoff/HandoffGit.ts": 17,
     "apps/server/src/preview/Manager.ts": 5,
     "apps/server/src/preview/ServerBrowser.test.ts": 32,
     "apps/server/src/preview/ServerBrowser.ts": 84,
