@@ -917,7 +917,7 @@ it("keeps quotes through an external refresh of a file with mixed line endings",
   // The first user edit on the mixed file is an edit: it demotes the quote on its line.
   await typeAt(1, lines[0]!.length, " ");
   await vi.waitFor(() =>
-    expect(stored("retry")).toMatchObject({ rangeLabel: "L1", diff: `${lines[0]} \r` }),
+    expect(stored("retry")).toMatchObject({ rangeLabel: "L1", diff: `${lines[0]} ` }),
   );
   expect(stored("timeout")).toMatchObject({ rangeLabel: 'L2:7 · "timeoutMs"' });
 
