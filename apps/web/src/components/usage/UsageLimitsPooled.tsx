@@ -2,7 +2,6 @@ import {
   CHATGPT_USAGE_URL,
   collectHttpQuotaSources,
   collectLimitAccounts,
-  collectLimitPools,
   displayLimitWindows,
   type LimitAccount,
   type LimitPool,
@@ -12,6 +11,7 @@ import {
   remainingPercent,
   type ResetCreditChoice,
 } from "@t3tools/shared/usageLimits";
+import { collectStableLimitPools as collectLimitPools } from "@t3tools/shared/forkStableAccountOrder";
 import { T, Var, useGT, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";

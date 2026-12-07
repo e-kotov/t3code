@@ -6,13 +6,13 @@ import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/prov
 import {
   collectHttpQuotaSources,
   collectLimitAccounts,
-  collectLimitPools,
   displayLimitWindows,
   paceRemainingPercent,
   remainingPercent,
   type LimitAccount,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
+import { collectStableLimitPools as collectLimitPools } from "@t3tools/shared/forkStableAccountOrder";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
