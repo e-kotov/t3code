@@ -1012,6 +1012,20 @@ const make = Effect.gen(function* () {
         kept.push({ path: checkout.worktreePath, reason: keep });
         return false;
       }
+      // A checked child may have been recreated since it was removed. Git status
+      // cannot see ordinary local files inside a gitlink, but force deletes them.
+      if (input.inspect !== undefined && force) {
+        for (const child of taskFolder.repositories) {
+          if (
+            !remaining.includes(child) &&
+            isWithinRoot(path, child.worktreePath, checkout.worktreePath) &&
+            (yield* fileSystem.exists(child.worktreePath).pipe(Effect.orElseSucceed(() => true)))
+          ) {
+            kept.push({ path: checkout.worktreePath, reason: "a nested checkout path reappeared" });
+            return false;
+          }
+        }
+      }
       return yield* removeCheckout(
         checkout,
         force,
