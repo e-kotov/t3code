@@ -7,17 +7,16 @@ import type { ReactNode } from "react";
 import { useGT, useMessages } from "gt-react-native";
 import { Pressable, ScrollView } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type {
   HomeListFilterMenuEnvironment,
   HomeListFilterMenuProject,
 } from "./home-list-filter-menu";
-import {
-  machineFilterActionId,
-  nativeMachineFilterOptionPresentation,
-} from "./machineFilterPresentation";
-import { formatFilterOptionTitle, formatFilterOptionSubtitle } from "./mobileNonSettledCounts";
+import { machineFilterActionId, nativeMachineFilterAction } from "./machineFilterPresentation";
+import { projectFilterOptionPresentation } from "./mobileNonSettledCounts";
 
 export function ThreadListFilters(
   props: {
@@ -27,6 +26,8 @@ export function ThreadListFilters(
     readonly selectedProjectKey: string | null;
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
     readonly onProjectChange: (projectKey: string | null) => void;
+    readonly selectionActive?: boolean;
+    readonly onToggleSelectionMode?: () => void;
     /** List padding the scroller bleeds through so pills start where row content does. */
     readonly gutter: number;
     readonly children?: ReactNode;
@@ -34,6 +35,7 @@ export function ThreadListFilters(
 ) {
   const gt = useGT();
   const m = useMessages();
+  const { themeAppearance } = useAppearancePreferences();
   const selectedEnvironment = props.environments.find(
     (environment) => environment.environmentId === props.selectedEnvironmentId,
   );
@@ -58,8 +60,7 @@ export function ThreadListFilters(
             state: props.selectedEnvironmentId === null ? "on" : "off",
           },
           ...props.environments.map((environment) => ({
-            id: machineFilterActionId(environment.environmentId),
-            ...nativeMachineFilterOptionPresentation(environment),
+            ...nativeMachineFilterAction(environment),
             state:
               environment.environmentId === props.selectedEnvironmentId
                 ? ("on" as const)
@@ -90,10 +91,7 @@ export function ThreadListFilters(
           },
           ...props.projects.map((project) => ({
             id: JSON.stringify(project.key),
-            title: formatFilterOptionTitle(project.label, project.nonSettledCount),
-            ...(project.nonSettledCount !== undefined && project.nonSettledCount > 0
-              ? { subtitle: formatFilterOptionSubtitle(project.nonSettledCount) }
-              : {}),
+            ...projectFilterOptionPresentation(project),
             state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
           })),
         ]}
@@ -120,6 +118,17 @@ export function ThreadListFilters(
         >
           <SymbolView name="xmark.circle.fill" size={18} tintColorClassName="accent-icon-muted" />
         </Pressable>
+      ) : null}
+      {props.onToggleSelectionMode ? (
+        <Chip
+          label={gt({ context: "verb, enters multi-select mode for threads" })`Select`}
+          accessibilityLabel={props.selectionActive ? gt`Cancel selection` : gt`Select threads`}
+          icon="checkmark.circle"
+          selected={props.selectionActive}
+          glass
+          colorScheme={themeAppearance}
+          onPress={props.onToggleSelectionMode}
+        />
       ) : null}
     </ScrollView>
   );
