@@ -39,4 +39,6 @@ jobs:
         run: vp exec expo prebuild --platform android --no-install
       - name: Test native notification handling
         working-directory: apps/mobile/android
-        run: ./gradlew :t3-agent-notifications:testDebugUnitTest --no-daemon --max-workers=2
+        run: >-
+          ./gradlew --init-script ../../../scripts/fork-robolectric-tests.gradle
+          :t3-agent-notifications:testDebugUnitTest --no-daemon --max-workers=2
