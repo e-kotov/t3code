@@ -1204,7 +1204,7 @@ const mergedTaskFolderWithGitlink = (localFiles?: "unregistered" | "recreated") 
                     yield* fs.writeFileString(preciousPath, "local\n");
                   }
                   return yield* input.inspect!(checkout);
-                }),
+                }).pipe(Effect.orDie),
             }),
           }),
       });
