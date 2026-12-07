@@ -53,11 +53,13 @@ describe("stable pooled account order", () => {
   it.each(["antigravity", "claudeAgent", "codex"] as const)(
     "keeps %s accounts in place when the soonest reset moves to another account",
     (driver) => {
-      const [sessionId, weeklyId] = ({
-        antigravity: ["gemini-5h", "gemini-weekly"],
-        claudeAgent: ["five_hour", "seven_day"],
-        codex: ["primary", "secondary"],
-      } as const)[driver];
+      const [sessionId, weeklyId] = (
+        {
+          antigravity: ["gemini-5h", "gemini-weekly"],
+          claudeAgent: ["five_hour", "seven_day"],
+          codex: ["primary", "secondary"],
+        } as const
+      )[driver];
       const snapshot = (a1Reset: string, a2Reset: string) => [
         account(driver, "a2", "A2", [
           session(sessionId, 0, at(a2Reset)),
