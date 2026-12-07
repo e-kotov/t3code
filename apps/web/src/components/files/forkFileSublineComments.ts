@@ -544,12 +544,21 @@ export function resolveFileReviewComment(
   lines = fileLines(contents),
 ): ReviewCommentContext | null {
   if (!comment.quote && !isQuotedLabel(comment.rangeLabel)) {
-    const slice = lines
-      .lines()
-      .slice(comment.startIndex, comment.endIndex + 1)
-      .join("\n");
+    const { startIndex, endIndex, diff } = comment;
+    const sourceLines = lines.lines();
+    if (startIndex < 0 || endIndex < startIndex || endIndex >= sourceLines.length) return null;
+    const slice = sourceLines.slice(startIndex, endIndex + 1).join("\n");
     // Older records included the CR from CRLF in the saved excerpt.
-    return slice === comment.diff || slice === comment.diff.replace(/\r(?=\n|$)/g, "")
+    if (slice === diff || slice === diff.replace(/\r(?=\n|$)/g, "")) return comment;
+    // The old LF-only excerpt can include extra text after a lone CR. Restore it only
+    // when the entire old excerpt matches and the start still names the same editor line.
+    if (!/\r(?!\n|$)/.test(diff)) return null;
+    const start = lines.starts()[startIndex]!;
+    if (/\r(?!\n)/.test(contents.slice(0, start))) return null;
+    return contents
+      .split("\n")
+      .slice(startIndex, endIndex + 1)
+      .join("\n") === diff
       ? comment
       : null;
   }

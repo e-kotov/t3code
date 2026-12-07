@@ -236,6 +236,26 @@ describe("forkFileSublineComments", () => {
     expect(fileReviewCommentsFor([oldCrlfLine], "src/a.ts", "one\r\nchanged\r\n")).toEqual([]);
   });
 
+  it("keeps a legacy lone-CR excerpt only at its original line", () => {
+    const filePath = "src/a.ts";
+    const contents = "one\r\ntwo\rthree\n";
+    const lineComment = throughRecord(
+      buildFileReviewComment({
+        id: "legacy",
+        filePath,
+        startLine: 2,
+        endLine: 2,
+        text: "Whole line.",
+        contents,
+      }),
+    );
+    const legacy = { ...lineComment, diff: "two\rthree" };
+    expect(fileReviewCommentsFor([legacy], filePath, contents)).toEqual([legacy]);
+    expect(fileReviewCommentsFor([legacy], filePath, "one\r\ntwo\rchanged\n")).toEqual([]);
+    expect(fileReviewCommentsFor([legacy], filePath, "one\rshifted\ntwo\rthree\n")).toEqual([]);
+    expect(fileReviewCommentsFor([{ ...legacy, diff: "\r" }], filePath, "one")).toEqual([]);
+  });
+
   it("demotes a quote to a line comment when an edit touches its lines", () => {
     const contents = "const a = x + x;\n";
     const quote = createAssistantTextSelector(contents, 14, 15)!;
