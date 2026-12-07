@@ -6,6 +6,7 @@ import {
   resolveProjectProviderInstanceEnabled,
   type UsageLimitsReport,
   type ProviderInstanceId,
+  type ProviderQuotaPlanOverride,
   type ProviderConsumeResetCreditInput,
   type ServerProviderSlashCommand,
   isProviderAvailable,
@@ -22,6 +23,12 @@ import * as DateTime from "effect/DateTime";
 
 import { antigravityModelUsagePool, antigravityWindowUsagePool } from "./antigravityUsagePool.ts";
 import { orderAntigravityUsageWindows } from "./antigravityUsagePool.ts";
+import {
+  createAccountPreferencePicker,
+  type ForkLimitPresentationConfigExtras,
+  type ForkLimitPresentationTargetExtras,
+  resolvePoolMemberWeights,
+} from "./forkQuotaPlan.ts";
 import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
 
 const MINUTE = 60_000;
@@ -174,11 +181,15 @@ export function providersWithLimits(
 export type LimitPresentations = ReadonlyMap<
   EnvironmentId,
   {
-    readonly entry: { readonly target: { readonly label: string } };
-    readonly serverConfig: {
-      readonly providers: readonly ServerProvider[];
-      readonly usageLimitSources?: UsageLimitSourceSnapshots | undefined;
-    } | null;
+    readonly entry: {
+      readonly target: { readonly label: string } & ForkLimitPresentationTargetExtras;
+    };
+    readonly serverConfig:
+      | ({
+          readonly providers: readonly ServerProvider[];
+          readonly usageLimitSources?: UsageLimitSourceSnapshots | undefined;
+        } & ForkLimitPresentationConfigExtras)
+      | null;
   }
 >;
 
@@ -307,6 +318,7 @@ export interface LimitAccount {
   readonly displayName: string | null;
   readonly email: string | undefined;
   readonly plan: string | undefined;
+  readonly quotaPlan?: ProviderQuotaPlanOverride | undefined;
   readonly accentColor: string | undefined;
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -354,6 +366,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
   const creditSources = new Map<string, LimitAccount>();
   const hubRedeems = new Map<string, LimitAccount>();
   const planSources = new Map<string, LimitAccount>();
+  const preferences = createAccountPreferencePicker();
   const merge = (key: string, next: LimitAccount) => {
     // Prefer hub redemption to clear its routing cooldown too; displayed balance still follows the freshest read.
     const previousHub = hubRedeems.get(key);
@@ -408,7 +421,10 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           ? null
           : displayName,
       plan: planSources.get(key)?.plan ?? previous.plan ?? next.plan,
-      accentColor: previous.accentColor ?? next.accentColor,
+      ...(preferences.quotaPlan(key) ?? previous.quotaPlan ?? next.quotaPlan
+        ? { quotaPlan: preferences.quotaPlan(key) ?? previous.quotaPlan ?? next.quotaPlan }
+        : {}),
+      accentColor: preferences.accent(key) ?? previous.accentColor ?? next.accentColor,
       environments,
       sourceLabel: environments.length > 0 ? null : (previous.sourceLabel ?? next.sourceLabel),
       redeem:
@@ -427,13 +443,16 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
     const label = presentation.entry.target.label;
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
       if (!provider.usageLimits || limitsNotice(provider.usageLimits) !== null) continue;
-      merge(nativeRowKey(resolveKey, environmentId, provider), {
+      const rowKey = nativeRowKey(resolveKey, environmentId, provider);
+      preferences.recordNative(rowKey, environmentId, presentation, provider);
+      merge(rowKey, {
         key: `${environmentId}:${provider.instanceId}`,
         driver: provider.driver,
         displayName: provider.displayName?.trim() || null,
         email: provider.auth.email,
         plan: provider.auth.label,
-        accentColor: provider.accentColor,
+        ...(preferences.quotaPlan(rowKey) ? { quotaPlan: preferences.quotaPlan(rowKey) } : {}),
+        accentColor: preferences.accent(rowKey),
         environments: [{ environmentId, label }],
         sourceLabel: null,
         redeem: { environmentId, input: { instanceId: provider.instanceId } },
@@ -721,11 +740,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
     const memberByAccount = new Map(members.map((member) => [member.account.key, member]));
     const first = members[0]!.window;
     const id = members[0]!.account.driver === "codex" ? key : first.id;
-    // One unknown plan makes the pool incomparable by plan, so every member then counts once.
-    const capacities = members.map((m) => planCapacity(m.account, first.kind));
-    const weights = capacities.every((capacity) => capacity !== undefined)
-      ? capacities
-      : members.map(() => 1);
+    const weights = resolvePoolMemberWeights(members, first.kind, planCapacity);
     const weightOf = new Map(members.map((m, index) => [m, weights[index]!]));
     const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
     // Sum in value order so reset order cannot change the rounded result.

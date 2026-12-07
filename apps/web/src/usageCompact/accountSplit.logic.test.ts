@@ -146,14 +146,20 @@ it("names accounts by display name, then email, then position", () => {
   expect(accountInitials(account("x", [], { displayName: null }), 2)).toBe("3");
 });
 
-it("uses an account's accent colour and otherwise a stable colour per account", () => {
-  expect(accountColors(account("Lab", [], { accentColor: "#ffcc00" }))).toMatchObject({
+it("uses an account's provider accent colour and otherwise a fixed neutral fallback", () => {
+  expect(accountColors(account("Lab", [], { accentColor: "#ffcc00" }))).toEqual({
     fill: "#ffcc00",
+    chip: "#ffcc00",
     chipForeground: "#000000",
   });
   const first = accountColors(account("Lab", []));
-  expect(accountColors(account("Lab", []))).toEqual(first);
-  expect(accountColors(account("Personal", [])).fill).not.toBe(first.fill);
+  const second = accountColors(account("Personal", [], { key: "other-env:antigravity-2" }));
+  expect(first).toEqual({
+    fill: "var(--muted-foreground)",
+    chip: "var(--muted)",
+    chipForeground: "var(--muted-foreground)",
+  });
+  expect(second).toEqual(first);
 });
 
 it("adds the time to short labels when the weekday alone would repeat for different resets", () => {

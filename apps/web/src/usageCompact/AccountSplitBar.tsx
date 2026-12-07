@@ -1,5 +1,7 @@
 import { useGT } from "gt-react";
+import { describeAccountQuotaPlan, formatQuotaWeight } from "@t3tools/shared/forkQuotaPlan";
 import type { LimitAccount, LimitPoolWindow } from "@t3tools/shared/usageLimits";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { usePrimarySettings } from "../hooks/useSettings";
 import { resolveHour12 } from "../timestampFormat";
 import { CompactPaceMark } from "./CompactPaceMark";
@@ -32,18 +34,44 @@ function AccountChip({ account, position }: { account: LimitAccount; position: n
 /** Names each pooled account once so the split bars below can be read by colour and position. */
 export function AccountLegend({ accounts }: { accounts: readonly LimitAccount[] }) {
   const gt = useGT();
+  const customPlanLabel = gt({ context: "custom subscription plan weight" })`Custom`;
   if (accounts.length < 2) return null;
   const named = accounts.length <= 3 && accounts.some((account) => account.displayName);
   return (
     <p className="flex min-w-0 items-center gap-1 text-3xs text-muted-foreground">
-      {accounts.map((account, position) => (
-        <span key={account.key} className="flex min-w-0 items-center gap-0.5">
-          <AccountChip account={account} position={position} />
-          {named && account.displayName ? (
-            <span className="truncate">{account.displayName}</span>
-          ) : null}
-        </span>
-      ))}
+      {accounts.map((account, position) => {
+        const plan = describeAccountQuotaPlan(account);
+        const name = account.displayName ?? accountInitials(account, position);
+        const planLabel = plan?.label === "Custom" ? customPlanLabel : plan?.label;
+        const planSummary = planLabel
+          ? plan?.weight !== null && plan?.weight !== undefined
+            ? `${planLabel} (${formatQuotaWeight(plan.weight)})`
+            : planLabel
+          : null;
+        const content = (
+          <>
+            <AccountChip account={account} position={position} />
+            {named && account.displayName ? (
+              <span className="truncate">{account.displayName}</span>
+            ) : null}
+          </>
+        );
+        if (!planSummary) {
+          return (
+            <span key={account.key} className="flex min-w-0 items-center gap-0.5">
+              {content}
+            </span>
+          );
+        }
+        return (
+          <Tooltip key={account.key}>
+            <TooltipTrigger render={<span className="flex min-w-0 items-center gap-0.5" />}>
+              {content}
+            </TooltipTrigger>
+            <TooltipPopup>{`${name} · ${planSummary}`}</TooltipPopup>
+          </Tooltip>
+        );
+      })}
       {named ? null : (
         <span className="truncate">{gt`${{ count: accounts.length }} accounts · pooled`}</span>
       )}

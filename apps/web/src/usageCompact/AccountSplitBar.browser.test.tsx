@@ -154,3 +154,22 @@ it("marks an account that does not report a window as unavailable, not empty", a
   expect(column.getByRole("img", { name: "Lab: 0% left" }).elements()).toHaveLength(0);
   await expect.element(column.getByRole("img", { name: "Personal: 12% left" })).toBeVisible();
 });
+
+it("weights pooled Antigravity weekly totals by manual subscription plan override", async () => {
+  const { screen, agy: column } = await openAntigravity([
+    {
+      ...agy("A1", 4, "env:a1", "2026-12-09T14:12:00Z"),
+      accentColor: "#345bb2",
+      quotaPlan: { preset: "ai-pro" },
+    },
+    {
+      ...agy("A2", 98, "env:a2", "2026-12-08T23:49:00Z"),
+      quotaPlan: { preset: "free" },
+    },
+  ]);
+  await using _screen = screen;
+  // (5 * 96% + 1 * 2%) / 6 = 80.33% -> 80% instead of the unweighted 49%.
+  expect(column.getByText("80%", { exact: true }).elements()).toHaveLength(2);
+  await expect.element(column.getByText("96%", { exact: true })).toBeVisible();
+  await expect.element(column.getByText("2%", { exact: true })).toBeVisible();
+});
