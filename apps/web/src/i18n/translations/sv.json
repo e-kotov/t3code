@@ -23416,6 +23416,8 @@
   "466fedece1f482ae": "Modell",
   "b04d07a7e53f477b": "OpenRouter-modellen som transkriberar din diktering.",
   "e7099a2abf7a2773": "tts text till tal uppläsning läs upp röst uppspelning Grok OpenRouter ElevenLabs",
+  "9cbfb8fc9be6b579": ["Bevakar pull requests ", ["references"]],
+  "8aa9ad39cfb09049": "Reläet begränsar uppdateringar av agentaktivitet från den här miljön.",
   "f6e250466a2a2054": "Threads",
   "d485c8c9d995af1d": "Threads that refer to this one",
   "105ca6908550295c": "Threads this one refers to",

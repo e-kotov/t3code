@@ -28,7 +28,7 @@ import * as StorageCleanup from "./storageCleanup.ts";
 import * as CheckpointCaptureIndex from "./vcs/checkpointCaptureIndex.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
-import { layerTaskFoldersWithGit } from "./workspace/TaskFolders.testkit.ts";
+import { approveLayoutCommands, layerTaskFoldersWithGit } from "./workspace/TaskFolders.testkit.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as Settings from "./serverSettings.ts";
@@ -1116,12 +1116,18 @@ it.live.each([
   ),
 );
 
-const mergedTaskFolderWithGitlink = (localFiles?: "unregistered" | "recreated") =>
+const mergedTaskFolderWithNestedCheckout = (
+  unregisteredGitlinkFiles: boolean,
+  withTeardown?: "gitlink" | "ignored checkout",
+  recreateGitlinkFiles = false,
+) =>
   runCleanupTest(
     Effect.gen(function* () {
+      const ignoredNestedCheckout = withTeardown === "ignored checkout";
       const { service, fs, repo, command, setTaskFolders, setThreads, setBranchPullRequests } =
         yield* cleanupFixture({
           ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+          ...(ignoredNestedCheckout ? { worktreeKeepWhen: "tracked-changes" } : {}),
           worktreeOnMerge: true,
           worktreeOnDelete: true,
           worktreeAfterDays: null,
@@ -1136,15 +1142,50 @@ const mergedTaskFolderWithGitlink = (localFiles?: "unregistered" | "recreated") 
       yield* command(folder, ["config", "user.email", "cleanup@example.test"]);
       yield* command(folder, ["config", "user.name", "Cleanup test"]);
       yield* fs.writeFileString(`${folder}/tracked.txt`, "original\n");
+      if (ignoredNestedCheckout) yield* fs.writeFileString(`${folder}/.gitignore`, "/task-cache\n");
       yield* command(folder, ["add", "."]);
       yield* command(folder, ["commit", "-m", "initial"]);
-      // An embedded repository added without a .gitmodules entry is recorded as a gitlink.
-      yield* command(repo, ["add", "nested"]);
-      if (localFiles === "unregistered") {
+      if (ignoredNestedCheckout) {
+        yield* fs.writeFileString(`${repo}/.gitignore`, "/nested/\n");
+        yield* command(repo, ["add", ".gitignore"]);
+      } else {
+        // An embedded repository added without a .gitmodules entry is recorded as a gitlink.
+        yield* command(repo, ["add", "nested"]);
+      }
+      if (unregisteredGitlinkFiles) {
         const commit = (yield* command(folder, ["rev-parse", "HEAD"])).stdout.trim();
         yield* command(repo, ["update-index", "--add", "--cacheinfo", `160000,${commit},other`]);
       }
-      yield* command(repo, ["commit", "-m", "record nested gitlink"]);
+      if (withTeardown) {
+        yield* fs.writeFileString(
+          `${repo}/layout.cjs`,
+          `const { execFileSync } = require("node:child_process");
+const { statSync, unlinkSync, writeFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { T3_WORKTREE_PROJECT_PATH: project, T3_WORKTREE_BRANCH: branch } = process.env;
+const nested = join(project, "nested");
+const [operation, requiredFile] = process.argv.slice(2);
+if (operation === "create") {
+  execFileSync("git", ["worktree", "add", "-b", branch, project, "main"]);
+  execFileSync("git", ["-C", "nested", "worktree", "add", "-b", branch, nested, "main"]);
+  writeFileSync("task-cache", "");
+} else {
+  statSync(join(nested, requiredFile));
+  unlinkSync("task-cache");
+}`,
+        );
+        yield* fs.writeFileString(
+          `${repo}/t3.json`,
+          JSON.stringify({
+            worktreeLayout: {
+              create: "node layout.cjs create",
+              remove: `node layout.cjs remove ${ignoredNestedCheckout ? "task-cache" : "tracked.txt"}`,
+            },
+          }),
+        );
+        yield* command(repo, ["add", "t3.json", "layout.cjs"]);
+      }
+      yield* command(repo, ["commit", "-m", "configure nested checkout"]);
       yield* command(repo, ["push", "origin", "main"]);
       const context = yield* Layer.build(
         layerTaskFoldersWithGit({
@@ -1153,6 +1194,7 @@ const mergedTaskFolderWithGitlink = (localFiles?: "unregistered" | "recreated") 
           thread: null,
         }).pipe(Layer.provide(NodeCrypto.layer)),
       );
+      if (withTeardown) yield* Effect.provideContext(approveLayoutCommands, context);
       const taskFolders = Context.get(context, TaskFolders.TaskFolders);
       const plan = yield* taskFolders.plan({ projectId: ProjectId.make("project-1") });
       const { taskFolder } = yield* taskFolders.create({
@@ -1164,8 +1206,11 @@ const mergedTaskFolderWithGitlink = (localFiles?: "unregistered" | "recreated") 
       });
       const root = taskFolder.root;
       const projectCheckout = taskFolder.projectPath;
+      if (withTeardown) expect(yield* fs.exists(`${repo}/task-cache`)).toBe(true);
+      if (ignoredNestedCheckout)
+        yield* fs.writeFileString(`${projectCheckout}/nested/task-cache`, "");
       // Git status cannot see files inside a gitlink directory without its own repository.
-      if (localFiles === "unregistered")
+      if (unregisteredGitlinkFiles)
         yield* fs.writeFileString(`${projectCheckout}/other/precious.txt`, "local\n");
       yield* fs.writeFileString(`${projectCheckout}/tracked.txt`, "shipped\n");
       yield* command(projectCheckout, ["commit", "-m", "ship", "--", "tracked.txt"]);
@@ -1186,26 +1231,28 @@ const mergedTaskFolderWithGitlink = (localFiles?: "unregistered" | "recreated") 
         } as GitManager.GitBranchPullRequest,
       });
       const childPath = taskFolder.repositories[0]!.worktreePath;
-      const preciousPath = `${localFiles === "recreated" ? childPath : `${projectCheckout}/other`}/precious.txt`;
+      const preciousPath = `${recreateGitlinkFiles ? childPath : `${projectCheckout}/other`}/precious.txt`;
       setTaskFolders({
         ...taskFolders,
         remove: (input) =>
           taskFolders.remove({
             ...input,
-            ...(input.inspect && {
-              inspect: (checkout) =>
-                Effect.gen(function* () {
-                  if (
-                    localFiles === "recreated" &&
-                    checkout.worktreePath === projectCheckout &&
-                    !(yield* fs.exists(childPath))
-                  ) {
-                    yield* fs.makeDirectory(childPath, { recursive: true });
-                    yield* fs.writeFileString(preciousPath, "local\n");
-                  }
-                  return yield* input.inspect!(checkout);
-                }).pipe(Effect.orDie),
-            }),
+            ...(recreateGitlinkFiles &&
+              input.inspect && {
+                inspect: (checkout, phase) =>
+                  Effect.gen(function* () {
+                    const decision = yield* input.inspect!(checkout, phase);
+                    if (
+                      phase === "remove" &&
+                      checkout.worktreePath === projectCheckout &&
+                      !(yield* fs.exists(childPath))
+                    ) {
+                      yield* fs.makeDirectory(childPath, { recursive: true });
+                      yield* fs.writeFileString(preciousPath, "local\n");
+                    }
+                    return decision;
+                  }).pipe(Effect.orDie),
+              }),
           }),
       });
       setThreads([
@@ -1221,7 +1268,8 @@ const mergedTaskFolderWithGitlink = (localFiles?: "unregistered" | "recreated") 
 
       const report = yield* service.runNow;
 
-      if (localFiles !== undefined) {
+      if (withTeardown) expect(yield* fs.exists(`${repo}/task-cache`)).toBe(false);
+      if (unregisteredGitlinkFiles || recreateGitlinkFiles) {
         expect(report.entries.find((entry) => entry.path === root)).toMatchObject({
           outcome: "kept",
         });
@@ -1237,16 +1285,21 @@ const mergedTaskFolderWithGitlink = (localFiles?: "unregistered" | "recreated") 
 
 it.live(
   "removes a merged task folder whose outer repository records a tracked folder as a gitlink",
-  () => mergedTaskFolderWithGitlink(),
+  () => mergedTaskFolderWithNestedCheckout(false),
 );
 
 it.live(
   "keeps a merged task folder whose checkout has files inside another repository's gitlink",
-  () => mergedTaskFolderWithGitlink("unregistered"),
+  () => mergedTaskFolderWithNestedCheckout(true),
+);
+
+it.live.each(["gitlink", "ignored checkout"] as const)(
+  "runs the approved layout teardown before removing a merged nested checkout (%s)",
+  (layout) => mergedTaskFolderWithNestedCheckout(false, layout),
 );
 
 it.live("keeps local files recreated at a removed nested gitlink", () =>
-  mergedTaskFolderWithGitlink("recreated"),
+  mergedTaskFolderWithNestedCheckout(false, undefined, true),
 );
 
 it.live("removes clean submodules recursively, including deinitialized repositories", () =>
@@ -3050,10 +3103,8 @@ describe("settled worktree rechecks", () => {
               }),
             remove: (input) =>
               Effect.gen(function* () {
-                const verdict = yield* input.inspect!({
-                  worktreePath: fixture.worktree,
-                  repositoryPath: fixture.repo,
-                });
+                const checkout = { worktreePath: fixture.worktree, repositoryPath: fixture.repo };
+                const verdict = yield* input.inspect!(checkout, "remove");
                 return {
                   removed: [],
                   kept:
