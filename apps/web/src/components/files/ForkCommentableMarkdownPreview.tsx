@@ -27,10 +27,10 @@ import { isMacPlatform } from "~/lib/utils";
 import { observeResize } from "~/lib/observeResize";
 import {
   isSelectionRectVisible,
-  observeSelectionActions,
+  observeFileSelectionActions,
   resolveSelectionActionPosition,
   type SelectionActionPoint,
-} from "~/lib/selectionActions";
+} from "./forkFileSelectionActions";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
@@ -155,7 +155,7 @@ function ForkCommentableMarkdownPreview({
 
   const toolbarRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
+  const actionsRef = useRef<ReturnType<typeof observeFileSelectionActions> | null>(null);
 
   const inspectedComment =
     activePopover?.kind === "comment"
@@ -219,7 +219,7 @@ function ForkCommentableMarkdownPreview({
       });
     };
 
-    const actions = observeSelectionActions({
+    const actions = observeFileSelectionActions({
       element: surfaceEl,
       getActionElement: () => toolbarRef.current,
       restoreAfterScroll: true,

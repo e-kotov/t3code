@@ -6,10 +6,10 @@ import { createPortal } from "react-dom";
 import { Button } from "~/components/ui/button";
 import {
   isSelectionRectVisible,
-  observeSelectionActions,
+  observeFileSelectionActions,
   resolveSelectionActionPosition,
   type SelectionActionPoint,
-} from "~/lib/selectionActions";
+} from "./forkFileSelectionActions";
 import {
   FILE_TEXT_QUOTE_MAX_LENGTH,
   captureShadowSourceTextSelection,
@@ -59,7 +59,7 @@ export function ForkSourceSelectionToolbar({
   const gt = useGT();
   const [selection, setSelection] = useState<CapturedSourceSelection | null>(null);
   const toolbarRef = useRef<HTMLButtonElement>(null);
-  const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
+  const actionsRef = useRef<ReturnType<typeof observeFileSelectionActions> | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clamps the floating toolbar button inside the window bounds before paint
   useLayoutEffect(() => {
@@ -123,7 +123,7 @@ export function ForkSourceSelectionToolbar({
       });
     };
 
-    const actions = observeSelectionActions({
+    const actions = observeFileSelectionActions({
       element: surfaceEl,
       getActionElement: () => toolbarRef.current,
       restoreAfterScroll: true,
