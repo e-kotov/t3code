@@ -314,6 +314,7 @@ describe("machine headers in sidebar drops", () => {
       target,
       pinnedOrder: ["p1", "hidden", "p2"],
       pinnedKeysById: keys,
+      reorderableKeys: new Set(["p1", "hidden", "p2"]),
       activeOrder: [],
       activeKeysById: new Map(),
     });

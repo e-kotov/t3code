@@ -42,7 +42,7 @@ vi.mock("../components/threadCachePolicyContextMenu", () => ({
     position: { x: number; y: number },
   ) => state.show(items, position),
 }));
-vi.mock("../components/CustomSnoozeDialog", () => ({ requestCustomSnooze: vi.fn() }));
+vi.mock("../components/customSnoozeDialogStore", () => ({ requestCustomSnooze: vi.fn() }));
 vi.mock("react", () => ({
   useCallback: (callback: unknown) => callback,
   useMemo: (factory: () => unknown) => factory(),
