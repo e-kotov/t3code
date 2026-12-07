@@ -40,6 +40,7 @@ import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import { UsagePaceLabel } from "../../usageCompact/UsagePaceLabel";
+import { ForkAccountPlanValue, hasAccountPlanDisplay } from "./ForkAccountPlanValue";
 import { HttpQuotaCards, upstreamQuotaRows } from "../../usageCompact/HttpQuotaCards";
 import {
   collectExternalUsageLinks,
@@ -185,8 +186,10 @@ function SegmentPopover({
         ) : null}
       </div>
       <div className="flex flex-col gap-1 border-t border-border/60 pt-2.5">
-        {account.plan ? (
-          <Row label={gt({ context: "subscription plan" })`Plan`}>{account.plan}</Row>
+        {hasAccountPlanDisplay(account) ? (
+          <Row label={gt({ context: "subscription plan" })`Plan`}>
+            <ForkAccountPlanValue account={account} />
+          </Row>
         ) : null}
         {where ? (
           <Row

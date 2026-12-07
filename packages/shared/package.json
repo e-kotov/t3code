@@ -484,6 +484,10 @@
       "types": "./src/usageLimits.ts",
       "import": "./src/usageLimits.ts"
     },
+    "./forkQuotaPlan": {
+      "types": "./src/forkQuotaPlan.ts",
+      "import": "./src/forkQuotaPlan.ts"
+    },
     "./desktopAppControl": {
       "types": "./src/desktopAppControl.ts",
       "import": "./src/desktopAppControl.ts"

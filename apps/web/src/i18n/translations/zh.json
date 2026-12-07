@@ -22048,5 +22048,13 @@
   "48fe3534e79d09d1": "Include reads",
   "d597b5a686125cec": "No other thread refers to this one, and it refers to none.",
   "827961a05ca4732d": "launched this thread",
-  "bbe680c4a57497d0": "launched by this thread"
+  "bbe680c4a57497d0": "launched by this thread",
+  "9ee98bb29d740560": "Custom",
+  "3f96de84483e6ab0": ["Auto (", ["plan"], ")"],
+  "ddabb4062f01ce8f": "Auto (not detected · 1x)",
+  "cdc7ccd926052aa6": "Subscription plan",
+  "9b69cc3e8f79d038": "Sets the relative quota size for pooled totals. Leave on Auto to use the detected plan.",
+  "dcb93f4dec704cb7": "Relative weight",
+  "505725cbe8359c5d": "Multiplier compared to a 1x account for pooled totals.",
+  "5773d88a797b97b7": [["plan"], " (", ["weight"], " · manual)"]
 }

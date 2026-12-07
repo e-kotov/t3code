@@ -119,21 +119,15 @@ export function accountInitials(account: LimitAccount, position: number): string
   return String(position + 1);
 }
 
-/** The account's own accent colour, or a stable hue from its identity when none is set. */
+/** The account's provider accent colour, or a neutral fallback when none is set in Providers. */
 export function accountColors(account: LimitAccount) {
   const accent = normalizeProviderAccentColor(account.accentColor);
   if (accent) {
     return { fill: accent, chip: accent, chipForeground: providerAccentForegroundColor(accent) };
   }
-  const identity = account.email ?? account.key;
-  let hash = 0;
-  for (let index = 0; index < identity.length; index += 1) {
-    hash = (hash * 31 + identity.charCodeAt(index)) | 0;
-  }
-  const hue = Math.abs(hash) % 360;
   return {
-    fill: `oklch(0.68 0.14 ${hue})`,
-    chip: `oklch(0.85 0.08 ${hue})`,
-    chipForeground: `oklch(0.35 0.1 ${hue})`,
+    fill: "var(--muted-foreground)",
+    chip: "var(--muted)",
+    chipForeground: "var(--muted-foreground)",
   };
 }

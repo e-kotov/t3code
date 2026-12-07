@@ -65,6 +65,7 @@ import {
 import { ProviderModelsSection } from "./ProviderModelsSection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
+import { ForkProviderQuotaPlanRow } from "./ForkProviderQuotaPlanRow";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
 import { UsageAccessReads } from "../usage/UsageAccessReads";
@@ -1461,6 +1462,13 @@ export function ProviderInstanceCard({
             }
           />
         ) : null}
+        <ForkProviderQuotaPlanRow
+          instanceId={instanceId}
+          instance={instance}
+          liveProvider={liveProvider}
+          readOnly={readOnly}
+          onUpdate={onUpdate}
+        />
       </SettingsSection>
 
       {setup || environmentFields.length > 0 ? (
