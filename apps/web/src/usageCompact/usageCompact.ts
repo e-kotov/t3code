@@ -1,11 +1,11 @@
 import {
   collectHttpQuotaSources,
-  collectLimitPools,
   displayLimitWindows,
   remainingPercent,
   type LimitAccount,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
+import { collectStableLimitPools } from "@t3tools/shared/forkStableAccountOrder";
 
 export type CompactHttpQuotaSource = ReturnType<typeof collectHttpQuotaSources>[number];
 
@@ -98,7 +98,7 @@ export function compactUsage(
   activeModel?: string | null | undefined,
   activeDriver?: string | null | undefined,
 ) {
-  const pools = collectLimitPools(
+  const pools = collectStableLimitPools(
     accounts.filter((account) => !account.limits.unavailable),
     now,
   );

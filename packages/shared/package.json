@@ -484,6 +484,10 @@
       "types": "./src/usageLimits.ts",
       "import": "./src/usageLimits.ts"
     },
+    "./forkStableAccountOrder": {
+      "types": "./src/forkStableAccountOrder.ts",
+      "import": "./src/forkStableAccountOrder.ts"
+    },
     "./forkQuotaPlan": {
       "types": "./src/forkQuotaPlan.ts",
       "import": "./src/forkQuotaPlan.ts"
