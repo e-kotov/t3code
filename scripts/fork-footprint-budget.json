@@ -240,6 +240,8 @@
     "apps/web/src/components/preview/openDiscoveredPort.ts": 1,
     "apps/web/src/components/preview/openPreviewSession.ts": 2,
     "apps/web/src/components/preview/openTerminalLinkInPreview.ts": 4,
+    "apps/web/src/components/pullRequest/PullRequestTimelineTab.browser.test.tsx": 44,
+    "apps/web/src/components/pullRequest/PullRequestTimelineTab.tsx": 32,
     "apps/web/src/components/settings/AppearanceSettingsPanel.tsx": 5,
     "apps/web/src/components/settings/ConnectionsSettings.tsx": 4,
     "apps/web/src/components/settings/IntegrationsSettings.tsx": 5,
