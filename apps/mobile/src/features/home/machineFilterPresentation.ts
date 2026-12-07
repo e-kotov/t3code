@@ -59,6 +59,17 @@ export function machineFilterActionId(environmentId: string) {
   return `machine-filter:${environmentId}`;
 }
 
+export function nativeMachineFilterAction(
+  environment: Parameters<typeof nativeMachineFilterOptionPresentation>[0] & {
+    readonly environmentId: EnvironmentId;
+  },
+) {
+  return {
+    id: machineFilterActionId(environment.environmentId),
+    ...nativeMachineFilterOptionPresentation(environment),
+  };
+}
+
 export function machineFilterCountdownSnapshot(
   environments: readonly { readonly environmentId: EnvironmentId }[],
   presentations: ReadonlyMap<EnvironmentId, EnvironmentPresentation>,

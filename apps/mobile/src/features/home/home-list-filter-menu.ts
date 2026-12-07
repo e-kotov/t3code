@@ -5,7 +5,7 @@ import {
   workingOnlyFilterTitle,
   type ConversationListControls,
 } from "./conversationListOptions";
-import { formatFilterOptionTitle, formatFilterOptionSubtitle } from "./mobileNonSettledCounts";
+import { projectFilterOptionPresentation } from "./mobileNonSettledCounts";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
@@ -108,10 +108,7 @@ export function buildHomeListFilterMenuItems(
         },
         ...props.projects.map((project) => ({
           id: `project:${project.key}`,
-          title: formatFilterOptionTitle(project.label, project.nonSettledCount),
-          ...(project.nonSettledCount !== undefined && project.nonSettledCount > 0
-            ? { subtitle: formatFilterOptionSubtitle(project.nonSettledCount) }
-            : {}),
+          ...projectFilterOptionPresentation(project),
           selected: props.selectedProjectKey === project.key,
           onPress: () => props.onProjectChange(project.key),
         })),

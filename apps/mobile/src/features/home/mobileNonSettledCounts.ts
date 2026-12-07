@@ -69,6 +69,17 @@ export function formatFilterOptionSubtitle(count?: number): string | undefined {
   return count !== undefined && count > 0 ? `${count} active` : undefined;
 }
 
+export function projectFilterOptionPresentation(project: {
+  readonly label: string;
+  readonly nonSettledCount?: number;
+}) {
+  const subtitle = formatFilterOptionSubtitle(project.nonSettledCount);
+  return {
+    title: formatFilterOptionTitle(project.label, project.nonSettledCount),
+    ...(subtitle === undefined ? {} : { subtitle }),
+  };
+}
+
 export function useMobileNonSettledCounts(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   projectScopes: ReadonlyArray<MobileProjectScopeLike>,

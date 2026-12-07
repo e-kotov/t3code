@@ -15,11 +15,8 @@ import type {
   HomeListFilterMenuEnvironment,
   HomeListFilterMenuProject,
 } from "./home-list-filter-menu";
-import {
-  machineFilterActionId,
-  nativeMachineFilterOptionPresentation,
-} from "./machineFilterPresentation";
-import { formatFilterOptionTitle, formatFilterOptionSubtitle } from "./mobileNonSettledCounts";
+import { machineFilterActionId, nativeMachineFilterAction } from "./machineFilterPresentation";
+import { projectFilterOptionPresentation } from "./mobileNonSettledCounts";
 
 export function ThreadListFilters(
   props: {
@@ -63,8 +60,7 @@ export function ThreadListFilters(
             state: props.selectedEnvironmentId === null ? "on" : "off",
           },
           ...props.environments.map((environment) => ({
-            id: machineFilterActionId(environment.environmentId),
-            ...nativeMachineFilterOptionPresentation(environment),
+            ...nativeMachineFilterAction(environment),
             state:
               environment.environmentId === props.selectedEnvironmentId
                 ? ("on" as const)
@@ -95,10 +91,7 @@ export function ThreadListFilters(
           },
           ...props.projects.map((project) => ({
             id: JSON.stringify(project.key),
-            title: formatFilterOptionTitle(project.label, project.nonSettledCount),
-            ...(project.nonSettledCount !== undefined && project.nonSettledCount > 0
-              ? { subtitle: formatFilterOptionSubtitle(project.nonSettledCount) }
-              : {}),
+            ...projectFilterOptionPresentation(project),
             state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
           })),
         ]}
