@@ -1399,7 +1399,7 @@ const make = Effect.gen(function* () {
           ((yield* branchChanged(checkoutPath, undefined))
             ? "repository or branch changed"
             : null) ??
-          (yield* localChangesReason(checkoutPath, rules)) ??
+          (yield* localChangesReason(checkoutPath, rules, nestedCheckouts)) ??
           (yield* unshippedReason);
         if (changed !== null) return { keep: changed, force: false, bytes };
         // Before anything is deleted: a submodule may be the reason this checkout stays whole.
