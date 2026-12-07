@@ -7,7 +7,9 @@ function compareAccounts(left: LimitAccount, right: LimitAccount): number {
     (account.displayName ?? account.email ?? account.key).toLowerCase();
   return (
     name(left).localeCompare(name(right), undefined, { numeric: true }) ||
-    left.key.localeCompare(right.key)
+    left.key.localeCompare(right.key) ||
+    // Collation can treat distinct keys as equal; never fall back to reset order.
+    (left.key < right.key ? -1 : left.key > right.key ? 1 : 0)
   );
 }
 

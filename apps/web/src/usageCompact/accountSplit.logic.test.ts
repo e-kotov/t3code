@@ -1,4 +1,5 @@
 import { expect, it } from "vite-plus/test";
+import { collectStableLimitPools } from "@t3tools/shared/forkStableAccountOrder";
 import { ProviderDriverKind } from "@t3tools/contracts";
 import { collectLimitPools, type LimitAccount } from "@t3tools/shared/usageLimits";
 import {
@@ -126,6 +127,24 @@ it.each([
 it("finds the account with the least quota left", () => {
   expect(lowestSegment(segments(55, null, 3, 40))?.remaining).toBe(3);
   expect(lowestSegment(segments(null))).toBeNull();
+});
+
+it("shows the soonest refill among tied lowest accounts without reordering columns", () => {
+  const [pool] = collectStableLimitPools(
+    [
+      account("A", [weekly(100, "2026-12-04T21:00:00Z")]),
+      account("B", [weekly(100, "2026-12-04T16:20:00Z")]),
+      account("C", [weekly(100)]),
+      account("D", [weekly(50, "2026-12-04T16:15:00Z")]),
+    ],
+    NOW,
+  );
+  const window = pool?.windows[0];
+  if (!window) throw new Error("missing pooled weekly window");
+  const split = accountSegments(window, NOW);
+  expect(split.map(({ account }) => account.displayName)).toEqual(["A", "B", "C", "D"]);
+  expect(accountSplitDetail(split)).toBe("lowest");
+  expect(lowestSegment(split)?.account.displayName).toBe("B");
 });
 
 it("shows only the time for a reset later today and adds the weekday otherwise", () => {

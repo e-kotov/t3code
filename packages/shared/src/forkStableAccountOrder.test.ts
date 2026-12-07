@@ -113,12 +113,31 @@ describe("stable pooled account order", () => {
     expect(totals(stable)).toEqual(totals(upstream));
   });
 
-  it("falls back to e-mail and then key when accounts have no name", () => {
+  it("falls back to e-mail, then key when accounts have neither a name nor e-mail", () => {
     const accounts = [
       account("codex", "zed", null, [weekly("secondary", 10, at("20:00"))]),
       account("codex", "amy", null, [weekly("secondary", 10, at("23:00"))]),
+      {
+        ...account("codex", "bob", null, [weekly("secondary", 10, at("19:30"))]),
+        email: undefined,
+      },
     ];
     const [pool] = collectStableLimitPools(accounts, NOW);
-    expect(pool?.accounts.map((a) => a.key)).toEqual(["amy", "zed"]);
+    expect(pool?.accounts.map((a) => a.key)).toEqual(["amy", "bob", "zed"]);
+  });
+
+  it("uses raw keys when distinct account keys compare equal under collation", () => {
+    const plain = "env:ab";
+    const joined = "env:a\u200Db";
+    const snapshot = (plainReset: string, joinedReset: string) => [
+      account("codex", plain, "Codex", [weekly("secondary", 10, at(plainReset))]),
+      account("codex", joined, "Codex", [weekly("secondary", 10, at(joinedReset))]),
+    ];
+    for (const accounts of [snapshot("21:00", "20:00"), snapshot("20:00", "21:00")]) {
+      const [pool] = collectStableLimitPools(accounts, NOW);
+      expect(pool?.accounts.map(({ key }) => key)).toEqual([plain, joined]);
+      expect(names(pool)).toEqual([[plain, joined]]);
+      expect(pool?.windows[0]?.members.map(({ account }) => account.key)).toEqual([plain, joined]);
+    }
   });
 });

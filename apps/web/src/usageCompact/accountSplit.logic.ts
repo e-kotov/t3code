@@ -59,7 +59,14 @@ export function lowestSegment(segments: readonly AccountSegment[]): AccountSegme
   let lowest: AccountSegment | null = null;
   for (const segment of segments) {
     if (segment.remaining === null) continue;
-    if (!lowest || segment.remaining < (lowest.remaining ?? 101)) lowest = segment;
+    if (
+      !lowest ||
+      segment.remaining < (lowest.remaining ?? 101) ||
+      (segment.remaining === lowest.remaining &&
+        (segment.resetAt ?? Infinity) < (lowest.resetAt ?? Infinity))
+    ) {
+      lowest = segment;
+    }
   }
   return lowest;
 }
