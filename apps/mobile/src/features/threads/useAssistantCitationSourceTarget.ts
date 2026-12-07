@@ -26,7 +26,6 @@ import {
 import { assistantCitationSourceStep } from "../../lib/assistantCitationMessage";
 import {
   deriveThreadFeedRunFolds,
-  failedFeedRunIds,
   settleSupersededReasoning,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
@@ -137,7 +136,6 @@ Your saved quote is unchanged.`,
           sourceFeed,
           input.latestRun,
           isWorking && input.runlessWorkActive,
-          failedFeedRunIds(sourceFeed, input.latestRun),
           m,
         );
         for (const fold of folds.values()) {
