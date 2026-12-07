@@ -10,6 +10,10 @@ import { AsyncResult } from "effect/reactivity";
 import { StrictMode, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, userEvent } from "vite-plus/test/browser";
+import {
+  resolveForkAssetUrlRefresh,
+  useForkAssetUrlRefresh,
+} from "../../../test/forkAssetUrlRefresh";
 import { act, fakeTimers, render } from "../../../test/render";
 import appCss from "~/index.css?inline";
 import { isMacPlatform } from "~/lib/utils";
@@ -80,6 +84,7 @@ vi.mock(import("~/assets/assetUrls"), async (original) => ({
     resource: import("@t3tools/contracts").AssetResource | null,
     revision?: string | null,
   ) => {
+    useForkAssetUrlRefresh();
     if (resource) state.assetResources.push(resource);
     return state.assetUrlForRevision ? state.assetUrlForRevision(revision) : state.assetUrl;
   },
@@ -861,8 +866,11 @@ describe("workspace large file preview refresh", () => {
 
     waitingForRefresh = true;
     await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
-    waitingForRefresh = false;
-    await screen.rerender(filePreview("large.md", workspaceMutationId));
+    await expect.element(screen.getByRole("status", { name: "Loading file" })).toBeVisible();
+    await act(() => {
+      waitingForRefresh = false;
+      resolveForkAssetUrlRefresh();
+    });
 
     await expect.element(screen.getByText("Updated large body.")).toBeVisible();
   });
