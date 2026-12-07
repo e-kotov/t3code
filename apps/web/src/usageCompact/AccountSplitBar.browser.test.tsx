@@ -168,6 +168,8 @@ it("weights pooled Antigravity weekly totals by manual subscription plan overrid
     },
   ]);
   await using _screen = screen;
+  await expect.element(column.getByText("A1", { exact: true })).toBeVisible();
+  await expect.element(column.getByText("A2", { exact: true })).toBeVisible();
   // (5 * 96% + 1 * 2%) / 6 = 80.33% -> 80% instead of the unweighted 49%.
   expect(column.getByText("80%", { exact: true }).elements()).toHaveLength(2);
   await expect.element(column.getByText("96%", { exact: true })).toBeVisible();

@@ -421,7 +421,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           ? null
           : displayName,
       plan: planSources.get(key)?.plan ?? previous.plan ?? next.plan,
-      ...(preferences.quotaPlan(key) ?? previous.quotaPlan ?? next.quotaPlan
+      ...((preferences.quotaPlan(key) ?? previous.quotaPlan ?? next.quotaPlan)
         ? { quotaPlan: preferences.quotaPlan(key) ?? previous.quotaPlan ?? next.quotaPlan }
         : {}),
       accentColor: preferences.accent(key) ?? previous.accentColor ?? next.accentColor,

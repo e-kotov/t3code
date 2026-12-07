@@ -106,9 +106,7 @@ export function resolvePoolMemberWeights<
   }
   // One unknown plan makes the pool incomparable by plan, so every member then counts once.
   const capacities = members.map((member) => defaultCapacity(member.account, kind));
-  return capacities.every((capacity) => capacity !== undefined)
-    ? capacities
-    : members.map(() => 1);
+  return capacities.every((capacity) => capacity !== undefined) ? capacities : members.map(() => 1);
 }
 
 interface PreferenceCandidate<T> {

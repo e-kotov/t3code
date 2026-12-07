@@ -144,7 +144,7 @@ export function ForkProviderQuotaPlanRow({
                 size="sm"
                 inputMode="decimal"
                 disabled={readOnly}
-                className="w-24 text-right font-mono tabular-nums"
+                className="w-24"
                 value={customWeightValue}
                 onCommit={commitWeight}
                 aria-label={gt`Relative weight`}
