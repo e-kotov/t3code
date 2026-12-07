@@ -510,8 +510,8 @@ function fileLines(contents: string) {
   let lines: string[] | undefined;
   return {
     starts: () => (starts ??= lineStartsOf(contents)),
-    // Upstream `buildFileReviewComment` cuts whole-line comments on "\n" alone.
-    lines: () => (lines ??= contents.split("\n")),
+    // Match the editor and buildFileReviewComment, including lone CR line endings.
+    lines: () => (lines ??= contents.split(LINE_BREAKS)),
   };
 }
 
@@ -548,7 +548,10 @@ export function resolveFileReviewComment(
       .lines()
       .slice(comment.startIndex, comment.endIndex + 1)
       .join("\n");
-    return slice === comment.diff ? comment : null;
+    // Older records included the CR from CRLF in the saved excerpt.
+    return slice === comment.diff || slice === comment.diff.replace(/\r(?=\n|$)/g, "")
+      ? comment
+      : null;
   }
   const span = locateSourceComment(comment, contents, lines.starts());
   if (span === null) return null;

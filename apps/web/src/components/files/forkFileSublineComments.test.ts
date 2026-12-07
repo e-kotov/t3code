@@ -230,6 +230,10 @@ describe("forkFileSublineComments", () => {
       }),
     );
     expect(fileReviewCommentsFor([crlfLine], "src/a.ts", crlf)).toEqual([crlfLine]);
+    expect(fileReviewCommentsFor([crlfLine], "src/a.ts", "one\rtwo\r")).toEqual([crlfLine]);
+    const oldCrlfLine = { ...crlfLine, diff: "two\r" };
+    expect(fileReviewCommentsFor([oldCrlfLine], "src/a.ts", crlf)).toEqual([oldCrlfLine]);
+    expect(fileReviewCommentsFor([oldCrlfLine], "src/a.ts", "one\r\nchanged\r\n")).toEqual([]);
   });
 
   it("demotes a quote to a line comment when an edit touches its lines", () => {
