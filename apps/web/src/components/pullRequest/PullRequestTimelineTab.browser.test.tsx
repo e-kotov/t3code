@@ -310,3 +310,47 @@ it("comes back with an opened conversation still open when remounted, as after a
   await expect.element(screen.getByText("Note 14", { exact: true })).toBeInTheDocument();
   await vi.waitFor(() => expect(remounted!.scrollTop).toBe(122));
 });
+
+it("reopens a collapsed conversation when the same comment link is opened again", async () => {
+  const url = `${detail.url}#issuecomment-518`;
+  const view: PullRequestDetailView = {
+    ...detail,
+    commits: [],
+    commentCount: 1,
+    comments: [
+      {
+        id: "518",
+        kind: "issue-comment",
+        author: detail.author,
+        body: "Reopen this comment",
+        createdAt: "2026-10-01T00:00:00Z",
+        url,
+        path: null,
+        reviewState: null,
+      },
+    ],
+  };
+  const timeline = (
+    <div style={{ height: 600 }}>
+      <PullRequestTimelineTab
+        scrollerRef={() => {}}
+        detail={view}
+        environmentId={EnvironmentId.make("repeat-reveal")}
+        reference={view}
+        order="oldest"
+        onOpenCommit={() => {}}
+        onRefresh={() => {}}
+        revealUrl={url}
+      />
+    </div>
+  );
+  await using screen = await render(timeline);
+  const group = screen.getByRole("button", { name: /1 comment/ });
+  await expect.element(group).toHaveAttribute("aria-expanded", "true");
+  await group.click();
+  await expect.element(group).toHaveAttribute("aria-expanded", "false");
+  await screen.rerender(null);
+  await screen.rerender(timeline);
+  await expect.element(group).toHaveAttribute("aria-expanded", "true");
+  await expect.element(screen.getByText("Reopen this comment", { exact: true })).toBeVisible();
+});

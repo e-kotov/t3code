@@ -995,23 +995,30 @@ export function PullRequestTimelineTab({
     void openLink(url, { event }).catch(console.error);
   };
 
-  const rowKey = (row: PullRequestTimelineRow) => {
+  const rowMatchesLink = (row: PullRequestTimelineRow) =>
+    row.kind === "comments" ? row.events.some(matches) : matches(row.event);
+  const rowKey = (row: PullRequestTimelineRow, revealCount?: number) => {
+    const revealKey = revealCount !== undefined && rowMatchesLink(row) ? revealCount : "";
     if (row.kind === "comments") {
       // A new comment joins a group at its newest end; the oldest keeps an open group mounted.
       const oldest = order === "newest" ? row.events.at(-1) : row.events[0];
-      return `comments:${oldest?.id ?? "empty"}:${row.events.some(matches) ? (linked?.count ?? "") : ""}`;
+      return `comments:${oldest?.id ?? "empty"}:${revealKey}`;
     }
     const event = row.event;
     // A thread's resolution or dismissal remounts it, so its disclosure starts in the new state.
     return event.thread === undefined
-      ? `${event.id}:${matches(event) ? (linked?.count ?? "") : ""}`
-      : `thread:${event.id}:${matches(event) ? (linked?.count ?? "") : ""}:${event.thread.isResolved}:${pullRequestReviewOutcome(event.reviewState) === "dismissed"}`;
+      ? `${event.id}:${revealKey}`
+      : `thread:${event.id}:${revealKey}:${event.thread.isResolved}:${pullRequestReviewOutcome(event.reviewState) === "dismissed"}`;
   };
   const disclosureKey = `${environmentId}:${detail.url}`;
   const disclosureFor = (row: PullRequestTimelineRow): Disclosure => {
+    // Persist the row's disclosure separately from transient remounts for an explicit link.
     const key = rowKey(row);
     return {
-      saved: timelineDisclosureByScopeKey.get(disclosureKey)?.get(key),
+      saved:
+        revealAnchor !== null && rowMatchesLink(row)
+          ? undefined
+          : timelineDisclosureByScopeKey.get(disclosureKey)?.get(key),
       onChange: (open) => {
         const saved = timelineDisclosureByScopeKey.get(disclosureKey) ?? new Map<string, boolean>();
         timelineDisclosureByScopeKey.set(disclosureKey, saved.set(key, open));
@@ -1093,7 +1100,7 @@ export function PullRequestTimelineTab({
       }}
       data={rows}
       extraData={{ editable, reactions, newestCommitAt }}
-      keyExtractor={rowKey}
+      keyExtractor={(row) => rowKey(row, linked?.count)}
       renderItem={renderRow}
       estimatedItemSize={140}
       onScroll={(event) => {
