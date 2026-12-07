@@ -1116,7 +1116,7 @@ it.live.each([
   ),
 );
 
-const mergedTaskFolderWithGitlink = (unregisteredGitlinkFiles: boolean) =>
+const mergedTaskFolderWithGitlink = (localFiles?: "unregistered" | "recreated") =>
   runCleanupTest(
     Effect.gen(function* () {
       const { service, fs, repo, command, setTaskFolders, setThreads, setBranchPullRequests } =
@@ -1140,7 +1140,7 @@ const mergedTaskFolderWithGitlink = (unregisteredGitlinkFiles: boolean) =>
       yield* command(folder, ["commit", "-m", "initial"]);
       // An embedded repository added without a .gitmodules entry is recorded as a gitlink.
       yield* command(repo, ["add", "nested"]);
-      if (unregisteredGitlinkFiles) {
+      if (localFiles === "unregistered") {
         const commit = (yield* command(folder, ["rev-parse", "HEAD"])).stdout.trim();
         yield* command(repo, ["update-index", "--add", "--cacheinfo", `160000,${commit},other`]);
       }
@@ -1165,7 +1165,7 @@ const mergedTaskFolderWithGitlink = (unregisteredGitlinkFiles: boolean) =>
       const root = taskFolder.root;
       const projectCheckout = taskFolder.projectPath;
       // Git status cannot see files inside a gitlink directory without its own repository.
-      if (unregisteredGitlinkFiles)
+      if (localFiles === "unregistered")
         yield* fs.writeFileString(`${projectCheckout}/other/precious.txt`, "local\n");
       yield* fs.writeFileString(`${projectCheckout}/tracked.txt`, "shipped\n");
       yield* command(projectCheckout, ["commit", "-m", "ship", "--", "tracked.txt"]);
@@ -1185,7 +1185,29 @@ const mergedTaskFolderWithGitlink = (unregisteredGitlinkFiles: boolean) =>
           updatedAt: "2026-06-08T12:00:00.000Z",
         } as GitManager.GitBranchPullRequest,
       });
-      setTaskFolders(taskFolders);
+      const childPath = taskFolder.repositories[0]!.worktreePath;
+      const preciousPath = `${localFiles === "recreated" ? childPath : `${projectCheckout}/other`}/precious.txt`;
+      setTaskFolders({
+        ...taskFolders,
+        remove: (input) =>
+          taskFolders.remove({
+            ...input,
+            ...(input.inspect && {
+              inspect: (checkout) =>
+                Effect.gen(function* () {
+                  if (
+                    localFiles === "recreated" &&
+                    checkout.worktreePath === projectCheckout &&
+                    !(yield* fs.exists(childPath))
+                  ) {
+                    yield* fs.makeDirectory(childPath, { recursive: true });
+                    yield* fs.writeFileString(preciousPath, "local\n");
+                  }
+                  return yield* input.inspect!(checkout);
+                }),
+            }),
+          }),
+      });
       setThreads([
         shell({
           branch: "task",
@@ -1199,11 +1221,11 @@ const mergedTaskFolderWithGitlink = (unregisteredGitlinkFiles: boolean) =>
 
       const report = yield* service.runNow;
 
-      if (unregisteredGitlinkFiles) {
+      if (localFiles !== undefined) {
         expect(report.entries.find((entry) => entry.path === root)).toMatchObject({
           outcome: "kept",
         });
-        expect(yield* fs.exists(`${projectCheckout}/other/precious.txt`)).toBe(true);
+        expect(yield* fs.readFileString(preciousPath)).toBe("local\n");
         return;
       }
       expect(report.entries.find((entry) => entry.path === root)).toMatchObject({
@@ -1215,12 +1237,16 @@ const mergedTaskFolderWithGitlink = (unregisteredGitlinkFiles: boolean) =>
 
 it.live(
   "removes a merged task folder whose outer repository records a tracked folder as a gitlink",
-  () => mergedTaskFolderWithGitlink(false),
+  () => mergedTaskFolderWithGitlink(),
 );
 
 it.live(
   "keeps a merged task folder whose checkout has files inside another repository's gitlink",
-  () => mergedTaskFolderWithGitlink(true),
+  () => mergedTaskFolderWithGitlink("unregistered"),
+);
+
+it.live("keeps local files recreated at a removed nested gitlink", () =>
+  mergedTaskFolderWithGitlink("recreated"),
 );
 
 it.live("removes clean submodules recursively, including deinitialized repositories", () =>
