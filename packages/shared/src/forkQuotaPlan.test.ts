@@ -93,6 +93,11 @@ describe("forkQuotaPlan", () => {
     ]);
     expect(formatQuotaWeight(5)).toBe("5x");
     expect(formatQuotaWeight(2.5)).toBe("2.5x");
+    expect(formatQuotaWeight(0.001)).toBe("0.001x");
+    expect(formatQuotaWeight(0.0025)).toBe("0.0025x");
+    expect(quotaPlanPresetsForDriver("constructor")).toEqual([]);
+    expect(quotaPlanPresetsForDriver("toString")).toEqual([]);
+    expect(quotaPlanPresetsForDriver("__proto__")).toEqual([]);
     expect(
       resolveQuotaPlanOverride("antigravity", { preset: QUOTA_PLAN_CUSTOM_PRESET, weight: 7.5 }),
     ).toEqual({
@@ -272,5 +277,68 @@ describe("forkQuotaPlan", () => {
 
     expect(collectLimitAccounts(ab)[0]?.accentColor).toBe("#11aa44");
     expect(collectLimitAccounts(ba)[0]?.accentColor).toBe("#11aa44");
+  });
+
+  it("lets primary Auto clear a remote quotaPlan override in both connection orders", () => {
+    const remoteEnv = EnvironmentId.make("env-remote-a");
+    const primaryEnv = EnvironmentId.make("env-primary-z");
+    const remoteEntry = {
+      entry: { target: { label: "GWDG", _tag: "RemoteConnectionTarget" } },
+      serverConfig: {
+        providers: [
+          makeNativeProvider({
+            instanceId: "antigravity",
+            driver: "antigravity",
+            displayName: "A1",
+            fingerprint: "antigravity-google-email:same",
+          }),
+        ],
+        settings: {
+          providerInstances: {
+            [ProviderInstanceId.make("antigravity")]: {
+              quotaPlan: { preset: "ai-ultra" },
+            },
+          },
+        },
+      },
+    };
+    const primaryAutoEntry = {
+      entry: { target: { label: "Mac", _tag: "PrimaryConnectionTarget" } },
+      serverConfig: {
+        providers: [
+          makeNativeProvider({
+            instanceId: "antigravity",
+            driver: "antigravity",
+            displayName: "A1",
+            fingerprint: "antigravity-google-email:same",
+          }),
+        ],
+        settings: {
+          providerInstances: {
+            [ProviderInstanceId.make("antigravity")]: {},
+          },
+        },
+      },
+    };
+
+    const remoteFirst: LimitPresentations = new Map([
+      [remoteEnv, remoteEntry],
+      [primaryEnv, primaryAutoEntry],
+    ]);
+    const primaryFirst: LimitPresentations = new Map([
+      [primaryEnv, primaryAutoEntry],
+      [remoteEnv, remoteEntry],
+    ]);
+
+    for (const presentations of [remoteFirst, primaryFirst]) {
+      const [account] = collectLimitAccounts(presentations);
+      expect(account?.quotaPlan).toBeUndefined();
+      // With Auto restored on primary, A1 (96% left) and A2 (2% left) average 1:1 to 49%.
+      const a2 = makeAccount("antigravity", "A2", [
+        { id: "gemini-weekly", kind: "weekly", label: "Gemini Models · Weekly", usedPercent: 98 },
+      ]);
+      const [pool] = collectLimitPools([account!, a2], NOW);
+      expect(pool?.windows[0]?.remainingPercent).toBe(49);
+    }
   });
 });

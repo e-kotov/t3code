@@ -32,33 +32,45 @@ export interface QuotaPlanPreset {
   readonly weight: number;
 }
 
-const QUOTA_PLAN_PRESETS: Readonly<Record<string, ReadonlyArray<QuotaPlanPreset>>> = {
-  antigravity: [
-    { id: "free", label: "Free", weight: 1 },
-    { id: "ai-pro", label: "AI Pro", weight: 5 },
-    { id: "ai-ultra", label: "AI Ultra", weight: 20 },
+const QUOTA_PLAN_PRESETS: ReadonlyMap<string, ReadonlyArray<QuotaPlanPreset>> = new Map([
+  [
+    "antigravity",
+    [
+      { id: "free", label: "Free", weight: 1 },
+      { id: "ai-pro", label: "AI Pro", weight: 5 },
+      { id: "ai-ultra", label: "AI Ultra", weight: 20 },
+    ],
   ],
-  codex: [
-    { id: "plus", label: "ChatGPT Plus", weight: 1 },
-    { id: "pro-100", label: "ChatGPT Pro 100", weight: 5 },
-    { id: "pro-200", label: "ChatGPT Pro 200", weight: 20 },
+  [
+    "codex",
+    [
+      { id: "plus", label: "ChatGPT Plus", weight: 1 },
+      { id: "pro-100", label: "ChatGPT Pro 100", weight: 5 },
+      { id: "pro-200", label: "ChatGPT Pro 200", weight: 20 },
+    ],
   ],
-  claudeAgent: [
-    { id: "pro", label: "Pro", weight: 1 },
-    { id: "max-5x", label: "Max 5x", weight: 5 },
-    { id: "max-20x", label: "Max 20x", weight: 20 },
+  [
+    "claudeAgent",
+    [
+      { id: "pro", label: "Pro", weight: 1 },
+      { id: "max-5x", label: "Max 5x", weight: 5 },
+      { id: "max-20x", label: "Max 20x", weight: 20 },
+    ],
   ],
-};
+]);
 
 export function quotaPlanPresetsForDriver(
   driver: ProviderDriverKind | string,
 ): ReadonlyArray<QuotaPlanPreset> {
-  return QUOTA_PLAN_PRESETS[driver] ?? [];
+  return QUOTA_PLAN_PRESETS.get(driver) ?? [];
 }
 
 export function formatQuotaWeight(weight: number): string {
   const rounded = Math.round(weight * 100) / 100;
-  return `${rounded}x`;
+  if (rounded > 0) return `${rounded}x`;
+  const significant = Number(weight.toPrecision(2));
+  const fixed = significant.toFixed(10).replace(/\.?0+$/, "");
+  return `${fixed === "0" ? significant : fixed}x`;
 }
 
 export function resolveQuotaPlanOverride(
@@ -127,7 +139,7 @@ function isPreferredCandidate<T>(
 // Primary environment wins over remotes; ties break by environment id so reconnects stay stable.
 export function createAccountPreferencePicker() {
   const accents = new Map<string, PreferenceCandidate<string>>();
-  const quotaPlans = new Map<string, PreferenceCandidate<ProviderQuotaPlanOverride>>();
+  const quotaPlans = new Map<string, PreferenceCandidate<ProviderQuotaPlanOverride | undefined>>();
 
   return {
     recordAccent(
@@ -153,8 +165,9 @@ export function createAccountPreferencePicker() {
       isPrimary: boolean,
       quotaPlan: ProviderQuotaPlanOverride | undefined,
     ) {
-      if (!quotaPlan) return;
-      const candidate: PreferenceCandidate<ProviderQuotaPlanOverride> = {
+      // Primary Auto (undefined) is an explicit choice that overrides remote weights.
+      if (!isPrimary && !quotaPlan) return;
+      const candidate: PreferenceCandidate<ProviderQuotaPlanOverride | undefined> = {
         rank: isPrimary ? 0 : 1,
         environmentId,
         value: quotaPlan,

@@ -413,17 +413,17 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
       (account) => account.environments.length === 0 && account.email,
     );
     const displayName = previous.displayName ?? next.displayName;
+    const { quotaPlan: _previousQuotaPlan, ...basePrevious } = previous;
+    const resolvedQuotaPlan = preferences.quotaPlan(key);
     accounts.set(key, {
-      ...previous,
+      ...basePrevious,
       displayName:
         hubEmail &&
         displayName?.toLowerCase() === PROVIDER_DISPLAY_NAMES[previous.driver]?.toLowerCase()
           ? null
           : displayName,
       plan: planSources.get(key)?.plan ?? previous.plan ?? next.plan,
-      ...((preferences.quotaPlan(key) ?? previous.quotaPlan ?? next.quotaPlan)
-        ? { quotaPlan: preferences.quotaPlan(key) ?? previous.quotaPlan ?? next.quotaPlan }
-        : {}),
+      ...(resolvedQuotaPlan ? { quotaPlan: resolvedQuotaPlan } : {}),
       accentColor: preferences.accent(key) ?? previous.accentColor ?? next.accentColor,
       environments,
       sourceLabel: environments.length > 0 ? null : (previous.sourceLabel ?? next.sourceLabel),

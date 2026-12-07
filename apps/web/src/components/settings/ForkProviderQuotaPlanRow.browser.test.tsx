@@ -72,15 +72,18 @@ it("lets the user select an Antigravity preset, custom weight, or return to Auto
   expect(onUpdate).toHaveBeenLastCalledWith(initial);
 });
 
-it("does not render for providers without quota plan presets", async () => {
-  await using _screen = await render(
-    <ForkProviderQuotaPlanRow
-      instanceId={ProviderInstanceId.make("cursor")}
-      instance={{ driver: ProviderDriverKind.make("cursor") }}
-      liveProvider={undefined}
-      readOnly={false}
-      onUpdate={() => {}}
-    />,
-  );
-  expect(page.getByRole("combobox", { name: "Subscription plan" }).elements()).toHaveLength(0);
-});
+it.each(["cursor", "constructor"])(
+  "does not render or crash for unsupported driver %s",
+  async (driver) => {
+    await using _screen = await render(
+      <ForkProviderQuotaPlanRow
+        instanceId={ProviderInstanceId.make(driver)}
+        instance={{ driver: ProviderDriverKind.make(driver) }}
+        liveProvider={undefined}
+        readOnly={false}
+        onUpdate={() => {}}
+      />,
+    );
+    expect(page.getByRole("combobox", { name: "Subscription plan" }).elements()).toHaveLength(0);
+  },
+);
