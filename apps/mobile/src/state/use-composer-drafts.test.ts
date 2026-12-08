@@ -389,7 +389,6 @@ describe("mobile composer drafts", () => {
       await releaseUnusedComposerAttachmentFiles([file]);
     },
   );
-
   it.each([false, true])(
     "restores deleted file chips and releases undo history (uploaded: %s)",
     async (uploaded) => {
@@ -429,9 +428,9 @@ describe("mobile composer drafts", () => {
         ]);
         changeText("");
         const environmentId = EnvironmentId.make("environment");
+        const clipboardId = file.uploadedAttachmentId ?? file.id;
         expect(
-          findLocalComposerClipboardAttachment([environmentId], environmentId, "pending-upload")
-            ?.id,
+          findLocalComposerClipboardAttachment([environmentId], environmentId, clipboardId)?.id,
         ).toBe(file.id);
       } finally {
         history.dispose();
@@ -611,7 +610,6 @@ describe("mobile composer drafts", () => {
       await cleanup.promise;
     },
   );
-
   it.each(["environment-1:thread", "environment-1:new-task:draft"])(
     "preserves the captured paste selection across async writes in %s",
     async (key) => {
@@ -1239,7 +1237,6 @@ describe("mobile composer drafts", () => {
     }
     await releaseUnusedComposerAttachmentFiles([file]);
   });
-
   it("removes an unreferenced local file and its pending upload", async () => {
     const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
     onTestFinished(() => outboxLoad.mockRestore());
