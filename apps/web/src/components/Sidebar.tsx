@@ -20,7 +20,7 @@ import {
   type SidebarConversationView,
 } from "./sidebar/sidebarConversationGroups";
 import {
-  resolveForkSidebarDropTarget,
+  createForkSidebarDropResolver,
   forkSidebarThreadRows,
   selectedScopeItem,
   threadRowsKey,
@@ -267,7 +267,6 @@ import {
   reduceSidebarProjectScopeMenuState,
   resolveAdjacentThreadId,
   resolveSidebarSweepKeys,
-  resolveSidebarDropTarget,
   resolveSidebarDropVerb,
   resolveSidebarReorderableThreadKeys,
   shouldCreateNewThreadInCurrentProject,
@@ -2458,9 +2457,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     previousShelfLayoutKeyRef.current = shelfLayoutKey;
     listMotionRef.current?.update(listMotionPass.animate && shelvesUnchanged);
   }, [listMotionPass, shelfLayoutKey]);
+  const resolveDropTarget = createForkSidebarDropResolver(sidebarListItems, outlines);
   const handleThreadDragOver = (event: DragOverEvent) => {
     const target = event.over
-      ? resolveSidebarDropTarget(sidebarListItems, String(event.active.id), String(event.over.id))
+      ? resolveDropTarget(String(event.active.id), String(event.over.id))
       : null;
     const targetSection = target?.section ?? null;
     const targetGroup = target?.group ?? null;
@@ -2503,13 +2503,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const dragActivationY = dragState?.activationY;
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
   const planDrop = (activeKey: string, overId: string) => {
-    const lead = outlines.get(activeKey)?.members[0];
-    const target = resolveForkSidebarDropTarget(
-      sidebarListItems,
-      activeKey,
-      overId,
-      lead && threadShellKey(lead),
-    );
+    const target = resolveDropTarget(activeKey, overId);
     if (target === null) return null;
     const outline = groupOutlines.get(activeKey);
     if (outline) {

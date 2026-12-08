@@ -1,7 +1,9 @@
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   resolveSidebarDropTarget,
+  sidebarListItemId,
   type SidebarListItem,
   type SidebarSection,
 } from "../Sidebar.logic";
@@ -48,19 +50,69 @@ export function restoreFoldedGroupHeadings(
   });
 }
 
-/** A group heading can sit above a visible follower. Only the true lead can pass its key on. */
+const isBucketHeader = (row: SidebarListItem | undefined) =>
+  row?.kind === "marker" && (row.marker === "machine-header" || row.marker === "project-header");
+
+export function createForkSidebarDropResolver(
+  items: readonly SidebarListItem[],
+  outlines: ReadonlyMap<string, { readonly members: readonly EnvironmentThreadShell[] }>,
+) {
+  return (activeKey: string, overId: string) =>
+    resolveForkSidebarDropTarget(
+      items,
+      activeKey,
+      overId,
+      outlines
+        .get(activeKey)
+        ?.members.map((thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))),
+    );
+}
+
 export function resolveForkSidebarDropTarget(
   items: readonly SidebarListItem[],
   activeKey: string,
   overId: string,
-  leadKey: string | undefined,
+  memberKeys: readonly string[] | undefined,
 ): ReturnType<typeof resolveSidebarDropTarget> {
   const target = resolveSidebarDropTarget(items, activeKey, overId);
-  if (!target || target.heir === undefined || leadKey === undefined || leadKey === activeKey) {
-    return target;
+  if (!target || !memberKeys?.length) return target;
+
+  // A restored heading can sit above a follower. Only the true lead can pass its key on.
+  const { heir, ...withoutHeir } = target;
+  const drop = heir === undefined || memberKeys[0] === activeKey ? target : withoutHeir;
+  if (drop.group !== null || drop.section === "settled") return drop;
+
+  // A machine or project header separates the visible rows, not their group membership.
+  const overIndex = items.findIndex((row) => sidebarListItemId(row) === overId);
+  const over = items[overIndex];
+  if (
+    !isBucketHeader(items[overIndex - 1]) ||
+    over?.kind !== "thread" ||
+    over.group === undefined ||
+    over.section !== drop.section ||
+    !memberKeys.includes(overId)
+  ) {
+    return drop;
   }
-  const { heir: _heir, ...rest } = target;
-  return rest;
+
+  // This slot only represents reordering inside the same bucket, not moving machines/projects.
+  const activeIndex = items.findIndex((row) => sidebarListItemId(row) === activeKey);
+  const active = items[activeIndex];
+  if (
+    activeIndex <= overIndex ||
+    active?.kind !== "thread" ||
+    active.section !== over.section ||
+    active.group !== over.group ||
+    items.slice(overIndex, activeIndex).some(isBucketHeader)
+  ) {
+    return null;
+  }
+
+  const otherMembers = memberKeys.filter((key) => key !== activeKey);
+  const before = otherMembers[otherMembers.indexOf(overId) - 1];
+  // Without a predecessor this reorder would also move the whole group's lead.
+  if (before === undefined || memberKeys[0] === activeKey) return null;
+  return { ...drop, group: over.group, bounds: { before, after: overId } };
 }
 
 /** A header's count also changes the rows to render, even when thread IDs stay the same. */

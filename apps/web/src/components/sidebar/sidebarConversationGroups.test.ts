@@ -504,7 +504,11 @@ describe("thread groups across folded machine sections", () => {
   it("restores the heading without asking a follower to hand off its order key", () => {
     const rows = restoreFoldedGroupHeadings([divider, ...members, other, last], outlines, "active");
     expect(rows).toEqual([divider, heading, ...members, other, last]);
-    const target = resolveForkSidebarDropTarget(rows, "follower", "other", "lead");
+    const target = resolveForkSidebarDropTarget(rows, "follower", "other", [
+      "lead",
+      "follower",
+      "sibling",
+    ]);
     expect(target).toMatchObject({ group: null });
     expect(target?.heir).toBeUndefined();
     const plan = planSidebarThreadDrop({
@@ -523,10 +527,64 @@ describe("thread groups across folded machine sections", () => {
     });
   });
 
+  it.each(["machine-header", "project-header"] as const)(
+    "reorders a follower above its sibling after a %s without detaching it",
+    (marker) => {
+      const bucket: SidebarListItem = { kind: "marker", marker };
+      const rows = [divider, heading, lead, bucket, ...members, other, last];
+      const target = resolveForkSidebarDropTarget(rows, "sibling", "follower", [
+        "lead",
+        "follower",
+        "sibling",
+      ]);
+      expect(target).toMatchObject({
+        group: "G",
+        activeOrder: ["lead", "sibling", "follower", "other", "last"],
+        bounds: { before: "lead", after: "follower" },
+      });
+      const plan = planSidebarThreadDrop({
+        activeKey: "sibling",
+        activeSection: "active",
+        target: target!,
+        pinnedOrder: [],
+        activeOrder: [...orderKeys.keys()],
+        pinnedKeysById: new Map(),
+        activeKeysById: orderKeys,
+        reorderableKeys: new Set(orderKeys.keys()),
+      });
+      expect(plan).toMatchObject({
+        kind: "move-active",
+        assignments: [{ id: "sibling", orderKey: "c" }],
+      });
+    },
+  );
+
+  it("does not detach a member dropped above a continuation in a different bucket", () => {
+    const bucket = (key: string): SidebarListItem => ({
+      kind: "marker",
+      marker: "machine-header",
+      key,
+    });
+    const rows = [
+      divider,
+      heading,
+      lead,
+      bucket("remote"),
+      members[0]!,
+      bucket("other"),
+      members[1]!,
+    ];
+    expect(
+      resolveForkSidebarDropTarget(rows, "sibling", "follower", ["lead", "follower", "sibling"]),
+    ).toBeNull();
+  });
+
   it("keeps the original heading and handoff when the actual lead is visible", () => {
     const original = [divider, heading, lead, ...members, other, last];
     const rows = restoreFoldedGroupHeadings(original, outlines, "active");
     expect(rows).toEqual(original);
-    expect(resolveForkSidebarDropTarget(rows, "lead", "other", "lead")?.heir).toBe("follower");
+    expect(
+      resolveForkSidebarDropTarget(rows, "lead", "other", ["lead", "follower", "sibling"])?.heir,
+    ).toBe("follower");
   });
 });
