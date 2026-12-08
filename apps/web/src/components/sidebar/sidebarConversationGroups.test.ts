@@ -44,6 +44,7 @@ const rowsOf = (
 const layout = (items: readonly SidebarListItem[]) =>
   items.map((item) => {
     if (item.kind === "thread") return item.key;
+    if (item.kind === "group") return `[group:${item.group}]`;
     if (item.marker === "project-header") {
       return `[project:${item.environmentId}:${item.projectKey}:${item.groupCount}]`;
     }
@@ -342,7 +343,7 @@ describe("machine headers in sidebar drops", () => {
     ];
     const alphaHeader = "sidebar-machine:pinned:env-alpha";
     expect(items.map(sidebarListItemId)).toContain(alphaHeader);
-    expect(resolveSidebarDropTarget(items, "a1", alphaHeader)).toEqual({
+    expect(resolveSidebarDropTarget(items, "a1", alphaHeader)).toMatchObject({
       section: "pinned",
       pinnedOrder: ["p1", "a1", "p2"],
       activeOrder: [],

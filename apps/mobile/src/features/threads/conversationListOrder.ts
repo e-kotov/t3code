@@ -36,8 +36,8 @@ export interface ThreadListV2MachineHeaderListItem {
  */
 export function sortConversationShelf<T extends EnvironmentThreadShell>(
   input: ConversationShelfSortInput,
-  threads: T[],
-): T[] {
+  threads: readonly T[],
+): readonly T[] {
   return input.conversationSortOrder === undefined
     ? threads
     : sortSidebarConversations(

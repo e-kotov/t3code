@@ -5,9 +5,15 @@ import type { SidebarListItem } from "../Sidebar.logic";
 export function threadRowsKey(items: readonly SidebarListItem[]): string {
   return items
     .map((item) =>
-      item.kind === "thread"
-        ? item.section + ":" + item.key
-        : (item.key ?? item.marker) + (item.groupCount !== undefined ? `:${item.groupCount}` : ""),
+      item.kind === "marker"
+        ? (item.key ?? item.marker) + (item.groupCount !== undefined ? `:${item.groupCount}` : "")
+        : item.section +
+          ":" +
+          item.key +
+          (item.kind === "thread" && item.group
+            ? `:${item.group}${item.hidden ? ":hidden" : ""}`
+            : "") +
+          (item.kind === "thread" && item.folderRow ? `:${item.folderRow}` : ""),
     )
     .join("\n");
 }

@@ -1,25 +1,5 @@
 import { closestCenter, type CollisionDetection } from "@dnd-kit/core";
-import {
-  resolveSidebarDropTarget,
-  type SidebarListItem,
-  type SidebarSection,
-} from "../Sidebar.logic";
-
-export function collectSidebarDropOrders(items: readonly SidebarListItem[]) {
-  const pinnedOrder: string[] = [];
-  const activeOrder: string[] = [];
-  let section: SidebarSection = "pinned";
-  for (const item of items) {
-    if (item.kind === "marker") {
-      if (item.marker === "pinned-divider") section = "active";
-      else if (item.marker === "working-header") section = "working";
-      else if (item.marker === "snoozed-header") section = "snoozed";
-      else if (item.marker === "settled-header") section = "settled";
-    } else if (section === "pinned") pinnedOrder.push(item.key);
-    else if (section === "active") activeOrder.push(item.key);
-  }
-  return { pinnedOrder, activeOrder };
-}
+import { resolveSidebarDropTarget, type SidebarListItem } from "../Sidebar.logic";
 
 export function arrangeWorkingSidebarItems(
   items: readonly SidebarListItem[],
