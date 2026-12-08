@@ -269,7 +269,6 @@ import { closeNonPrivateNetworkConnections, loopbackUrlHostForAddress } from "./
 import * as OrchestrationHttp from "./orchestration-v2/http.ts";
 import * as ForkThreadQuotaHttp from "./provider/forkThreadQuotaHttp.ts";
 import * as ForkThreadQuota from "./provider/ForkThreadQuota.ts";
-import * as ForkSessionRenewalHttp from "./auth/forkSessionRenewalHttp.ts";
 import * as ProjectHttp from "./project/http.ts";
 import * as NetService from "@t3tools/shared/Net";
 import * as RelayClient from "@t3tools/shared/relayClient";
@@ -979,7 +978,6 @@ const layerMakeRoutes = Layer.mergeAll(
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
     BetterWrightViewerFallback.routeLayer,
-    ForkSessionRenewalHttp.routeLayer,
     PreviewTunnel.routeLayer,
     ServerHttp.layerStaticAndDevRoute,
     Ws.layer,

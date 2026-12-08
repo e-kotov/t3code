@@ -448,22 +448,6 @@
       ]
     },
     {
-      "id": "session-renewal",
-      "group": "Connections",
-      "summary": "direct pairings renew themselves while in use, up to a yearly cap",
-      "docs": "docs/user/connection-renewal.md",
-      "tests": [
-        "packages/provider-fx/src/server/driver.test.ts",
-        "apps/server/src/auth/ForkSessionRenewal.test.ts",
-        "apps/server/src/auth/ForkSessionRenewalHttp.test.ts",
-        "packages/client-runtime/src/connection/forkCredentialCatalog.test.ts",
-        "packages/client-runtime/src/connection/forkDirectSessionRenewal.test.ts",
-        "apps/web/src/connection/forkFreshCatalogStore.test.ts",
-        "apps/mobile/src/connection/forkFreshCatalogStore.test.ts",
-        "apps/mobile/src/connection/forkRenewalServices.test.ts"
-      ]
-    },
-    {
       "id": "fork-releases",
       "group": "Releases",
       "summary": "fork builds and updates for macOS, Android and Termux, with fork telemetry and update policies",
@@ -502,19 +486,16 @@
         "scripts/fork-merge-upstream.test.py",
         "scripts/fork-sync-excerpt.test.py",
         "scripts/fork-feature-guard.test.py",
-        "scripts/fork-prune-actions-caches.test.py"
+        "scripts/fork-prune-actions-caches.test.py",
+        "packages/provider-fx/src/server/driver.test.ts"
       ]
     },
     {
-      "id": "session-renewal-tripwires",
+      "id": "connect-approval",
       "group": "Maintenance",
-      "summary": "upstream session-lifetime assumptions that session renewal relies on",
-      "docs": "docs/operations/upstream-sync.md",
+      "summary": "device approval waits for a concurrent device revocation, so a revoked device cannot regain trust",
       "readme": false,
-      "tests": [
-        "apps/server/src/auth/forkSessionRenewal.tripwire.test.ts",
-        "apps/server/src/auth/forkConnectApproval.test.ts"
-      ]
+      "tests": ["apps/server/src/auth/forkConnectApproval.test.ts"]
     },
     {
       "id": "working-sidebar",

@@ -36,7 +36,6 @@ import {
 import * as RpcSession from "../rpc/session.ts";
 import type { ConnectionPersistenceError } from "../platform/persistence.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
-import * as ForkDirectSessionRenewal from "./forkDirectSessionRenewal.ts";
 import { NETWORK_BLOCKING_HINT } from "../errors/network.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
 import {
@@ -1552,7 +1551,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     generation = nextGeneration;
     yield* Ref.set(activeLease, Option.some(connectedLease));
     yield* setLease(prepared, Option.some(connectedLease.prepared));
-    yield* ForkDirectSessionRenewal.followRenewedBearer(connectedLease, prepared);
     yield* setLease(session, Option.some(connectedLease.session));
     yield* setLease(openingSession, Option.none());
     if (learner !== undefined) {
