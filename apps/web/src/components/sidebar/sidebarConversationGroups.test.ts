@@ -12,6 +12,10 @@ import {
   type SidebarListItem,
   type SidebarSection,
 } from "../Sidebar.logic";
+import {
+  resolveForkSidebarDropTarget,
+  restoreFoldedGroupHeadings,
+} from "./sidebarConversationIntegration";
 import { makeThreadFixture } from "../../test-fixtures";
 import {
   withConversationSort,
@@ -465,5 +469,64 @@ describe("visibleSidebarKeys", () => {
       `${local}:b1`,
       `${local}:a2`,
     ]);
+  });
+});
+
+describe("thread groups across folded machine sections", () => {
+  const members: SidebarListItem[] = [
+    { kind: "thread", key: "follower", section: "active", group: "G" },
+    { kind: "thread", key: "sibling", section: "active", group: "G" },
+  ];
+  const lead: SidebarListItem = { kind: "thread", key: "lead", section: "active", group: "G" };
+  const heading: SidebarListItem = {
+    kind: "group",
+    key: "heading:G",
+    section: "active",
+    group: "G",
+  };
+  const outline = { id: heading.key, group: { id: heading.group } };
+  const outlines = new Map([
+    ["lead", outline],
+    ["follower", outline],
+    ["sibling", outline],
+  ]);
+  const divider: SidebarListItem = { kind: "marker", marker: "pinned-divider" };
+  const other: SidebarListItem = { kind: "thread", key: "other", section: "active" };
+  const last: SidebarListItem = { kind: "thread", key: "last", section: "active" };
+  const orderKeys = new Map([
+    ["lead", "b"],
+    ["follower", "d"],
+    ["sibling", "f"],
+    ["other", "h"],
+    ["last", "p"],
+  ]);
+
+  it("restores the heading without asking a follower to hand off its order key", () => {
+    const rows = restoreFoldedGroupHeadings([divider, ...members, other, last], outlines, "active");
+    expect(rows).toEqual([divider, heading, ...members, other, last]);
+    const target = resolveForkSidebarDropTarget(rows, "follower", "other", "lead");
+    expect(target).toMatchObject({ group: null });
+    expect(target?.heir).toBeUndefined();
+    const plan = planSidebarThreadDrop({
+      activeKey: "follower",
+      activeSection: "active",
+      target: target!,
+      pinnedOrder: [],
+      activeOrder: [...orderKeys.keys()],
+      pinnedKeysById: new Map(),
+      activeKeysById: orderKeys,
+      reorderableKeys: new Set(["follower", "other", "last"]),
+    });
+    expect(plan).toMatchObject({
+      kind: "move-active",
+      assignments: [{ id: "follower", orderKey: "l" }],
+    });
+  });
+
+  it("keeps the original heading and handoff when the actual lead is visible", () => {
+    const original = [divider, heading, lead, ...members, other, last];
+    const rows = restoreFoldedGroupHeadings(original, outlines, "active");
+    expect(rows).toEqual(original);
+    expect(resolveForkSidebarDropTarget(rows, "lead", "other", "lead")?.heir).toBe("follower");
   });
 });

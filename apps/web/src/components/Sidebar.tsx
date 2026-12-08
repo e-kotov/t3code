@@ -16,11 +16,15 @@ import {
 import { SidebarMachineProjectFolderHeader } from "./sidebar/SidebarMachineProjectFolderHeader";
 import {
   withConversationSort,
-  groupSidebarRowsByMachine,
   visibleSidebarKeys,
   type SidebarConversationView,
 } from "./sidebar/sidebarConversationGroups";
-import { selectedScopeItem, threadRowsKey } from "./sidebar/sidebarConversationIntegration";
+import {
+  resolveForkSidebarDropTarget,
+  forkSidebarThreadRows,
+  selectedScopeItem,
+  threadRowsKey,
+} from "./sidebar/sidebarConversationIntegration";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
@@ -2357,29 +2361,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const threadRowsOf = (
       list: readonly EnvironmentThreadShell[],
       section: SidebarSection,
-      folderRow?: string,
     ): SidebarListItem[] =>
       list.flatMap((thread): SidebarListItem[] => {
         const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
         const outline = outlines.get(key);
-        if (!outline) return [{ kind: "thread", key, section, folderRow }];
+        if (!outline) return [{ kind: "thread", key, section }];
         const group = outline.group.id;
         return [
           ...(outline.members[0] === thread
             ? [{ kind: "group" as const, key: outline.id, section, group }]
             : []),
-          {
-            kind: "thread",
-            key,
-            section,
-            group,
-            folderRow,
-            ...(outline.collapsed ? { hidden: true } : {}),
-          },
+          { kind: "thread", key, section, group, ...(outline.collapsed ? { hidden: true } : {}) },
         ];
       });
     const rowsOf = (list: readonly EnvironmentThreadShell[], section: SidebarSection) =>
-      groupSidebarRowsByMachine(list, section, conversationView, threadRowsOf);
+      forkSidebarThreadRows(list, section, conversationView, outlines, threadRowsOf);
     // Boring mode keeps a pinned open project or one the user filtered to, so it can start a thread.
     if (
       !hasProjectFolders &&
@@ -2507,7 +2503,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const dragActivationY = dragState?.activationY;
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
   const planDrop = (activeKey: string, overId: string) => {
-    const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
+    const lead = outlines.get(activeKey)?.members[0];
+    const target = resolveForkSidebarDropTarget(
+      sidebarListItems,
+      activeKey,
+      overId,
+      lead && threadShellKey(lead),
+    );
     if (target === null) return null;
     const outline = groupOutlines.get(activeKey);
     if (outline) {
