@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import type { ServerConfig, SlurmJobStatus } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { withLateConfigDiscovery } from "../ws.ts";
 import { optional, SlurmJob, withStatusUpdates } from "./SlurmJob.ts";
@@ -41,6 +42,7 @@ it.effect("late editor snapshots preserve the newest Slurm observation", () =>
       { resolveTargets: () => Effect.succeed([]) },
       { resolve: () => Effect.succeed([]) },
       Effect.succeed("test-host"),
+      Effect.succeed(Option.none()),
     ).pipe(
       Stream.tap((event) =>
         event.type === "slurmJobStatusUpdated" ? Deferred.succeed(sent, undefined) : Effect.void,

@@ -200,7 +200,6 @@ import {
   decodePersistedComposerState,
   ensureComposerDraftsLoaded,
   type ComposerDraft,
-  findLocalComposerClipboardAttachment,
   findNewTaskDraftKeys,
   flushComposerDrafts,
   getComposerDraftSnapshot,
