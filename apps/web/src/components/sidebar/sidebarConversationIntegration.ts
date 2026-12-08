@@ -74,19 +74,21 @@ export function resolveForkSidebarDropTarget(
   overId: string,
   memberKeys: readonly string[] | undefined,
 ): ReturnType<typeof resolveSidebarDropTarget> {
+  // The collision detector uses the source row as its fallback for a rejected drop.
+  if (activeKey === overId) return null;
   const target = resolveSidebarDropTarget(items, activeKey, overId);
   if (!target || !memberKeys?.length) return target;
 
   // A restored heading can sit above a follower. Only the true lead can pass its key on.
   const { heir, ...withoutHeir } = target;
   const drop = heir === undefined || memberKeys[0] === activeKey ? target : withoutHeir;
-  if (drop.group !== null || drop.section === "settled") return drop;
+  if (drop.section === "settled") return drop;
 
-  // A machine or project header separates the visible rows, not their group membership.
+  // A bucket can separate the group, or its restored heading can hide the real ordering bound.
   const overIndex = items.findIndex((row) => sidebarListItemId(row) === overId);
   const over = items[overIndex];
+  const prior = items[overIndex - 1];
   if (
-    !isBucketHeader(items[overIndex - 1]) ||
     over?.kind !== "thread" ||
     over.group === undefined ||
     over.section !== drop.section ||
@@ -94,6 +96,13 @@ export function resolveForkSidebarDropTarget(
   ) {
     return drop;
   }
+  const startsContinuation =
+    (drop.group === null && isBucketHeader(prior)) ||
+    (drop.group === over.group &&
+      prior?.kind === "group" &&
+      prior.group === over.group &&
+      !items.some((row) => row.kind === "thread" && row.key === memberKeys[0]));
+  if (!startsContinuation) return drop;
 
   // This slot only represents reordering inside the same bucket, not moving machines/projects.
   const activeIndex = items.findIndex((row) => sidebarListItemId(row) === activeKey);

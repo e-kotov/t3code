@@ -579,6 +579,64 @@ describe("thread groups across folded machine sections", () => {
     ).toBeNull();
   });
 
+  it("keeps the folded lead first when reordering followers in a pinned group", () => {
+    const rows: SidebarListItem[] = [
+      { kind: "marker", marker: "machine-header", key: "folded-bucket" },
+      { kind: "marker", marker: "machine-header", key: "open-bucket" },
+      { ...heading, section: "pinned" },
+      { ...members[0]!, section: "pinned" },
+      { ...members[1]!, section: "pinned" },
+      { ...other, section: "pinned" },
+      divider,
+    ];
+    const target = resolveForkSidebarDropTarget(rows, "sibling", "follower", [
+      "lead",
+      "follower",
+      "sibling",
+    ]);
+    expect(target).toMatchObject({
+      group: "G",
+      bounds: { before: "lead", after: "follower" },
+    });
+    const keys = new Map([
+      ["lead", "e"],
+      ["follower", "f"],
+      ["sibling", "h"],
+      ["other", "p"],
+    ]);
+    expect(
+      planSidebarThreadDrop({
+        activeKey: "sibling",
+        activeSection: "pinned",
+        target: target!,
+        pinnedOrder: [...keys.keys()],
+        activeOrder: [],
+        pinnedKeysById: keys,
+        activeKeysById: new Map(),
+        reorderableKeys: new Set(["follower", "sibling", "other"]),
+      }),
+    ).toMatchObject({
+      kind: "reorder-pinned",
+      assignments: [{ id: "sibling", orderKey: "en" }],
+    });
+  });
+
+  it("does not plan a write when a rejected drag falls back to the source row", () => {
+    const rows: SidebarListItem[] = [
+      divider,
+      heading,
+      lead,
+      { kind: "marker", marker: "machine-header", key: "folded-bucket" },
+      { kind: "marker", marker: "machine-header", key: "open-bucket" },
+      ...members,
+      other,
+    ];
+    expect(
+      resolveForkSidebarDropTarget(rows, "sibling", "sibling", ["lead", "follower", "sibling"]),
+    ).toBeNull();
+    expect(resolveForkSidebarDropTarget(rows, heading.key, heading.key, undefined)).toBeNull();
+  });
+
   it("keeps the original heading and handoff when the actual lead is visible", () => {
     const original = [divider, heading, lead, ...members, other, last];
     const rows = restoreFoldedGroupHeadings(original, outlines, "active");
