@@ -923,7 +923,7 @@ describe("CursorAdapterV2", () => {
           endpoint: "http://127.0.0.1:43123/mcp",
           authorizationHeader: "Bearer synthetic-cursor-token",
           browserToolsAvailable: true,
-          capabilities: new Set(device ? ["device"] : []),
+          capabilities: new Set(device ? ["device", "preview"] : []),
         });
       const modelSelection = { instanceId, model: "composer-2.5" };
       const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -1104,12 +1104,14 @@ describe("CursorAdapterV2", () => {
         return {
           orchestration: sent.includes("## T3 Code orchestration"),
           devices: sent.includes("## T3 Code devices"),
+          browser: sent.includes("## T3 Code browser"),
           runtime: sent.includes("<runtime_info>"),
         };
       });
       const told = (orchestration: boolean, devices: boolean, runtime: boolean) => ({
         orchestration,
         devices,
+        browser: devices,
         runtime,
       });
 
@@ -2666,7 +2668,16 @@ describe("CursorAdapterV2", () => {
         ),
         (agent) => Effect.sync(() => agent.close()),
       );
-      yield* Effect.promise(() => agent.send("What is 17 + 25?"));
+      // The fake backend leaves RunSSE open. Drain the run before closing the agent
+      // and removing the temporary Cursor config directory.
+      yield* Effect.acquireRelease(
+        Effect.promise(() => agent.send("What is 17 + 25?")),
+        (run) =>
+          Effect.promise(async () => {
+            await run.cancel();
+            await run.wait();
+          }),
+      );
 
       const context = yield* Deferred.await(backend.requestContext);
       assert.isTrue(context.includes("Ancestor markdown fixture."));
