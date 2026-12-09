@@ -15,6 +15,8 @@ on:
       - "apps/mobile/src/features/threads/ThreadDetailScreen.tsx"
       - "apps/server/src/peer/handoff/HandoffGit*.ts"
       - "apps/web/src/components/chat/AssistantSelectionToolbar.tsx"
+      - "apps/web/src/lib/assistantTextSelection*.ts"
+      - "apps/server/src/orchestration-v2/ProviderTurnStartService.ts"
       - "packages/ssh/src/launcherTestHarness.ts"
       - "packages/ssh/src/tunnel.test.ts"
       - "packages/ssh/src/tunnel.ts"
@@ -85,6 +87,8 @@ jobs:
         uses: ./.github/actions/setup-fork-chromium
       - name: Validate the exact nightly candidate
         if: steps.plan.outputs.changed == 'true'
+        env:
+          FORK_CHANGED_CHECKS_BASE: ${{ github.event.pull_request.base.sha || '' }}
         run: scripts/fork-upstream-sync.sh checks
 
   publish:

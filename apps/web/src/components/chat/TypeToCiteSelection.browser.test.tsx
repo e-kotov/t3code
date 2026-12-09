@@ -1,7 +1,11 @@
 import { createCitationCommentInput } from "~/lib/forkCitationCommentInput";
 import { registerActiveCite, citeSelectionInput } from "./forkCitationInputRouting";
 import { useState } from "react";
-import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import {
+  type AssistantCitationSourceAnchor,
+  captureAssistantMessageOpening,
+  resolveAssistantCitationRange,
+} from "~/lib/assistantTextSelection";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { useChatShortcuts } from "./useChatShortcuts";
 import { usePasteToFocusComposer } from "./usePasteToFocusComposer";
@@ -33,6 +37,42 @@ vi.mock(import("~/hooks/useSettings"), async (importOriginal) => ({
     typingWithSelection: settings.typingWithSelection as "composer" | "cite",
   }),
 }));
+
+it("jumps to a saved quote that included an old code-block label", () => {
+  const source = document.createElement("section");
+  source.innerHTML =
+    '<p>Before</p><div class="select-none">typescript</div><pre>console.log(1)</pre>';
+  const oldText = "Before\ntypescript\nconsole.log(1)";
+  const range = resolveAssistantCitationRange(source, {
+    text: oldText,
+    start: 0,
+    end: oldText.length,
+    prefix: "",
+    suffix: "",
+  });
+  expect(range?.startContainer).toBe(source.querySelector("p")?.firstChild);
+  expect(range?.endContainer).toBe(source.querySelector("pre")?.firstChild);
+  expect(range?.endOffset).toBe("console.log(1)".length);
+  expect(captureAssistantMessageOpening(source, "")?.text).toBe("Before\nconsole.log(1)");
+});
+
+it("prefers the saved context over an unrelated exact quote in ordinary text", () => {
+  const source = document.createElement("section");
+  source.innerHTML =
+    "<p>Other Before typescript console.log(1) Elsewhere</p>" +
+    '<p>Context</p><p>Before</p><div class="select-none">typescript</div>' +
+    "<pre>console.log(1)</pre><p>After</p>";
+  const quoted = "Before\ntypescript\nconsole.log(1)";
+  const range = resolveAssistantCitationRange(source, {
+    text: quoted,
+    start: 0,
+    end: quoted.length,
+    prefix: "Context ",
+    suffix: " After",
+  });
+  expect(range?.startContainer).toBe(source.querySelector("p:nth-of-type(3)")?.firstChild);
+  expect(range?.endContainer).toBe(source.querySelector("pre")?.firstChild);
+});
 
 it("routes selected assistant text through Cite only when enabled", async () => {
   settings.typingWithSelection = "composer";
