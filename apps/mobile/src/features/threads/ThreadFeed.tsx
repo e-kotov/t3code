@@ -8,7 +8,11 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { readAloudController } from "../read-aloud/playback";
 import { ReadAloudButton } from "../read-aloud/ReadAloudButton";
-import { ReadAloudMarkdownText } from "../read-aloud/ReadAloudMarkdownText";
+import {
+  AssistantMarkdownTableSegment,
+  MobileCitationTableScope,
+  useTableCitationFold,
+} from "./MobileCitationTableScope";
 import {
   markReadAloudUserScroll,
   readAloudFeedScrolled,
@@ -1490,7 +1494,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
       withChipIcon(props.linkHandlers.linkCustomization?.(href), threadIcons.get(href)),
   };
 
-  return (
+  const content = (
     <>
       <AssistantMarkdownBlocks
         markdown={liveMarkdown}
@@ -1557,6 +1561,17 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
       ) : null}
     </>
   );
+  return (
+    <MobileCitationTableScope
+      markdown={liveMarkdown}
+      source={
+        props.citationSource && { ...props.citationSource, environmentId: props.environmentId }
+      }
+      onCite={props.onCiteAssistantText}
+    >
+      {content}
+    </MobileCitationTableScope>
+  );
 });
 
 // Folds split first, so an artifact card inside a fold stays inside it.
@@ -1578,7 +1593,8 @@ function AssistantMarkdownBlocks(props: {
 }) {
   const m = useMessages();
   const { blocks, definitions } = useMemo(() => {
-    const blocks = splitMarkdownDetails(props.markdown, m).map((block) =>
+    const fallbackSummary = m(msg({ context: "fallback summary of a collapsed section" })`Details`);
+    const blocks = splitMarkdownDetails(props.markdown, fallbackSummary).map((block) =>
       block.kind === "details"
         ? block
         : { ...block, segments: splitCodexArtifactTemplateMarkdown(block.markdown) },
@@ -1598,6 +1614,7 @@ function AssistantMarkdownBlocks(props: {
           key={`details:${block.sourceOffset}`}
           summary={block.summary}
           initiallyOpen={block.open}
+          citationPath={`${props.citationPath ?? ""}${blockIndex}/`}
         >
           <AssistantMarkdownBlocks
             {...props}
@@ -1634,14 +1651,13 @@ function AssistantMarkdownBlocks(props: {
         ...props.linkHandlers,
         renderImage: props.renderImage,
       };
-      return props.readAloud ? (
-        <ReadAloudMarkdownText
+      return (
+        <AssistantMarkdownTableSegment
           key={`markdown:${offset}`}
           {...markdownProps}
+          path={`${props.citationPath ?? ""}${blockIndex}:${segmentIndex}`}
           readAloud={props.readAloud}
         />
-      ) : (
-        <SelectableMarkdownText key={`markdown:${offset}`} {...markdownProps} />
       );
     });
   });
@@ -1651,8 +1667,18 @@ function MarkdownDetailsFold(props: {
   readonly summary: string;
   readonly initiallyOpen: boolean;
   readonly children: ReactNode;
+  readonly citationPath: string;
 }) {
-  const [expanded, setExpanded] = useState(props.initiallyOpen);
+  const revealId = useTableCitationFold(props.citationPath);
+  const [expansion, setExpansion] = useState({
+    revealId,
+    expanded: props.initiallyOpen || revealId !== null,
+  });
+  if (revealId !== expansion.revealId) {
+    setExpansion({ revealId, expanded: expansion.expanded || revealId !== null });
+  }
+  const expanded = expansion.expanded || (revealId !== null && revealId !== expansion.revealId);
+  const setExpanded = (value: boolean) => setExpansion({ revealId, expanded: value });
   const iconSubtleColor = useUniwindTheme()["--color-icon-subtle"];
   return (
     <View className="my-2 border-y border-border">
@@ -1664,7 +1690,7 @@ function MarkdownDetailsFold(props: {
         className="min-h-10 flex-row items-center gap-2 py-2"
         onPress={() => {
           void Haptics.selectionAsync();
-          setExpanded((value) => !value);
+          setExpanded(!expanded);
         }}
       >
         <ThreadDisclosureChevron
@@ -4876,6 +4902,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         rowId: info.item.id,
         target: citationSource.passage,
         onLocated: citationSource.onPassageLocated,
+        measureViewportTop: (report) => viewportRef.current?.measureInWindow((_x, y) => report(y)),
         className:
           citationSource.rowId === info.item.id
             ? "rounded-xl border border-foreground/30"

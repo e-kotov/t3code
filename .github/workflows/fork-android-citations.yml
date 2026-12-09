@@ -88,6 +88,11 @@ jobs:
           if [ "$base" = "$(git rev-parse HEAD)" ]; then base=HEAD^; fi
           vp run check:changed "$base"
           vp test run apps/mobile/src/components/forkComposerCitationSafety.test.tsx apps/mobile/src/lib/assistantCitationDraft.test.ts apps/mobile/src/lib/assistantCitationSelection.test.ts apps/mobile/src/lib/assistantCitationPassage.test.ts apps/mobile/src/lib/assistantCitationPassageBridge.test.ts apps/mobile/src/native/assistantCitationLinkOwnership.test.tsx apps/mobile/src/features/threads/AssistantCitationPassage.test.tsx packages/shared/src/assistantCitations.test.ts
+      - name: Verify native table ownership on Android
+        working-directory: apps/mobile
+        env:
+          T3_MOBILE_TEST_PLATFORM: android
+        run: vp test run src/features/threads/MobileCitationTable.test.tsx
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
