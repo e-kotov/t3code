@@ -646,3 +646,19 @@ describe("thread groups across folded machine sections", () => {
     ).toBe("follower");
   });
 });
+
+it("preserves upstream group order in Active without taking away explicit conversation sorts", () => {
+  const prior = makeThreadFixture({ id: ThreadId.make("prior"), environmentId: local });
+  const grouped = makeThreadFixture({
+    id: ThreadId.make("grouped"),
+    environmentId: local,
+    group: { id: "batch", name: "Batch" },
+    createdAt: "2099-01-01T00:00:00.000Z",
+  });
+  const active = [prior, grouped];
+  expect(withConversationSort(active, view(), true)).toEqual(active);
+  expect(withConversationSort(active, view({ sortOrder: "created_at" }), true)).toEqual([
+    grouped,
+    prior,
+  ]);
+});
