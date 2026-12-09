@@ -56,7 +56,14 @@ vi.mock("../../native/SelectableMarkdownText", () => ({
   SelectableMarkdownText: () => null,
 }));
 vi.mock("../read-aloud/ReadAloudMarkdownText", () => ({ ReadAloudMarkdownText: () => null }));
-vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
+const nativeHighlight = vi.hoisted(() => vi.fn());
+vi.mock("expo", () => ({
+  requireOptionalNativeModule: () => ({}),
+  requireNativeView: () => (props: { targetJson: string }) => {
+    nativeHighlight(props.targetJson);
+    return null;
+  },
+}));
 vi.mock("react-native-reanimated", () => ({
   default: { View: ({ children }: { children?: ReactNode }) => <div>{children}</div> },
 }));
@@ -210,6 +217,7 @@ it("takes the selection through the real reply scope and jumps back to that rang
   };
   const onCite = vi.fn<(citation: AssistantCitation) => void>();
   const onLocated = vi.fn();
+  nativeHighlight.mockClear();
   const render = (citation?: AssistantCitation) =>
     act(() =>
       root.render(
@@ -261,6 +269,9 @@ it("takes the selection through the real reply scope and jumps back to that rang
   );
   send({ kind: "highlight", requestId: 7, top: 18, bottom: 32 });
   expect(onLocated).toHaveBeenCalledExactlyOnceWith({ requestId: 7, found: true, delta: 88 });
+  expect(nativeHighlight).not.toHaveBeenCalled();
+  render({ ...citation!, text: "Intro", start: 0, end: 5, prefix: "", suffix: " Choice Value" });
+  expect(nativeHighlight).toHaveBeenCalledWith(expect.stringContaining('"text":"Intro"'));
 });
 
 it("drops a queued Cite callback from an old reply even when the new table has the same text", () => {

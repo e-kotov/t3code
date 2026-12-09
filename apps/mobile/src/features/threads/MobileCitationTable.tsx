@@ -102,14 +102,16 @@ function TableSurface(
   const nextRequest = useRef(0);
   const pendingSelection = useRef<number | null>(null);
   const pendingHighlight = useRef<number | null>(null);
+  const mounted = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Invalidate bridge replies from an unmounted WebView document.
-  useLayoutEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       pendingSelection.current = null;
       pendingHighlight.current = null;
-    },
-    [],
-  );
+    };
+  }, []);
   const reportedFailure = useRef<number | null>(null);
   const unavailable = (id: number) => {
     if (reportedFailure.current === id) return;
@@ -183,6 +185,7 @@ function TableSurface(
   }, [isReady, failed]);
 
   const onMessage = (event: WebViewMessageEvent) => {
+    if (!mounted.current) return;
     const message = readMobileTableCitationMessage(event.nativeEvent.data, token, text.length);
     if (!message) return;
     switch (message.kind) {
@@ -247,6 +250,7 @@ function TableSurface(
             onMessage={onMessage}
             menuItems={menuItems}
             onCustomMenuSelection={({ nativeEvent }) => {
+              if (!mounted.current) return;
               const { key, selectedText } = nativeEvent;
               if (!selectedText?.trim()) return;
               if (key === COPY) {

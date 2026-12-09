@@ -59,9 +59,13 @@ function citation(selector: AssistantTextSelector): AssistantCitation {
 }
 
 function textIn(selector: string, root: HTMLElement): Text {
-  const node = root.querySelector(selector)?.firstChild;
-  if (!node || node.nodeType !== Node.TEXT_NODE) throw new Error(`Missing text in ${selector}`);
-  return node as Text;
+  const element = root.querySelector(selector);
+  if (!element) throw new Error(`Missing element ${selector}`);
+  const walker = root.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.textContent?.trim()) return node as Text;
+  }
+  throw new Error(`Missing text in ${selector}`);
 }
 
 it.each([

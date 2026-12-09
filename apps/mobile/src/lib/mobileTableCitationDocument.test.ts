@@ -36,6 +36,7 @@ const fixture: readonly (readonly MobileTableCitationCell[])[] = [
 function openTable() {
   const events: string[] = [];
   const frame = globalThis.document.createElement("iframe");
+  frame.setAttribute("sandbox", "allow-same-origin");
   globalThis.document.body.append(frame);
   const window = frame.contentWindow as Window & typeof globalThis;
   const { document } = window;

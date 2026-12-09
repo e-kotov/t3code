@@ -2,7 +2,10 @@ import type { AssistantCitation } from "@t3tools/contracts";
 import { requireNativeView, requireOptionalNativeModule } from "expo";
 import {
   createContext,
+  useCallback,
+  useLayoutEffect,
   useRef,
+  useState,
   type ComponentProps,
   type ComponentType,
   type ReactNode,
@@ -58,15 +61,25 @@ export function AssistantCitationPassage({
 }) {
   const target = requested?.rowId === rowId ? requested : null;
   const tableRequest = useRef<number | null>(null);
+  const [tableOwner, setTableOwner] = useState<number | null>(null);
+  const [preparedRequest, setPreparedRequest] = useState<number | null>(null);
+  const targetId = target?.requestId ?? null;
+  const claim = useCallback((id: number) => {
+    tableRequest.current = id;
+    setTableOwner(id);
+    return () => {
+      if (tableRequest.current !== id) return;
+      tableRequest.current = null;
+      setTableOwner((owner) => (owner === id ? null : owner));
+    };
+  }, []);
+  // Child layout effects claim an exact table target before Android's native view can paint.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync, react/set-state-in-effect -- Start the native highlighter only after its descendants register ownership.
+  useLayoutEffect(() => setPreparedRequest(targetId), [targetId]);
   const tableTarget = target
     ? {
         target,
-        claim: (id: number) => {
-          tableRequest.current = id;
-          return () => {
-            if (tableRequest.current === id) tableRequest.current = null;
-          };
-        },
+        claim,
         unavailable: (id: number) => {
           if (tableRequest.current !== id || target.requestId !== id) return false;
           // Don't let the message-level native fallback claim it highlighted a precise table range.
@@ -91,7 +104,7 @@ export function AssistantCitationPassage({
   return (
     <Animated.View {...props} collapsable={false}>
       <MobileTablePassageTarget value={tableTarget}>{children}</MobileTablePassageTarget>
-      {NativePassage && target ? (
+      {NativePassage && target && preparedRequest === targetId && tableOwner !== targetId ? (
         <NativePassage
           pointerEvents="none"
           style={{ position: "absolute", width: 0, height: 0 }}
