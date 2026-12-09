@@ -10,7 +10,6 @@ export {
 } from "@t3tools/shared/assistantCitations";
 import {
   createAssistantTextSelector,
-  findAssistantCitationText,
   splitsSurrogatePair,
   type AssistantTextSelector,
 } from "@t3tools/shared/assistantCitations";
@@ -216,8 +215,7 @@ export function resolveAssistantCitationRange(
 ): Range | null {
   if (excludedAncestor(root) !== null) return null;
   const { stream, match } = resolveCitationWithLegacy(
-    readAssistantText(root),
-    () => readAssistantText(root, LEGACY_EXCLUDED_SELECTOR),
+    (legacy) => readAssistantText(root, legacy ? LEGACY_EXCLUDED_SELECTOR : EXCLUDED_SELECTOR),
     selector,
   );
   if (match === null) return null;

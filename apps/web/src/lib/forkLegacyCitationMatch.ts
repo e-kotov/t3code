@@ -19,16 +19,16 @@ function hasSavedContext(
 }
 
 export function resolveCitationWithLegacy<Stream extends { text: string }>(
-  clean: Stream,
-  readLegacy: () => Stream,
+  read: (legacy: boolean) => Stream,
   selector: AssistantTextSelector,
 ) {
+  const clean = read(false);
   const match = findAssistantCitationText(clean.text, selector);
   if (hasSavedContext(clean.text, match, selector)) return { stream: clean, match };
 
   // Older links may contain code labels. Only let matching saved context
   // displace a unique clean quote, which may be an unrelated occurrence.
-  const legacy = readLegacy();
+  const legacy = read(true);
   const legacyMatch = findAssistantCitationText(legacy.text, selector);
   return match === null || hasSavedContext(legacy.text, legacyMatch, selector)
     ? { stream: legacy, match: legacyMatch }
