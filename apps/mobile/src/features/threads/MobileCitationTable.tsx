@@ -1,4 +1,5 @@
 import { useGT } from "gt-react-native";
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@t3tools/contracts";
 import {
   useEffect,
   useEffectEvent,
@@ -259,6 +260,13 @@ function TableSurface(
                 return;
               }
               if (key !== CITE || !props.onCiteRange || !isReady || !view.current) return;
+              if (selectedText.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH) {
+                Dialog.alert(
+                  gt`Quote is too long`,
+                  gt`Select up to ${{ max: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString() }} characters to cite.`,
+                );
+                return;
+              }
               const requestId = ++nextRequest.current;
               pendingSelection.current = requestId;
               view.current.injectJavaScript(

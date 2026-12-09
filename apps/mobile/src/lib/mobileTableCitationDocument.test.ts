@@ -35,6 +35,7 @@ const fixture: readonly (readonly MobileTableCitationCell[])[] = [
 
 function openTable() {
   const events: string[] = [];
+  // oxlint-disable-next-line react/iframe-missing-sandbox -- Set the sandbox before attaching the isolated test frame.
   const frame = globalThis.document.createElement("iframe");
   frame.setAttribute("sandbox", "allow-same-origin");
   globalThis.document.body.append(frame);

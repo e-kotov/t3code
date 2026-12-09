@@ -307,7 +307,7 @@
     {
       "id": "citations",
       "group": "Everyday tools",
-      "summary": "assistant citations with quoting, in-place comments and passage reveal on Android",
+      "summary": "assistant citations with in-place comments, Android passage reveal, and mobile table text selection",
       "tests": [
         "apps/mobile/src/lib/assistantCitationDraft.test.ts",
         "apps/mobile/src/lib/assistantCitationMessage.test.ts",

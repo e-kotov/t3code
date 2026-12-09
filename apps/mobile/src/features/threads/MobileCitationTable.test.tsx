@@ -271,7 +271,11 @@ it("takes the selection through the real reply scope and jumps back to that rang
   expect(onLocated).toHaveBeenCalledExactlyOnceWith({ requestId: 7, found: true, delta: 88 });
   expect(nativeHighlight).not.toHaveBeenCalled();
   render({ ...citation!, text: "Intro", start: 0, end: 5, prefix: "", suffix: " Choice Value" });
-  expect(nativeHighlight).toHaveBeenCalledWith(expect.stringContaining('"text":"Intro"'));
+  if (process.env.T3_MOBILE_TEST_PLATFORM === "android") {
+    expect(nativeHighlight).toHaveBeenCalledWith(expect.stringContaining('"text":"Intro"'));
+  } else {
+    expect(nativeHighlight).not.toHaveBeenCalled();
+  }
 });
 
 it("drops a queued Cite callback from an old reply even when the new table has the same text", () => {
