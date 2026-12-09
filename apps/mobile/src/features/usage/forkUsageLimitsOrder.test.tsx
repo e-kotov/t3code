@@ -13,6 +13,8 @@ const fixtures = vi.hoisted(() => {
   ] as const;
   return {
     windows,
+    showUsed: false,
+    usageLimitsShowUsedAtom: Symbol("usageLimitsShowUsed"),
     presentations: new Map([["environment", {}]]),
     quotaSources: [
       {
@@ -45,7 +47,13 @@ vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => fixtures.presentations }));
+vi.mock("../../state/preferences", () => ({
+  usageLimitsShowUsedAtom: fixtures.usageLimitsShowUsedAtom,
+}));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: unknown) =>
+    atom === fixtures.usageLimitsShowUsedAtom ? fixtures.showUsed : fixtures.presentations,
+}));
 vi.mock("@t3tools/client-runtime/provider-clients", () => ({ providerClients: new Map() }));
 vi.mock("@t3tools/client-runtime/state/provider-instance-display", () => ({
   normalizeProviderAccentColor: () => undefined,
@@ -103,7 +111,8 @@ vi.mock("./usageProviders", () => ({
 
 import { UsageLimitsSection } from "./UsageLimitsPooled";
 
-it("lists agy's Gemini limits above Claude and GPT, and quota services after providers", () => {
+it.each([false, true])("keeps agent and quota card order with used mode %s", (showUsed) => {
+  fixtures.showUsed = showUsed;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   const root = createRoot(container);
@@ -126,6 +135,7 @@ it("lists agy's Gemini limits above Claude and GPT, and quota services after pro
       "SAIA",
     ].map((label) => [label, text.indexOf(label)] as const);
 
+    expect(text).toContain(showUsed ? "25% used" : "75% left");
     expect(positions.every(([, index]) => index >= 0)).toBe(true);
     expect(positions.map(([label]) => label)).toEqual(
       positions.toSorted((left, right) => left[1] - right[1]).map(([label]) => label),
