@@ -1,8 +1,6 @@
 import type { RootContent } from "mdast";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
-import { msg } from "gt-react-native";
-import { m, type MessageResolver } from "../i18n/messages";
 
 import { decodeHtmlEntities, markdownHtmlTags, splitLeadingBom } from "./markdownDocument";
 
@@ -33,7 +31,7 @@ const SUMMARY_INNER_TAG = /<(?:[^>"']|"[^"]*"|'[^']*')*>/g;
  */
 export function splitMarkdownDetails(
   markdown: string,
-  resolve: MessageResolver = m,
+  fallbackSummary = "Details",
 ): ReadonlyArray<MarkdownDetailsSegment> {
   if (!/<details\b/i.test(markdown)) return [{ kind: "markdown", markdown, sourceOffset: 0 }];
 
@@ -99,8 +97,7 @@ export function splitMarkdownDetails(
       : "";
     segments.push({
       kind: "details",
-      summary:
-        label || resolve(msg({ context: "fallback summary of a collapsed section" })`Details`),
+      summary: label || fallbackSummary,
       body,
       open: fold.open,
       sourceOffset: fold.start,

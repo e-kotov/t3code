@@ -1,6 +1,12 @@
 import type { AssistantCitation } from "@t3tools/contracts";
 import { requireNativeView, requireOptionalNativeModule } from "expo";
-import type { ComponentProps, ComponentType, ReactNode } from "react";
+import {
+  createContext,
+  useRef,
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { Platform, type NativeSyntheticEvent, type ViewProps } from "react-native";
 import Animated from "react-native-reanimated";
 import type { AssistantCitationPassageLocation } from "../../lib/assistantCitationPassage";
@@ -29,10 +35,18 @@ function resolveNativePassage() {
 
 const NativePassage = resolveNativePassage();
 
+export const MobileTablePassageTarget = createContext<{
+  readonly target: AssistantCitationPassageTarget;
+  readonly claim: (id: number) => () => void;
+  readonly locate: (id: number, windowTop: number) => void;
+  readonly unavailable: (id: number) => boolean;
+} | null>(null);
+
 export function AssistantCitationPassage({
   rowId,
   target: requested,
   onLocated,
+  measureViewportTop,
   children,
   ...props
 }: Omit<ComponentProps<typeof Animated.View>, "children"> & {
@@ -40,11 +54,43 @@ export function AssistantCitationPassage({
   readonly rowId: string;
   readonly target: AssistantCitationPassageTarget | null;
   readonly onLocated: (location: AssistantCitationPassageLocation) => void;
+  readonly measureViewportTop?: ((report: (top: number) => void) => void) | undefined;
 }) {
   const target = requested?.rowId === rowId ? requested : null;
+  const tableRequest = useRef<number | null>(null);
+  const tableTarget = target
+    ? {
+        target,
+        claim: (id: number) => {
+          tableRequest.current = id;
+          return () => {
+            if (tableRequest.current === id) tableRequest.current = null;
+          };
+        },
+        unavailable: (id: number) => {
+          if (tableRequest.current !== id || target.requestId !== id) return false;
+          // Don't let the message-level native fallback claim it highlighted a precise table range.
+          onLocated({ requestId: id, found: false });
+          return true;
+        },
+        locate: (id: number, windowTop: number) => {
+          const report = (viewportTop: number) => {
+            if (tableRequest.current === id && target.requestId === id) {
+              onLocated({
+                requestId: id,
+                found: true,
+                delta: windowTop - viewportTop - target.topInset,
+              });
+            }
+          };
+          if (measureViewportTop) measureViewportTop(report);
+          else report(0);
+        },
+      }
+    : null;
   return (
     <Animated.View {...props} collapsable={false}>
-      {children}
+      <MobileTablePassageTarget value={tableTarget}>{children}</MobileTablePassageTarget>
       {NativePassage && target ? (
         <NativePassage
           pointerEvents="none"
@@ -54,7 +100,9 @@ export function AssistantCitationPassage({
             requestId: target.requestId,
             topInset: target.topInset,
           })}
-          onLocated={({ nativeEvent }) => onLocated(nativeEvent)}
+          onLocated={({ nativeEvent }) => {
+            if (nativeEvent.requestId !== tableRequest.current) onLocated(nativeEvent);
+          }}
         />
       ) : null}
     </Animated.View>

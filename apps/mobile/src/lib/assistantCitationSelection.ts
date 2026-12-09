@@ -13,6 +13,7 @@ import {
 } from "./markdownDocument";
 
 function renderedText(node: MarkdownNode, restoreMath: (value: string) => string): string {
+  if (node.type === "html" && /^<br\s*\/?\s*>$/i.test(node.value)) return "\n";
   if (
     node.type === "definition" ||
     node.type === "image" ||
@@ -40,7 +41,7 @@ function renderedText(node: MarkdownNode, restoreMath: (value: string) => string
   return node.type === "break" ? "\n" : "";
 }
 
-function citationText(markdown: string): string {
+export function mobileCitationText(markdown: string): string {
   const formulas = markdownMathRanges(markdown);
   let marker = "\ue000t3math";
   while (markdown.includes(marker)) marker += "_";
@@ -61,28 +62,27 @@ function citationText(markdown: string): string {
   );
 }
 
-function citationSegments(
+export function mobileCitationSegments(
   markdown: string,
   path = "",
   definitions = markdownReferenceDefinitions(markdown),
-): Array<{ path: string; text: string }> {
+): Array<{ path: string; markdown: string; text: string }> {
   return splitMarkdownDetails(markdown).flatMap((block, index) => {
     if (block.kind === "details")
-      return citationSegments(block.body, `${path}${index}/`, definitions);
-    return splitCodexArtifactTemplateMarkdown(block.markdown).flatMap((segment, segmentIndex) =>
-      segment.kind === "markdown"
-        ? [
-            {
-              path: `${path}${index}:${segmentIndex}`,
-              text: citationText(
-                renderCodexInlineDirectivesAsMarkdown(
-                  withReferenceDefinitions(segment.markdown, definitions),
-                ),
-              ),
-            },
-          ]
-        : [],
-    );
+      return mobileCitationSegments(block.body, `${path}${index}/`, definitions);
+    return splitCodexArtifactTemplateMarkdown(block.markdown).flatMap((segment, segmentIndex) => {
+      if (segment.kind !== "markdown") return [];
+      const source = renderCodexInlineDirectivesAsMarkdown(
+        withReferenceDefinitions(segment.markdown, definitions),
+      );
+      return [
+        {
+          path: `${path}${index}:${segmentIndex}`,
+          markdown: source,
+          text: mobileCitationText(source),
+        },
+      ];
+    });
   });
 }
 
@@ -97,7 +97,9 @@ export function collectMobileAssistantTextSelectors(markdown: string, path: stri
   if (!text.trim()) return [];
   const normalize = (value: string) => value.replace(/\s+/g, " ");
   const quote = normalize(text);
-  const segments = citationSegments(markdown).filter((segment) => segment.text.trim().length > 0);
+  const segments = mobileCitationSegments(markdown).filter(
+    (segment) => segment.text.trim().length > 0,
+  );
   const segmentIndex = segments.findIndex((segment) => segment.path === path);
   const segment = segments[segmentIndex];
   if (!segment) return [];
