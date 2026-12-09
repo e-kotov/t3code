@@ -338,6 +338,7 @@
     "packages/provider-core/src/server/orchestrationInstructions.ts": 5,
     "packages/provider-core/src/server/usageLimits.test.ts": 16,
     "packages/provider-core/src/server/usageLimits.ts": 8,
+    "packages/provider-cursor/src/server/adapter.test.ts": 11,
     "packages/provider-fx/package.json": 1,
     "packages/provider-pi/src/server/mcpInjection.ts": 2,
     "packages/shared/package.json": 28,

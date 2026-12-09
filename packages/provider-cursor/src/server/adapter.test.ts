@@ -2668,7 +2668,16 @@ describe("CursorAdapterV2", () => {
         ),
         (agent) => Effect.sync(() => agent.close()),
       );
-      yield* Effect.promise(() => agent.send("What is 17 + 25?"));
+      // The fake backend leaves RunSSE open. Drain the run before closing the agent
+      // and removing the temporary Cursor config directory.
+      yield* Effect.acquireRelease(
+        Effect.promise(() => agent.send("What is 17 + 25?")),
+        (run) =>
+          Effect.promise(async () => {
+            await run.cancel();
+            await run.wait();
+          }),
+      );
 
       const context = yield* Deferred.await(backend.requestContext);
       assert.isTrue(context.includes("Ancestor markdown fixture."));
