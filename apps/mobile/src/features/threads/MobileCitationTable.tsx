@@ -143,6 +143,7 @@ function TableSurface(
   }));
   const copyLabel = gt({ context: "verb" })`Copy`;
   const citeLabel = gt({ context: "verb, quote selected text" })`Cite`;
+  const tableLabel = gt({ context: "file view mode" })`Table`;
   const menuItems = useMemo(
     () => [
       ...(props.onCiteRange ? [{ key: CITE, label: citeLabel }] : []),
@@ -203,7 +204,12 @@ function TableSurface(
         if (pendingSelection.current !== message.requestId) return;
         pendingSelection.current = null;
         if (message.kind === "selection") props.onCiteRange?.(message.start, message.end);
-        else Dialog.alert(gt`Unable to locate quote`, gt`Select the text again to cite it.`);
+        else {
+          Dialog.alert(
+            gt`Unable to locate quote`,
+            gt`Select more surrounding text to cite its source accurately.`,
+          );
+        }
         return;
       case "highlight-missing":
         if (pendingHighlight.current === message.requestId) {
@@ -222,7 +228,7 @@ function TableSurface(
   };
 
   const copyTable = () =>
-    Dialog.alert(gt`Copy table`, undefined, [
+    Dialog.alert(tableLabel, undefined, [
       { text: gt`Cancel`, style: "cancel" },
       { text: gt`Copy as Markdown`, onPress: () => copyTextWithHaptic(props.markdown) },
       {
@@ -302,8 +308,13 @@ function TableSurface(
           />
         </View>
       )}
-      <Pressable accessibilityRole="button" onPress={copyTable} className="self-end px-2 py-1">
-        <AppText className="text-xs text-muted-foreground">{gt`Copy table`}</AppText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${copyLabel}: ${tableLabel}`}
+        onPress={copyTable}
+        className="self-end px-2 py-1"
+      >
+        <AppText className="text-xs text-muted-foreground">{copyLabel}</AppText>
       </Pressable>
     </View>
   );

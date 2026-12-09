@@ -78,10 +78,7 @@ export function MobileCitationTableScope(props: {
         onLocated: (id, top) => passage?.locate(id, top),
         onUnavailable: (id) => {
           if (!passage?.unavailable(id)) return;
-          Dialog.alert(
-            gt`Could not highlight the table passage`,
-            gt`You are at the source response. Your saved quote is unchanged.`,
-          );
+          Dialog.alert(gt`Unable to locate quote`);
         },
         cite: (table, start, end) => {
           if (!model || !source || !onCite) return;
