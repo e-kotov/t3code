@@ -16,6 +16,8 @@ on:
       - "apps/server/src/peer/handoff/HandoffGit*.ts"
       - "apps/web/src/components/chat/AssistantSelectionToolbar.tsx"
       - "apps/web/src/lib/assistantTextSelection*.ts"
+      - "apps/web/src/lib/assistantCitationNavigation*.ts"
+      - "packages/shared/src/assistantCitations.ts"
       - "apps/server/src/orchestration-v2/ProviderTurnStartService.ts"
       - "packages/ssh/src/launcherTestHarness.ts"
       - "packages/ssh/src/tunnel.test.ts"
