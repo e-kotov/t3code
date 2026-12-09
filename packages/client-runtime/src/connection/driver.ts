@@ -31,7 +31,6 @@ import {
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
-import * as ForkDirectSessionRenewal from "./forkDirectSessionRenewal.ts";
 
 export type ConnectionDriverProgress =
   | {
@@ -46,7 +45,6 @@ export type ConnectionDriverProgress =
 export interface RouteConnection {
   readonly prepared: PreparedConnection;
   readonly session: RpcSession.RpcSession;
-  readonly forkRenewedBearer?: ForkDirectSessionRenewal.RenewedBearer | undefined;
 }
 
 export interface EnvironmentConnectionLease extends RouteConnection {
@@ -227,7 +225,6 @@ export const make = Effect.gen(function* () {
   const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
   const routeOrder = yield* ConnectionRouteOrder;
   const httpClient = yield* HttpClient.HttpClient;
-  const directRenewal = yield* ForkDirectSessionRenewal.make(httpClient);
 
   // The descriptor is public, so this sends no credential to whatever
   // answers at a saved LAN address on a different network.
@@ -311,8 +308,7 @@ export const make = Effect.gen(function* () {
               Effect.forkScoped,
             );
         }
-        const forkRenewedBearer = yield* directRenewal.renewLease(route, prepared);
-        return { prepared, session, forkRenewedBearer } satisfies RouteConnection;
+        return { prepared, session } satisfies RouteConnection;
       }),
       routeOrder,
     );

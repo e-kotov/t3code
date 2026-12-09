@@ -27,6 +27,7 @@ import {
   ConnectionTransientError,
   ConnectionBlockedError,
   CredentialStore,
+  ForkCredentialCatalog,
   ProfileStore,
   PullRequestRoutingPermissions,
   StoredPullRequestRoutingPermission,
@@ -47,6 +48,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { m } from "../i18n/messages";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
+import { catalogWebLock } from "./forkCatalogLock";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 
 const DATABASE_NAME = "t3code:connection-runtime";
@@ -773,8 +775,6 @@ const yieldToBrowserTask = Effect.callback<void>((resume) => {
   return Effect.sync(() => port1.close());
 });
 
-import { ForkCredentialCatalog } from "@t3tools/client-runtime/connection";
-import { catalogWebLock } from "./forkCatalogLock";
 export const layer = Layer.effectContext(
   Effect.gen(function* () {
     const { handle: database } = yield* Effect.acquireRelease(
@@ -1201,10 +1201,6 @@ export const layer = Layer.effectContext(
       Context.add(Persistence.ConnectionRegistrationStore, registrationStore),
       Context.add(ProfileStore.ConnectionProfileStore, profileStore),
       Context.add(CredentialStore.ConnectionCredentialStore, credentialStore),
-      Context.add(
-        ForkCredentialCatalog.ForkCredentialSwap,
-        ForkCredentialCatalog.makeCredentialSwap(catalog),
-      ),
       Context.add(TokenStore.RemoteDpopAccessTokenStore, remoteTokenStore),
       Context.add(Persistence.EnvironmentCacheStore, cacheStore),
       Context.add(ThreadTriageOutboxStore, browserThreadTriageOutboxStore),

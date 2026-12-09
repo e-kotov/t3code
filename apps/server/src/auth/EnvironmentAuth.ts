@@ -43,7 +43,6 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerConfig from "../config.ts";
 import * as EnvironmentAuthPolicy from "./EnvironmentAuthPolicy.ts";
-import * as ForkSessionRenewal from "./ForkSessionRenewal.ts";
 import * as PairingGrantStore from "./PairingGrantStore.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import * as SessionStore from "./SessionStore.ts";
@@ -94,6 +93,7 @@ const PEER_LINK_RENEWAL_STEP = Duration.days(1);
 // A device pairing with its DPoP key renews the session itself, so the token can be short and
 // the device stays signed in while used. One idle for the whole window pairs again.
 const RENEWABLE_ACCESS_TOKEN_TTL = Duration.hours(1);
+const RENEWABLE_SESSION_WINDOW = Duration.days(30);
 const PAIRING_LINK_SUBJECT = "one-time-token";
 
 export interface McpClientSession {
@@ -830,8 +830,6 @@ export const make = Effect.gen(function* () {
   const descriptor = yield* policy.getDescriptor();
   const config = yield* ServerConfig.ServerConfig;
   const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
-  const renewalPolicy = yield* ForkSessionRenewal.readPolicy;
-  const renewalWindow = ForkSessionRenewal.dpopInitialWindow(renewalPolicy);
   const devAuth = resolveReusableDevAuth(config);
 
   const authenticateToken = (
@@ -1134,7 +1132,7 @@ export const make = Effect.gen(function* () {
       .renew(accessToken, {
         proofKeyThumbprint,
         ttl: RENEWABLE_ACCESS_TOKEN_TTL,
-        renewalWindow: renewalPolicy,
+        renewalWindow: RENEWABLE_SESSION_WINDOW,
         consumeProof,
       })
       .pipe(
@@ -1190,7 +1188,7 @@ export const make = Effect.gen(function* () {
                         ttl: renewable ? RENEWABLE_ACCESS_TOKEN_TTL : Duration.hours(1),
                       }
                     : {}),
-                  ...(renewable ? { renewalWindow } : {}),
+                  ...(renewable ? { renewalWindow: RENEWABLE_SESSION_WINDOW } : {}),
                   replaceActiveForSubjectAndMethod: grant.method === "desktop-bootstrap",
                   client: {
                     ...requestMetadata,

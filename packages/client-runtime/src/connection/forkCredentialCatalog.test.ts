@@ -6,13 +6,16 @@ import {
   type ConnectionCatalogDocument,
   EMPTY_CONNECTION_CATALOG_DOCUMENT,
 } from "../platform/storageDocument.ts";
-import { BearerConnectionCredential } from "./catalog.ts";
+import { DpopConnectionCredential } from "./catalog.ts";
 import * as ForkCredentialCatalog from "./forkCredentialCatalog.ts";
 
 const withToken = (token: string): ConnectionCatalogDocument => ({
   ...EMPTY_CONNECTION_CATALOG_DOCUMENT,
   credentials: [
-    { connectionId: "paired-1", credential: new BearerConnectionCredential({ token }) },
+    {
+      connectionId: "paired-1",
+      credential: new DpopConnectionCredential({ accessToken: token, expiresAtEpochMs: 100 }),
+    },
   ],
 });
 
@@ -36,9 +39,9 @@ const sharedCatalog = (initial: ConnectionCatalogDocument) => {
   const open = ForkCredentialCatalog.makeFreshCatalogStore(openStore);
   const tokens = () =>
     stored.credentials.map((entry) => {
-      if (entry.credential._tag !== "BearerConnectionCredential")
-        throw new Error("Expected Bearer fixture credential");
-      return entry.credential.token;
+      if (entry.credential._tag !== "DpopConnectionCredential")
+        throw new Error("Expected DPoP fixture credential");
+      return entry.credential.accessToken;
     });
   return { open, tokens, stored: () => stored };
 };
@@ -46,9 +49,9 @@ const sharedCatalog = (initial: ConnectionCatalogDocument) => {
 const tokenIn = (document: ConnectionCatalogDocument) => {
   const credential = document.credentials[0]?.credential;
   if (credential === undefined) return undefined;
-  if (credential._tag !== "BearerConnectionCredential")
-    throw new Error("Expected Bearer fixture credential");
-  return credential.token;
+  if (credential._tag !== "DpopConnectionCredential")
+    throw new Error("Expected DPoP fixture credential");
+  return credential.accessToken;
 };
 const disable = (document: ConnectionCatalogDocument): ConnectionCatalogDocument => ({
   ...document,
@@ -64,8 +67,20 @@ describe("ForkCredentialCatalog", () => {
       yield* renewing.read;
       yield* stale.read;
 
-      const swap = ForkCredentialCatalog.makeCredentialSwap(renewing);
-      expect(yield* swap.swap("paired-1", "first", "renewed")).toBe(true);
+      yield* renewing.update((document) => ({
+        ...document,
+        credentials: document.credentials.map((entry) =>
+          entry.connectionId === "paired-1"
+            ? {
+                ...entry,
+                credential: new DpopConnectionCredential({
+                  accessToken: "renewed",
+                  expiresAtEpochMs: 200,
+                }),
+              }
+            : entry,
+        ),
+      }));
       yield* stale.update(disable);
       expect(catalog.tokens()).toEqual(["renewed"]);
       expect(catalog.stored().disabledEnvironmentIds).toEqual(["environment-other"]);
@@ -76,19 +91,6 @@ describe("ForkCredentialCatalog", () => {
       yield* renewing.update((document) => ({ ...document, credentials: [] }));
       yield* stale.update(disable);
       expect(catalog.tokens()).toEqual([]);
-    }),
-  );
-
-  it.effect("a renewal never replaces a token paired again since it was read", () =>
-    Effect.gen(function* () {
-      const catalog = sharedCatalog(withToken("first"));
-      const renewing = yield* catalog.open;
-      const pairing = yield* catalog.open;
-      yield* renewing.read;
-      yield* pairing.update(() => withToken("paired-again"));
-      const swap = ForkCredentialCatalog.makeCredentialSwap(renewing);
-      expect(yield* swap.swap("paired-1", "first", "renewed")).toBe(false);
-      expect(catalog.tokens()).toEqual(["paired-again"]);
     }),
   );
 });

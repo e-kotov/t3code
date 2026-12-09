@@ -15,7 +15,7 @@ vi.mock("expo-secure-store", () => ({
 }));
 
 import {
-  BearerConnectionCredential,
+  DpopConnectionCredential,
   ForkCredentialCatalog,
 } from "@t3tools/client-runtime/connection";
 import {
@@ -85,7 +85,10 @@ describe("ForkCredentialCatalog on mobile secure storage", () => {
             credentials: [
               {
                 connectionId: "paired-1",
-                credential: new BearerConnectionCredential({ token: "first" }),
+                credential: new DpopConnectionCredential({
+                  accessToken: "first",
+                  expiresAtEpochMs: 100,
+                }),
               },
             ],
           }),
@@ -95,8 +98,19 @@ describe("ForkCredentialCatalog on mobile secure storage", () => {
       const store = yield* ForkCredentialCatalog.makeFreshCatalogStore(make()).pipe(
         Effect.provideService(MobileSecureStorage.MobileSecureStorage, native.storage),
       );
-      const renewal = yield* ForkCredentialCatalog.makeCredentialSwap(store)
-        .swap("paired-1", "first", "renewed")
+      const renewal = yield* store
+        .update((document) => ({
+          ...document,
+          credentials: [
+            {
+              connectionId: "paired-1",
+              credential: new DpopConnectionCredential({
+                accessToken: "renewed",
+                expiresAtEpochMs: 200,
+              }),
+            },
+          ],
+        }))
         .pipe(Effect.forkChild);
       yield* native.started;
       const stopping = yield* Fiber.interrupt(renewal).pipe(

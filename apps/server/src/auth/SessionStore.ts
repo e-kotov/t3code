@@ -30,7 +30,6 @@ import type {
   ServerAuthInvalidCredentialError,
 } from "./EnvironmentAuth.ts";
 import * as PayloadSigner from "./PayloadSigner.ts";
-import * as ForkSessionRenewal from "./ForkSessionRenewal.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import {
   REUSABLE_DEV_SESSION_EXPIRES_AT,
@@ -424,7 +423,7 @@ export class SessionStore extends Context.Service<
       input: {
         readonly proofKeyThumbprint: string;
         readonly ttl: Duration.Duration;
-        readonly renewalWindow: ForkSessionRenewal.DpopRenewalWindow;
+        readonly renewalWindow: Duration.Duration;
         readonly consumeProof: Effect.Effect<
           void,
           ServerAuthInvalidCredentialError | ServerAuthInternalError
@@ -486,8 +485,6 @@ export class SessionStore extends Context.Service<
     ) => Effect.Effect<number, SessionCredentialInternalError>;
     readonly markConnected: (sessionId: AuthSessionId) => Effect.Effect<void, never>;
     readonly markDisconnected: (sessionId: AuthSessionId) => Effect.Effect<void, never>;
-    /** Fork: extends a still-valid paired session in place (ForkSessionRenewal.ts). */
-    readonly renewSession: ForkSessionRenewal.RenewSession<SessionCredentialError>;
   }
 >()("t3/auth/SessionStore") {}
 
@@ -735,11 +732,12 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError((cause) => new SessionCredentialIssueError({ cause }))),
       );
       const issuedAt = yield* DateTime.now;
-      const { expiresAt, sessionExpiresAt } = ForkSessionRenewal.dpopInitialExpiries(
-        issuedAt,
-        input?.ttl ?? DEFAULT_SESSION_TTL,
-        input?.renewalWindow,
-      );
+      const expiresAt = DateTime.add(issuedAt, {
+        milliseconds: Duration.toMillis(input?.ttl ?? DEFAULT_SESSION_TTL),
+      });
+      const sessionExpiresAt = input?.renewalWindow
+        ? DateTime.add(issuedAt, { milliseconds: Duration.toMillis(input.renewalWindow) })
+        : expiresAt;
       const claims: SessionClaims = {
         v: 1,
         kind: "session",
@@ -1007,15 +1005,12 @@ const make = Effect.gen(function* () {
           observedAt: now,
         });
       }
-      const expiries = ForkSessionRenewal.dpopRefreshExpiries(row.value, now, input);
-      if (expiries === null)
-        return yield* new SessionTokenNotRenewableError({ sessionId: claims.sid });
-      const { expiresAt, sessionExpiresAt } = expiries;
       yield* input.consumeProof;
+      const expiresAt = DateTime.add(now, { milliseconds: Duration.toMillis(input.ttl) });
       const extended = yield* authSessions
         .extend({
           sessionId: claims.sid,
-          expiresAt: sessionExpiresAt,
+          expiresAt: DateTime.add(now, { milliseconds: Duration.toMillis(input.renewalWindow) }),
           now,
         })
         .pipe(
@@ -1306,18 +1301,15 @@ const make = Effect.gen(function* () {
         while (true) {
           const rows = yield* Effect.forEach(chain, readRow);
           if (rows.some((row) => Option.isNone(row) || row.value.revokedAt !== null)) return;
-          // DPoP refresh moves the row in place; legacy sockets keep their original deadline.
+          // Renewal moves a session's expiry in place, so the snapshot can be stale.
           const currentRow = rows.at(-1);
-          if (current.method === "dpop-access-token" && currentRow && Option.isSome(currentRow)) {
-            current = currentRow.value;
-          }
+          if (currentRow !== undefined && Option.isSome(currentRow)) current = currentRow.value;
           const now = yield* DateTime.now;
           const remaining = current.expiresAt.epochMilliseconds - now.epochMilliseconds;
           if (remaining > 0) {
             yield* Effect.raceFirst(nextRemoval, Effect.sleep(Duration.millis(remaining)));
             continue;
           }
-          if (current.method !== "dpop-access-token") return;
           // A renewal can land between the read above and the clock sample.
           const latest = yield* readRow(current.sessionId);
           if (
@@ -1346,24 +1338,6 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const renewSession = yield* ForkSessionRenewal.make({
-    verify,
-    getRow: (sessionId) => authSessions.getById({ sessionId }),
-    resign: (token, expiresAt) =>
-      decodeSessionClaims(base64UrlDecodeUtf8(token.split(".")[0] ?? "")).pipe(
-        Effect.flatMap((claims) => encodeClaims({ ...claims, exp: expiresAt.epochMilliseconds })),
-        Effect.map(base64UrlEncode),
-        Effect.flatMap((payload) =>
-          signer.sign(payload).pipe(Effect.map((signature) => `${payload}.${signature}`)),
-        ),
-      ),
-    publish: (sessionId) =>
-      loadActiveSession(sessionId).pipe(
-        Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: emitUpsert })),
-        Effect.ignore,
-      ),
-  });
-
   return SessionStore.of({
     cookieName,
     legacyCookieName,
@@ -1384,7 +1358,6 @@ const make = Effect.gen(function* () {
     revokeByProofKey,
     markConnected,
     markDisconnected,
-    renewSession,
   });
 });
 

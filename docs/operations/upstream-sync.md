@@ -98,46 +98,6 @@ The resolver job runs repository code with the selected model credential in its 
 has no push credential. The separate draft-PR job runs no candidate code. As before, keep the
 Claude workspace spend limit and the Gateway key budget bounded.
 
-### Upstream direct-session renewal
-
-When upstream introduces its own renewal, sliding expiry or device-key implementation, the
-resolver and reviewer must compare it with any implemented fork equivalent before choosing
-which behavior to keep. Authentication policy, revocation, signed expiry, scopes, concurrency,
-offline recovery, transport restrictions and client/server migration all matter; similar names
-or green checks do not establish equivalence. A policy change or retirement of fork behavior
-uses `.claude-needs-decision.md` and waits for Egor rather than silently preserving both paths
-or automatically favoring either implementation.
-This review takes precedence over preserving fork-test behavior. A failing test that explicitly
-records an upstream authentication assumption must lead to that comparison and a decision,
-rather than overriding upstream to restore the old behavior. The reviewer checks the upstream
-diff and resulting code directly; the fixer's closing summary is not passed to it.
-
-### Session-renewal tripwires
-
-A clean merge with passing checks skips agent review, so the fork's `session-renewal` feature
-ships tests that fail when upstream changes what it relies on. They are registered as the
-`session-renewal-tripwires` feature in `scripts/fork-features.json`
-(`apps/server/src/auth/forkSessionRenewal.tripwire.test.ts`), so the sync runs them on every
-merge and a failure reaches the resolver as "This run":
-
-- **Behavior:** a pairing-link token that is never renewed stops verifying at its signed 30-day
-  expiry, its subject is `one-time-token`, and a socket closes at the expiry it opened with. A
-  failure means upstream changed session lifetime or added its own renewal: compare both
-  implementations as above and write `.claude-needs-decision.md`. Restoring the old behavior
-  over upstream is never the fix. Agent links are out of scope: they renew on use through
-  upstream's `SessionStore.extend` (Egor's decision in PR #101), and fork renewal refuses them.
-- **Surface:** the `SessionStore` members and the `auth_sessions` columns. An unrelated upstream
-  addition updates the snapshot, which still needs Egor's approval as a fork-test change; an
-  addition about lifetime, renewal, lineage or device keys needs the decision file.
-- **Client mounts:** a live connection keeps its HTTP credential current only through two mount
-  lines: the driver starts renewal for each lease and the supervisor follows the lease's renewed
-  bearer. `packages/client-runtime/src/connection/forkDirectSessionRenewal.test.ts` runs the real
-  driver and supervisor, so a clean merge that drops either line fails there; restore the mount.
-
-The tripwires detect that something changed, not whether two implementations are equivalent, and
-they miss an upstream mechanism built entirely outside that surface. Pending proposals and draft
-PRs must not be treated as functionality already shipped in the fork.
-
 Workflow changes run `scripts/claude-sync.test.py` without a model call. The regression executes
 actual workflow shell steps with a failed installer and checks that the preferred resolver runs,
 Pi takes over when Claude's API call fails, the resolver order can be reversed, an unrepaired

@@ -1,12 +1,9 @@
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
 
 import type { ConnectionCatalogDocument } from "../platform/storageDocument.ts";
-import { BearerConnectionCredential } from "./catalog.ts";
-import type { ConnectionAttemptError } from "./model.ts";
 
 /** The shape of each platform's catalog store, which caches the whole document. */
 export interface CatalogStore<E> {
@@ -64,41 +61,3 @@ export const makeFreshCatalogStore = Effect.fn("ForkCredentialCatalog.makeFreshC
     return { read, readFresh, readStored: readFresh, update };
   },
 );
-
-/** Fork: compare-and-swap of one stored bearer token, for direct-session renewal. */
-export class ForkCredentialSwap extends Context.Service<
-  ForkCredentialSwap,
-  {
-    /** Replaces the token at `credentialId` only while it is still `expected`. */
-    readonly swap: (
-      credentialId: string,
-      expected: string,
-      next: string,
-    ) => Effect.Effect<boolean, ConnectionAttemptError>;
-  }
->()("@t3tools/client-runtime/connection/forkCredentialCatalog/ForkCredentialSwap") {}
-
-export const makeCredentialSwap = <E extends ConnectionAttemptError>(catalog: CatalogStore<E>) =>
-  ForkCredentialSwap.of({
-    swap: Effect.fn("ForkCredentialSwap.swap")(function* (credentialId, expected, next) {
-      let swapped = false;
-      yield* catalog.update((document) => ({
-        ...document,
-        credentials: document.credentials.map((entry) => {
-          if (
-            entry.connectionId !== credentialId ||
-            entry.credential._tag !== "BearerConnectionCredential" ||
-            entry.credential.token !== expected
-          ) {
-            return entry;
-          }
-          swapped = true;
-          return {
-            connectionId: credentialId,
-            credential: new BearerConnectionCredential({ token: next }),
-          };
-        }),
-      }));
-      return swapped;
-    }),
-  });
