@@ -1,7 +1,12 @@
 import { UsageLimitSourceId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-import { render } from "../../test/render";
+import { act, render } from "../../test/render";
+import {
+  __setClientSettingsForTests,
+  getClientSettings,
+  persistClientSettingsPatch,
+} from "../hooks/useSettings";
 import { HttpQuotaCards } from "./HttpQuotaCards";
 import type { CompactHttpQuotaSource } from "./usageCompact";
 // Layout assertions below need the app styles; without them nothing truncates.
@@ -91,4 +96,36 @@ it("shows full quota labels and reset text in a narrow window", async () => {
   expect(reset.scrollWidth, "HTTP_QUOTA_CARD_RESET_CLIPPED").toBeLessThanOrEqual(reset.clientWidth);
   const bar = reset.closest(".overflow-hidden")!;
   expect(inside(reset, bar), "HTTP_QUOTA_CARD_RESET_OUTSIDE_BAR").toBe(true);
+});
+
+it("updates both the text and bar width when the usage display setting changes", async () => {
+  const previous = getClientSettings();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({ ...previous, usageLimitsShowUsed: false });
+
+  await using screen = await render(
+    <HttpQuotaCards
+      sources={[
+        source([
+          {
+            id: "team-a",
+            label: "Team A",
+            windows: [{ id: "api-day", kind: "other", label: "API · Day", usedPercent: 20 }],
+          },
+        ]),
+      ]}
+      now={NOW}
+    />,
+  );
+  const region = screen.getByRole("region", { name: "Lab quota" });
+  await expect.element(region.getByText("left", { exact: true })).toBeVisible();
+  expect(region.getByText("80%", { exact: true }).elements()).toHaveLength(2);
+  const fill = region.element().querySelector<HTMLElement>("[aria-hidden][style*='width']");
+  expect(fill?.style.width).toBe("80%");
+
+  await act(() => persistClientSettingsPatch({ usageLimitsShowUsed: true }, async () => {}));
+  await expect.element(region.getByText("used", { exact: true })).toBeVisible();
+  expect(region.getByText("20%", { exact: true }).elements()).toHaveLength(2);
+  expect(fill?.style.width).toBe("20%");
 });

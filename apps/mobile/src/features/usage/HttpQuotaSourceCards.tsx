@@ -1,4 +1,8 @@
-import { collectHttpQuotaSources, remainingPercent } from "@t3tools/shared/usageLimits";
+import {
+  collectHttpQuotaSources,
+  remainingPercent,
+  usageLimitDisplayPercent,
+} from "@t3tools/shared/usageLimits";
 import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
@@ -9,9 +13,11 @@ import { resetLabels } from "./UsageLimitsSection";
 export function HttpQuotaSourceCards({
   sources,
   now,
+  showUsed,
 }: {
   readonly sources: ReturnType<typeof collectHttpQuotaSources>;
   readonly now: number;
+  readonly showUsed: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -24,12 +30,15 @@ export function HttpQuotaSourceCards({
             <View key={account.id} className="gap-1">
               <Text className="text-sm font-t3-medium text-foreground">{account.label}</Text>
               {account.windows.map((window) => {
+                const remaining = remainingPercent(window);
                 const reset = resetLabels(window, now, m);
                 return (
                   <View key={window.id} className="flex-row justify-between gap-3">
                     <Text className="shrink text-sm text-foreground-muted">{window.label}</Text>
                     <Text className="text-sm text-foreground-muted">
-                      {gt`${{ remaining: remainingPercent(window) }}% left`}
+                      {showUsed
+                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
+                        : gt`${{ remaining }}% left`}
                       {reset ? ` · ${reset.compact}` : ""}
                     </Text>
                   </View>

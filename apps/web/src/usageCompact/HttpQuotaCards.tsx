@@ -1,7 +1,8 @@
 import { msg, T, useMessages } from "gt-react";
-import { remainingPercent } from "@t3tools/shared/usageLimits";
+import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { GaugeIcon } from "lucide-react";
+import { useClientSettings } from "../hooks/useSettings";
 import { cn } from "../lib/utils";
 import { groupUsageWindows, quotaFillClass, type CompactHttpQuotaSource } from "./usageCompact";
 
@@ -64,6 +65,7 @@ function QuotaPoolCard({
   readonly now: number;
 }) {
   const m = useMessages();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const tightestLeft = Math.min(...rows.map(({ window }) => remainingPercent(window)));
   return (
     <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
@@ -73,16 +75,21 @@ function QuotaPoolCard({
         ) : null}
         <span className="flex items-baseline gap-2">
           <span className="text-3xl font-semibold text-foreground tabular-nums">
-            {tightestLeft}%
+            {usageLimitDisplayPercent(tightestLeft, showUsed)}%
           </span>
           <span className="text-sm text-muted-foreground">
-            <T context="remaining usage percentage">left</T>
+            {showUsed ? (
+              <T context="consumed usage percentage">used</T>
+            ) : (
+              <T context="remaining usage percentage">left</T>
+            )}
           </span>
         </span>
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         {rows.map(({ label, window }) => {
           const remaining = remainingPercent(window);
+          const displayed = usageLimitDisplayPercent(remaining, showUsed);
           const refill = formatResetsIn(window, now, m, "refill");
           return (
             <div
@@ -97,11 +104,11 @@ function QuotaPoolCard({
                     "absolute inset-y-0 left-0 rounded-md opacity-35",
                     quotaFillClass(remaining),
                   )}
-                  style={{ width: `${remaining}%` }}
+                  style={{ width: `${displayed}%` }}
                 />
                 <div className="relative flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 px-2 py-1 text-xs">
                   <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                    {remaining}%
+                    {displayed}%
                   </span>
                   {refill ? (
                     <span className="ms-auto min-w-0 rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs wrap-anywhere text-foreground tabular-nums">
