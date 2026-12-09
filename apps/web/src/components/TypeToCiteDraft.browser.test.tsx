@@ -171,7 +171,7 @@ it.each(["typed", "seeded"])(
   },
 );
 
-it.each(["Escape", "Cancel"])("discards a seeded new citation with %s", async (action) => {
+it.each(["Escape", "Cancel"])("confirms %s before discard", async (action) => {
   const editorRef = createRef<ComposerPromptEditorHandle>();
   await using screen = await render(<Composer question={false} editorRef={editorRef} />);
   const sourceAnchor = findAssistantCitationSourceAnchor(document, citation)!;
@@ -188,8 +188,18 @@ it.each(["Escape", "Cancel"])("discards a seeded new citation with %s", async (a
   await expect
     .element(page.getByLabelText("Comment on selected text"))
     .toHaveValue("unsaved comment");
-  if (action === "Escape") await userEvent.keyboard("{Escape}");
-  else await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  const askToDiscard = async () => {
+    if (action === "Escape") await userEvent.keyboard("{Escape}");
+    else await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect.element(page.getByText("Discard your comment?")).toBeVisible();
+  };
+  await askToDiscard();
+  await page.getByRole("button", { name: "Keep editing", exact: true }).click();
+  await expect
+    .element(page.getByLabelText("Comment on selected text"))
+    .toHaveValue("unsaved comment");
+  await askToDiscard();
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
   await expect.element(page.getByLabelText("Comment on selected text")).not.toBeInTheDocument();
   expect(screen.container.querySelector("output")?.dataset.prompt).toBe("See ");
   expect(sourceAnchor.commentInput.pending).toBe(false);
