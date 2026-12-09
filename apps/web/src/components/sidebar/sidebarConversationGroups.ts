@@ -33,12 +33,21 @@ export interface SidebarMarkerFields {
   readonly groupCount?: number;
 }
 
-/** The selected conversation order replaces the upstream shelf order it is
-    given. The comparator is total, so the input order never shows through. */
+/** Apply the selected conversation order, preserving the default Active group order. */
 export function withConversationSort(
   threads: readonly EnvironmentThreadShell[],
   view: Pick<SidebarConversationView, "sortOrder" | "grouping">,
+  activeShelf = false,
 ): EnvironmentThreadShell[] {
+  // Default Active order carries the named groups' stable positions and drag keys.
+  // Project and machine buckets are still applied when rows are built.
+  if (
+    activeShelf &&
+    view.sortOrder === "updated_at" &&
+    threads.some((thread) => thread.group != null)
+  ) {
+    return [...threads];
+  }
   return sortSidebarConversations(threads, view.sortOrder, Date.now(), view.grouping);
 }
 
