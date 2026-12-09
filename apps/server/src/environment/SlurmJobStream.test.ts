@@ -41,6 +41,7 @@ it.effect("late editor snapshots preserve the newest Slurm observation", () =>
       { resolveTargets: () => Effect.succeed([]) },
       { resolve: () => Effect.succeed([]) },
       Effect.succeed("test-host"),
+      Effect.succeedNone,
     ).pipe(
       Stream.tap((event) =>
         event.type === "slurmJobStatusUpdated" ? Deferred.succeed(sent, undefined) : Effect.void,

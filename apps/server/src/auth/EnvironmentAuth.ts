@@ -586,6 +586,8 @@ export class EnvironmentAuth extends Context.Service<
     ) => Effect.Effect<boolean, ServerAuthInternalError>;
     readonly issuePairingCredential: (
       input?: AuthCreatePairingCredentialInput,
+      /** Only a proof from this key redeems the code. */
+      proofKeyThumbprint?: string,
     ) => Effect.Effect<
       AuthPairingCredentialResult,
       ServerAuthInternalError | ManagedLimits.ManagedPolicyRefusedError
@@ -1123,6 +1125,9 @@ export const make = Effect.gen(function* () {
   const renewAccessToken: EnvironmentAuth["Service"]["renewAccessToken"] = Effect.fn(
     "EnvironmentAuth.renewAccessToken",
   )(function* (accessToken, proofKeyThumbprint, consumeProof) {
+    if (!ManagedLimits.allowsRemoteClients(managedPolicy)) {
+      return yield* new ServerAuthInvalidCredentialError({});
+    }
     const session = yield* sessions
       .renew(accessToken, {
         proofKeyThumbprint,
@@ -1427,8 +1432,12 @@ export const make = Effect.gen(function* () {
       Effect.withSpan("EnvironmentAuth.revokeOtherSessionsExcept"),
     );
 
-  const issuePairingCredential: EnvironmentAuth["Service"]["issuePairingCredential"] = (input) =>
+  const issuePairingCredential: EnvironmentAuth["Service"]["issuePairingCredential"] = (
+    input,
+    proofKeyThumbprint,
+  ) =>
     createPairingLink({
+      ...(proofKeyThumbprint ? { proofKeyThumbprint } : {}),
       scopes: input?.access
         ? mcpClientScopes(input.access)
         : (input?.scopes ?? AuthStandardClientScopes),

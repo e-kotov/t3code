@@ -14,6 +14,7 @@ import { useChatShortcuts } from "../chat/useChatShortcuts";
 import { usePasteToFocusComposer } from "../chat/usePasteToFocusComposer";
 import "../../index.css";
 import { act, render, type Screen } from "../../../test/render";
+import { observeFileSelectionActions } from "./forkFileSelectionActions";
 
 const state = vi.hoisted(() => ({
   file: null as ProjectReadFileResult | null,
@@ -917,7 +918,7 @@ it("keeps quotes through an external refresh of a file with mixed line endings",
   // The first user edit on the mixed file is an edit: it demotes the quote on its line.
   await typeAt(1, lines[0]!.length, " ");
   await vi.waitFor(() =>
-    expect(stored("retry")).toMatchObject({ rangeLabel: "L1", diff: `${lines[0]} \r` }),
+    expect(stored("retry")).toMatchObject({ rangeLabel: "L1", diff: `${lines[0]} ` }),
   );
   expect(stored("timeout")).toMatchObject({ rangeLabel: 'L2:7 · "timeoutMs"' });
 
@@ -943,4 +944,35 @@ it("keeps quotes through an external refresh of a file with mixed line endings",
   await vi.waitFor(() => expect(stored("timeout")).toMatchObject({ rangeLabel: "L2" }));
   expect(stored("timeout")?.quote).toBeUndefined();
   expect(state.writeFile).not.toHaveBeenCalled();
+});
+
+it("uses the file selection pointer only for the mouseup that schedules it", async () => {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const onSelection = vi.fn();
+  const observer = observeFileSelectionActions({
+    element,
+    onSelection,
+    onDismiss: vi.fn(),
+    restoreAfterScroll: true,
+  });
+  const mouseUpAt = (clientX: number) =>
+    element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX, clientY: 28 }));
+  try {
+    element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true }));
+    mouseUpAt(42);
+    mouseUpAt(99);
+    await vi.waitFor(() => expect(onSelection).toHaveBeenLastCalledWith({ x: 42, y: 28 }));
+
+    element.dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => expect(onSelection).toHaveBeenLastCalledWith(null));
+
+    observer.dispose();
+    element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true }));
+    mouseUpAt(50);
+    expect(observer.pending).toBe(false);
+  } finally {
+    observer.dispose();
+    element.remove();
+  }
 });

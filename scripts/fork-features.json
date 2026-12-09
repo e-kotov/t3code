@@ -72,6 +72,7 @@
         "apps/server/src/provider/CodexProvider.usageLimits.test.ts",
         "packages/shared/src/antigravityUsagePool.test.ts",
         "packages/shared/src/forkQuotaPlan.test.ts",
+        "packages/shared/src/forkStableAccountOrder.test.ts",
         "apps/mobile/src/features/usage/forkUsageLimitsOrder.test.tsx"
       ]
     },
@@ -488,6 +489,17 @@
         "scripts/fork-feature-guard.test.py",
         "scripts/fork-prune-actions-caches.test.py",
         "packages/provider-fx/src/server/driver.test.ts"
+      ]
+    },
+    {
+      "id": "connection-catalog-safety",
+      "group": "Connections",
+      "summary": "fresh connection records and serialized writes protect device-key sessions during renewals",
+      "readme": false,
+      "tests": [
+        "packages/client-runtime/src/connection/forkCredentialCatalog.test.ts",
+        "apps/web/src/connection/forkFreshCatalogStore.test.ts",
+        "apps/mobile/src/connection/forkFreshCatalogStore.test.ts"
       ]
     },
     {

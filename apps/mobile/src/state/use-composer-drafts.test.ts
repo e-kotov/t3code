@@ -195,11 +195,11 @@ import {
   composerCloudDraftsAtom,
   createNewTaskDraft,
   createComposerDraftContextHistory,
+  findLocalComposerClipboardAttachment,
   setComposerDraftContext,
   decodePersistedComposerState,
   ensureComposerDraftsLoaded,
   type ComposerDraft,
-  findLocalComposerClipboardAttachment,
   findNewTaskDraftKeys,
   flushComposerDrafts,
   getComposerDraftSnapshot,
@@ -213,6 +213,7 @@ import {
   restoreCloudComposerDrafts,
   retargetNewTaskDraft,
   setComposerDraftText,
+  cutComposerDraftImageIds,
   insertComposerDraftContext,
   rememberComposerDraftSelection,
   setComposerDraftAttachmentUpload,
@@ -305,6 +306,7 @@ function modelReconciliationHarness(
     connectionPhaseAtom: () => Atom.make("connected" as const),
     snapshotAtom: () => snapshotAtom,
     hiddenThreadTagsAtom: () => Atom.make(null),
+    threadGroupsEnabledAtom: () => Atom.make(true),
   });
   const selectedShell = shells.threadShellAtom({ environmentId, threadId: selectedThreadId });
   onTestFinished(registry.mount(selectedShell));
@@ -387,7 +389,6 @@ describe("mobile composer drafts", () => {
       await releaseUnusedComposerAttachmentFiles([file]);
     },
   );
-
   it.each([false, true])(
     "restores deleted file chips and releases undo history (uploaded: %s)",
     async (uploaded) => {
@@ -426,6 +427,11 @@ describe("mobile composer drafts", () => {
           { ...file, uploadedAttachmentId: undefined, uploadEnvironmentId: undefined },
         ]);
         changeText("");
+        const environmentId = EnvironmentId.make("environment");
+        const clipboardId = file.uploadedAttachmentId ?? file.id;
+        expect(
+          findLocalComposerClipboardAttachment([environmentId], environmentId, clipboardId)?.id,
+        ).toBe(file.id);
       } finally {
         history.dispose();
       }
@@ -604,7 +610,6 @@ describe("mobile composer drafts", () => {
       await cleanup.promise;
     },
   );
-
   it.each(["environment-1:thread", "environment-1:new-task:draft"])(
     "preserves the captured paste selection across async writes in %s",
     async (key) => {
@@ -842,6 +847,53 @@ describe("mobile composer drafts", () => {
     expect(clearComposerDraftContentState(restored, draftKey)[draftKey]?.context).toBeUndefined();
     setComposerDraftText(draftKey, "Fix next");
     expect(getComposerDraftSnapshot(draftKey).context).toBeUndefined();
+  });
+
+  it("keeps one photo when its cut chip is pasted back into the draft", () => {
+    const key = "environment-1:cut-photo";
+    const photo = {
+      type: "image" as const,
+      id: "photo",
+      name: "harbor-chart.png",
+      mimeType: "image/png",
+      sizeBytes: 38_000,
+      fileUri: "file:///documents/t3-composer-attachments/photo.png",
+      previewUri: "file:///documents/t3-composer-attachments/photo.png",
+    };
+    setComposerDraftText(key, "Main five ");
+    appendComposerDraftAttachments(key, [photo], { appendReference: true });
+    const [chip] = getComposerDraftSnapshot(key).context!.records;
+    // Cutting the chip leaves the photo in the strip.
+    setComposerDraftText(key, "Main five ");
+    expect(getComposerDraftSnapshot(key).attachments).toEqual([photo]);
+
+    // The copied chip names the draft's photo, so the paste reuses it instead of importing a copy.
+    const environmentId = EnvironmentId.make("environment-1");
+    const cut = cutComposerDraftImageIds(getComposerDraftSnapshot(key), environmentId);
+    expect([...cut]).toEqual([["photo", "photo"]]);
+    const record = { ...chip!, contextId: ComposerContextId.make("pasted") };
+    insertComposerDraftContext(key, {
+      text: formatComposerContextReference(record),
+      context: { version: 1, records: [record] },
+    });
+
+    expect(getComposerDraftSnapshot(key).attachments).toEqual([photo]);
+    expect(getComposerDraftSnapshot(key).context?.records).toEqual([record]);
+    // A pasted chip that names this photo by its uploaded id reuses it too.
+    expect(
+      cutComposerDraftImageIds(
+        {
+          ...getComposerDraftSnapshot(key),
+          context: undefined,
+          attachments: [
+            { ...photo, uploadedAttachmentId: "server-photo", uploadEnvironmentId: environmentId },
+          ],
+        },
+        environmentId,
+      ).get("server-photo"),
+    ).toBe("photo");
+    // A photo still referenced by a chip is never reused.
+    expect(cutComposerDraftImageIds(getComposerDraftSnapshot(key), environmentId).size).toBe(0);
   });
 
   it("drops duplicate attachments, releases their files, and keeps them on restore", async () => {
@@ -1185,7 +1237,6 @@ describe("mobile composer drafts", () => {
     }
     await releaseUnusedComposerAttachmentFiles([file]);
   });
-
   it("removes an unreferenced local file and its pending upload", async () => {
     const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
     onTestFinished(() => outboxLoad.mockRestore());

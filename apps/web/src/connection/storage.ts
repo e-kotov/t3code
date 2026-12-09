@@ -27,6 +27,7 @@ import {
   ConnectionTransientError,
   ConnectionBlockedError,
   CredentialStore,
+  ForkCredentialCatalog,
   ProfileStore,
   PullRequestRoutingPermissions,
   StoredPullRequestRoutingPermission,
@@ -47,6 +48,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { m } from "../i18n/messages";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
+import { catalogWebLock } from "./forkCatalogLock";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 
 const DATABASE_NAME = "t3code:connection-runtime";
@@ -779,7 +781,10 @@ export const layer = Layer.effectContext(
       makeDatabaseHandle(),
       (owned) => owned.close,
     );
-    const catalog = yield* makeCatalogStore(makeCatalogBackend(database));
+    const catalog = yield* ForkCredentialCatalog.makeFreshCatalogStore(
+      makeCatalogStore(makeCatalogBackend(database)),
+      catalogWebLock(),
+    );
     const pullRequestRoutingPermissions = makeBrowserPullRequestRoutingPermissions();
     // Remembers each thread row's encoding, so a save only encodes rows that changed.
     const encodeStoredShellSnapshot = makeStoredShellSnapshotEncoder({
@@ -878,7 +883,7 @@ export const layer = Layer.effectContext(
     });
     const credentialStore = CredentialStore.make({
       get: (connectionId) =>
-        catalog.read.pipe(
+        catalog.readFresh.pipe(
           Effect.map((document) =>
             Option.fromUndefinedOr(
               document.credentials.find((entry) => entry.connectionId === connectionId)?.credential,

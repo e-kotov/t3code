@@ -1,0 +1,59 @@
+name: Fork connection catalog
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/server/src/auth/**"
+      - "apps/server/src/server.ts"
+      - "packages/client-runtime/src/connection/**"
+      - "apps/web/src/connection/**"
+      - "apps/mobile/src/connection/**"
+      - ".github/workflows/fork-connection-catalog.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-connection-catalog-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  catalog:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      T3CODE_FORK_BUILD: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - name: Checkout without vendored gitlinks
+        env:
+          CHECKOUT_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch -q --no-tags origin main "$CHECKOUT_REF"
+          git checkout -q --detach "$CHECKOUT_REF"
+          git fetch -q --no-tags https://github.com/pingdotgg/t3code.git main:refs/remotes/upstream/main
+      - uses: ./.github/actions/setup-ci-deps
+      - name: Typecheck connection packages
+        run: |
+          for package in packages/client-runtime apps/server apps/web apps/mobile; do
+            (cd "$package" && vp exec effect-tsgo tsrs --noEmit --pretty false)
+          done
+      - name: Test device-key renewal and catalog writes
+        run: |
+          vp test run \
+            apps/server/src/auth/SessionStore.test.ts \
+            apps/server/src/auth/forkConnectApproval.test.ts \
+            packages/client-runtime/src/connection/forkCredentialCatalog.test.ts \
+            packages/client-runtime/src/connection/driver.test.ts \
+            packages/client-runtime/src/connection/supervisor.test.ts \
+            apps/web/src/connection/forkFreshCatalogStore.test.ts \
+            apps/web/src/connection/storage.test.ts \
+            apps/mobile/src/connection/forkFreshCatalogStore.test.ts \
+            apps/mobile/src/connection/storage.test.ts

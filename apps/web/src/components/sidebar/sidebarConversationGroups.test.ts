@@ -12,6 +12,10 @@ import {
   type SidebarListItem,
   type SidebarSection,
 } from "../Sidebar.logic";
+import {
+  resolveForkSidebarDropTarget,
+  restoreFoldedGroupHeadings,
+} from "./sidebarConversationIntegration";
 import { makeThreadFixture } from "../../test-fixtures";
 import {
   withConversationSort,
@@ -44,6 +48,7 @@ const rowsOf = (
 const layout = (items: readonly SidebarListItem[]) =>
   items.map((item) => {
     if (item.kind === "thread") return item.key;
+    if (item.kind === "group") return `[group:${item.group}]`;
     if (item.marker === "project-header") {
       return `[project:${item.environmentId}:${item.projectKey}:${item.groupCount}]`;
     }
@@ -342,7 +347,7 @@ describe("machine headers in sidebar drops", () => {
     ];
     const alphaHeader = "sidebar-machine:pinned:env-alpha";
     expect(items.map(sidebarListItemId)).toContain(alphaHeader);
-    expect(resolveSidebarDropTarget(items, "a1", alphaHeader)).toEqual({
+    expect(resolveSidebarDropTarget(items, "a1", alphaHeader)).toMatchObject({
       section: "pinned",
       pinnedOrder: ["p1", "a1", "p2"],
       activeOrder: [],
@@ -464,5 +469,180 @@ describe("visibleSidebarKeys", () => {
       `${local}:b1`,
       `${local}:a2`,
     ]);
+  });
+});
+
+describe("thread groups across folded machine sections", () => {
+  const members: SidebarListItem[] = [
+    { kind: "thread", key: "follower", section: "active", group: "G" },
+    { kind: "thread", key: "sibling", section: "active", group: "G" },
+  ];
+  const lead: SidebarListItem = { kind: "thread", key: "lead", section: "active", group: "G" };
+  const heading: SidebarListItem = {
+    kind: "group",
+    key: "heading:G",
+    section: "active",
+    group: "G",
+  };
+  const outline = { id: heading.key, group: { id: heading.group } };
+  const outlines = new Map([
+    ["lead", outline],
+    ["follower", outline],
+    ["sibling", outline],
+  ]);
+  const divider: SidebarListItem = { kind: "marker", marker: "pinned-divider" };
+  const other: SidebarListItem = { kind: "thread", key: "other", section: "active" };
+  const last: SidebarListItem = { kind: "thread", key: "last", section: "active" };
+  const orderKeys = new Map([
+    ["lead", "b"],
+    ["follower", "d"],
+    ["sibling", "f"],
+    ["other", "h"],
+    ["last", "p"],
+  ]);
+
+  it("restores the heading without asking a follower to hand off its order key", () => {
+    const rows = restoreFoldedGroupHeadings([divider, ...members, other, last], outlines, "active");
+    expect(rows).toEqual([divider, heading, ...members, other, last]);
+    const target = resolveForkSidebarDropTarget(rows, "follower", "other", [
+      "lead",
+      "follower",
+      "sibling",
+    ]);
+    expect(target).toMatchObject({ group: null });
+    expect(target?.heir).toBeUndefined();
+    const plan = planSidebarThreadDrop({
+      activeKey: "follower",
+      activeSection: "active",
+      target: target!,
+      pinnedOrder: [],
+      activeOrder: [...orderKeys.keys()],
+      pinnedKeysById: new Map(),
+      activeKeysById: orderKeys,
+      reorderableKeys: new Set(["follower", "other", "last"]),
+    });
+    expect(plan).toMatchObject({
+      kind: "move-active",
+      assignments: [{ id: "follower", orderKey: "l" }],
+    });
+  });
+
+  it.each(["machine-header", "project-header"] as const)(
+    "reorders a follower above its sibling after a %s without detaching it",
+    (marker) => {
+      const bucket: SidebarListItem = { kind: "marker", marker };
+      const rows = [divider, heading, lead, bucket, ...members, other, last];
+      const target = resolveForkSidebarDropTarget(rows, "sibling", "follower", [
+        "lead",
+        "follower",
+        "sibling",
+      ]);
+      expect(target).toMatchObject({
+        group: "G",
+        activeOrder: ["lead", "sibling", "follower", "other", "last"],
+        bounds: { before: "lead", after: "follower" },
+      });
+      const plan = planSidebarThreadDrop({
+        activeKey: "sibling",
+        activeSection: "active",
+        target: target!,
+        pinnedOrder: [],
+        activeOrder: [...orderKeys.keys()],
+        pinnedKeysById: new Map(),
+        activeKeysById: orderKeys,
+        reorderableKeys: new Set(orderKeys.keys()),
+      });
+      expect(plan).toMatchObject({
+        kind: "move-active",
+        assignments: [{ id: "sibling", orderKey: "c" }],
+      });
+    },
+  );
+
+  it("does not detach a member dropped above a continuation in a different bucket", () => {
+    const bucket = (key: string): SidebarListItem => ({
+      kind: "marker",
+      marker: "machine-header",
+      key,
+    });
+    const rows = [
+      divider,
+      heading,
+      lead,
+      bucket("remote"),
+      members[0]!,
+      bucket("other"),
+      members[1]!,
+    ];
+    expect(
+      resolveForkSidebarDropTarget(rows, "sibling", "follower", ["lead", "follower", "sibling"]),
+    ).toBeNull();
+  });
+
+  it("keeps the folded lead first when reordering followers in a pinned group", () => {
+    const rows: SidebarListItem[] = [
+      { kind: "marker", marker: "machine-header", key: "folded-bucket" },
+      { kind: "marker", marker: "machine-header", key: "open-bucket" },
+      { ...heading, section: "pinned" },
+      { ...members[0]!, section: "pinned" },
+      { ...members[1]!, section: "pinned" },
+      { ...other, section: "pinned" },
+      divider,
+    ];
+    const target = resolveForkSidebarDropTarget(rows, "sibling", "follower", [
+      "lead",
+      "follower",
+      "sibling",
+    ]);
+    expect(target).toMatchObject({
+      group: "G",
+      bounds: { before: "lead", after: "follower" },
+    });
+    const keys = new Map([
+      ["lead", "e"],
+      ["follower", "f"],
+      ["sibling", "h"],
+      ["other", "p"],
+    ]);
+    expect(
+      planSidebarThreadDrop({
+        activeKey: "sibling",
+        activeSection: "pinned",
+        target: target!,
+        pinnedOrder: [...keys.keys()],
+        activeOrder: [],
+        pinnedKeysById: keys,
+        activeKeysById: new Map(),
+        reorderableKeys: new Set(["follower", "sibling", "other"]),
+      }),
+    ).toMatchObject({
+      kind: "reorder-pinned",
+      assignments: [{ id: "sibling", orderKey: "en" }],
+    });
+  });
+
+  it("does not plan a write when a rejected drag falls back to the source row", () => {
+    const rows: SidebarListItem[] = [
+      divider,
+      heading,
+      lead,
+      { kind: "marker", marker: "machine-header", key: "folded-bucket" },
+      { kind: "marker", marker: "machine-header", key: "open-bucket" },
+      ...members,
+      other,
+    ];
+    expect(
+      resolveForkSidebarDropTarget(rows, "sibling", "sibling", ["lead", "follower", "sibling"]),
+    ).toBeNull();
+    expect(resolveForkSidebarDropTarget(rows, heading.key, heading.key, undefined)).toBeNull();
+  });
+
+  it("keeps the original heading and handoff when the actual lead is visible", () => {
+    const original = [divider, heading, lead, ...members, other, last];
+    const rows = restoreFoldedGroupHeadings(original, outlines, "active");
+    expect(rows).toEqual(original);
+    expect(
+      resolveForkSidebarDropTarget(rows, "lead", "other", ["lead", "follower", "sibling"])?.heir,
+    ).toBe("follower");
   });
 });

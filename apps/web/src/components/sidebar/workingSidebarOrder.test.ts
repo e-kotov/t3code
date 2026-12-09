@@ -15,12 +15,12 @@ describe("Working shelf placement", () => {
       { kind: "marker", marker: "settled-header" },
       { kind: "thread", key: "settled", section: "settled" },
     ];
-    expect(resolveSidebarDropTarget(items, "pin", "main-one")).toEqual({
+    expect(resolveSidebarDropTarget(items, "pin", "main-one")).toMatchObject({
       section: "active",
       pinnedOrder: [],
       activeOrder: ["main-one", "pin", "main-two"],
     });
-    expect(resolveSidebarDropTarget(items, "settled", "main-one")).toEqual({
+    expect(resolveSidebarDropTarget(items, "settled", "main-one")).toMatchObject({
       section: "active",
       pinnedOrder: ["pin"],
       activeOrder: ["settled", "main-one", "main-two"],

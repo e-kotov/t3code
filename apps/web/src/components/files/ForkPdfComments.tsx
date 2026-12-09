@@ -14,10 +14,10 @@ import { Button } from "~/components/ui/button";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import {
   isSelectionRectVisible,
-  observeSelectionActions,
+  observeFileSelectionActions,
   resolveSelectionActionPosition,
   type SelectionActionPoint,
-} from "~/lib/selectionActions";
+} from "./forkFileSelectionActions";
 import { nextFileCommentId } from "./fileCommentAnnotations";
 import { FILE_TEXT_QUOTE_MAX_LENGTH } from "./forkFileSublineComments";
 import {
@@ -85,7 +85,7 @@ function PdfCommentSurface(props: {
   const [draft, setDraft] = useState<PdfCommentDraft | null>(null);
   const toolbarRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
+  const actionsRef = useRef<ReturnType<typeof observeFileSelectionActions> | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clamps the floating Comment button inside the window before paint
   useLayoutEffect(() => {
@@ -151,7 +151,7 @@ function PdfCommentSurface(props: {
         }),
       });
     };
-    const actions = observeSelectionActions({
+    const actions = observeFileSelectionActions({
       element: surface,
       getActionElement: () => toolbarRef.current,
       restoreAfterScroll: true,

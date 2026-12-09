@@ -15,6 +15,7 @@ import { TokenStore } from "@t3tools/client-runtime/authorization";
 import {
   ConnectionTransientError,
   CredentialStore,
+  ForkCredentialCatalog,
   ProfileStore,
   PullRequestRoutingPermissions,
   makePullRequestRoutingPermissions,
@@ -47,7 +48,7 @@ function targetPersistenceError(
 
 export const layer = Layer.effectContext(
   Effect.gen(function* () {
-    const catalog = yield* CatalogStore.make();
+    const catalog = yield* ForkCredentialCatalog.makeFreshCatalogStore(CatalogStore.make());
     const githubRoutingPermissions = yield* makePullRequestRoutingPermissions({
       read: catalog.read.pipe(Effect.map((document) => document.githubRoutingPermissions ?? [])),
       write: (githubRoutingPermissions) =>
@@ -139,7 +140,7 @@ export const layer = Layer.effectContext(
     });
     const credentialStore = CredentialStore.make({
       get: (connectionId) =>
-        catalog.read.pipe(
+        catalog.readFresh.pipe(
           Effect.map((document) =>
             Option.fromUndefinedOr(
               document.credentials.find((entry) => entry.connectionId === connectionId)?.credential,
