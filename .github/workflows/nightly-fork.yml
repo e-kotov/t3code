@@ -14,6 +14,8 @@ on:
       - "apps/web/src/components/sidebar/SidebarThreadHeader.tsx"
       - "apps/server/src/workspace/TaskFolders.ts"
       - "apps/server/src/assets/AttachmentUpload.ts"
+      - "apps/server/src/cloud/pinnedRuntime.ts"
+      - "apps/server/src/storageCleanup.ts"
       - "apps/web/src/reviewCommentContext*"
       - "apps/web/src/components/files/*Comment*"
       - "apps/web/src/components/files/FilePreviewPanel*"
