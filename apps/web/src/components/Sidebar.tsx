@@ -91,8 +91,6 @@ import {
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import { computeSidebarNonSettledCounts } from "./sidebar/sidebarNonSettledCounts";
-import { MachineGroupSlurmTime } from "./MachineGroupSlurmTime";
-import { MachineGroupConnectionStatus } from "./MachineGroupConnectionStatus";
 import {
   sidebarMachineScopeIds,
   sidebarMachineScopeIncludes,
