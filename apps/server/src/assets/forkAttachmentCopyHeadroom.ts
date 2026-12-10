@@ -1,6 +1,7 @@
 import { PROVIDER_SEND_TURN_MAX_FILE_BYTES, type ChatAttachment } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import * as Path from "effect/Path";
+// @effect-diagnostics nodeBuiltinImport:off
+import { dirname } from "node:path";
 import { reserveLargeUploadSpace } from "./AttachmentUpload.ts";
 
 /** A pending upload has already used disk; admit its one additional copy separately. */
@@ -12,8 +13,7 @@ export function withLargeAttachmentCopyHeadroom<E2>(
   return <A, E, R>(copy: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
       if (attachment.sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES) {
-        const path = yield* Path.Path;
-        if (!(yield* reserveLargeUploadSpace(path.dirname(destination), attachment.sizeBytes, 1))) {
+        if (!(yield* reserveLargeUploadSpace(dirname(destination), attachment.sizeBytes, 1))) {
           return yield* Effect.fail(
             new ErrorType({
               message: `Not enough disk space to attach '${attachment.name}' to this thread.`,
