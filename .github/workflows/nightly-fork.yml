@@ -19,6 +19,8 @@ on:
       - "apps/web/src/reviewCommentContext*"
       - "apps/web/src/components/files/*Comment*"
       - "apps/web/src/components/files/FilePreviewPanel*"
+      - "apps/web/src/components/files/fullFileText*"
+      - "apps/server/src/provider/agentContextBudget.json"
       - "apps/mobile/src/features/threads/ThreadDetailScreen.tsx"
       - "apps/mobile/src/startup.ts"
       - "apps/server/src/peer/handoff/HandoffGit*.ts"

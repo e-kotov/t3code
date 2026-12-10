@@ -559,6 +559,50 @@ describe("thread groups across folded machine sections", () => {
     },
   );
 
+  it.each(["machine-header", "project-header"] as const)(
+    "reorders unpinned followers in a pinned group after a %s",
+    (marker) => {
+      const bucket = (key: string): SidebarListItem => ({ kind: "marker", marker, key });
+      const rows: SidebarListItem[] = [
+        bucket("lead-bucket"),
+        { ...heading, section: "pinned" },
+        { ...lead, section: "pinned" },
+        bucket("followers"),
+        { ...members[0]!, section: "pinned" },
+        { ...members[1]!, section: "pinned" },
+        divider,
+      ];
+      const order = ["lead", "follower", "sibling"];
+      const target = resolveForkSidebarDropTarget(rows, "sibling", "follower", order);
+      expect(target).toMatchObject({
+        group: "G",
+        above: ["lead"],
+        bounds: { before: "lead", after: "follower" },
+      });
+      expect(
+        planSidebarThreadDrop({
+          activeKey: "sibling",
+          activeSection: "active",
+          target: target!,
+          pinnedOrder: order,
+          activeOrder: [],
+          pinnedKeysById: new Map([
+            ["lead", "e"],
+            ["follower", null],
+            ["sibling", null],
+          ]),
+          activeKeysById: new Map(),
+          reorderableKeys: new Set(["follower", "sibling"]),
+        }),
+      ).toMatchObject({
+        kind: "pin",
+        order: ["lead", "sibling", "follower"],
+        orderKey: "p",
+        extraAssignments: [],
+      });
+    },
+  );
+
   it("does not detach a member dropped above a continuation in a different bucket", () => {
     const bucket = (key: string): SidebarListItem => ({
       kind: "marker",

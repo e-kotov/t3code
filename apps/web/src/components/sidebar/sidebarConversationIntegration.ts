@@ -118,10 +118,16 @@ export function resolveForkSidebarDropTarget(
   }
 
   const otherMembers = memberKeys.filter((key) => key !== activeKey);
-  const before = otherMembers[otherMembers.indexOf(overId) - 1];
+  const overMemberIndex = otherMembers.indexOf(overId);
+  const before = otherMembers[overMemberIndex - 1];
   // Without a predecessor this reorder would also move the whole group's lead.
   if (before === undefined || memberKeys[0] === activeKey) return null;
-  return { ...drop, group: over.group, bounds: { before, after: overId } };
+  return {
+    ...drop,
+    group: over.group,
+    bounds: { before, after: overId },
+    above: otherMembers.slice(0, overMemberIndex),
+  };
 }
 
 /** A header's count also changes the rows to render, even when thread IDs stay the same. */
