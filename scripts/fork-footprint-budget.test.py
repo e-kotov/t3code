@@ -26,6 +26,7 @@ class FootprintBudgetTest(unittest.TestCase):
             git("init", "-q")
             (root / "mount.ts").write_text("upstream\n")
             (root / "untouched.ts").write_text("upstream\n")
+            (root / "another.ts").write_text("upstream\n")
             (root / "README.md").write_text("upstream installation\n")
             commit()
             upstream = git("rev-parse", "HEAD")
@@ -59,28 +60,50 @@ class FootprintBudgetTest(unittest.TestCase):
                  "commit-tree", tree, "-p", upstream, "-m", "unmerged upstream"], cwd=root, text=True).strip()
             git("update-ref", "refs/remotes/upstream/main", other)
             gate()
+            # Small growth warns against the fixed snapshot but does not refresh it.
+            budget_path = root / "scripts/fork-footprint-budget.json"
+            approved = budget_path.read_bytes()
             (root / "mount.ts").write_text("upstream\nfork mount\nmore fork logic\n")
             commit()
-            self.assertIn("mount.ts: 2 > 1", gate(success=False))
+            self.assertIn("1 changed lines above its approved total", gate())
+            self.assertEqual(budget_path.read_bytes(), approved)
             gate("--write")
-            # Resetting only fixture files is safe; no developer checkout is involved.
-            # Growth in one file fails even while a partial shrink in another only warns.
+            approved = budget_path.read_bytes()
+
+            # Redistributing the same footprint no longer raises a separate size gate.
             (root / "mount.ts").write_text("upstream\nfork mount\n")
-            (root / "untouched.ts").write_text("upstream\nnew mount\n")
+            (root / "untouched.ts").write_text("upstream\nmoved fork logic\n")
             commit()
-            output = gate(success=False)
+            output = gate()
             self.assertIn("untouched.ts: 1 > 0", output)
             self.assertIn("mount.ts: 1 < 2", output)
-            # A partial shrink alone passes with a warning; --write records the smaller budget.
+            self.assertIn("approved total: 2", output)
+            self.assertNotIn("above its approved total", output)
+            self.assertEqual(budget_path.read_bytes(), approved)
+
+            # The cap is inclusive and aggregate. Several individually small additions
+            # share one allowance; a passing candidate does not grant 40 more lines.
+            (root / "untouched.ts").write_text("upstream\n" + "fork logic\n" * 21)
+            commit()
+            self.assertIn("20 changed lines above its approved total", gate())
+            (root / "another.ts").write_text("upstream\n" + "other logic\n" * 20)
+            commit()
+            self.assertIn("40 changed lines above its approved total", gate())
+            self.assertEqual(budget_path.read_bytes(), approved)
+            (root / "another.ts").write_text("upstream\n" + "other logic\n" * 21)
+            commit()
+            self.assertIn("exceeds the approved total by 41 changed lines", gate(success=False))
+
+            # A partial shrink alone passes with a warning; --write still records
+            # a baseline explicitly, and normal checks never write one.
             (root / "untouched.ts").write_text("upstream\n")
+            (root / "another.ts").write_text("upstream\n")
             commit()
             output = gate()
             self.assertIn("shrank in upstream-owned files (warning)", output)
             self.assertIn("mount.ts: 1 < 2", output)
-            self.assertIn("Fork footprint passed", output)
             gate("--write")
-            self.assertEqual(json.loads((root / "scripts/fork-footprint-budget.json").read_text()),
-                             {"files": {"mount.ts": 1}})
+            self.assertEqual(json.loads(budget_path.read_text()), {"files": {"mount.ts": 1}})
             self.assertNotIn("warning", gate())
             # A fully reverted mount leaves no diff row but must still fail as dropped.
             (root / "mount.ts").write_text("upstream\n")
@@ -95,7 +118,9 @@ class FootprintBudgetTest(unittest.TestCase):
             gate()
             (root / "untouched.ts").unlink()
             commit()
-            self.assertIn("untouched.ts: 1 > 0", gate(success=False))
+            output = gate(success=False)
+            self.assertIn("Upstream file deletions exceeded their approved budget", output)
+            self.assertIn("untouched.ts: 1 > 0", output)
 
 
 if __name__ == "__main__":

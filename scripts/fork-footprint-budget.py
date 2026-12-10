@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Reject growth or dropped mounts in fork edits to upstream-owned files; update only after review."""
+"""Warn on footprint shifts and reject large aggregate growth or dropped fork mounts."""
 import argparse
 import json
 import os
 from pathlib import Path
 import subprocess
+
+
+AGGREGATE_GROWTH_LIMIT = 40
 
 
 def git(*args):
@@ -48,9 +51,30 @@ def main():
                if limit > 0 and counts.get(path, 0) == 0]
     shrunk = [f"{path}: {counts[path]} < {limit}" for path, limit in sorted(budget.items())
               if 0 < counts.get(path, 0) < limit]
+    # A new upstream file deletion is not an ordinary line transfer. Keep the
+    # old per-file protection for deletions, including previously edited files.
+    deleted = git("diff", "--name-only", "--diff-filter=D", "--no-renames", base, args.rev)
+    over_deleted_budget = [
+        f"{path}: {counts[path]} > {budget.get(path, 0)}" for path in deleted.splitlines()
+        if path in counts and counts[path] > budget.get(path, 0)
+    ]
+    if over_deleted_budget:
+        print("Upstream file deletions exceeded their approved budget:\n"
+              + "\n".join(over_deleted_budget))
+    # Use the approved snapshot, not the previous candidate. Passing checks must not
+    # grant another growth allowance to the next PR.
+    approved_total = sum(budget.values())
+    total = sum(counts.values())
+    growth = total - approved_total
     if grown:
-        print("Fork edits grew in upstream-owned files:\n" + "\n".join(grown))
-        print("Extract fork logic or review and explicitly update scripts/fork-footprint-budget.json.")
+        print("Fork edits grew in upstream-owned files (warning):\n" + "\n".join(grown))
+    if growth > AGGREGATE_GROWTH_LIMIT:
+        print(f"Fork footprint exceeds the approved total by {growth} changed lines "
+              f"(maximum {AGGREGATE_GROWTH_LIMIT}).")
+        print("Extract fork logic or explicitly review and approve a new baseline.")
+    elif growth > 0:
+        print(f"Fork footprint is {growth} changed lines above its approved total (warning; "
+              f"maximum {AGGREGATE_GROWTH_LIMIT}).")
     if dropped:
         print("Fork integration was dropped (0 lines):\n" + "\n".join(dropped))
         print("Restore the fork mount; if the feature was intentionally retired, "
@@ -58,10 +82,11 @@ def main():
     # A smaller mount is usually a reviewed extraction or an upstream refactor, so only warn.
     if shrunk:
         print("Fork edits shrank in upstream-owned files (warning):\n" + "\n".join(shrunk))
-        print("Verify the fork feature is intact; after review, record the smaller budget with --write.")
-    if grown or dropped:
+        print("Verify the fork feature is intact. The approved baseline was not changed.")
+    if growth > AGGREGATE_GROWTH_LIMIT or dropped or over_deleted_budget:
         return 1
-    print(f"Fork footprint passed: {sum(counts.values())} changed lines in {len(counts)} upstream files")
+    print(f"Fork footprint passed: {total} changed lines in {len(counts)} upstream files "
+          f"(approved total: {approved_total})")
     return 0
 
 

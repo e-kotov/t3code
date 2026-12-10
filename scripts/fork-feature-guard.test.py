@@ -81,11 +81,14 @@ class FeatureGuardTest(unittest.TestCase):
             (root / "feature.test.ts").write_text("expect(feature).toBeDefined()\n")
             (root / "mount.ts").write_text("upstream\nfork mount\n")
             manifest(["feature.test.ts", "feature.ts"])
+            with (root / "scripts/fork-footprint-budget.py").open("a") as budget_script:
+                budget_script.write("\n# attempted guard change\n")
             edited = commit()
             output = guard("approval", "--before", main, "--rev", edited)
             self.assertIn("changed fork-owned tests", output)
             self.assertIn("feature.test.ts", output)
             self.assertIn("guard files: `scripts/fork-features.json`", output)
+            self.assertIn("`scripts/fork-footprint-budget.py`", output)
             self.assertIn("`mount.ts`: 2 → 1 lines", output)
 
 

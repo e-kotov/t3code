@@ -32,6 +32,10 @@ jobs:
           git fetch -q --no-tags https://github.com/pingdotgg/t3code.git main:refs/remotes/upstream/main
       - name: Test the guard
         run: python3 scripts/fork-feature-guard.test.py
+      - name: Test the footprint guard
+        run: python3 scripts/fork-footprint-budget.test.py
+      - name: Check fork footprint
+        run: python3 scripts/fork-footprint-budget.py
       - name: Test Actions cache pruning
         run: python3 -B scripts/fork-prune-actions-caches.test.py
       - name: Test the telemetry guard
