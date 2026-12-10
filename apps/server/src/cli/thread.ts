@@ -7,6 +7,7 @@ import {
   OrchestratorMcpThreadWaitResult,
   ProjectId,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   TrimmedNonEmptyString,
   type OrchestratorMcpThreadDetail,
@@ -994,7 +995,8 @@ const threadListCommand = Command.make("list", {
           return yield* printJson(threads);
         }
         for (const thread of threads) {
-          yield* Console.log(`${thread.threadId}  ${thread.status.padEnd(11)}  ${thread.title}`);
+          const status = thread.waitingForInput === true ? "needs input" : thread.status;
+          yield* Console.log(`${thread.threadId}  ${status.padEnd(11)}  ${thread.title}`);
         }
       }),
     ).pipe(reportThreadErrors),
@@ -1089,6 +1091,70 @@ const threadStartCommand = Command.make("start", {
   ),
 );
 
+const PendingRequestList = Schema.Struct({ requestIds: Schema.Array(RuntimeRequestId) });
+const PendingQuestions = Schema.Struct({
+  requestId: RuntimeRequestId,
+  questions: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      multiSelect: Schema.optional(Schema.Boolean),
+      allowCustomAnswer: Schema.optional(Schema.Boolean),
+    }),
+  ),
+});
+const PendingRequestAnswered = Schema.Struct({ sequence: NonNegativeInt });
+
+/**
+ * A run waiting on a question never reaches a message queued behind it, so the
+ * message answers the question instead, as the app's composer does.
+ */
+const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(function* (
+  tools: ThreadTools,
+  threadId: ThreadId,
+  message: string,
+  restricted: boolean,
+) {
+  const { requestIds } = yield* tools.call(
+    "t3_pending_request",
+    { action: "list", threadId },
+    PendingRequestList,
+  );
+  const [requestId, ...others] = requestIds;
+  if (requestId === undefined) return null;
+  if (others.length > 0 || restricted) {
+    return yield* new ThreadUsageError({
+      detail: `Thread ${threadId} is waiting on input. Use T3 Code for multiple questions, --wait, or --output-schema.`,
+    });
+  }
+  const { questions } = yield* tools.call(
+    "t3_pending_request",
+    { action: "read", threadId, requestId },
+    PendingQuestions,
+  );
+  const [question] = questions;
+  if (
+    questions.length !== 1 ||
+    !question ||
+    question.multiSelect ||
+    question.allowCustomAnswer === false
+  ) {
+    return yield* new ThreadUsageError({
+      detail: `Thread ${threadId} needs answers in T3 Code, not a single text reply.`,
+    });
+  }
+  yield* tools.call(
+    "t3_pending_request",
+    {
+      action: "respond",
+      threadId,
+      requestId,
+      answers: { [question.id]: message },
+    },
+    PendingRequestAnswered,
+  );
+  return requestId;
+});
+
 const threadSendCommand = Command.make("send", {
   ...projectLocationFlags,
   thread: threadArgument,
@@ -1098,7 +1164,7 @@ const threadSendCommand = Command.make("send", {
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
-    "Send a message to a thread. A busy thread gets it as its next turn; nothing is interrupted.",
+    "Send a message to a thread. A busy thread gets it as its next turn; nothing is interrupted. A single free-text question can receive it as the answer.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -1110,6 +1176,17 @@ const threadSendCommand = Command.make("send", {
         Effect.fn("cli.thread.send")(function* (tools) {
           // Work already running when this is sent is not this message's to wait for.
           const followWakes = flags.wait ? yield* threadIsIdle(tools, threadId) : false;
+          const requestId = yield* answerPendingQuestion(
+            tools,
+            threadId,
+            message,
+            flags.wait || Option.isSome(flags.outputSchema),
+          );
+          if (requestId !== null) {
+            return yield* flags.json
+              ? printJson({ threadId, requestId, delivery: "answered" })
+              : Console.log("Answered.");
+          }
           const sent = yield* tools.call(
             "t3_thread_send",
             { threadId, message, mode: "queue", ...output },

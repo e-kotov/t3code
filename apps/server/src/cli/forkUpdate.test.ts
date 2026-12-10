@@ -30,3 +30,77 @@ it.effect("finds EK releases through authenticated fork pagination", () =>
     assert.deepStrictEqual(pages, ["1", "2"]);
   }),
 );
+
+it.effect("uses --github-token to resolve draft preview releases", () =>
+  Effect.gen(function* () {
+    const authHeaders: Array<string | undefined> = [];
+    const httpClient = HttpClient.make((request) => {
+      assert.equal(new URL(request.url).pathname, "/repos/e-kotov/t3code/releases");
+      authHeaders.push(request.headers.authorization);
+      const releases =
+        request.headers.authorization === "Bearer cli-token"
+          ? [
+              { tag_name: "v1.2.5", draft: true },
+              { tag_name: "v1.2.5-preview.20261112.4603", draft: true },
+              { tag_name: "v1.2.4" },
+              { tag_name: "v1.2.6-ek.2", draft: true },
+              { tag_name: "v1.2.6-ek.1" },
+            ]
+          : [{ tag_name: "v1.2.4" }];
+      return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json(releases)));
+    });
+
+    const previewVersion = yield* resolveNewestVersion(
+      "preview",
+      "cli-token",
+      undefined,
+      cliReleaseIndexPageUrl,
+    ).pipe(
+      Effect.provideService(HostProcess.Environment, { GH_TOKEN: "env-token" }),
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+    );
+    assert.equal(previewVersion, "1.2.5-preview.20261112.4603");
+    assert.deepStrictEqual(authHeaders, ["Bearer cli-token"]);
+
+    // Stable still ignores draft releases even when authenticated.
+    const stableVersion = yield* resolveNewestVersion(
+      "stable",
+      "cli-token",
+      undefined,
+      cliReleaseIndexPageUrl,
+    ).pipe(
+      Effect.provideService(HostProcess.Environment, {}),
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+    );
+    assert.equal(stableVersion, "1.2.4");
+    const forkVersion = yield* resolveNewestVersion(
+      "ek",
+      "cli-token",
+      undefined,
+      cliReleaseIndexPageUrl,
+    ).pipe(
+      Effect.provideService(HostProcess.Environment, {}),
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+    );
+    assert.equal(forkVersion, "1.2.6-ek.1");
+  }),
+);
+
+it.effect("explains how to authenticate when no preview is visible", () =>
+  Effect.gen(function* () {
+    const unauthenticated = yield* resolveNewestVersion("preview").pipe(
+      Effect.flip,
+      Effect.provideService(HostProcess.Environment, {}),
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make((request) =>
+          Effect.succeed(HttpClientResponse.fromWeb(request, Response.json([]))),
+        ),
+      ),
+    );
+    assert.equal(
+      unauthenticated.message,
+      "No published preview release was found. If it's behind auth, run `t3 update --channel preview --github-token $(gh auth token)`.",
+    );
+  }),
+);

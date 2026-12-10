@@ -1,7 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import type { ManagedUpdatesPolicy } from "@t3tools/contracts";
-import { cliReleaseIndexPageUrl as forkIndexPageUrl } from "@t3tools/shared/forkCliRelease";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -74,90 +73,22 @@ it.effect("authenticates each release page until the requested channel is found"
   }),
 );
 
-it.effect(
-  "uses --github-token to resolve draft preview releases and explains auth when missing",
-  () =>
-    Effect.gen(function* () {
-      const authHeaders: Array<string | undefined> = [];
-      const httpClient = HttpClient.make((request) => {
-        assert.equal(new URL(request.url).pathname, "/repos/e-kotov/t3code/releases");
-        authHeaders.push(request.headers.authorization);
-        const releases =
-          request.headers.authorization === "Bearer cli-token"
-            ? [
-                { tag_name: "v1.2.5", draft: true },
-                { tag_name: "v1.2.5-preview.20261112.4603", draft: true },
-                { tag_name: "v1.2.4" },
-                { tag_name: "v1.2.6-ek.2", draft: true },
-                { tag_name: "v1.2.6-ek.1" },
-              ]
-            : [{ tag_name: "v1.2.4" }];
-        return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json(releases)));
-      });
-
-      const previewVersion = yield* resolveNewestVersion(
-        "preview",
-        "cli-token",
-        undefined,
-        forkIndexPageUrl,
-      ).pipe(
-        Effect.provideService(HostProcess.Environment, { GH_TOKEN: "env-token" }),
-        Effect.provideService(HttpClient.HttpClient, httpClient),
-      );
-      assert.equal(previewVersion, "1.2.5-preview.20261112.4603");
-      assert.deepStrictEqual(authHeaders, ["Bearer cli-token"]);
-
-      // Stable still ignores draft releases even when authenticated.
-      const stableVersion = yield* resolveNewestVersion(
-        "stable",
-        "cli-token",
-        undefined,
-        forkIndexPageUrl,
-      ).pipe(
-        Effect.provideService(HostProcess.Environment, {}),
-        Effect.provideService(HttpClient.HttpClient, httpClient),
-      );
-      assert.equal(stableVersion, "1.2.4");
-      const forkVersion = yield* resolveNewestVersion(
-        "ek",
-        "cli-token",
-        undefined,
-        forkIndexPageUrl,
-      ).pipe(
-        Effect.provideService(HostProcess.Environment, {}),
-        Effect.provideService(HttpClient.HttpClient, httpClient),
-      );
-      assert.equal(forkVersion, "1.2.6-ek.1");
-
-      const unauthenticated = yield* resolveNewestVersion("preview").pipe(
-        Effect.flip,
-        Effect.provideService(HostProcess.Environment, {}),
-        Effect.provideService(
-          HttpClient.HttpClient,
-          HttpClient.make((request) =>
-            Effect.succeed(HttpClientResponse.fromWeb(request, Response.json([]))),
+it.effect("explains when GitHub rejects the preview token", () =>
+  Effect.gen(function* () {
+    const rejected = yield* resolveNewestVersion("preview", "bad-token").pipe(
+      Effect.flip,
+      Effect.provideService(HostProcess.Environment, {}),
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make((request) =>
+          Effect.succeed(
+            HttpClientResponse.fromWeb(request, new Response("Unauthorized", { status: 401 })),
           ),
         ),
-      );
-      assert.equal(
-        unauthenticated.message,
-        "No published preview release was found. If it's behind auth, run `t3 update --channel preview --github-token $(gh auth token)`.",
-      );
-
-      const rejected = yield* resolveNewestVersion("preview", "bad-token").pipe(
-        Effect.flip,
-        Effect.provideService(HostProcess.Environment, {}),
-        Effect.provideService(
-          HttpClient.HttpClient,
-          HttpClient.make((request) =>
-            Effect.succeed(
-              HttpClientResponse.fromWeb(request, new Response("Unauthorized", { status: 401 })),
-            ),
-          ),
-        ),
-      );
-      assert.include(rejected.message, "GitHub rejected the provided token");
-    }),
+      ),
+    );
+    assert.include(rejected.message, "GitHub rejected the provided token");
+  }),
 );
 
 it.effect("reads the newest version from the update feed file a mirror publishes", () =>
