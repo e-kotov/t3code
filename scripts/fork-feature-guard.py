@@ -27,7 +27,15 @@ MANIFEST = "scripts/fork-features.json"
 README = "README.md"
 START, END = "<!-- fork-features:start -->", "<!-- fork-features:end -->"
 TEST = re.compile(r"\.test\.(?:ts|tsx|py)$|Test\.kt$|_test\.go$")
-GUARD_FILES = (MANIFEST, "scripts/fork-footprint-budget.json")
+GUARD_FILES = (
+    MANIFEST,
+    "scripts/fork-footprint-budget.json",
+    "scripts/fork-footprint-budget.py",
+    "scripts/fork-footprint-budget.test.py",
+    "scripts/fork-feature-guard.py",
+    "scripts/fork-feature-guard.test.py",
+    ".github/workflows/fork-feature-guard.yml",
+)
 
 
 def git(*args):
