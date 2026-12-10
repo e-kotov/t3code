@@ -1,4 +1,4 @@
-import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
+import { readPiNativeAttachment } from "./forkNativeAttachment.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeUtil from "node:util";
 import { AgentScope } from "@t3tools/shared/AgentScope";
@@ -3459,14 +3459,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         for (const attachment of attachments) {
           const path = host.resolveAttachmentPath(attachment);
           if (path === null) continue;
-          if (attachment.mimeType.startsWith("image/")) {
-            const bytes = yield* fileSystem.readFile(path);
-            images.push({
-              type: "image",
-              data: Buffer.from(bytes).toString("base64"),
-              mimeType: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
-            });
-          }
+          const image = yield* readPiNativeAttachment(fileSystem, path, attachment);
+          if (image) images.push(image);
         }
         return { message, images };
       });

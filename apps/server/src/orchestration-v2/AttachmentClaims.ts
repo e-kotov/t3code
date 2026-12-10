@@ -15,6 +15,7 @@ import {
   resolveAttachmentPath,
 } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
+import { withLargeAttachmentCopyHeadroom } from "../assets/forkAttachmentCopyHeadroom.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 
 export class AttachmentClaimError extends Schema.TaggedError<AttachmentClaimError>()(
@@ -147,7 +148,11 @@ export const claimPendingAttachments = Effect.fn("AttachmentClaims.claimPendingA
                 }),
             ),
             Effect.andThen(Effect.sync(() => claimedPaths.push(claim.finalPath))),
+            Effect.onError(() =>
+              fileSystem.remove(claim.finalPath, { force: true }).pipe(Effect.ignore),
+            ),
             Effect.uninterruptible,
+            withLargeAttachmentCopyHeadroom(claim.finalPath, attachment, AttachmentClaimError),
           );
           const sidecar = `${claim.currentPath}.txt`;
           if (yield* fileSystem.exists(sidecar).pipe(Effect.orElseSucceed(() => false))) {

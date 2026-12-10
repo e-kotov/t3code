@@ -584,6 +584,17 @@
       "group": "Composer and chat",
       "summary": "agent guidance that keeps thread links out of code spans so they render as thread chips",
       "tests": ["packages/provider-core/src/server/orchestrationThreadLinks.test.ts"]
+    },
+    {
+      "id": "direct-attachment-guardrails",
+      "group": "Chat",
+      "summary": "large attachments stay on direct connections and respect disk and provider limits",
+      "readme": false,
+      "tests": [
+        "apps/server/src/auth/forkDirectAttachmentRoute.test.ts",
+        "apps/server/src/assets/forkAttachmentCopyHeadroom.test.ts",
+        "packages/provider-pi/src/server/forkNativeAttachment.test.ts"
+      ]
     }
   ]
 }
