@@ -11,6 +11,7 @@ on:
       - "apps/web/src/components/sidebar/settleNavigation*"
       - "apps/web/src/components/sidebar/SidebarThreadGroup.tsx"
       - "apps/web/src/components/sidebar/SidebarProjectScopeMenu.tsx"
+      - "apps/web/src/components/sidebar/SidebarThreadHeader.tsx"
       - "apps/server/src/workspace/TaskFolders.ts"
       - "apps/web/src/reviewCommentContext*"
       - "apps/web/src/components/files/*Comment*"
