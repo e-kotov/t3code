@@ -595,6 +595,13 @@
         "apps/server/src/assets/forkAttachmentCopyHeadroom.test.ts",
         "packages/provider-pi/src/server/forkNativeAttachment.test.ts"
       ]
+    },
+    {
+      "id": "mobile-cold-cache-migration",
+      "group": "Mobile",
+      "summary": "mobile upgrades keep the fork's saved preferences and cached Home data",
+      "readme": false,
+      "tests": ["apps/mobile/src/persistence/forkMobileDatabaseMigration.test.ts"]
     }
   ]
 }

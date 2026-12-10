@@ -20,6 +20,7 @@ on:
       - "apps/web/src/components/files/*Comment*"
       - "apps/web/src/components/files/FilePreviewPanel*"
       - "apps/mobile/src/features/threads/ThreadDetailScreen.tsx"
+      - "apps/mobile/src/startup.ts"
       - "apps/server/src/peer/handoff/HandoffGit*.ts"
       - "apps/web/src/components/chat/AssistantSelectionToolbar.tsx"
       - "apps/web/src/lib/assistantTextSelection*.ts"
