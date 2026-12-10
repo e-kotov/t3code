@@ -51,6 +51,10 @@ jobs:
           CHECKOUT_REF: ${{ github.sha }}
         run: |
           set -euo pipefail
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Run this workflow from main; select a candidate with the branch input."
+            exit 1
+          fi
           git init .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
@@ -77,6 +81,28 @@ jobs:
           SYNC_EXPECTED_SHA: ${{ inputs.expected_sha }}
           SYNC_CONFLICT_BUNDLE: ${{ runner.temp }}/handoff.bundle
         run: scripts/fork-upstream-sync.sh merge
+      # This workflow is loaded from main, not from the untrusted candidate.
+      - name: Require manual review for changes to sync protections
+        id: policy_guard
+        if: steps.merge.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          protected="$(git diff --name-only refs/remotes/origin/main HEAD -- \
+            .github/workflows/upstream-sync.yml \
+            .github/workflows/claude-sync.yml \
+            .github/workflows/fork-feature-guard.yml \
+            scripts/fork-upstream-sync.sh \
+            scripts/fork-features.json \
+            scripts/fork-footprint-budget.json \
+            scripts/fork-footprint-budget.py \
+            scripts/fork-footprint-budget.test.py \
+            scripts/fork-feature-guard.py \
+            scripts/fork-feature-guard.test.py)"
+          if [ -n "$protected" ]; then
+            echo "::error::Sync protections changed. Use a manually reviewed pull request; this candidate will not be promoted or sent for automatic repair."
+            { echo "## Manual review required for sync protections"; echo; printf '%s\n' "$protected"; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - if: steps.merge.outputs.changed == 'true'
         uses: ./.github/actions/setup-ci-deps
       - name: Format mergiraf output and regenerate the web route tree
@@ -133,12 +159,12 @@ jobs:
           path: ${{ runner.temp }}/approval.md
           retention-days: 7
       - name: Capture formatting fixes for a failed sync
-        if: failure() && steps.merge.outputs.changed == 'true'
+        if: failure() && steps.policy_guard.outcome != 'failure' && steps.merge.outputs.changed == 'true'
         run: |
           git diff --name-only --diff-filter=AM -z refs/remotes/origin/main HEAD |
             xargs -0 -r vp fmt --no-error-on-unmatched-pattern
           git diff --binary > "$RUNNER_TEMP/fork-format.patch"
-      - if: failure() && steps.merge.outputs.changed == 'true'
+      - if: failure() && steps.policy_guard.outcome != 'failure' && steps.merge.outputs.changed == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: fork-format-fixes
@@ -148,7 +174,7 @@ jobs:
       - name: Keep the failed merge for claude-sync.yml
         id: handoff
         if: >-
-          failure() && inputs.branch == '' &&
+          failure() && steps.policy_guard.outcome != 'failure' && inputs.branch == '' &&
           (steps.merge.outputs.conflict == 'true' || steps.merge.outputs.changed == 'true')
         run: |
           [ -f "$RUNNER_TEMP/handoff.bundle" ] ||
