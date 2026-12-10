@@ -141,16 +141,14 @@ export function threadRowsKey(items: readonly SidebarListItem[]): string {
     .join("\n");
 }
 
-export function selectedScopeItem<T extends { readonly value: string }>(
-  items: ReadonlyArray<T>,
+export function selectedScopeItem(
+  items: readonly string[],
   projectKeys: ReadonlyArray<string>,
   environmentIds: ReadonlyArray<EnvironmentId>,
-): T | null {
+): string | null {
   if (projectKeys.length > 1 || environmentIds.length > 1) return null;
   const environmentId = environmentIds[0];
   const value =
     projectKeys[0] ?? (environmentId === undefined ? "all" : `machine:${environmentId}`);
-  return (
-    items.find((item) => item.value === value) ?? items.find((item) => item.value === "all") ?? null
-  );
+  return items.includes(value) ? value : items.includes("all") ? "all" : null;
 }
