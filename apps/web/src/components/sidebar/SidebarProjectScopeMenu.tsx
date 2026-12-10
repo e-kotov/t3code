@@ -6,11 +6,10 @@ import type {
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { CheckIcon, FolderIcon, FolderPlusIcon, SettingsIcon } from "lucide-react";
+import { FolderIcon, FolderPlusIcon, SettingsIcon } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type ReactNode,
   useReducer,
   useRef,
   useState,
@@ -36,7 +35,19 @@ import {
   ComboboxTrigger,
 } from "../ui/combobox";
 import { TooltipScrollDismissArea } from "../ui/tooltip";
-import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
+import { selectedScopeItem } from "./sidebarConversationIntegration";
+import {
+  ForkScopeFilterButton,
+  ForkScopeFolderIcon,
+  ForkScopeHeading,
+  ForkScopeMachineRow,
+  ProjectScopeRowIcon,
+  type ForkScopeOptions,
+} from "./forkScopePicker";
+import {
+  ProjectScopeNonSettledBadge,
+  getProjectScopeItemNonSettledCount,
+} from "./sidebarNonSettledCounts";
 
 const ALL_PROJECTS_SCOPE_VALUE = "all";
 
@@ -47,23 +58,8 @@ function identityKey(value: string) {
   return value;
 }
 
-function ProjectScopeRowIcon(props: {
-  readonly isSelected: boolean;
-  readonly children: ReactNode;
-}) {
-  return (
-    <span className="relative flex shrink-0">
-      {props.children}
-      {props.isSelected ? (
-        <span className="pointer-events-none absolute -right-1 -bottom-1 grid size-3 place-items-center rounded-full bg-primary ring-2 ring-popover">
-          <CheckIcon className="size-2 text-primary-foreground" strokeWidth={4} aria-hidden />
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
 export interface SidebarProjectScopeMenuProps {
+  readonly forkScope: ForkScopeOptions;
   readonly scopeGroups: readonly SidebarProjectSnapshot[];
   readonly scopedProjectGroups: readonly SidebarProjectSnapshot[];
   readonly projectScopeKeys: readonly string[];
@@ -82,6 +78,7 @@ export interface SidebarProjectScopeMenuProps {
  * list work out of `Sidebar` so opening or filtering never re-renders thread rows.
  */
 export function SidebarProjectScopeMenu({
+  forkScope,
   scopeGroups,
   scopedProjectGroups,
   projectScopeKeys,
@@ -111,6 +108,7 @@ export function SidebarProjectScopeMenu({
   // without allocating row maps or search sets.
   const baseKeys: readonly string[] = [
     ADD_PROJECT_SCOPE_ITEM_VALUE,
+    ...forkScope.machines.map((machine) => machine.value),
     ALL_PROJECTS_SCOPE_VALUE,
     ...scopeGroups.map((project) => project.projectKey),
   ];
@@ -125,14 +123,14 @@ export function SidebarProjectScopeMenu({
     ? new Set(projectScopeKeys)
     : EMPTY_STRING_SET;
 
-  const selectedKey =
-    projectScopeKeys.length > 1
-      ? null
-      : (orderedKeys.find((key) => key === (projectScopeKeys[0] ?? ALL_PROJECTS_SCOPE_VALUE)) ??
-        ALL_PROJECTS_SCOPE_VALUE);
+  const selectedKey = selectedScopeItem(
+    orderedKeys,
+    projectScopeKeys,
+    forkScope.selectedMachineIds,
+  );
 
   const initialSelectedIndex =
-    hasPopupContent && projectScopeKeys.length > 0 ? orderedKeys.indexOf(projectScopeKeys[0]!) : -1;
+    hasPopupContent && selectedKey !== null ? orderedKeys.indexOf(selectedKey) : -1;
 
   const normalizedQuery = hasPopupContent ? menuState.query.trim().normalize("NFC") : "";
   const filteredKeys: readonly string[] =
@@ -141,6 +139,13 @@ export function SidebarProjectScopeMenu({
       : orderedKeys.filter((key) => {
           if (key === ALL_PROJECTS_SCOPE_VALUE || key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
             return false;
+          }
+          const machine = forkScope.machineByKey.get(key);
+          if (machine) {
+            return (
+              machine.environmentId !== null &&
+              baseFilter.contains(machine.label.normalize("NFC"), normalizedQuery)
+            );
           }
           const project = projectGroupByScopeKey.get(key);
           return (
@@ -152,7 +157,9 @@ export function SidebarProjectScopeMenu({
   const labelForKey = (key: string) => {
     if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) return gt`Add project`;
     if (key === ALL_PROJECTS_SCOPE_VALUE) return gt`All projects`;
-    return projectGroupByScopeKey.get(key)?.displayName ?? key;
+    return (
+      forkScope.machineByKey.get(key)?.label ?? projectGroupByScopeKey.get(key)?.displayName ?? key
+    );
   };
 
   const pinShortcutLabel = hasPopupContent
@@ -191,8 +198,13 @@ export function SidebarProjectScopeMenu({
     environmentMachineById,
     pinShortcutLabel,
     scopeGroups,
+    forkScope,
   };
 
+  const firstMachine = filteredKeys.find((key) => forkScope.machineByKey.has(key));
+  const firstProject = filteredKeys.find(
+    (key) => key === ALL_PROJECTS_SCOPE_VALUE || projectGroupByScopeKey.has(key),
+  );
   return (
     <Combobox
       items={orderedKeys}
@@ -223,6 +235,18 @@ export function SidebarProjectScopeMenu({
           return;
         }
         if (!key) return;
+        const machine = forkScope.machineByKey.get(key);
+        if (machine) {
+          if (
+            machine.environmentId !== null &&
+            eventDetails.event instanceof MouseEvent &&
+            eventDetails.event.shiftKey
+          ) {
+            eventDetails.cancel();
+            forkScope.onToggle(machine.environmentId);
+          } else forkScope.onSet(machine.environmentId);
+          return;
+        }
         if (
           key !== ADD_PROJECT_SCOPE_ITEM_VALUE &&
           key !== ALL_PROJECTS_SCOPE_VALUE &&
@@ -238,17 +262,7 @@ export function SidebarProjectScopeMenu({
       }}
     >
       <ComboboxTrigger
-        render={
-          <SidebarHeaderIconButton
-            label={
-              scopedProjectGroups.length > 0
-                ? gt`Projects: ${{
-                    projects: scopedProjectGroups.map((project) => project.displayName).join(", "),
-                  }}`
-                : gt`Projects`
-            }
-          />
-        }
+        render={<ForkScopeFilterButton scope={forkScope} projects={scopedProjectGroups} />}
       >
         {scopedProjectGroups.length > 1 ? (
           <span className="flex shrink-0">
@@ -279,7 +293,7 @@ export function SidebarProjectScopeMenu({
             />
           </span>
         ) : (
-          <FolderIcon className="size-4" />
+          <ForkScopeFolderIcon scope={forkScope} machineKinds={environmentMachineById} />
         )}
       </ComboboxTrigger>
       {/* Refocusing the trigger after a pointer close shows its focus ring and opens its tooltip. */}
@@ -291,8 +305,8 @@ export function SidebarProjectScopeMenu({
         render={<TooltipScrollDismissArea holdPositionOnExit />}
       >
         <ComboboxSearchInput
-          aria-label={gt`Search projects`}
-          placeholder={gt`Search projects...`}
+          aria-label={gt`Search projects or machines`}
+          placeholder={gt`Search filters...`}
           value={menuState.query}
           onKeyDown={(event) => {
             if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229) {
@@ -313,9 +327,11 @@ export function SidebarProjectScopeMenu({
             }
             if (event.ctrlKey || event.altKey || event.metaKey) return;
             if (event.shiftKey && event.key === "Enter") {
-              if (!project) return;
+              const machine = scopeKey ? forkScope.machineByKey.get(scopeKey) : undefined;
+              if (!project && !machine?.environmentId) return;
               event.preventDefault();
-              onToggleProjectScopeKey(project.projectKey);
+              if (machine?.environmentId) forkScope.onToggle(machine.environmentId);
+              else if (project) onToggleProjectScopeKey(project.projectKey);
               return;
             }
             if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {
@@ -330,8 +346,9 @@ export function SidebarProjectScopeMenu({
             });
           }}
         />
+        {forkScope.workingScope}
         <ComboboxEmpty>
-          <T>No matching projects.</T>
+          <T>No matching projects or machines.</T>
         </ComboboxEmpty>
         <VirtualizedComboboxList
           items={filteredKeys}
@@ -359,11 +376,25 @@ export function SidebarProjectScopeMenu({
                 </ComboboxItem>
               );
             }
+            const machine = forkScope.machineByKey.get(key);
+            if (machine) {
+              return (
+                <ForkScopeMachineRow
+                  machine={machine}
+                  index={index}
+                  size={filteredKeys.length}
+                  heading={key === firstMachine}
+                  scope={forkScope}
+                  machineKinds={environmentMachineById}
+                />
+              );
+            }
             const project = projectGroupByScopeKey.get(key) ?? null;
             const isSelected = project
               ? projectScopeKeySet.has(key)
               : projectScopeKeys.length === 0;
-            return (
+            return [
+              key === firstProject ? <ForkScopeHeading key="heading" kind="project" /> : null,
               <ComboboxItem
                 key={key}
                 index={index}
@@ -391,6 +422,12 @@ export function SidebarProjectScopeMenu({
                   )}
                 </ProjectScopeRowIcon>
                 <span className="min-w-0 truncate text-sm">{label}</span>
+                <ProjectScopeNonSettledBadge
+                  count={getProjectScopeItemNonSettledCount(
+                    { kind: "project", value: key },
+                    forkScope.counts,
+                  )}
+                />
                 {project && showProjectEnvironments ? (
                   <ProjectEnvironmentBadge
                     group={project}
@@ -430,8 +467,8 @@ export function SidebarProjectScopeMenu({
                   // Keeps "All projects" as tall as the project rows.
                   <span className="ml-auto size-7 shrink-0 sm:size-6" />
                 )}
-              </ComboboxItem>
-            );
+              </ComboboxItem>,
+            ];
           }}
         />
       </ComboboxPopup>

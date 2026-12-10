@@ -248,7 +248,6 @@ import {
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
   orderItemsByPreferredIds,
-  ADD_PROJECT_SCOPE_ITEM_VALUE,
   planSidebarGroupMove,
   threadGroupDestinations,
   planSidebarThreadDrop,
@@ -306,7 +305,8 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
-import { ForkSidebarScopeMenu } from "./sidebar/ForkSidebarScopeMenu";
+import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
+import { useForkScopePicker } from "./sidebar/forkScopePicker";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -942,8 +942,7 @@ function useSidebarLookups() {
       });
     }),
   );
-  const projectScopeItems = [
-    { kind: "action" as const, value: ADD_PROJECT_SCOPE_ITEM_VALUE, label: gt`Add project` },
+  const machineScopeItems = [
     {
       kind: "machine" as const,
       value: "all-machines",
@@ -956,12 +955,6 @@ function useSidebarLookups() {
       label: environment.label,
       environmentId: environment.environmentId,
     })),
-    { kind: "project" as const, value: "all", label: gt`All projects` },
-    ...pickableProjectGroups(projectGroups).map((project) => ({
-      kind: "project" as const,
-      value: project.projectKey,
-      label: project.displayName,
-    })),
   ];
   return {
     projects,
@@ -972,7 +965,7 @@ function useSidebarLookups() {
     projectByKey,
     projectDisplayNameByKey,
     projectIconFallbacksByKey,
-    projectScopeItems,
+    machineScopeItems,
   };
 }
 
@@ -1032,7 +1025,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectByKey,
     projectDisplayNameByKey,
     projectIconFallbacksByKey,
-    projectScopeItems: lookupProjectScopeItems,
+    machineScopeItems,
   } = useSidebarLookups();
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
@@ -1140,7 +1133,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     (store) => store.setSidebarEnvironmentScopeId,
   );
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
-  const chosenEnvironmentScopes = lookupProjectScopeItems.filter(
+  const chosenEnvironmentScopes = machineScopeItems.filter(
     (item) =>
       item.kind === "machine" &&
       item.environmentId !== null &&
@@ -1266,6 +1259,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     delegatedUnderParent,
     projectGroups,
   );
+
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1366,6 +1360,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     .flatMap((project) => project.memberProjectRefs)
     .filter((ref) => includesEnvironment(ref.environmentId));
   const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
+  const forkScope = useForkScopePicker({
+    machines: machineScopeItems,
+    selectedMachineIds: environmentScopeIds,
+    counts: nonSettledCounts,
+    workingScope: (
+      <WorkingOnlyFilter
+        threads={listedThreads}
+        scope={{ scopedProjectKeys, delegatedUnderParent }}
+      />
+    ),
+    onSet: setEnvironmentScopeId,
+    onToggle: toggleEnvironmentScopeId,
+  });
+
   const scopedEnvironmentIds = connectedEnvironmentIds.filter(includesEnvironment);
   const searchEnvironmentLabels =
     environmentLabelById.size > 1
@@ -3612,27 +3620,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 />
               }
               projectScope={
-                <ForkSidebarScopeMenu
-                  items={lookupProjectScopeItems}
-                  groups={scopeGroups}
-                  showProjectEnvironments={showProjectEnvironments}
+                <SidebarProjectScopeMenu
+                  forkScope={forkScope}
+                  scopeGroups={scopeGroups}
                   scopedProjectGroups={scopedProjectGroups}
                   projectScopeKeys={projectScopeKeys}
-                  environmentScopeIds={environmentScopeIds}
-                  environmentMachineById={environmentMachineById}
+                  showProjectEnvironments={showProjectEnvironments}
                   primaryEnvironmentId={primaryEnvironmentId}
+                  environmentMachineById={environmentMachineById}
                   keybindings={keybindings}
-                  counts={nonSettledCounts}
-                  workingScope={
-                    <WorkingOnlyFilter
-                      threads={listedThreads}
-                      scope={{ scopedProjectKeys, delegatedUnderParent }}
-                    />
-                  }
                   onSetProjectScopeKeys={setProjectScopeKeys}
                   onToggleProjectScopeKey={toggleProjectScopeKey}
-                  onSetEnvironmentScope={setEnvironmentScopeId}
-                  onToggleEnvironmentScope={toggleEnvironmentScopeId}
                   onOpenProjectSettings={openProjectSettings}
                   onOpenAddProject={openAddProjectCommandPalette}
                 />
