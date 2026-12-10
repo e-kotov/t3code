@@ -922,6 +922,10 @@ it("keeps quotes through an external refresh of a file with mixed line endings",
   );
   expect(stored("timeout")).toMatchObject({ rangeLabel: 'L2:7 · "timeoutMs"' });
 
+  // Let the intentional edit save before simulating a later external change.
+  await vi.waitFor(() => expect(state.writeFile).toHaveBeenCalledTimes(1), { timeout: 3_000 });
+  state.writeFile.mockClear();
+
   // A refresh from disk with mixed line endings edits no quoted line by hand.
   const external = `${lines[0]} \r\n${lines[1]}\nconst done = false;\n`;
   await act(async () => {
@@ -943,7 +947,17 @@ it("keeps quotes through an external refresh of a file with mixed line endings",
   await typeAt(2, lines[1]!.length, " ");
   await vi.waitFor(() => expect(stored("timeout")).toMatchObject({ rangeLabel: "L2" }));
   expect(stored("timeout")?.quote).toBeUndefined();
-  expect(state.writeFile).not.toHaveBeenCalled();
+  // An external refresh does not itself write; the only save is the second intentional edit.
+  await vi.waitFor(() => expect(state.writeFile).toHaveBeenCalledTimes(1), { timeout: 3_000 });
+  expect(state.writeFile).toHaveBeenCalledWith(
+    expect.objectContaining({
+      input: expect.objectContaining({
+        contents: expect.stringMatching(
+          /^const retryCount = 3; \r?\nconst timeoutMs = 5000; \r?\nconst done = false;\r?\n$/,
+        ),
+      }),
+    }),
+  );
 });
 
 it("uses the file selection pointer only for the mouseup that schedules it", async () => {
