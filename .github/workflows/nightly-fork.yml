@@ -24,6 +24,7 @@ on:
       - "apps/mobile/src/features/threads/ThreadDetailScreen.tsx"
       - "apps/mobile/src/startup.ts"
       - "apps/server/src/peer/handoff/HandoffGit*.ts"
+      - "apps/server/src/peer/handoff/ThreadHandoff*.ts"
       - "apps/web/src/components/chat/AssistantSelectionToolbar.tsx"
       - "apps/web/src/lib/assistantTextSelection*.ts"
       - "apps/web/src/lib/assistantCitationNavigation*.ts"
