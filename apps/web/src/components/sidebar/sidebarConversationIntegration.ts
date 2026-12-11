@@ -142,7 +142,8 @@ export function threadRowsKey(items: readonly SidebarListItem[]): string {
           (item.kind === "thread" && item.group
             ? `:${item.group}${item.hidden ? ":hidden" : ""}`
             : "") +
-          (item.kind === "thread" && item.folderRow ? `:${item.folderRow}` : ""),
+          (item.kind === "thread" && item.folderRow ? `:${item.folderRow}` : "") +
+          (item.kind === "group" && item.collapsed ? ":collapsed" : ""),
     )
     .join("\n");
 }

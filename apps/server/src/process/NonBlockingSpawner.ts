@@ -23,11 +23,11 @@ const directoryTails = new Map<string, Promise<unknown>>();
 const waiting: Array<() => void> = [];
 let running = 0;
 
-const access = async (path: string, mode: number) => {
+const access = async (path: string, mode: number, cwd: string | undefined) => {
   if (running < CHECK_LIMIT) running++;
   else await new Promise<void>((resume) => waiting.push(resume));
   try {
-    await IsolatedAccess.access(path, mode);
+    await IsolatedAccess.access(path, mode, cwd);
     return undefined;
   } catch (error) {
     return error as NodeJS.ErrnoException;
@@ -40,9 +40,9 @@ const access = async (path: string, mode: number) => {
 };
 
 /** The errno error of `access(path, mode)`, or undefined when it passes. */
-const check = (directory: string, path: string, mode: number) => {
+const check = (directory: string, path: string, mode: number, cwd?: string) => {
   const result = (directoryTails.get(directory) ?? Promise.resolve()).then(() =>
-    access(path, mode),
+    access(path, mode, cwd),
   );
   directoryTails.set(directory, result);
   void result.then(() => {
@@ -134,18 +134,10 @@ const findExecutable = Effect.fnUntraced(function* (
       candidate.slice(0, candidate.lastIndexOf("/")) || "/",
       candidate,
       NodeFS.constants.X_OK,
+      cwd,
     );
-    // Resource exhaustion and deadlines are preflight failures, not evidence of executability.
-    if (IsolatedAccess.isUnavailable(error)) {
-      return yield* PlatformError.systemError({
-        _tag: "Unknown",
-        module: "ChildProcess",
-        method: "spawn",
-        pathOrDescriptor: candidate,
-        syscall: "access",
-        cause: error,
-      });
-    }
+    const unavailable = IsolatedAccess.spawnPreflightFailure(candidate, error);
+    if (unavailable) return yield* unavailable;
     const code = error?.code;
     // Any other errno is left for `env` to report through its exit code.
     if (code !== "ENOENT" && code !== "EACCES" && code !== "ENOTDIR") return;

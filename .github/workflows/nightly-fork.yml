@@ -16,6 +16,8 @@ on:
       - "apps/web/src/components/sidebar/SidebarThreadHeader.tsx"
       - "apps/server/src/workspace/TaskFolders.ts"
       - "apps/server/src/cli/thread*.ts"
+      - "apps/server/src/process/NonBlockingSpawner.ts"
+      - "apps/web/src/components/chat/forkComposerAttachmentBytes.ts"
       - "apps/server/src/assets/AttachmentUpload.ts"
       - "apps/server/src/cloud/pinnedRuntime.ts"
       - "apps/server/src/storageCleanup.ts"

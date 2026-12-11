@@ -1,12 +1,18 @@
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId, ScopedProjectRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, FolderIcon, SquarePenIcon } from "lucide-react";
 import { memo } from "react";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 
 import { cn } from "~/lib/utils";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
-import type { SidebarListItem } from "../Sidebar.logic";
+import { sidebarListItemId, type SidebarListItem } from "../Sidebar.logic";
+import { SortableMachineGroupHeader } from "./SidebarMachineGroupHeader";
 
 export const SidebarMachineProjectFolderHeader = memo(
   function SidebarMachineProjectFolderHeader(props: {
@@ -74,3 +80,64 @@ export const SidebarMachineProjectFolderHeader = memo(
     );
   },
 );
+
+function SidebarMachineProjectFolderRow(props: {
+  readonly item: Extract<SidebarListItem, { kind: "marker" }>;
+  readonly projects: ReadonlyMap<string, EnvironmentProject>;
+  readonly displayNames: ReadonlyMap<string, string>;
+  readonly collapsedFolders: readonly string[] | undefined;
+  readonly setExpanded: (key: string, expanded: boolean) => void;
+  readonly newThread: (project: ScopedProjectRef) => unknown;
+}) {
+  const { item } = props;
+  const projectKey =
+    item.environmentId && item.projectId ? `${item.environmentId}:${item.projectId}` : undefined;
+  const project = projectKey === undefined ? undefined : props.projects.get(projectKey);
+  const folderKey = item.key ?? "";
+  const collapsed = props.collapsedFolders?.includes(folderKey) ?? false;
+  return (
+    <SidebarMachineProjectFolderHeader
+      item={item}
+      project={project}
+      projectDisplayName={projectKey === undefined ? undefined : props.displayNames.get(projectKey)}
+      collapsed={collapsed}
+      threadCount={item.groupCount ?? 0}
+      onToggle={() => props.setExpanded(folderKey, collapsed)}
+      onNewThread={
+        project
+          ? () => {
+              void props.newThread(scopeProjectRef(project.environmentId, project.id));
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+export function renderForkSidebarBucketHeader(
+  props: Omit<Parameters<typeof SidebarMachineProjectFolderRow>[0], "item"> & {
+    readonly labelById: ReadonlyMap<EnvironmentId, string>;
+    readonly threads: readonly EnvironmentThreadShell[];
+    readonly hideProjectRows: boolean;
+  },
+) {
+  return (item: Extract<SidebarListItem, { kind: "marker" }>) => {
+    switch (item.marker) {
+      case "machine-header":
+        return (
+          <SortableMachineGroupHeader
+            key={sidebarListItemId(item)}
+            item={item}
+            labelById={props.labelById}
+            threads={props.threads}
+          />
+        );
+      case "project-header":
+        return props.hideProjectRows ? null : (
+          <SidebarMachineProjectFolderRow key={sidebarListItemId(item)} {...props} item={item} />
+        );
+      default:
+        return undefined;
+    }
+  };
+}
