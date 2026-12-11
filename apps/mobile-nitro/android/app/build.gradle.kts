@@ -14,9 +14,6 @@ android {
     targetSdk = 36
     versionCode = 1
     versionName = "1.0"
-    if (providers.gradleProperty("forkNitroTrialArm64").orNull == "true") {
-      ndk.abiFilters.add("arm64-v8a")
-    }
   }
   sourceSets["main"].jniLibs.srcDir("../../../mobile/modules/t3-terminal/android/src/main/jniLibs")
   signingConfigs {

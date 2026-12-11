@@ -18,7 +18,6 @@
     "apps/mobile-nitro/Modules/T3Platform/ios/HybridT3Platform.swift": 9,
     "apps/mobile-nitro/Modules/T3Platform/ios/T3OSIntegrations.swift": 3,
     "apps/mobile-nitro/Modules/T3Platform/src/T3Platform.nitro.ts": 13,
-    "apps/mobile-nitro/android/app/build.gradle.kts": 3,
     "apps/mobile-nitro/android/app/src/main/AndroidManifest.xml": 26,
     "apps/mobile-nitro/package.json": 1,
     "apps/mobile-nitro/scripts/native-fingerprint.ts": 5,

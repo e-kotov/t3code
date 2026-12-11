@@ -92,7 +92,7 @@ jobs:
         run: vp run --filter @t3tools/mobile-nitro prepare:native
       - name: Build ARM64 APK
         working-directory: apps/mobile-nitro/android
-        run: ./gradlew :app:assembleRelease --no-daemon -PforkNitroTrialArm64=true
+        run: ./gradlew :app:assembleRelease --no-daemon -PnitroUIAbis=arm64-v8a
       - name: Verify the APK package and signature
         id: apk
         working-directory: apps/mobile-nitro/android
