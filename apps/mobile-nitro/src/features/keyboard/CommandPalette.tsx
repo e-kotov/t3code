@@ -83,6 +83,7 @@ import {
   nextPaletteIndex,
 } from "./commandPaletteItems.ts";
 import { type HardwareKeyboardCommand, threadJumpIndex } from "./hardwareKeyboardCommands.ts";
+import { deviceCommandPaletteActions } from "../device/deviceSettings.tsx";
 
 export const PALETTE_HARDWARE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
@@ -451,6 +452,7 @@ function CommandPaletteContent() {
         searchTerms: ["restore", "history"],
         run: () => openAppLink({ kind: "settings", screen: { name: "Archive" } }),
       },
+      ...deviceCommandPaletteActions(m),
     ];
 
     if (canToggleActiveInspector()) {

@@ -32,6 +32,11 @@ const platformInputs: Record<NativePlatform, ReadonlyArray<string>> = {
     `${app}/android`,
     // android/app/build.gradle.kts and Modules/T3Terminal/android/nitro-ui.cmake.
     "apps/mobile/modules/t3-terminal/android/src/main/jniLibs",
+    // Modules/T3Device/android/nitro-ui.gradle compiles and packages these.
+    "apps/mobile/modules/t3-tailnet/android/src/main",
+    "apps/mobile/modules/t3-tailnet/android/proguard-rules.pro",
+    "apps/mobile/modules/t3-termux-command/android/src/main/java",
+    "apps/mobile/modules/t3-agent-notifications/android/src/main/java",
     "native/libghostty-vt/include",
   ],
 };

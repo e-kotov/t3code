@@ -37,6 +37,7 @@ import { useSettingsEnvironmentMenu } from "./EnvironmentPicker.tsx";
 import { NAVIGATION_TAB_ICONS } from "./NavigationTabsScreen.tsx";
 import { filterSettingsSections } from "./settingsSearch.ts";
 import { openAccount } from "./T3ConnectProfilePage.tsx";
+import * as DeviceSettings from "../device/deviceSettings.tsx";
 
 type Navigation = StackNavigationProp<SettingsRoutes>;
 
@@ -132,7 +133,7 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "OverflowUsage":
       return "overflow-usage";
     default:
-      return null;
+      return DeviceSettings.deviceSettingsRowId(detail.name);
   }
 }
 
@@ -219,6 +220,7 @@ function settingsSections(input: {
           ],
           open: openPage("Notifications"),
         },
+        ...DeviceSettings.deviceSettingsRows(m),
       ],
     },
     {
@@ -528,6 +530,7 @@ export function SettingsScreen() {
   const accountLoaded = useAtomValue(cloudAccountLoadedAtom);
   const preferences = useAtomValue(preferencesAtom);
   const environmentMenu = useSettingsEnvironmentMenu();
+  DeviceSettings.useDeviceSettingsRowsLive();
   const m = useMessages();
   const [query, setQuery] = useState("");
   const overflowTabs = overflowNavigationTabs(

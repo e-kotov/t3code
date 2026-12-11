@@ -984,6 +984,9 @@ importers:
       app-t3clerk:
         specifier: workspace:*
         version: link:Modules/T3Clerk
+      app-t3device:
+        specifier: workspace:*
+        version: link:Modules/T3Device
       app-t3highlights:
         specifier: workspace:*
         version: link:Modules/T3Highlights
@@ -1057,6 +1060,12 @@ importers:
       nitro-ui-renderer:
         specifier: 0.4.0
         version: 0.4.0(patch_hash=f5eb1d1ae84a15fed1ee67c3d783db8ea9a12458c2f23a4feb3ccf35162b325b)(@types/react@19.3.0)
+
+  apps/mobile-nitro/Modules/T3Device:
+    dependencies:
+      nitro-core:
+        specifier: 1.0.0-alpha.nightly.137.gd4793c40b8b8
+        version: 1.0.0-alpha.nightly.137.gd4793c40b8b8
 
   apps/mobile-nitro/Modules/T3Highlights:
     dependencies:

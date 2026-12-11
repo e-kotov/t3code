@@ -50,6 +50,10 @@ and download the `t3-code-nitro-android` artifact. Extract the APK and install i
 alongside T3 Code EK. Pair Nitro with your server using a fresh pairing link. The
 trial keeps its own connections, settings, and unsent drafts.
 
+On Android, use **Settings → Connections** for **Built-in Tailscale** and
+**Utilities**. Install the Termux T3 runtime and grant the Termux command
+permission before sharing the phone's server or running Termux commands.
+
 For an Android smoke test, open a thread containing a Markdown table, cite text
 from a cell, and tap the resulting citation to return to the passage. Share a file
 into an existing draft and confirm that the original draft and attachment remain.
