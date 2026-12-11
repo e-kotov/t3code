@@ -95,7 +95,7 @@ jobs:
         run: >-
           ./gradlew :app:assembleRelease --no-daemon -PnitroUIAbis=arm64-v8a
           --init-script ../../../scripts/fork-maven-central-mirror.gradle
-      - name: Verify the APK package and signature
+      - name: Verify the APK can update the installed Nitro trial
         id: apk
         working-directory: apps/mobile-nitro/android
         shell: bash
@@ -110,15 +110,27 @@ jobs:
           fi
           apk="${apks[0]}"
           build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$build_tools/apksigner" verify --verbose "$apk"
+          signing=$("$build_tools/apksigner" verify --verbose --print-certs "$apk")
+          printf '%s\n' "$signing"
+          certificate=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$signing")
+          if [[ "$certificate" != fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c ]] ||
+             ! grep -Fxq 'Number of signers: 1' <<< "$signing"; then
+            echo '::error::The APK must use the original Nitro trial signing certificate'
+            exit 1
+          fi
           badging=$("$build_tools/aapt" dump badging "$apk")
           package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")
+          version_code=$(sed -n "s/^package: .* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$badging")
           label=$(sed -n "s/^application-label:'\([^']*\)'$/\1/p" <<< "$badging")
           entries=$(unzip -Z1 "$apk")
           abis=$(awk -F/ '$1 == "lib" && NF == 3 && $3 ~ /\.so$/ { print $2 }' <<< "$entries" | sort -u)
-          printf 'Package: %s\nLauncher label: %s\nPackaged ABIs:\n%s\n' "$package" "$label" "$abis"
-          if [[ "$package" != pro.ekotov.t3code.nitro || "$label" != 'T3C Nitro' ]]; then
-            echo "::error::Expected T3C Nitro (pro.ekotov.t3code.nitro)"
+          printf 'Package: %s\nVersion code: %s\nLauncher label: %s\nPackaged ABIs:\n%s\n' "$package" "$version_code" "$label" "$abis"
+          if [[ "$package" != com.t3tools.nitrotrial || "$label" != 'T3C Nitro' ]]; then
+            echo '::error::Expected T3C Nitro (com.t3tools.nitrotrial)'
+            exit 1
+          fi
+          if [[ -z "$version_code" || "$version_code" -le 1 ]]; then
+            echo '::error::Expected a version code higher than the original Nitro trial (1)'
             exit 1
           fi
           if ! grep -Fq "launchable-activity: name='com.t3tools.nitrotrial.MainActivity'" <<< "$badging"; then

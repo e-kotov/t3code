@@ -21,7 +21,7 @@
     "apps/mobile-nitro/Modules/T3Platform/ios/HybridT3Platform.swift": 9,
     "apps/mobile-nitro/Modules/T3Platform/ios/T3OSIntegrations.swift": 3,
     "apps/mobile-nitro/Modules/T3Platform/src/T3Platform.nitro.ts": 13,
-    "apps/mobile-nitro/android/app/build.gradle.kts": 2,
+    "apps/mobile-nitro/android/app/build.gradle.kts": 4,
     "apps/mobile-nitro/android/app/src/main/AndroidManifest.xml": 26,
     "apps/mobile-nitro/android/app/src/main/res/values/strings.xml": 2,
     "apps/mobile-nitro/package.json": 1,
@@ -409,7 +409,6 @@
     "pnpm-workspace.yaml": 5,
     "scripts/build-desktop-artifact.ts": 27,
     "scripts/check-changed.ts": 15,
-    "scripts/mobile-native-client.ts": 2,
     "scripts/release-smoke.ts": 1,
     "scripts/smoke-desktop-app.ts": 6
   }
