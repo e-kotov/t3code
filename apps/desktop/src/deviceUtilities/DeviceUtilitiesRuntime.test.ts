@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Temporary files and controlled native process events exercise device boundaries.
+// oxlint-disable effecttsgo/node-builtin-import -- Temporary files and controlled native process events exercise device boundaries.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

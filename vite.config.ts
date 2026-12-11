@@ -4,6 +4,7 @@ import * as NodeURL from "node:url";
 import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
+import { forkLegacyMockOverrides } from "./oxlint-plugin-t3code/fork-legacy-mock-overrides.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
 
 const TEST_EXCLUDE = [
@@ -577,6 +578,7 @@ export default defineConfig({
         excludeFiles: legacyMockSoupAllowlist,
         rules: { "t3code/no-mock-soup-in-tests": "error" },
       },
+      ...forkLegacyMockOverrides,
       {
         files: ["apps/web/src/**", "apps/mobile/src/**", "apps/desktop/src/**"],
         // Users still pick their own project icon from the full Lucide set.

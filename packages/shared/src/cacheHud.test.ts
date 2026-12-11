@@ -28,7 +28,7 @@ const updatedAt = "2026-10-13T08:00:00.000Z";
 const start = Date.parse(updatedAt);
 
 function localClock(ms: number) {
-  // @effect-diagnostics-next-line globalDate:off -- Expected text uses the device local timezone, as the code does.
+  // oxlint-disable-next-line effecttsgo/global-date -- Expected text uses the device local timezone, as the code does.
   const date = new Date(ms);
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }

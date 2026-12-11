@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Exercises the copy store on a real temporary folder.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercises the copy store on a real temporary folder.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

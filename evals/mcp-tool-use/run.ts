@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { toolkit as BetterWrightHandoffToolkit } from "../../apps/server/src/mcp/toolkits/preview/BetterWrightHandoffTool.ts";
-// oxlint-disable effecttsgo/node-builtin-import
+// oxlint-disable effecttsgo/node-builtin-import -- Standalone evaluation runner controls native child processes and temporary files.
 /**
  * Replays small fake threads on a Claude or Codex model to check T3's MCP tool use. A trimmed
  * harness capture supplies the prompt and native tools; a cheap model plays the shell. See

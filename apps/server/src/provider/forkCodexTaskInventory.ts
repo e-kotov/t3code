@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - Codex owns this external SQLite database; open it read-only.
 import * as NodeSqlite from "node:sqlite";
 import * as DateTime from "effect/DateTime";
 

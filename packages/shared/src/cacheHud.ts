@@ -255,7 +255,7 @@ export function presentCacheHud(hud: OrchestrationV2CacheHud, nowMs: number) {
     usage.inputTokens && cached !== undefined
       ? Math.min(100, Math.round((cached / usage.inputTokens) * 100))
       : null;
-  // @effect-diagnostics-next-line globalDate:off -- Format the React HUD in the device local timezone.
+  // oxlint-disable-next-line effecttsgo/global-date -- Format the React HUD in the device local timezone.
   const expiry = new Date(Date.parse(usage.updatedAt) + (hud.ttlMs ?? 0));
   const clock = `${String(expiry.getHours()).padStart(2, "0")}:${String(expiry.getMinutes()).padStart(2, "0")}`;
   const tokens = cached === undefined ? "⇣?" : `⇣${formatHudTokens(cached)}`;
@@ -284,7 +284,7 @@ function formatRemaining(ms: number) {
 export function describeCacheHud(hud: OrchestrationV2CacheHud, nowMs: number) {
   const view = presentCacheHud(hud, nowMs);
   const { usage } = hud;
-  // @effect-diagnostics-next-line globalDate:off -- Format the hover card in the device local timezone.
+  // oxlint-disable-next-line effecttsgo/global-date -- Format the hover card in the device local timezone.
   const expiry = new Date(Date.parse(usage.updatedAt) + (hud.ttlMs ?? 0));
   const clock = `${String(expiry.getHours()).padStart(2, "0")}:${String(expiry.getMinutes()).padStart(2, "0")}`;
   const cache =
@@ -451,7 +451,7 @@ export function createCacheHudClock(
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     if (!isActive()) return;
-    // @effect-diagnostics-next-line globalDate:off -- React external-store boundaries use wall-clock milliseconds.
+    // oxlint-disable-next-line effecttsgo/global-date -- React external-store boundaries use wall-clock milliseconds.
     const now = Date.now();
     let earliest = Infinity;
     for (const expiry of listeners.values()) {
@@ -459,7 +459,7 @@ export function createCacheHudClock(
       if (wake !== null) earliest = Math.min(earliest, wake);
     }
     if (Number.isFinite(earliest)) {
-      // @effect-diagnostics-next-line globalTimers:off -- One foreground timer feeds synchronous React external-store subscribers.
+      // oxlint-disable-next-line effecttsgo/global-timers -- One foreground timer feeds synchronous React external-store subscribers.
       timer = setTimeout(
         () => {
           // Snapshots are stable phases; only rows crossing a boundary redraw.
@@ -494,7 +494,7 @@ export function createCacheHudSnapshot(hud: OrchestrationV2CacheHud | null | und
   let current: ReturnType<typeof presentCacheHud> | null = null;
   return () => {
     if (!hud) return null;
-    // @effect-diagnostics-next-line globalDate:off -- React reads this synchronous external-store snapshot.
+    // oxlint-disable-next-line effecttsgo/global-date -- React reads this synchronous external-store snapshot.
     const next = presentCacheHud(hud, Date.now());
     if (current?.state !== next.state) current = next;
     return current;

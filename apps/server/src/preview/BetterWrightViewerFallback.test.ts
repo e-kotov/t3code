@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - Exercises a viewer process and real WebSocket hops.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";

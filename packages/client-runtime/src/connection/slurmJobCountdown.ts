@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off globalTimers:off -- Synchronous React external-store timing, outside an Effect runtime.
+// oxlint-disable effecttsgo/global-date, effecttsgo/global-timers -- Synchronous React external-store timing, outside an Effect runtime.
 import type { SlurmJobStatus } from "@t3tools/contracts";
 
 interface ReceiptClock {

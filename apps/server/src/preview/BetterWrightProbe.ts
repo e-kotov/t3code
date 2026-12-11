@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Reads editability through the host's existing-only sidecar CLI.
+// oxlint-disable effecttsgo/node-builtin-import -- Reads editability through the host's existing-only sidecar CLI.
 import * as NodeChildProcess from "node:child_process";
 import type { BetterWrightTarget } from "./BetterWrightBridge.ts";
 

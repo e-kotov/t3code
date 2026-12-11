@@ -3,7 +3,7 @@
  * the wire, as `{value: "", valueRedacted: true}`; sending that back keeps the secret.
  * Servers sit in the environment's `mcpServers` and each project's entry; helpers walk both.
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Secret names need a deterministic digest, not random bytes.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Secret names need a deterministic digest, not random bytes.
 import * as NodeCrypto from "node:crypto";
 import type {
   McpServerConfig,

@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - Owns a temporary native Codex database fixture.
 import * as NodeSqlite from "node:sqlite";
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
