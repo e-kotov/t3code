@@ -111,9 +111,7 @@ function QuotePicker(props: {
   const { request } = props;
   const model = useMemo(() => buildCitationTextModel(request.markdown), [request.markdown]);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [range, setRange] = useState<{ readonly start: number; readonly end: number } | null>(
-    null,
-  );
+  const [range, setRange] = useState<{ readonly start: number; readonly end: number } | null>(null);
   const [comment, setComment] = useState("");
   const [wholeTable, setWholeTable] = useState(false);
   const passage = model.passages[selectedIndex] ?? null;
@@ -133,10 +131,7 @@ function QuotePicker(props: {
     const end = range === null ? chosen.end : chosen.start + range.end;
     if (end - start > ASSISTANT_CITATION_MAX_TEXT_LENGTH) {
       const max = ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString();
-      alert(
-        mNow(msg("Quote is too long")),
-        mNow(msg`Select up to ${{ max }} characters to cite.`),
-      );
+      alert(mNow(msg("Quote is too long")), mNow(msg`Select up to ${{ max }} characters to cite.`));
       return;
     }
     const selector = citationTextSelector(model, start, end);
@@ -225,7 +220,9 @@ function QuotePicker(props: {
           <View layout={{ padding: 12, gap: 8 }}>
             {tableIndex === undefined ? null : (
               <Button
-                label={wholeTable ? m(msg("Use selected cell")) : m(msg("Select across table cells"))}
+                label={
+                  wholeTable ? m(msg("Use selected cell")) : m(msg("Select across table cells"))
+                }
                 onPress={() => {
                   setWholeTable((value) => !value);
                   setRange(null);

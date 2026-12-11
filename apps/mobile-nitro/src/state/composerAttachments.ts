@@ -40,7 +40,11 @@ import { randomUUID, t3Platform } from "../platform/native.ts";
 import { showAlert } from "../ui/uikit.ts";
 import { assetEnvironment } from "./assets.ts";
 import { environmentPresentations } from "./environments.ts";
-import { isSharedDraftFile, readSharedDraftFiles, writeSharedDraftFiles } from "./forkSharedDraftFiles.ts";
+import {
+  isSharedDraftFile,
+  readSharedDraftFiles,
+  writeSharedDraftFiles,
+} from "./forkSharedDraftFiles.ts";
 import { appAtomRegistry } from "./registry.ts";
 import {
   environmentSession,
@@ -305,7 +309,8 @@ function setDraft(
 ) {
   uploads();
   const { [key]: previous, ...rest } = appAtomRegistry.get(draftsAtom);
-  const drafts = attachments.length === 0 ? rest : { ...rest, [key]: { environmentId, attachments } };
+  const drafts =
+    attachments.length === 0 ? rest : { ...rest, [key]: { environmentId, attachments } };
   appAtomRegistry.set(draftsAtom, drafts);
   if (previous?.attachments.some(isSharedDraftFile) || attachments.some(isSharedDraftFile)) {
     void flushSharedDraftFiles().catch(() => undefined);

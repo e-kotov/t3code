@@ -24,7 +24,6 @@ export interface CitationTextModel {
   readonly passages: ReadonlyArray<CitationPassage>;
 }
 
-
 type Tree = ReturnType<typeof parseMarkdownWithMath>;
 type Node = Tree | Tree["children"][number];
 

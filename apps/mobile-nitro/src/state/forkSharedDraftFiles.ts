@@ -45,26 +45,41 @@ export async function readSharedDraftFiles() {
           isSharedDraftFile(attachment) &&
           cachePath.test(attachment.path) &&
           (attachment.thumbnailPath === "" || cachePath.test(attachment.thumbnailPath)) &&
-          (await t3Platform().cacheFilesSize(attachment.path).catch(() => 0)) > 0
+          (await t3Platform()
+            .cacheFilesSize(attachment.path)
+            .catch(() => 0)) > 0
             ? attachment
             : null,
         ),
       );
-      return { key, environmentId: draft.environmentId, attachments: files.filter((file) => file !== null) };
+      return {
+        key,
+        environmentId: draft.environmentId,
+        attachments: files.filter((file) => file !== null),
+      };
     }),
   );
 }
 
 let writes: Promise<void> = Promise.resolve();
 
-export function writeSharedDraftFiles(drafts: Readonly<Record<string, {
-  readonly environmentId: EnvironmentId;
-  readonly attachments: ReadonlyArray<DraftAttachment>;
-}>>): Promise<void> {
+export function writeSharedDraftFiles(
+  drafts: Readonly<
+    Record<
+      string,
+      {
+        readonly environmentId: EnvironmentId;
+        readonly attachments: ReadonlyArray<DraftAttachment>;
+      }
+    >
+  >,
+): Promise<void> {
   const shared = Object.fromEntries(
     Object.entries(drafts).flatMap(([key, draft]) => {
       const attachments = draft.attachments.filter(isSharedDraftFile);
-      return attachments.length > 0 ? [[key, { environmentId: draft.environmentId, attachments }]] : [];
+      return attachments.length > 0
+        ? [[key, { environmentId: draft.environmentId, attachments }]]
+        : [];
     }),
   );
   const serialized = JSON.stringify(shared);

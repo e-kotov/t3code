@@ -13251,5 +13251,44 @@
   "97be4b27f27dd5ef": "remote access",
   "6f998fc781b29854": "commands",
   "335a59b285f6186a": "services",
-  "d9a9ec2bcd7a7877": "health checks"
+  "d9a9ec2bcd7a7877": "health checks",
+  "8def228b8bcaaac4": [
+    "New thread on ",
+    [
+      "branch"
+    ],
+    " with reference"
+  ],
+  "5f1c3c3b9504ee39": "That conversation is unavailable. Reconnect to its server and try again.",
+  "665ca9b2822c428f": "Shared content waiting",
+  "88d2e7973ede75bb": "Connect to a server to start a new conversation.",
+  "5f9d0f2352c78c4b": "Shared text",
+  "831ca72f42a41c79": "Choose a draft. Nothing is sent automatically.",
+  "14d3997fec710df2": "This share is reserved for the conversation selected earlier.",
+  "16c5c43131b47e8d": "No matching conversations. Connect to the server to load its conversations.",
+  "f25f35dd531e2bf6": "Cited message not shown",
+  "836ea3c7d00fb352": "It may be in earlier history or collapsed work. Show it, then open the quote again.",
+  "f91316725491e0a7": [
+    "Table ",
+    [
+      "table"
+    ],
+    " · header"
+  ],
+  "a850b220ef4ffb68": [
+    "Table ",
+    [
+      "table"
+    ],
+    " · row ",
+    [
+      "row"
+    ]
+  ],
+  "56dc7102fec60a95": "Choose a passage or table cell to quote in your reply.",
+  "bef78ea3c0fc78de": "Exact words",
+  "1f89c94313202f68": "Select words to quote only part of the passage.",
+  "f4ca4eea156bc3f4": "Use selected cell",
+  "a10f766b45fb492b": "Select across table cells",
+  "657c64562efbaf54": "Quote selection in reply"
 }

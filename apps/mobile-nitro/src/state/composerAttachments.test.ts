@@ -4,21 +4,15 @@ import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
-const {
-  registry,
-  phaseAtom,
-  configAtom,
-  runAttachmentUploadCycle,
-  importAttachmentFiles,
-  cache,
-} = vi.hoisted(() => ({
-  registry: { current: undefined as unknown },
-  phaseAtom: { current: undefined as unknown },
-  configAtom: { current: undefined as unknown },
-  runAttachmentUploadCycle: vi.fn(),
-  importAttachmentFiles: vi.fn(),
-  cache: new Map<string, string>(),
-}));
+const { registry, phaseAtom, configAtom, runAttachmentUploadCycle, importAttachmentFiles, cache } =
+  vi.hoisted(() => ({
+    registry: { current: undefined as unknown },
+    phaseAtom: { current: undefined as unknown },
+    configAtom: { current: undefined as unknown },
+    runAttachmentUploadCycle: vi.fn(),
+    importAttachmentFiles: vi.fn(),
+    cache: new Map<string, string>(),
+  }));
 
 vi.mock("app-t3uikit", () => ({
   T3UIKit: class {
