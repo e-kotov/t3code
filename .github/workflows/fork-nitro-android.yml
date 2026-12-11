@@ -111,11 +111,20 @@ jobs:
           "$build_tools/apksigner" verify --verbose "$apk"
           badging=$("$build_tools/aapt" dump badging "$apk")
           package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")
+          label=$(sed -n "s/^application-label:'\([^']*\)'$/\1/p" <<< "$badging")
           entries=$(unzip -Z1 "$apk")
           abis=$(awk -F/ '$1 == "lib" && NF == 3 && $3 ~ /\.so$/ { print $2 }' <<< "$entries" | sort -u)
-          printf 'Package: %s\nPackaged ABIs:\n%s\n' "$package" "$abis"
-          if [[ "$package" != com.t3tools.nitrotrial || "$abis" != arm64-v8a ]]; then
-            echo "::error::Expected package com.t3tools.nitrotrial with ARM64 native libraries only"
+          printf 'Package: %s\nLauncher label: %s\nPackaged ABIs:\n%s\n' "$package" "$label" "$abis"
+          if [[ "$package" != pro.ekotov.t3code.nitro || "$label" != 'T3C Nitro' ]]; then
+            echo "::error::Expected T3C Nitro (pro.ekotov.t3code.nitro)"
+            exit 1
+          fi
+          if ! grep -Fq "launchable-activity: name='com.t3tools.nitrotrial.MainActivity'" <<< "$badging"; then
+            echo "::error::The Nitro launcher activity is missing"
+            exit 1
+          fi
+          if [[ "$abis" != arm64-v8a ]]; then
+            echo "::error::Expected ARM64 native libraries only"
             exit 1
           fi
           if ! grep -Fxq 'lib/arm64-v8a/libt3tailnet.so' <<< "$entries"; then
