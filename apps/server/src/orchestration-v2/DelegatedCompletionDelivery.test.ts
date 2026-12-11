@@ -4,6 +4,7 @@ import * as EffectWorker from "./EffectWorker.ts";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { FetchHttpClient } from "effect/http";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it, vi } from "@effect/vitest";
 import {
@@ -64,7 +65,7 @@ import * as ProviderContinuationService from "./ProviderContinuationService.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 
 const layerPlatformTest = Layer.merge(
-  Layer.mergeAll(NodeServices.layer, NodeCrypto.layer),
+  Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.layer),
   Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
     resolveLink: () => Effect.die("unused title link"),
   }),
@@ -224,6 +225,7 @@ const layerTest = Layer.mergeAll(
 const layerContinuationWorkerTest = ProviderContinuationService.layer.pipe(
   Layer.provide(Layer.merge(ProviderContinuationRequests.layer, IdAllocator.layer)),
   Layer.provideMerge(layerTest),
+  Layer.provide(NodeCrypto.layerSecureRandom),
 );
 
 const seedParentWithTerminalTask = (input: {

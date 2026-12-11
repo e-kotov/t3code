@@ -3,7 +3,7 @@ import type { McpToolExposureMode } from "./mcpSession.ts";
 
 // In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle T3 Code, so
 // only Codex carries this line.
-const THEME_ROUTING = `- A user who asks by name to restyle T3 Code itself means the app they run: \`t3_theme_read\`, then \`t3_theme_set\`. One who says they are working on T3 Code's source, or on a project's own styles, wants a file edit.
+const THEME_ROUTING = `- Restyle T3 Code itself: \`t3_theme_read\` then \`t3_theme_set\`. Source or project styles: edit files.
 `;
 
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
@@ -30,7 +30,7 @@ Ordinary coding tasks need no T3 tools.
 - Unlinked ("delegate this to my vps"): \`t3_environment_link\` with a \`hint\` from the user's words, never a pairing code in chat.
 - In replies, use thread \`link\` verbatim, not in backticks or code blocks. No title or ID.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument.
-- Work requested for later: call \`schedule_task\` from here without creating a setup thread or running the prompt. If asked for a new thread at run time, set \`bindToCurrentThread: false\`. If asked for a model or effort, use \`orchestrator_capabilities\` to fill \`target\` and \`target.options\` on the new task.
+- Schedule only: \`schedule_task\` here; no setup thread or prompt run. If asked: new run thread \`bindToCurrentThread:false\`; model/effort from \`orchestrator_capabilities\` in \`target\`/\`target.options\`.
 - Adding or changing an MCP server for T3 Code's agents: \`t3_mcp_server_update\`, never settings.json.
 ${themeRouting ? THEME_ROUTING : ""}- T3 tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview
