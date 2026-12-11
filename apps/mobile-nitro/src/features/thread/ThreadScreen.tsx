@@ -134,6 +134,7 @@ import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
 import { Composer, insertComposerCitation } from "./Composer.tsx";
+import { ForkThreadCacheHud } from "./ForkCacheHud.tsx";
 import { createCitationReveal, useCitationJump } from "./ForkCitationJump.tsx";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
@@ -1627,6 +1628,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                 gap: 6,
               }}
             >
+              <ForkThreadCacheHud thread={shell} threadRef={threadRef} readOnly />
               <ThreadHandoffCard thread={shell} />
               <ChildThreadApprovals threadRef={threadRef} />
               <ProviderSubagentBar
@@ -1667,6 +1669,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                 gap: 6,
               }}
             >
+              <ForkThreadCacheHud thread={shell} threadRef={threadRef} readOnly />
               <ThreadHandoffCard thread={shell} />
             </View>
           ) : (
@@ -1683,6 +1686,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               }}
               accessory={
                 <>
+                  {shell ? <ForkThreadCacheHud thread={shell} threadRef={threadRef} /> : null}
                   {shell && missingWorkspace ? (
                     <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
                   ) : null}
