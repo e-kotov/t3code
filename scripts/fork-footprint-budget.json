@@ -9,7 +9,7 @@
     "apps/desktop/src/ssh/DesktopSshEnvironment.ts": 2,
     "apps/desktop/src/window/DesktopWindow.ts": 4,
     "apps/desktop/vite.config.ts": 6,
-    "apps/mobile-nitro/Modules/T3Markdown/android/src/main/java/com/margelo/nitro/app/t3markdown/HybridT3MarkdownView.kt": 17,
+    "apps/mobile-nitro/Modules/T3Markdown/android/src/main/java/com/margelo/nitro/app/t3markdown/HybridT3MarkdownView.kt": 25,
     "apps/mobile-nitro/Modules/T3Markdown/android/src/main/java/com/margelo/nitro/app/t3markdown/MarkdownBlocks.kt": 105,
     "apps/mobile-nitro/Modules/T3Markdown/ios/HybridT3MarkdownView.swift": 2,
     "apps/mobile-nitro/Modules/T3Markdown/src/T3MarkdownView.nitro.ts": 12,
