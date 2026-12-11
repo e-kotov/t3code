@@ -131,6 +131,26 @@ describe("forkCitationText", () => {
     expect(citationTextSelector(model, start, end)?.text).toBe("B\ntwo\nli");
   });
 
+  it.each(["<br>", "<br/>", "<BR />"])("cites native text on either side of %s", (tag) => {
+    const markdown = `| A | B |\n| --- | --- |\n| two${tag}lines | C |`;
+    const cell = { tableIndex: 0, tableCount: 1, row: 1, column: 0, cellText: "two\nlines" };
+    expect(citationSelectorForTableCell(markdown, { ...cell, start: 0, end: 3 })?.text).toBe("two");
+    expect(citationSelectorForTableCell(markdown, { ...cell, start: 4, end: 9 })?.text).toBe(
+      "lines",
+    );
+    expect(citationSelectorForTableCell(markdown, { ...cell, start: 0, end: 9 })?.text).toBe(
+      "two\nlines",
+    );
+    expect(
+      citationSelectorForTableCell(markdown, {
+        ...cell,
+        cellText: `two${tag}lines`,
+        start: 0,
+        end: 3,
+      }),
+    ).toBeNull();
+  });
+
   it("drops markup, images, mermaid and folds' tags but keeps code and list text", () => {
     const model = buildCitationTextModel(
       [

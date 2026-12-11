@@ -670,7 +670,9 @@ private constructor(
         // 17: a character reference
         "|&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});"
 
-    private val INLINE_RE = Regex(INLINE_PATTERN)
+    private const val INLINE_BREAK = """|(?<htmlBreak>(?i:<br[ \t]*/?>))"""
+
+    private val INLINE_RE = Regex(INLINE_PATTERN + INLINE_BREAK)
 
     // Used only by a document that defines link references, so no other pays for these.
     private val INLINE_REF_RE = Regex(
@@ -680,7 +682,8 @@ private constructor(
         // 20: link label, 21: its reference (empty: the label)
         "|\\[((?:\\\\.|[^\\]\\\\])+)\\]\\[([^\\]]*)\\]" +
         // 22: a label that is its own reference
-        "|\\[((?:\\\\.|[^\\]\\\\])+)\\]",
+        "|\\[((?:\\\\.|[^\\]\\\\])+)\\]" +
+        INLINE_BREAK,
     )
 
     private val ENTITIES = mapOf(
@@ -1686,6 +1689,7 @@ private constructor(
             if (cleaned.length < bareUrl.length) sb.append(bareUrl, cleaned.length, bareUrl.length)
           }
           entity != null -> sb.append(decodeEntity(entity) ?: match.value)
+          match.groups["htmlBreak"] != null -> sb.append('\n')
         }
         cursor = match.range.last + 1
       }
