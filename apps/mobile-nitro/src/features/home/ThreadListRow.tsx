@@ -1196,6 +1196,8 @@ function ThreadListRowView(props: ThreadRowData) {
         });
         selectSplitDetail<DetailRoutes, "NewChat">(navigation, splitRole, "NewChat", undefined);
         return;
+      case "new-thread-with-reference":
+        return Actions.startNewThreadWithReference(thread);
       case "copy-thread":
         copyText(
           threadChipCopyTarget(
@@ -1754,6 +1756,7 @@ function threadRowMenu(input: {
           },
         ]
       : []),
+    Actions.newThreadReferenceMenu(thread, m),
     { id: "copy-thread", title: m(msg("Copy thread")), image: "text.bubble" },
     { id: "copy-thread-id", title: m(msg("Copy thread ID")), image: "doc.on.doc" },
     ...(input.canShareWithGuest

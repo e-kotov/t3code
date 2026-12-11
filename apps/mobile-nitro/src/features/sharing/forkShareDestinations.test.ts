@@ -1,0 +1,149 @@
+import { describe, expect, it } from "@effect/vitest";
+
+import {
+  decodeForkPendingShare,
+  filterForkShareThreads,
+  type ForkPendingShare,
+  type ForkShareDestination,
+  makeForkShareController,
+  mergeSharedTextOnce,
+} from "./forkShareDestinations.ts";
+import type { ParsedIncomingShare } from "./incomingShareModel.ts";
+
+const share: ParsedIncomingShare = {
+  fingerprint: "share-1",
+  text: "Shared note",
+  fileURLs: [],
+  allFileURIs: [],
+};
+const first: ForkShareDestination = { environmentId: "env", threadId: "first" };
+const second: ForkShareDestination = { environmentId: "env", threadId: "second" };
+
+function harness(options: { pending?: ForkPendingShare | null; failApply?: number } = {}) {
+  const log: string[] = [];
+  let pending = options.pending ?? null;
+  let failures = options.failApply ?? 0;
+  const controller = makeForkShareController({
+    readPending: async () => pending,
+    writePending: async (next) => {
+      pending = next;
+      log.push(`pending:${next === null ? "none" : `${next.phase}:${next.destination.threadId}`}`);
+    },
+    currentThread: () => first,
+    validate: (destination) => (destination.threadId === "archived" ? "unavailable" : null),
+    apply: async (_share, destination, resumed) => {
+      log.push(`apply:${destination.threadId}${resumed ? ":resumed" : ""}`);
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error("disk full");
+      }
+    },
+    applyToNewChat: async () => {
+      log.push("new-chat");
+      return true;
+    },
+    release: async () => {
+      log.push("release");
+    },
+    openThread: (destination) => log.push(`open:${destination.threadId}`),
+    showSheet: () => log.push("sheet"),
+    hideSheet: () => log.push("hide"),
+    showWaiting: () => log.push("waiting"),
+    errorText: (error) => (error instanceof Error ? error.message : "failed"),
+    noServerText: () => "no server",
+  });
+  return { controller, log, pending: () => pending };
+}
+
+describe("fork share destinations", () => {
+  it("reserves the conversation, merges once and only then acknowledges the share", async () => {
+    const { controller, log, pending } = harness();
+    await controller.offer(share);
+    expect(controller.getSnapshot()?.current).toEqual(first);
+    await controller.choose(second);
+    expect(log).toEqual([
+      "sheet",
+      "pending:chosen:second",
+      "apply:second",
+      "pending:merged:second",
+      "release",
+      "pending:none",
+      "hide",
+      "open:second",
+    ]);
+    expect(pending()).toBeNull();
+    expect(controller.getSnapshot()).toBeNull();
+  });
+
+  it("acknowledges a share a relaunch finds already merged without adding it again", async () => {
+    const merged = { version: 1 as const, fingerprint: "share-1", destination: first };
+    const { controller, log } = harness({ pending: { ...merged, phase: "merged" } });
+    await controller.offer(share);
+    expect(log).toEqual(["release", "pending:none"]);
+    expect(controller.getSnapshot()).toBeNull();
+  });
+
+  it("keeps an interrupted import on its conversation until it is retried or moved", async () => {
+    const chosen = { version: 1 as const, fingerprint: "share-1", destination: first };
+    const { controller, log } = harness({ pending: { ...chosen, phase: "chosen" }, failApply: 1 });
+    await controller.offer(share);
+    expect(controller.getSnapshot()?.reserved).toEqual(first);
+    await controller.choose(second);
+    expect(log).toEqual(["sheet"]);
+    await controller.retry();
+    expect(log.at(-1)).toBe("apply:first:resumed");
+    expect(controller.getSnapshot()?.error).toBe("disk full");
+    expect(controller.getSnapshot()?.reserved).toEqual(first);
+    await controller.move();
+    expect(controller.getSnapshot()?.reserved).toBeNull();
+    await controller.newChat();
+    expect(log.slice(-4)).toEqual(["new-chat", "release", "pending:none", "hide"]);
+  });
+
+  it("refuses an unavailable conversation and keeps a closed chooser waiting", async () => {
+    const { controller, log } = harness();
+    await controller.offer(share);
+    await controller.choose({ environmentId: "env", threadId: "archived" });
+    expect(controller.getSnapshot()?.error).toBe("unavailable");
+    controller.close();
+    await controller.offer(share);
+    controller.reopen();
+    expect(log).toEqual(["sheet", "waiting", "waiting", "sheet"]);
+    await controller.discard();
+    expect(log.slice(-3)).toEqual(["release", "pending:none", "hide"]);
+  });
+
+  it("searches conversations by title and project, newest first", () => {
+    const thread = (destination: ForkShareDestination, title: string, updatedAt: string) => ({
+      ...destination,
+      title,
+      projectName: title === "Other" ? "web" : "t3",
+      environmentName: "Mac",
+      updatedAt,
+    });
+    const threads = [
+      thread(first, "Parser fix", "1"),
+      thread(second, "Parser docs", "2"),
+      thread({ environmentId: "env", threadId: "x" }, "Other", "3"),
+    ];
+    const found = filterForkShareThreads(threads, " parser T3 ");
+    expect(found.map((match) => match.threadId)).toEqual(["second", "first"]);
+  });
+
+  it("adds shared text once and ignores a malformed saved share", () => {
+    expect(mergeSharedTextOnce("Draft", "Shared note")).toBe("Draft\n\nShared note");
+    expect(mergeSharedTextOnce("Draft\n\nShared note", "Shared note")).toBe("Draft\n\nShared note");
+    expect(decodeForkPendingShare('{"version":1,"fingerprint":"x"}')).toBeNull();
+    expect(decodeForkPendingShare("not json")).toBeNull();
+    const saved = JSON.stringify({
+      version: 1,
+      fingerprint: "x",
+      phase: "chosen",
+      destination: { environmentId: "e", threadId: "t" },
+    });
+    expect(decodeForkPendingShare(saved)?.destination).toEqual({
+      environmentId: "e",
+      threadId: "t",
+    });
+  });
+});

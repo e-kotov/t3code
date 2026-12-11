@@ -17,6 +17,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentProjects } from "../../state/threads.ts";
 import { chooseOption, showAlert } from "../../ui/uikit.ts";
 import { queueComposerDraft } from "../thread/Composer.tsx";
+import { forkOfferIncomingShare } from "./ForkShareChooser.tsx";
 import {
   mergeSharedText,
   parseIncomingSharePayloads,
@@ -123,6 +124,7 @@ async function ingestOnce(): Promise<void> {
   }
 
   // Acknowledge native handoff after copying/applying so a crash leaves the share recoverable.
+  if (await forkOfferIncomingShare(parsed)) return;
   const applied = await presentShare(parsed);
   if (applied) {
     lastIngestedFingerprint = parsed.fingerprint;

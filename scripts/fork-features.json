@@ -283,6 +283,8 @@
       "group": "Devices and Android",
       "summary": "Android shares into a new or an existing conversation",
       "tests": [
+        "apps/mobile-nitro/src/features/sharing/forkShareDestinations.test.ts",
+        "apps/mobile-nitro/src/state/composerAttachments.test.ts",
         "apps/mobile/src/features/sharing/forkIncomingShareEvents.test.ts",
         "apps/mobile/src/features/sharing/forkShareDestinationController.test.ts",
         "apps/mobile/src/features/sharing/forkShareDestinations.test.ts",
@@ -313,6 +315,8 @@
       "group": "Everyday tools",
       "summary": "assistant citations with in-place comments, Android passage reveal, and mobile table text selection",
       "tests": [
+        "apps/mobile-nitro/src/features/thread/forkCitationText.test.ts",
+        "apps/mobile-nitro/src/features/thread/forkCitationJump.test.ts",
         "apps/mobile/src/lib/assistantCitationDraft.test.ts",
         "apps/mobile/src/lib/assistantCitationMessage.test.ts",
         "apps/mobile/src/lib/assistantCitationNavigation.test.ts",
@@ -429,6 +433,7 @@
       "group": "Everyday tools",
       "summary": "a new thread started with the selected conversation attached",
       "tests": [
+        "apps/mobile-nitro/src/features/home/forkNewThreadReference.logic.test.ts",
         "apps/web/src/components/threadReferenceContextMenu.test.ts",
         "apps/mobile/src/features/threads/newThreadReference.test.ts",
         "apps/mobile/src/features/threads/seedThreadReferenceDraft.test.ts",

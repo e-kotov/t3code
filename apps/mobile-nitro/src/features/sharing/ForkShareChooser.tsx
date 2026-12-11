@@ -1,0 +1,379 @@
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { T3UIKit } from "app-t3uikit";
+import { msg } from "gt-i18n";
+import { Platform } from "nitro-ui-core";
+import { renderRoot, Text, TextInput, View, ViewController } from "nitro-ui-renderer";
+import { useMemo, useState, useSyncExternalStore } from "react";
+
+import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import {
+  activeNavigationRouteAtom,
+  openAppLink,
+  openNewChatWithDraft,
+} from "../../navigation/rootNavigation.ts";
+import { t3Platform, toArrayBuffer } from "../../platform/native.ts";
+import { addSharedAttachmentFiles } from "../../state/composerAttachments.ts";
+import { readComposerDraft, waitForComposerDraftsLoaded } from "../../state/composerDrafts.ts";
+import { environmentCatalog } from "../../state/environments.ts";
+import { beginNewChat, newChatDraftAtom } from "../../state/newChat.ts";
+import { appAtomRegistry } from "../../state/registry.ts";
+import { environmentProjects, environmentThreadShells } from "../../state/threads.ts";
+import { GroupedSection } from "../../ui/Grouped.tsx";
+import { Pressable } from "../../ui/Pressable.tsx";
+import { ScrollPage } from "../../ui/ScrollPage.tsx";
+import { useTheme } from "../../ui/theme.ts";
+import { showAlert, showToast } from "../../ui/uikit.ts";
+import { queueComposerDraft } from "../thread/Composer.tsx";
+import {
+  decodeForkPendingShare,
+  filterForkShareThreads,
+  type ForkShareDestination,
+  type ForkShareSnapshot,
+  type ForkShareThread,
+  makeForkShareController,
+  mergeSharedTextOnce,
+} from "./forkShareDestinations.ts";
+import { mergeSharedText, type ParsedIncomingShare } from "./incomingShareModel.ts";
+
+const PENDING_FILE = "fork-share-pending.json";
+const MAX_LISTED = 60;
+
+const refOf = (destination: ForkShareDestination): ScopedThreadRef => ({
+  environmentId: EnvironmentId.make(destination.environmentId),
+  threadId: ThreadId.make(destination.threadId),
+});
+
+async function applyShare(
+  share: ParsedIncomingShare,
+  target: ScopedThreadRef,
+  resumed = false,
+): Promise<void> {
+  await waitForComposerDraftsLoaded().catch(() => undefined);
+  const key = `${target.environmentId}:${target.threadId}`;
+  if (share.text) {
+    const merge = resumed ? mergeSharedTextOnce : mergeSharedText;
+    queueComposerDraft(target, merge(readComposerDraft(key).text, share.text));
+  }
+  if (share.fileURLs.length > 0) {
+    const encoded = new TextEncoder().encode(share.fingerprint);
+    const digest = new Uint8Array(t3Platform().digest("SHA-256", toArrayBuffer(encoded)));
+    const fingerprint = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const warnings = new Set<string>();
+    for (const [index, fileURL] of share.fileURLs.entries()) {
+      const imported = await addSharedAttachmentFiles({
+        key,
+        environmentId: target.environmentId,
+        fileURLs: [fileURL],
+        attachmentId: `share_${fingerprint}_${index}`,
+      });
+      for (const warning of imported.warnings) warnings.add(warning);
+    }
+    if (warnings.size > 0) {
+      void showAlert(mNow(msg("Some shared content was skipped")), [...warnings].join("\n"));
+    }
+  }
+}
+
+function newChatEnvironmentId(): EnvironmentId | null {
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  if (draft?.environmentId) return draft.environmentId;
+  const firstProject = appAtomRegistry.get(environmentProjects.projectsAtom)[0];
+  if (firstProject) return firstProject.environmentId;
+  const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
+  return catalog.entries.values().next().value?.target.environmentId ?? null;
+}
+
+let native: T3UIKit | undefined;
+let sheet: ViewController | undefined;
+let presented = false;
+const uikit = () => (native ??= new T3UIKit());
+
+const controller = makeForkShareController({
+  readPending: () =>
+    t3Platform()
+      .readCacheFile(PENDING_FILE)
+      .catch(() => undefined)
+      .then(decodeForkPendingShare),
+  writePending: (pending) =>
+    t3Platform().writeCacheFile(PENDING_FILE, pending === null ? "" : JSON.stringify(pending)),
+  currentThread: () => {
+    const route = appAtomRegistry.get(activeNavigationRouteAtom);
+    return route.name === "Thread" ? route.threadRef : null;
+  },
+  validate: (destination) => {
+    const shell = appAtomRegistry.get(
+      environmentThreadShells.threadShellAtom(refOf(destination)),
+    );
+    return shell == null || shell.archivedAt !== null
+      ? mNow(msg("That conversation is unavailable. Reconnect to its server and try again."))
+      : null;
+  },
+  apply: (share, destination, resumed) => applyShare(share, refOf(destination), resumed),
+  applyToNewChat: async (share) => {
+    let draft = appAtomRegistry.get(newChatDraftAtom);
+    if (appAtomRegistry.get(activeNavigationRouteAtom).name !== "NewChat" || draft === null) {
+      beginNewChat();
+      draft = appAtomRegistry.get(newChatDraftAtom);
+    }
+    const environmentId = newChatEnvironmentId();
+    if (draft === null || environmentId === null) return false;
+    openNewChatWithDraft();
+    await applyShare(share, { environmentId, threadId: draft.threadId });
+    return true;
+  },
+  release: async (share) => {
+    const platform = t3Platform();
+    await Promise.all(
+      share.allFileURIs.map((uri) => platform.removeFileAtUri(uri).catch(() => undefined)),
+    );
+    try {
+      platform.clearIncomingSharePayloads();
+    } catch {}
+  },
+  openThread: (destination) => openAppLink({ kind: "thread", ...destination }),
+  showSheet: () => {
+    if (sheet === undefined) {
+      sheet = new ViewController();
+      renderRoot(
+        <RegistryContext.Provider value={appAtomRegistry}>
+          <ShareChooserHost />
+        </RegistryContext.Provider>,
+        sheet,
+      );
+    }
+    if (presented) return;
+    presented = true;
+    uikit().presentSheet(
+      sheet,
+      mNow(msg("Share to conversation")),
+      "",
+      () => {},
+      () => {
+        presented = false;
+        controller.close();
+      },
+    );
+  },
+  hideSheet: () => {
+    if (!presented) return;
+    presented = false;
+    uikit().dismissSheet();
+  },
+  showWaiting: () => {
+    showToast({
+      message: mNow(msg("Shared content waiting")),
+      actionTitle: mNow(msg("Continue")),
+      onAction: () => controller.reopen(),
+      onDismiss: () => {},
+    });
+  },
+  errorText: (error) =>
+    error instanceof Error && error.message
+      ? error.message
+      : mNow(msg("The shared content could not be saved.")),
+  noServerText: () => mNow(msg("Connect to a server to start a new conversation.")),
+});
+
+let awaitingCatalog: ParsedIncomingShare | null = null;
+let stopCatalog: (() => void) | null = null;
+
+/**
+ * Android's share chooser: an existing conversation found by search, the open one, or a new
+ * one. The native share is acknowledged only once its content is in a draft, so a closed chooser
+ * or an interrupted import can be resumed, retried, moved to another conversation or discarded.
+ */
+export async function forkOfferIncomingShare(share: ParsedIncomingShare): Promise<boolean> {
+  if (Platform.OS !== "android") return false;
+  if (appAtomRegistry.get(environmentCatalog.catalogValueAtom).isReady) {
+    await controller.offer(share);
+    return true;
+  }
+  awaitingCatalog = share;
+  stopCatalog ??= appAtomRegistry.subscribe(environmentCatalog.catalogValueAtom, (catalog) => {
+    if (!catalog.isReady || awaitingCatalog === null) return;
+    const waiting = awaitingCatalog;
+    awaitingCatalog = null;
+    stopCatalog?.();
+    stopCatalog = null;
+    void controller.offer(waiting);
+  });
+  return true;
+}
+
+function ShareChooserHost() {
+  const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+  if (snapshot === null) return null;
+  return <ShareChooser key={snapshot.share.fingerprint} snapshot={snapshot} />;
+}
+
+function useShareThreads(): ReadonlyArray<ForkShareThread> {
+  const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
+  const projects = useAtomValue(environmentProjects.projectsAtom);
+  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  return useMemo(() => {
+    const projectNames = new Map(
+      projects.map((project) => [`${project.environmentId}:${project.id}`, project.title]),
+    );
+    return shells
+      .filter(
+        (shell) =>
+          shell.archivedAt === null && shell.lineage.relationshipToParent !== "subagent",
+      )
+      .map((shell) => ({
+        environmentId: shell.environmentId,
+        threadId: shell.id,
+        title: shell.title,
+        updatedAt: shell.updatedAt,
+        projectName: projectNames.get(`${shell.environmentId}:${shell.projectId}`) ?? "",
+        environmentName: catalog.entries.get(shell.environmentId)?.target.label ?? "",
+      }));
+  }, [shells, projects, catalog]);
+}
+
+function ChoiceRow(props: {
+  readonly title: string;
+  readonly detail?: string;
+  readonly tone?: "danger";
+  readonly onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={props.onPress}
+      layout={{ gap: 2, minHeight: 50, padding: 12, paddingLeft: 16, justifyContent: "center" }}
+    >
+      <Text
+        fontSize={16}
+        color={props.tone === "danger" ? theme.danger : theme.foreground}
+        numberOfLines={1}
+      >
+        {props.title}
+      </Text>
+      {props.detail ? (
+        <Text fontSize={13} color={theme.muted} numberOfLines={1}>
+          {props.detail}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function shareSummary(share: ParsedIncomingShare, m: ReturnType<typeof useMessages>): string {
+  const names = share.allFileURIs.map((uri) => {
+    const name = uri.split(/[\\/]/).pop() ?? uri;
+    try {
+      return decodeURIComponent(name);
+    } catch {
+      return name;
+    }
+  });
+  const text = share.text.length > 160 ? `${share.text.slice(0, 160)}…` : share.text;
+  return [text, names.join(", ")].filter(Boolean).join("\n") || m(msg("Shared text"));
+}
+
+function ShareChooser(props: { readonly snapshot: ForkShareSnapshot }) {
+  const theme = useTheme();
+  const m = useMessages();
+  const threads = useShareThreads();
+  const [query, setQuery] = useState("");
+  const { snapshot } = props;
+  const label = (destination: ForkShareDestination) =>
+    threads.find(
+      (thread) =>
+        thread.environmentId === destination.environmentId &&
+        thread.threadId === destination.threadId,
+    )?.title || m(msg("Untitled conversation"));
+  const matches = filterForkShareThreads(threads, query).slice(0, MAX_LISTED);
+
+  return (
+    <ScrollPage
+      gap={16}
+      paddingTop={16}
+      paddingBottom={24}
+      paddingHorizontal={20}
+      background={theme.sheet}
+    >
+      <Text fontSize={14} color={theme.secondary} numberOfLines={4}>
+        {shareSummary(snapshot.share, m)}
+      </Text>
+      <Text fontSize={13} color={theme.muted}>
+        {m(msg("Choose a draft. Nothing is sent automatically."))}
+      </Text>
+      {snapshot.error === null ? null : (
+        <Text fontSize={14} color={theme.danger}>
+          {snapshot.error}
+        </Text>
+      )}
+      {snapshot.busy ? (
+        <Text fontSize={15} color={theme.secondary}>
+          {m(msg("Attaching shared content…"))}
+        </Text>
+      ) : snapshot.reserved !== null ? (
+        <GroupedSection
+          footer={m(msg("This share is reserved for the conversation selected earlier."))}
+        >
+          <ChoiceRow
+            title={m(msg("Retry import"))}
+            detail={label(snapshot.reserved)}
+            onPress={() => void controller.retry()}
+          />
+          <ChoiceRow
+            title={m(msg("Choose another conversation"))}
+            onPress={() => void controller.move()}
+          />
+        </GroupedSection>
+      ) : (
+        <>
+          <GroupedSection>
+            {snapshot.current === null ? null : (
+              <ChoiceRow
+                title={m(msg("Current conversation"))}
+                detail={label(snapshot.current)}
+                onPress={() => void controller.choose(snapshot.current!)}
+              />
+            )}
+            <ChoiceRow
+              title={m(msg("New conversation"))}
+              onPress={() => void controller.newChat()}
+            />
+          </GroupedSection>
+          <TextInput
+            defaultValue=""
+            placeholder={m(msg("Find existing conversation"))}
+            onTextChanged={(change) => setQuery(change.text)}
+          />
+          {matches.length === 0 ? (
+            <Text fontSize={13} color={theme.muted}>
+              {m(
+                msg(
+                  "No matching conversations. Connect to the server to load its conversations.",
+                ),
+              )}
+            </Text>
+          ) : (
+            <GroupedSection>
+              {matches.map((thread) => (
+                <ChoiceRow
+                  key={`${thread.environmentId}:${thread.threadId}`}
+                  title={thread.title || m(msg("Untitled conversation"))}
+                  detail={[thread.projectName, thread.environmentName].filter(Boolean).join(" · ")}
+                  onPress={() => void controller.choose(thread)}
+                />
+              ))}
+            </GroupedSection>
+          )}
+        </>
+      )}
+      {snapshot.busy ? null : (
+        <GroupedSection>
+          <ChoiceRow
+            title={m(msg("Discard share"))}
+            tone="danger"
+            onPress={() => void controller.discard()}
+          />
+        </GroupedSection>
+      )}
+    </ScrollPage>
+  );
+}

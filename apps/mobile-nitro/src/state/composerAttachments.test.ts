@@ -4,14 +4,19 @@ import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
-const { registry, phaseAtom, configAtom, runAttachmentUploadCycle } = vi.hoisted(() => ({
+const { registry, phaseAtom, configAtom, runAttachmentUploadCycle, importAttachmentFiles } = vi.hoisted(() => ({
   registry: { current: undefined as unknown },
   phaseAtom: { current: undefined as unknown },
   configAtom: { current: undefined as unknown },
   runAttachmentUploadCycle: vi.fn(),
+  importAttachmentFiles: vi.fn(),
 }));
 
-vi.mock("app-t3uikit", () => ({ T3UIKit: vi.fn() }));
+vi.mock("app-t3uikit", () => ({
+  T3UIKit: class {
+    importAttachmentFiles = importAttachmentFiles;
+  },
+}));
 vi.mock("../platform/native.ts", () => ({
   randomUUID: () => "id",
   t3Platform: () => ({ writeCacheFile: async () => {} }),
@@ -116,5 +121,51 @@ it("sends a folded paste as pasted text, and a picked file without a source", as
   expect(result._tag === "Ready" && result.references).toEqual([
     expect.objectContaining({ type: "file", source: { _tag: "pasted-text" } }),
     expect.not.objectContaining({ source: expect.anything() }),
+  ]);
+});
+
+it("retries a partially imported Android share without copying an existing attachment twice", async () => {
+  vi.resetModules();
+  registry.current = AtomRegistry.make();
+  phaseAtom.current = Atom.make("reconnecting").pipe(Atom.keepAlive);
+  configAtom.current = Atom.make({
+    environment: { capabilities: { fileAttachments: { maxUploadBytes: 1_000_000 } } },
+  }).pipe(Atom.keepAlive);
+  const { addSharedAttachmentFiles, readDraftAttachments, restoreDraftAttachments } =
+    await import("./composerAttachments.ts");
+  const environmentId = EnvironmentId.make("env");
+  const picked = {
+    kind: "file" as const,
+    path: "composer-attachments/first.txt",
+    name: "first.txt",
+    mimeType: "text/plain",
+    sizeBytes: 10,
+    width: 0,
+    height: 0,
+    thumbnailPath: "",
+  };
+  restoreDraftAttachments("draft", environmentId, [{ ...picked, id: "share-test-0" }]);
+  importAttachmentFiles.mockReset().mockResolvedValue({
+    attachments: [{ ...picked, path: "composer-attachments/second.txt", name: "second.txt" }],
+    failedNames: [],
+  });
+  const first = await addSharedAttachmentFiles({
+    environmentId,
+    key: "draft",
+    fileURLs: ["file:///share/first.txt"],
+    attachmentId: "share-test-0",
+  });
+  const second = await addSharedAttachmentFiles({
+    environmentId,
+    key: "draft",
+    fileURLs: ["file:///share/second.txt"],
+    attachmentId: "share-test-1",
+  });
+  expect(first.addedCount).toBe(0);
+  expect(second.addedCount).toBe(1);
+  expect(importAttachmentFiles).toHaveBeenCalledTimes(1);
+  expect(readDraftAttachments("draft").map(({ id }) => id)).toEqual([
+    "share-test-0",
+    "share-test-1",
   ]);
 });

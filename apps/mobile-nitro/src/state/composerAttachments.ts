@@ -663,8 +663,16 @@ export async function addSharedAttachmentFiles(input: {
   readonly key: string;
   readonly environmentId: EnvironmentId;
   readonly fileURLs: ReadonlyArray<string>;
+  /** Stable identifier for a single Android share attachment that may be retried. */
+  readonly attachmentId?: string;
 }): Promise<{ readonly addedCount: number; readonly warnings: ReadonlyArray<string> }> {
   if (input.fileURLs.length === 0) return { addedCount: 0, warnings: [] };
+  if (input.attachmentId !== undefined) {
+    if (input.fileURLs.length !== 1) throw new Error("A shared attachment id requires one file");
+    if (readDraftAttachments(input.key).some(({ id }) => id === input.attachmentId)) {
+      return { addedCount: 0, warnings: [] };
+    }
+  }
   const remaining = PROVIDER_SEND_TURN_MAX_ATTACHMENTS - readDraftAttachments(input.key).length;
   if (remaining <= 0) {
     return { addedCount: 0, warnings: [mNow(ATTACHMENT_LIMIT_MESSAGE)] };
@@ -711,7 +719,7 @@ export async function addSharedAttachmentFiles(input: {
               ? fileAttachmentTooLargeMessage(picked.name, fileLimit, mNow)
               : null;
     if (problem === null) {
-      accepted.push({ ...picked, kind, id: randomUUID() });
+      accepted.push({ ...picked, kind, id: input.attachmentId ?? randomUUID() });
     } else {
       rejected.push(picked);
       if (!warnings.includes(problem)) warnings.push(problem);
@@ -719,7 +727,12 @@ export async function addSharedAttachmentFiles(input: {
   }
   discardAttachmentFiles(rejected.map((picked) => ({ ...picked, id: "", kind: "file" })));
   if (accepted.length > 0) {
-    setDraft(input.key, input.environmentId, [...readDraftAttachments(input.key), ...accepted]);
+    const existing = readDraftAttachments(input.key);
+    if (input.attachmentId !== undefined && existing.some(({ id }) => id === input.attachmentId)) {
+      discardAttachmentFiles(accepted);
+      return { addedCount: 0, warnings };
+    }
+    setDraft(input.key, input.environmentId, [...existing, ...accepted]);
   }
   return { addedCount: accepted.length, warnings };
 }

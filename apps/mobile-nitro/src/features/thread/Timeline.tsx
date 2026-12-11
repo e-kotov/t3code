@@ -86,11 +86,9 @@ import { Shimmer } from "../../ui/Shimmer.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import { alert, prompt } from "../../ui/uikit.ts";
 import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCards.tsx";
-import {
-  openAssistantCitationSheet,
-  openQuoteAssistantMessageSheet,
-} from "./AssistantCitationSheet.tsx";
 import { ForkButton } from "./ForkButton.tsx";
+import { openCitationChip, useCitedMessageStyle } from "./ForkCitationJump.tsx";
+import { openQuoteAssistantMessageSheet } from "./ForkQuotePicker.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
@@ -511,7 +509,7 @@ const UserMessage = memo(function UserMessage(props: {
                 {citations.map((match) => (
                   <Pressable
                     key={`${match.start}:${match.end}`}
-                    onPress={() => openAssistantCitationSheet({ citation: match.citation })}
+                    onPress={() => openCitationChip(match.citation)}
                     layout={{
                       flexDirection: "row",
                       alignItems: "center",
@@ -603,11 +601,12 @@ const AssistantMessage = memo(function AssistantMessage(props: {
       : noStreamingText,
   );
   const text = liveText ?? message.text;
+  const cited = useCitedMessageStyle(threadRef, message.id);
   const attachments = message.attachments ?? [];
   const hasText = text.trim().length > 0;
   if (!hasText && attachments.length === 0) return null;
   return (
-    <View layout={props.showMeta ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT}>
+    <View layout={props.showMeta ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT} style={cited}>
       {hasText ? (
         <MessageMarkdown threadRef={threadRef} text={text} streaming={message.streaming} />
       ) : null}

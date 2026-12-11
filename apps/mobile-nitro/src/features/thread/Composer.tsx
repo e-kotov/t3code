@@ -124,6 +124,7 @@ import {
   assistantCitationDraftWithinLimit,
   openAssistantCitationSheet,
 } from "./AssistantCitationSheet.tsx";
+import { openCitedPassage } from "./ForkCitationJump.tsx";
 import { CompactBeforeSendControl, useCompactBeforeSend } from "./CompactBeforeSend.tsx";
 import { composerChips } from "./composerChips.ts";
 import { nextComposerTextSize } from "./composerTextSize.logic.ts";
@@ -1157,6 +1158,7 @@ export function Composer(props: {
       const citation = cited.citation;
       openAssistantCitationSheet({
         citation,
+        onOpenThread: openCitedPassage,
         onRemove: () => {
           const current = draftRef.current;
           const after = current[end] === " " ? end + 1 : end;

@@ -134,6 +134,7 @@ import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
 import { Composer, insertComposerCitation } from "./Composer.tsx";
+import { useCitationJumpAnchor } from "./ForkCitationJump.tsx";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
@@ -1467,11 +1468,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     [canQuote, cwd, environmentId, foldExpansion, threadId, threadRef],
   );
 
+  const citationAnchor = useCitationJumpAnchor(threadRef);
   const timeline = useMemo(
     () => (
       <List
         dataSource={rows}
         renderers={renderers}
+        anchorItem={citationAnchor}
         estimatedItemSize={140}
         // UIKit insets top/bottom safe area; KeyboardInset covers the composer up to its top edge.
         contentPadding={{
@@ -1483,7 +1486,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         layout={{ flex: 1 }}
       />
     ),
-    [rows, contentSides.left, contentSides.right],
+    [rows, contentSides.left, contentSides.right, citationAnchor],
   );
 
   const providerSubagentProvider =
