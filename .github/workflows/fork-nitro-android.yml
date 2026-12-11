@@ -112,7 +112,8 @@ jobs:
           build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           signing=$("$build_tools/apksigner" verify --verbose --print-certs "$apk")
           printf '%s\n' "$signing"
-          certificate=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$signing")
+          # Build Tools can prefix the certificate with either a signer number or its signature scheme.
+          certificate=$(sed -En 's/^(Signer #[0-9]+ |V[0-9.]+ Signer( #[0-9]+)?: )certificate SHA-256 digest: ([[:xdigit:]]+)$/\3/p' <<< "$signing" | sort -u)
           if [[ "$certificate" != fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c ]] ||
              ! grep -Fxq 'Number of signers: 1' <<< "$signing"; then
             echo '::error::The APK must use the original Nitro trial signing certificate'
