@@ -434,6 +434,7 @@
       "summary": "a new thread started with the selected conversation attached",
       "tests": [
         "apps/mobile-nitro/src/features/home/forkNewThreadReference.logic.test.ts",
+        "apps/mobile-nitro/src/state/newChat.test.ts",
         "apps/web/src/components/threadReferenceContextMenu.test.ts",
         "apps/mobile/src/features/threads/newThreadReference.test.ts",
         "apps/mobile/src/features/threads/seedThreadReferenceDraft.test.ts",

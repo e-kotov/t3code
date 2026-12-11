@@ -51,6 +51,8 @@ export type NewChatDraft = {
   readonly repositories: ReadonlyArray<string> | null;
   /** A pull request the thread starts from, in its own worktree at the PR's head. */
   readonly pullRequestReference?: string;
+  /** A referenced thread's existing checkout. */
+  readonly referenceWorktree?: { readonly path: string; readonly branch: string | null } | undefined;
 };
 
 const freshDraft = (previous?: NewChatDraft): NewChatDraft => ({
@@ -118,7 +120,7 @@ export function beginNewChatFromPullRequest(input: {
 export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): void {
   const current = appAtomRegistry.get(newChatDraftAtom);
   if (current === null) return;
-  const { pullRequestReference, ...rest } = current;
+  const { pullRequestReference, referenceWorktree, ...rest } = current;
   // A pull request belongs to the project it was opened on.
   const sameProject =
     (patch.environmentId === undefined || patch.environmentId === current.environmentId) &&
@@ -126,6 +128,9 @@ export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): v
   appAtomRegistry.set(newChatDraftAtom, {
     ...rest,
     ...(sameProject && pullRequestReference !== undefined ? { pullRequestReference } : {}),
+    ...(sameProject && patch.workspaceMode === undefined && referenceWorktree !== undefined
+      ? { referenceWorktree }
+      : {}),
     ...patch,
   });
 }
@@ -225,11 +230,17 @@ export async function startNewChat(input: {
       ? settings.runtimeMode
       : defaultNewThreadRuntimeMode(config, project);
   const canWorktree = input.isGitRepo !== false || input.tracksGitRepositories;
-  const workspaceMode = canWorktree
-    ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))
-    : "local";
+  const reference = draft.referenceWorktree;
+  const workspaceMode =
+    canWorktree && reference === undefined
+      ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))
+      : "local";
   const branch =
-    workspaceMode === "worktree" ? (draft.baseBranch ?? input.currentBranch) : input.currentBranch;
+    reference !== undefined
+      ? reference.branch
+      : workspaceMode === "worktree"
+        ? (draft.baseBranch ?? input.currentBranch)
+        : input.currentBranch;
   const startFromOrigin =
     input.isGitRepo !== false &&
     (draft.startFromOrigin ?? projectSettingsOf(config, project).newWorktreesStartFromOrigin);
@@ -264,6 +275,7 @@ export async function startNewChat(input: {
     projectId: project.id,
     projectTitle: project.title,
     projectCwd: project.workspaceRoot,
+    ...(reference === undefined ? {} : { worktreePath: reference.path }),
     workspaceMode,
     branch,
     startFromOrigin,

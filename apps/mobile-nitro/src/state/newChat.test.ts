@@ -33,6 +33,7 @@ vi.mock("./threads.ts", () => ({
 }));
 
 import {
+  beginNewChat,
   beginNewChatFromPullRequest,
   newChatDraftAtom,
   startNewChat,
@@ -85,4 +86,27 @@ it("drops the pull request when the project cannot take a worktree", async () =>
   await send({ isGitRepo: false });
   expect(enqueueNewChat.mock.calls[0]?.[0]).toMatchObject({ workspaceMode: "local" });
   expect(enqueueNewChat.mock.calls[0]?.[0].pullRequestReference).toBeUndefined();
+});
+
+it("sends a referenced worktree without preparing another one and forgets it on checkout change", async () => {
+  beginNewChat();
+  updateNewChat({
+    environmentId: EnvironmentId.make("env"),
+    projectId: ProjectId.make("project"),
+    workspaceMode: "local",
+    referenceWorktree: { path: "/work/parser", branch: "parser" },
+  });
+  await send();
+  expect(enqueueNewChat.mock.calls[0]?.[0]).toMatchObject({
+    workspaceMode: "local",
+    worktreePath: "/work/parser",
+    branch: "parser",
+  });
+  updateNewChat({ workspaceMode: "local" });
+  await send();
+  expect(enqueueNewChat.mock.calls[1]?.[0]).toMatchObject({
+    workspaceMode: "local",
+    branch: "main",
+  });
+  expect(enqueueNewChat.mock.calls[1]?.[0]).not.toHaveProperty("worktreePath");
 });

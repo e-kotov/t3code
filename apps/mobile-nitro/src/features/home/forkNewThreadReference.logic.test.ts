@@ -14,14 +14,15 @@ const thread = {
 };
 
 describe("newThreadReferenceDraft", () => {
-  it("starts on the source thread's branch with a chip naming the source thread", () => {
+  it("reuses the source thread's worktree with a chip naming the source thread", () => {
     const seed = newThreadReferenceDraft(thread, false);
     expect(seed.patch).toEqual({
       environmentId: thread.environmentId,
       projectId: thread.projectId,
       repositories: null,
-      workspaceMode: "worktree",
+      workspaceMode: "local",
       baseBranch: "feature/parser",
+      referenceWorktree: { path: "/work/parser", branch: "feature/parser" },
     });
     expect(seed.record).toMatchObject({
       kind: "thread",

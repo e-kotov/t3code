@@ -23,15 +23,13 @@ export function newThreadReferenceDraft(thread: ReferencedThread, scratch: boole
     { environmentId: thread.environmentId, threadId: thread.id },
     thread.title,
   );
-  const workspace: Pick<NewChatDraft, "workspaceMode" | "baseBranch"> =
-    scratch || (thread.branch === null && thread.worktreePath !== null)
-      ? { workspaceMode: null, baseBranch: null }
-      : thread.branch === null
-        ? { workspaceMode: "local", baseBranch: null }
-        : {
-            workspaceMode: thread.worktreePath === null ? "local" : "worktree",
-            baseBranch: thread.branch,
-          };
+  const workspace: Pick<NewChatDraft, "workspaceMode" | "baseBranch" | "referenceWorktree"> = {
+    workspaceMode: scratch ? null : "local",
+    baseBranch: scratch ? null : thread.branch,
+    ...(!scratch && thread.worktreePath !== null
+      ? { referenceWorktree: { path: thread.worktreePath, branch: thread.branch } }
+      : {}),
+  };
   return {
     patch: {
       environmentId: thread.environmentId,
