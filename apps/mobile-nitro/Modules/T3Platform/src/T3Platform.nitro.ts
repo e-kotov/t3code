@@ -263,6 +263,15 @@ export declare class T3Platform extends HybridObject {
   /** Clears Android native agent-activity notifications and stored relay identity. */
   clearAndroidAgentNotifications(): void;
 
+  androidDirectNotificationsEnabled(): boolean;
+  setAndroidDirectNotificationsEnabled(enabled: boolean): void;
+  androidDirectSubagentAlertsEnabled(): boolean;
+  setAndroidDirectSubagentAlertsEnabled(enabled: boolean): void;
+  androidDirectNotificationStatus(): string;
+  setAndroidDirectNotificationListener(listener: (() => void) | undefined): void;
+  updateAndroidDirectNotificationRoutes(routesJson: string, scheme: string): void;
+  openAndroidBatteryOptimizationSettings(): void;
+
   /** Opens Android 16+ Live Update / promoted notification settings; returns false when unsupported. */
   openAndroidLiveUpdateSettings(): boolean;
 

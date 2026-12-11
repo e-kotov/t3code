@@ -295,6 +295,7 @@
       "group": "Devices and Android",
       "summary": "direct agent notifications with opt-in subagent completion alerts",
       "tests": [
+        "apps/mobile-nitro/src/features/notifications/directNotificationRoutes.test.ts",
         "apps/mobile/src/features/agent-awareness/directNotifications.test.ts",
         "apps/mobile/modules/t3-agent-notifications/android/src/test/java/expo/modules/t3agentnotifications/DirectAgentEventsTest.kt"
       ]

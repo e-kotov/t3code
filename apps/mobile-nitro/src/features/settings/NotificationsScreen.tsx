@@ -13,6 +13,7 @@ import { preferencesAtom, preferencesLoadedAtom } from "../../state/preferences.
 import { appAtomRegistry } from "../../state/registry.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { showAlert } from "../../ui/uikit.ts";
+import { DirectNotificationSettings } from "../notifications/DirectNotificationSettings.tsx";
 import {
   applyLiveActivityUpdatesPreference,
   isLiveActivityEnvironmentUpdateError,
@@ -267,6 +268,7 @@ export function NotificationsScreen() {
 
   return (
     <SettingsPage>
+      <DirectNotificationSettings />
       <GroupedSection title={m(msg("Agent activity"))}>
         <ToggleRow
           title={m(msg("Device Notifications"))}

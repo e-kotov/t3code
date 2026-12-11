@@ -38,6 +38,7 @@ import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.callAndForget
 import com.margelo.nitro.renderer.AndroidHost
+import expo.modules.t3agentnotifications.DirectNotificationService
 import java.io.File
 import java.math.BigInteger
 import java.net.URI
@@ -532,6 +533,38 @@ class HybridT3Platform : HybridT3PlatformSpec() {
 
   override fun clearAndroidAgentNotifications() {
     T3AgentNotifications.clear(AndroidHost.context)
+  }
+
+  override fun androidDirectNotificationsEnabled(): Boolean =
+    DirectNotificationService.isEnabled(AndroidHost.context)
+
+  override fun setAndroidDirectNotificationsEnabled(enabled: Boolean) {
+    DirectNotificationService.setEnabled(AndroidHost.context, enabled)
+  }
+
+  override fun androidDirectSubagentAlertsEnabled(): Boolean =
+    DirectNotificationService.notifyOnSubagentCompletion(AndroidHost.context)
+
+  override fun setAndroidDirectSubagentAlertsEnabled(enabled: Boolean) {
+    DirectNotificationService.setNotifyOnSubagentCompletion(AndroidHost.context, enabled)
+  }
+
+  override fun androidDirectNotificationStatus(): String = DirectNotificationService.status()
+
+  override fun setAndroidDirectNotificationListener(listener: Callback<() -> Unit>?) {
+    DirectNotificationService.onStatusChanged = listener?.let { { it.callAndForget() } }
+  }
+
+  override fun updateAndroidDirectNotificationRoutes(routesJson: String, scheme: String) {
+    DirectNotificationService.updateConnections(
+      AndroidHost.context, routesJson, scheme, T3AgentNotifications::postDirectAlert,
+    )
+  }
+
+  override fun openAndroidBatteryOptimizationSettings() {
+    AndroidHost.context.startActivity(
+      Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
   }
 
   override fun openAndroidLiveUpdateSettings(): Boolean =

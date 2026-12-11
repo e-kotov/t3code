@@ -14,6 +14,7 @@ import { ConnectDeviceApprovalCoordinator } from "./features/connection/ConnectD
 import { HomeScreen } from "./features/home/HomeScreen.tsx";
 import { IssuesScreen } from "./features/issues/IssuesScreen.tsx";
 import { HardwareKeyboardCommandProvider } from "./features/keyboard/HardwareKeyboardCommandProvider.tsx";
+import { installAndroidDirectNotifications } from "./features/notifications/directNotifications.ts";
 import { ForgeListScreen } from "./features/forge/forgeList.tsx";
 import { SettingsTab } from "./features/settings/SettingsTab.tsx";
 import { installIncomingShareRuntime } from "./features/sharing/incomingShareRuntime.ts";
@@ -154,10 +155,12 @@ export function App() {
     void startThreadOutbox();
     const stopShortcuts = installAppShortcuts();
     const stopShares = installIncomingShareRuntime();
+    const stopDirectNotifications = installAndroidDirectNotifications();
     const stopSplitSync = subscribeTabSplitLayout(syncComposeTabVisibility);
     return () => {
       stopShortcuts();
       stopShares();
+      stopDirectNotifications();
       stopSplitSync();
     };
   }, []);
