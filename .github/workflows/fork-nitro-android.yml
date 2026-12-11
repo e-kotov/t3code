@@ -30,20 +30,30 @@ jobs:
       - uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=@t3tools/mobile...
+      - name: Format the changed files
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "${BASE_SHA:-main}"
+          mapfile -d '' changed < <(git diff --name-only -z --diff-filter=ACM FETCH_HEAD HEAD)
+          if (( ${#changed[@]} )); then
+            vp fmt --no-error-on-unmatched-pattern "${changed[@]}"
+          fi
       - name: Generate the catalogs shared by React Native and Nitro
         working-directory: apps/mobile
         run: vp run i18n:generate
-      - name: Check for uncommitted catalog updates
-        id: catalog-diff
+      - name: Check for required formatting and catalog updates
+        id: generated-diff
         run: |
-          git diff --binary -- apps/mobile/src/i18n/translations > "$RUNNER_TEMP/nitro-catalogs.patch"
-          test ! -s "$RUNNER_TEMP/nitro-catalogs.patch"
+          git diff --binary > "$RUNNER_TEMP/nitro-generated.patch"
+          test ! -s "$RUNNER_TEMP/nitro-generated.patch"
       - name: Upload the generated updates
-        if: failure() && steps.catalog-diff.outcome == 'failure'
+        if: failure() && steps.generated-diff.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nitro-catalog-updates
-          path: ${{ runner.temp }}/nitro-catalogs.patch
+          name: nitro-generated-updates
+          path: ${{ runner.temp }}/nitro-generated.patch
           retention-days: 7
   apk:
     if: github.repository == 'e-kotov/t3code'
