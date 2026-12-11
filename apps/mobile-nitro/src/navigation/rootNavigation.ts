@@ -27,7 +27,7 @@ import { selectForgeList } from "../features/forge/forgeList.tsx";
 import type { TabRoutes } from "../routes.ts";
 import { environmentCatalog, environmentPresentations } from "../state/environments.ts";
 import { readComposerDraft, waitForComposerDraftsLoaded } from "../state/composerDrafts.ts";
-import { readSharedNewChats } from "../state/forkSharedNewChat.ts";
+import { chooseNewChatDraft } from "../state/forkSharedNewChat.ts";
 import { beginNewChat, restoreSharedNewChat } from "../state/newChat.ts";
 import { appAtomRegistry } from "../state/registry.ts";
 import { environmentProjects, environmentThreadShells } from "../state/threads.ts";
@@ -243,38 +243,32 @@ export function openNewChatWithDraft(): void {
 
 export async function openNewChatOrResumeShare(): Promise<void> {
   if (container === null || !container.isReady()) return;
-  const drafts = readSharedNewChats();
-  if (drafts.length <= 1) {
-    beginNewChat({ restoreShared: true });
-    openNewChatWithDraft();
-    return;
-  }
-
-  await waitForComposerDraftsLoaded();
-  const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
-  const projects = appAtomRegistry.get(environmentProjects.projectsAtom);
-  const choices = drafts.map((draft) => {
-    const key = `${draft.environmentId}:${draft.threadId}`;
-    const detail = readComposerDraft(key).text.trim().replace(/\s+/g, " ").slice(0, 60);
-    const project = projects.find(
-      (entry) => entry.environmentId === draft.environmentId && entry.id === draft.projectId,
-    );
-    const server = catalog.entries.get(draft.environmentId)?.target.label ?? draft.environmentId;
-    return {
-      title: [project?.title, server, detail || m(msg("Shared files"))].filter(Boolean).join(" · "),
-      selected: false,
-    };
+  const choice = await chooseNewChatDraft(async (drafts) => {
+    await waitForComposerDraftsLoaded();
+    const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
+    const projects = appAtomRegistry.get(environmentProjects.projectsAtom);
+    const choices = drafts.map((draft) => {
+      const key = `${draft.environmentId}:${draft.threadId}`;
+      const detail = readComposerDraft(key).text.trim().replace(/\s+/g, " ").slice(0, 60);
+      const project = projects.find(
+        (entry) => entry.environmentId === draft.environmentId && entry.id === draft.projectId,
+      );
+      const server = catalog.entries.get(draft.environmentId)?.target.label ?? draft.environmentId;
+      return {
+        title: [project?.title, server, detail || m(msg("Shared files"))]
+          .filter(Boolean)
+          .join(" · "),
+        selected: false,
+      };
+    });
+    return chooseOption(m(msg("Resume a shared draft")), [
+      ...choices,
+      { title: m(msg("New conversation")), selected: false },
+    ]);
   });
-  const result = await chooseOption(m(msg("Resume a shared draft")), [
-    ...choices,
-    { title: m(msg("New conversation")), selected: false },
-  ]);
-  if (result === drafts.length) beginNewChat();
-  else {
-    const draft = drafts[result];
-    if (draft === undefined) return;
-    restoreSharedNewChat(draft, draft.projectId);
-  }
+  if (choice.kind === "cancel") return;
+  if (choice.kind === "new") beginNewChat();
+  else restoreSharedNewChat(choice.draft, choice.draft.projectId);
   openNewChatWithDraft();
 }
 

@@ -65,6 +65,7 @@ import {
 import { appAtomRegistry } from "./registry.ts";
 import { readComposerDraft, setComposerDraftText } from "./composerDrafts.ts";
 import {
+  chooseNewChatDraft,
   readSharedNewChat,
   readSharedNewChats,
   rememberSharedNewChat,
@@ -95,6 +96,25 @@ const send = (overrides: { readonly isGitRepo?: boolean } = {}) => {
     tracksGitRepositories: false,
   });
 };
+
+it("offers the existing share and a fresh conversation when Compose has one saved draft", async () => {
+  const ref = {
+    environmentId: EnvironmentId.make("env"),
+    threadId: ThreadId.make("shared"),
+  };
+  const projectId = ProjectId.make("project");
+  const choose = vi.fn(async () => 1);
+  await expect(chooseNewChatDraft(choose)).resolves.toEqual({ kind: "new" });
+  expect(choose).not.toHaveBeenCalled();
+
+  await rememberSharedNewChat(ref, projectId);
+  const draft = { ...ref, projectId };
+  await expect(chooseNewChatDraft(choose)).resolves.toEqual({ kind: "new" });
+  expect(choose).toHaveBeenCalledWith([draft]);
+  await expect(chooseNewChatDraft(async () => 0)).resolves.toEqual({ kind: "resume", draft });
+  await expect(chooseNewChatDraft(async () => -1)).resolves.toEqual({ kind: "cancel" });
+  expect(readSharedNewChats()).toEqual([draft]);
+});
 
 it("starts a pull request chat switched to the current checkout without the pull request", async () => {
   updateNewChat({ workspaceMode: "local" });

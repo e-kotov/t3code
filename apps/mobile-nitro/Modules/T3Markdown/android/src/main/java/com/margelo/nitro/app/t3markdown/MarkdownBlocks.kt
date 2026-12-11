@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
@@ -102,7 +103,7 @@ internal class TableSegment(
   override val quoteDepth: Int,
   private val tableStyle: MarkdownStyle,
   private val density: Float,
-  val citedColumn: Int? = null,
+  val citedCell: CitedTableCell? = null,
 ) : MarkdownSegment() {
   val grid: TableGrid by lazy {
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -149,8 +150,8 @@ internal class TableSegment(
     TableGrid(widths, heights, cells, border, padH, padV)
   }
 
-  fun withCitedRows(next: List<List<CharSequence>>, column: Int) =
-    TableSegment(source, next, alignments, quoteDepth, tableStyle, density, column)
+  fun withCitedRows(next: List<List<CharSequence>>, cell: CitedTableCell?) =
+    TableSegment(source, next, alignments, quoteDepth, tableStyle, density, cell)
 
   override fun sameContent(other: MarkdownSegment): Boolean =
     other is TableSegment && source == other.source
@@ -544,7 +545,7 @@ internal class TableView(context: Context) : ViewGroup(context) {
   private val gridView = TableGridView(context)
   private val scrollView = BlockScrollView(context)
   private var segment: TableSegment? = null
-  private var revealColumn: Int? = null
+  private var revealCell: CitedTableCell? = null
 
   init {
     scrollView.addView(gridView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
@@ -555,7 +556,7 @@ internal class TableView(context: Context) : ViewGroup(context) {
     gridView.callbacks = callbacks
     if (segment === next && gridView.tableStyle === style) return
     segment = next
-    revealColumn = next.citedColumn
+    revealCell = next.citedCell
     gridView.tableStyle = style
     gridView.grid = next.grid
     gridView.requestLayout()
@@ -581,10 +582,18 @@ internal class TableView(context: Context) : ViewGroup(context) {
 
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
     scrollView.layout(0, 0, r - l, b - t)
-    revealColumn?.let { column ->
-      revealColumn = null
-      val widths = segment?.grid?.columnWidths ?: return@let
-      scrollView.scrollTo(widths.take(column).sum(), 0)
+    val cell = revealCell ?: return
+    val shown = segment ?: return
+    val grid = shown.grid
+    revealCell = null
+    scrollView.scrollTo(grid.columnWidths.take(cell.column).sum(), 0)
+    val top = grid.rowHeights.take(cell.row).sum()
+    val bottom = top + grid.rowHeights[cell.row]
+    // Let the timeline finish placing the message before scrolling inside it.
+    postOnAnimation {
+      if (segment === shown && isAttachedToWindow) {
+        requestRectangleOnScreen(Rect(0, top, width, bottom), false)
+      }
     }
   }
 }

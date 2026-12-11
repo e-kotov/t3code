@@ -36,6 +36,21 @@ export function readSharedNewChat(ref?: ScopedThreadRef): SharedNewChat | null {
   );
 }
 
+export async function chooseNewChatDraft(
+  choose: (drafts: ReadonlyArray<SharedNewChat>) => Promise<number>,
+): Promise<
+  | { readonly kind: "new" }
+  | { readonly kind: "resume"; readonly draft: SharedNewChat }
+  | { readonly kind: "cancel" }
+> {
+  const drafts = readSharedNewChats();
+  if (drafts.length === 0) return { kind: "new" };
+  const index = await choose(drafts);
+  if (index === drafts.length) return { kind: "new" };
+  const draft = drafts[index];
+  return draft === undefined ? { kind: "cancel" } : { kind: "resume", draft };
+}
+
 let writes: Promise<void> = Promise.resolve();
 
 function updateSharedNewChats(

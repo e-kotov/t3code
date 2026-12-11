@@ -4,6 +4,8 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
 
+internal data class CitedTableCell(val row: Int, val column: Int)
+
 internal class MarkdownCitation(
   private val text: String,
   private val prefix: String,
@@ -48,6 +50,7 @@ internal class MarkdownCitation(
         setSpan(BackgroundColorSpan(color), first, last, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       }
     }
+    var tableToRevealFound = false
     return segments.map { segment ->
       val highlighted = when (segment) {
         is TextSegment -> {
@@ -59,13 +62,19 @@ internal class MarkdownCitation(
           if (next === segment.text) segment else segment.withText(next)
         }
         is TableSegment -> {
-          var firstColumn: Int? = null
-          val rows = segment.rows.map { row ->
-            row.mapIndexed { column, cell ->
-              mark(cell).also { if (firstColumn == null && it !== cell) firstColumn = column }
+          var firstCell: CitedTableCell? = null
+          val rows = segment.rows.mapIndexed { row, cells ->
+            cells.mapIndexed { column, cell ->
+              mark(cell).also {
+                if (firstCell == null && it !== cell) firstCell = CitedTableCell(row, column)
+              }
             }
           }
-          firstColumn?.let { segment.withCitedRows(rows, it) } ?: segment
+          firstCell?.let {
+            val reveal = if (tableToRevealFound) null else it
+            tableToRevealFound = true
+            segment.withCitedRows(rows, reveal)
+          } ?: segment
         }
       }
       if (highlighted !== segment) {
