@@ -79,9 +79,11 @@ export function installAndroidDirectNotifications() {
   const native = t3Platform();
   refreshSnapshot();
   native.setAndroidDirectNotificationListener(refreshSnapshot);
-  const stopCatalog = appAtomRegistry.subscribe(environmentCatalog.catalogValueAtom, scheduleUpdate, {
-    immediate: true,
-  });
+  const stopCatalog = appAtomRegistry.subscribe(
+    environmentCatalog.catalogValueAtom,
+    scheduleUpdate,
+    { immediate: true },
+  );
   const stopAppState = onAppStateChange((state) => {
     if (state !== "active") return;
     refreshSnapshot();
