@@ -20,6 +20,17 @@ const citation = {
 };
 
 describe("forkCitationJump", () => {
+  it("anchors a proposed plan using its timeline row and ignores a replaced jump", () => {
+    const store = createCitationJumpStore();
+    const before = store.start(citation);
+    const plan = store.start({ ...citation, messageId: MessageId.make("plan") });
+    store.anchor(before.id, { type: "assistant-message", key: "reply", alignment: 0.2 });
+    expect(store.read()?.anchor).toBeUndefined();
+    const anchor = { type: "activity-group", key: "plan-row", alignment: 0.2 } as const;
+    store.anchor(plan.id, anchor);
+    expect(store.read()?.anchor).toEqual(anchor);
+  });
+
   it("targets only the cited thread and message, and a newer jump replaces an older one", () => {
     const store = createCitationJumpStore();
     let notified = 0;

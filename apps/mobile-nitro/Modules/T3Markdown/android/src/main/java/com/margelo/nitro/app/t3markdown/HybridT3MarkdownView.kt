@@ -490,6 +490,11 @@ private constructor(
           inlineImageSize = obj.optDouble("inlineImageSize", 20.0).toFloat(),
           copyLabel = labels?.optString("copy").orEmpty().ifEmpty { "Copy" },
           copiedLabel = labels?.optString("copied").orEmpty().ifEmpty { "Copied" },
+          citation = obj.optJSONObject("citation")?.let { citation ->
+            parseCssColor(citation.optString("color"))?.let { color ->
+              MarkdownCitation(citation.optString("text"), citation.optString("prefix"), citation.optString("suffix"), color)
+            }
+          },
         )
       } catch (_: Throwable) {
         MarkdownStyle.DEFAULT
@@ -886,7 +891,8 @@ private constructor(
       val out = DocumentBuilder(RenderContext(style, links, density, softBreaks, onImageLoaded, references))
       renderBlocks(out, lines, 0)
       out.flushText()
-      return RenderedDocument(out.segments, out.context.missingImages)
+      val segments = style.citation?.highlight(out.segments) ?: out.segments
+      return RenderedDocument(segments, out.context.missingImages)
     }
 
     /**
@@ -1946,6 +1952,7 @@ internal data class MarkdownStyle(
   val inlineImageSize: Float = 20f,
   val copyLabel: String = "Copy",
   val copiedLabel: String = "Copied",
+  val citation: MarkdownCitation? = null,
 ) {
   companion object {
     val DEFAULT = MarkdownStyle()

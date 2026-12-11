@@ -40,6 +40,7 @@ import { randomUUID, t3Platform } from "../platform/native.ts";
 import { showAlert } from "../ui/uikit.ts";
 import { assetEnvironment } from "./assets.ts";
 import { environmentPresentations } from "./environments.ts";
+import { isSharedDraftFile, readSharedDraftFiles, writeSharedDraftFiles } from "./forkSharedDraftFiles.ts";
 import { appAtomRegistry } from "./registry.ts";
 import {
   environmentSession,
@@ -303,11 +304,33 @@ function setDraft(
   attachments: ReadonlyArray<DraftAttachment>,
 ) {
   uploads();
-  const { [key]: _previous, ...rest } = appAtomRegistry.get(draftsAtom);
-  appAtomRegistry.set(
-    draftsAtom,
-    attachments.length === 0 ? rest : { ...rest, [key]: { environmentId, attachments } },
-  );
+  const { [key]: previous, ...rest } = appAtomRegistry.get(draftsAtom);
+  const drafts = attachments.length === 0 ? rest : { ...rest, [key]: { environmentId, attachments } };
+  appAtomRegistry.set(draftsAtom, drafts);
+  if (previous?.attachments.some(isSharedDraftFile) || attachments.some(isSharedDraftFile)) {
+    void flushSharedDraftFiles().catch(() => undefined);
+  }
+}
+
+let sharedFilesLoading: Promise<void> | undefined;
+
+export function loadSharedDraftFiles(): Promise<void> {
+  sharedFilesLoading ??= readSharedDraftFiles()
+    .then((drafts) => {
+      for (const { key, environmentId, attachments } of drafts) {
+        if (attachments.length > 0) restoreDraftAttachments(key, environmentId, attachments);
+      }
+    })
+    .catch((error) => {
+      sharedFilesLoading = undefined;
+      throw error;
+    });
+  return sharedFilesLoading;
+}
+
+export async function flushSharedDraftFiles(): Promise<void> {
+  await loadSharedDraftFiles();
+  await writeSharedDraftFiles(appAtomRegistry.get(draftsAtom));
 }
 
 export function readDraftAttachments(key: string): ReadonlyArray<DraftAttachment> {

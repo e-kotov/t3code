@@ -1,3 +1,4 @@
+import type { AssistantTextSelector } from "@t3tools/shared/assistantCitations";
 import { useAtomValue } from "@effect/atom-react";
 import type { AssetResource, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
@@ -561,6 +562,7 @@ interface InlineAssetEntry {
  * Resolves signed server URLs and rewrites those destinations before handing the markdown to native.
  */
 function InlineResolvedMarkdown(props: {
+  readonly citation?: AssistantTextSelector | undefined;
   readonly text: string;
   readonly streaming?: boolean | undefined;
   readonly environmentId: EnvironmentId;
@@ -608,6 +610,7 @@ function InlineResolvedMarkdown(props: {
       ))}
       <Markdown
         text={rewrittenText}
+        citation={props.citation}
         streaming={props.streaming}
         onLinkPress={props.onLinkPress}
         linkMenusJson={props.linkMenusJson}
@@ -622,6 +625,7 @@ function InlineResolvedMarkdown(props: {
 }
 
 interface MessageMarkdownProps {
+  readonly citation?: AssistantTextSelector | undefined;
   readonly threadRef: ScopedThreadRef;
   readonly text: string;
   readonly streaming?: boolean;
@@ -795,6 +799,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
     return (
       <InlineResolvedMarkdown
         text={text}
+        citation={props.citation}
         streaming={props.streaming}
         environmentId={threadRef.environmentId}
         inlineAssets={inlineAssets}
@@ -812,6 +817,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
   return (
     <Markdown
       text={text}
+      citation={props.citation}
       streaming={props.streaming}
       onLinkPress={onLinkPress}
       linkMenusJson={linkMenusJson}

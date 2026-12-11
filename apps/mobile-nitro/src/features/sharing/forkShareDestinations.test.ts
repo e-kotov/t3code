@@ -19,7 +19,9 @@ const share: ParsedIncomingShare = {
 const first: ForkShareDestination = { environmentId: "env", threadId: "first" };
 const second: ForkShareDestination = { environmentId: "env", threadId: "second" };
 
-function harness(options: { pending?: ForkPendingShare | null; failApply?: number } = {}) {
+function harness(
+  options: { pending?: ForkPendingShare | null; failApply?: number; pauseApply?: Promise<void> } = {},
+) {
   const log: string[] = [];
   let pending = options.pending ?? null;
   let failures = options.failApply ?? 0;
@@ -33,6 +35,7 @@ function harness(options: { pending?: ForkPendingShare | null; failApply?: numbe
     validate: (destination) => (destination.threadId === "archived" ? "unavailable" : null),
     apply: async (_share, destination, resumed) => {
       log.push(`apply:${destination.threadId}${resumed ? ":resumed" : ""}`);
+      await options.pauseApply;
       if (failures > 0) {
         failures -= 1;
         throw new Error("disk full");
@@ -73,6 +76,20 @@ describe("fork share destinations", () => {
     ]);
     expect(pending()).toBeNull();
     expect(controller.getSnapshot()).toBeNull();
+  });
+
+  it("keeps a second share queued until the first import finishes", async () => {
+    const pause = Promise.withResolvers<void>();
+    const { controller, log } = harness({ pauseApply: pause.promise });
+    await controller.offer(share);
+    const firstImport = controller.choose(first);
+    const next = { ...share, fingerprint: "share-2", text: "Another note" };
+    await controller.offer(next);
+    expect(controller.getSnapshot()?.share).toEqual(share);
+    pause.resolve();
+    await firstImport;
+    expect(controller.getSnapshot()?.share).toEqual(next);
+    expect(log.filter((entry) => entry === "release")).toHaveLength(1);
   });
 
   it("acknowledges a share a relaunch finds already merged without adding it again", async () => {

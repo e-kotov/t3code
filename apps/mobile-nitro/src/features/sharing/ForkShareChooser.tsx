@@ -13,8 +13,16 @@ import {
   openNewChatWithDraft,
 } from "../../navigation/rootNavigation.ts";
 import { t3Platform, toArrayBuffer } from "../../platform/native.ts";
-import { addSharedAttachmentFiles } from "../../state/composerAttachments.ts";
-import { readComposerDraft, waitForComposerDraftsLoaded } from "../../state/composerDrafts.ts";
+import {
+  addSharedAttachmentFiles,
+  flushSharedDraftFiles,
+  loadSharedDraftFiles,
+} from "../../state/composerAttachments.ts";
+import {
+  flushComposerDrafts,
+  readComposerDraft,
+  waitForComposerDraftsLoaded,
+} from "../../state/composerDrafts.ts";
 import { environmentCatalog } from "../../state/environments.ts";
 import { beginNewChat, newChatDraftAtom } from "../../state/newChat.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -34,7 +42,11 @@ import {
   makeForkShareController,
   mergeSharedTextOnce,
 } from "./forkShareDestinations.ts";
-import { mergeSharedText, type ParsedIncomingShare } from "./incomingShareModel.ts";
+import {
+  incomingShareFingerprint,
+  mergeSharedText,
+  type ParsedIncomingShare,
+} from "./incomingShareModel.ts";
 
 const PENDING_FILE = "fork-share-pending.json";
 const MAX_LISTED = 60;
@@ -49,14 +61,14 @@ async function applyShare(
   target: ScopedThreadRef,
   resumed = false,
 ): Promise<void> {
-  await waitForComposerDraftsLoaded().catch(() => undefined);
+  await Promise.all([waitForComposerDraftsLoaded(), loadSharedDraftFiles()]);
   const key = `${target.environmentId}:${target.threadId}`;
   if (share.text) {
     const merge = resumed ? mergeSharedTextOnce : mergeSharedText;
     queueComposerDraft(target, merge(readComposerDraft(key).text, share.text));
   }
   if (share.fileURLs.length > 0) {
-    const encoded = new TextEncoder().encode(share.fingerprint);
+    const encoded = new TextEncoder().encode(JSON.stringify([key, share.fingerprint]));
     const digest = new Uint8Array(t3Platform().digest("SHA-256", toArrayBuffer(encoded)));
     const fingerprint = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
     const warnings = new Set<string>();
@@ -73,6 +85,11 @@ async function applyShare(
       void showAlert(mNow(msg("Some shared content was skipped")), [...warnings].join("\n"));
     }
   }
+  await Promise.all([flushComposerDrafts(), flushSharedDraftFiles()]);
+}
+
+export function restoreAndroidSharedDraftFiles(): void {
+  if (Platform.OS === "android") void loadSharedDraftFiles().catch(() => undefined);
 }
 
 function newChatEnvironmentId(): EnvironmentId | null {
@@ -87,6 +104,7 @@ function newChatEnvironmentId(): EnvironmentId | null {
 let native: T3UIKit | undefined;
 let sheet: ViewController | undefined;
 let presented = false;
+let hideWaiting: (() => void) | undefined;
 const uikit = () => (native ??= new T3UIKit());
 
 const controller = makeForkShareController({
@@ -128,11 +146,15 @@ const controller = makeForkShareController({
       share.allFileURIs.map((uri) => platform.removeFileAtUri(uri).catch(() => undefined)),
     );
     try {
-      platform.clearIncomingSharePayloads();
+      if (incomingShareFingerprint(platform.getIncomingSharePayloads()) === share.fingerprint) {
+        platform.clearIncomingSharePayloads();
+      }
     } catch {}
   },
   openThread: (destination) => openAppLink({ kind: "thread", ...destination }),
   showSheet: () => {
+    hideWaiting?.();
+    hideWaiting = undefined;
     if (sheet === undefined) {
       sheet = new ViewController();
       renderRoot(
@@ -156,12 +178,15 @@ const controller = makeForkShareController({
     );
   },
   hideSheet: () => {
+    hideWaiting?.();
+    hideWaiting = undefined;
     if (!presented) return;
     presented = false;
     uikit().dismissSheet();
   },
   showWaiting: () => {
-    showToast({
+    hideWaiting?.();
+    hideWaiting = showToast({
       message: mNow(msg("Shared content waiting")),
       actionTitle: mNow(msg("Continue")),
       onAction: () => controller.reopen(),

@@ -115,7 +115,17 @@ function QuotePicker(props: {
     null,
   );
   const [comment, setComment] = useState("");
-  const chosen = model.passages[selectedIndex] ?? null;
+  const [wholeTable, setWholeTable] = useState(false);
+  const passage = model.passages[selectedIndex] ?? null;
+  const tableIndex = passage?.table?.index;
+  const chosen = useMemo(() => {
+    if (!wholeTable || tableIndex === undefined) return passage;
+    const table = model.passages.filter((cell) => cell.table?.index === tableIndex);
+    const first = table[0];
+    const last = table.at(-1);
+    if (first === undefined || last === undefined) return passage;
+    return { start: first.start, end: last.end, text: model.text.slice(first.start, last.end) };
+  }, [model, passage, tableIndex, wholeTable]);
 
   const confirmQuote = () => {
     if (chosen === null) return;
@@ -173,6 +183,7 @@ function QuotePicker(props: {
                 key={`${passage.start}:${passage.end}`}
                 onPress={() => {
                   setSelectedIndex(index);
+                  setWholeTable(false);
                   setRange(null);
                 }}
                 layout={{
@@ -211,7 +222,16 @@ function QuotePicker(props: {
           title={m(msg("Exact words"))}
           footer={m(msg("Select words to quote only part of the passage."))}
         >
-          <View layout={{ padding: 12 }}>
+          <View layout={{ padding: 12, gap: 8 }}>
+            {tableIndex === undefined ? null : (
+              <Button
+                label={wholeTable ? m(msg("Use selected cell")) : m(msg("Select across table cells"))}
+                onPress={() => {
+                  setWholeTable((value) => !value);
+                  setRange(null);
+                }}
+              />
+            )}
             <TextInput
               key={`${chosen.start}:${chosen.end}`}
               multiline

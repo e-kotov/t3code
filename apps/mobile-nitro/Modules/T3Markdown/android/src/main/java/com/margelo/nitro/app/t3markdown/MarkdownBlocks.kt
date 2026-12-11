@@ -56,7 +56,7 @@ internal class TextSegment(
 internal class CodeSegment(
   val code: String,
   val language: String,
-  private val text: CharSequence,
+  val text: CharSequence,
   override val quoteDepth: Int,
   private val fontSizePx: Float,
   private val color: Int,
@@ -74,6 +74,9 @@ internal class CodeSegment(
       .setTextDirection(TextDirectionHeuristics.LTR)
       .build()
   }
+
+  fun withText(next: CharSequence) =
+    CodeSegment(code, language, next, quoteDepth, fontSizePx, color)
 
   override fun sameContent(other: MarkdownSegment): Boolean =
     other is CodeSegment && code == other.code && language == other.language
@@ -94,11 +97,12 @@ internal class TableGrid(
 
 internal class TableSegment(
   private val source: String,
-  private val rows: List<List<CharSequence>>,
+  val rows: List<List<CharSequence>>,
   private val alignments: List<Layout.Alignment>,
   override val quoteDepth: Int,
   private val tableStyle: MarkdownStyle,
   private val density: Float,
+  val citedColumn: Int? = null,
 ) : MarkdownSegment() {
   val grid: TableGrid by lazy {
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -144,6 +148,9 @@ internal class TableSegment(
     val border = max(1, (tableStyle.blockBorderWidth * density).roundToInt())
     TableGrid(widths, heights, cells, border, padH, padV)
   }
+
+  fun withCitedRows(next: List<List<CharSequence>>, column: Int) =
+    TableSegment(source, next, alignments, quoteDepth, tableStyle, density, column)
 
   override fun sameContent(other: MarkdownSegment): Boolean =
     other is TableSegment && source == other.source
@@ -537,6 +544,7 @@ internal class TableView(context: Context) : ViewGroup(context) {
   private val gridView = TableGridView(context)
   private val scrollView = BlockScrollView(context)
   private var segment: TableSegment? = null
+  private var revealColumn: Int? = null
 
   init {
     scrollView.addView(gridView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
@@ -547,6 +555,7 @@ internal class TableView(context: Context) : ViewGroup(context) {
     gridView.callbacks = callbacks
     if (segment === next && gridView.tableStyle === style) return
     segment = next
+    revealColumn = next.citedColumn
     gridView.tableStyle = style
     gridView.grid = next.grid
     gridView.requestLayout()
@@ -572,6 +581,11 @@ internal class TableView(context: Context) : ViewGroup(context) {
 
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
     scrollView.layout(0, 0, r - l, b - t)
+    revealColumn?.let { column ->
+      revealColumn = null
+      val widths = segment?.grid?.columnWidths ?: return@let
+      scrollView.scrollTo(widths.take(column).sum(), 0)
+    }
   }
 }
 

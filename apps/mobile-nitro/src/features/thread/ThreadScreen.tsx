@@ -134,7 +134,7 @@ import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
 import { Composer, insertComposerCitation } from "./Composer.tsx";
-import { useCitationJumpAnchor } from "./ForkCitationJump.tsx";
+import { createCitationReveal, useCitationJump } from "./ForkCitationJump.tsx";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
@@ -1198,6 +1198,11 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     syncWorktreeSetupDetails(worktreeSetupProps);
   }, [worktreeSetupProps]);
 
+  const citationJump = useCitationJump(threadRef);
+  const citationId = citationJump?.id;
+  const citedMessageId = citationJump?.citation.messageId ?? null;
+  const [revealCitation] = useState(() => createCitationReveal(threadRef, foldExpansion));
+
   // The native List owns its rows outside React; the feed builder reuses its unchanged prefix.
   useEffect(() => {
     const feed = buildThreadFeed(items, {
@@ -1214,11 +1219,18 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       worktreeSetupProps !== null && !setupTurnStarted ? null : activeWorkStartedAt,
       runlessWorkStartedAt !== null,
       feedCache,
-      { toolCallVisibility, revealedMessageId: null, windowsHost },
+      { toolCallVisibility, revealedMessageId: citedMessageId, windowsHost },
       m,
       locale,
     );
     foldExpansion.syncPresentedFolds(presented);
+    const anchorCitedRow = revealCitation(
+      citationId,
+      citedMessageId,
+      feed,
+      presented,
+      !syncingMessages && !historyLoading && items.length > 0,
+    );
     const unsettledRunId = threadFeedRunIsUnsettled(latestRun) ? latestRun.runId : null;
     const failedRunIds = failedFeedRunIds(feed, latestRun);
     const lastAnswerByRun = new Map<RunId, string>();
@@ -1356,7 +1368,10 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       if (rows.itemCount > 0 && isListScrolling()) {
         let cancelled = false;
         void waitForScrollIdle().then(() => {
-          if (!cancelled) rows.replaceData(listed);
+          if (!cancelled) {
+            rows.replaceData(listed);
+            anchorCitedRow?.();
+          }
         });
         return () => {
           cancelled = true;
@@ -1364,6 +1379,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       }
       rows.replaceData(listed);
     }
+    anchorCitedRow?.();
     // Pre-parse and warm-layout nearby assistant messages (newest first) off the scroll critical path.
     if (embedWidth > 0) {
       let prewarmed = 0;
@@ -1385,6 +1401,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     }
   }, [
     activeWorkStartedAt,
+    citationId,
+    citedMessageId,
     embedWidth,
     expandedGroups,
     expandedRows,
@@ -1404,6 +1422,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     pendingGuestMessages,
     preparingWorktree,
     projection,
+    revealCitation,
     rows,
     runlessWorkStartedAt,
     setupTurnStarted,
@@ -1468,7 +1487,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     [canQuote, cwd, environmentId, foldExpansion, threadId, threadRef],
   );
 
-  const citationAnchor = useCitationJumpAnchor(threadRef);
+  const citationAnchor = citationJump?.anchor;
   const timeline = useMemo(
     () => (
       <List

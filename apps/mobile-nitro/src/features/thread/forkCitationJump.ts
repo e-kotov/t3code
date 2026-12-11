@@ -1,9 +1,16 @@
 import type { AssistantCitation } from "@t3tools/contracts";
 
+export type CitationAnchor = {
+  readonly type: "assistant-message" | "activity-group";
+  readonly key: string;
+  readonly alignment: number;
+};
+
 /** A request to scroll to a cited assistant message and highlight the passage there. */
 export interface CitationJump {
   readonly id: number;
   readonly citation: AssistantCitation;
+  readonly anchor?: CitationAnchor;
   /** Set once the cited message's row has drawn, so a missing one can be reported. */
   readonly seen: boolean;
 }
@@ -27,6 +34,11 @@ export function createCitationJumpStore() {
       current = { id: ++next, citation, seen: false };
       notify();
       return current;
+    },
+    anchor(id: number, anchor: CitationAnchor) {
+      if (current?.id !== id || current.anchor?.key === anchor.key) return;
+      current = { ...current, anchor };
+      notify();
     },
     markSeen(id: number) {
       if (current?.id !== id || current.seen) return;

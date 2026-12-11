@@ -1,11 +1,17 @@
-import type { AssistantCitation, ScopedThreadRef } from "@t3tools/contracts";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  type ThreadFeedEntry,
+  messageFoldRunId,
+  threadFeedEntryMatchesSource,
+} from "@t3tools/client-runtime/work-log/thread-feed";
+import type { AssistantCitation, MessageId, ScopedThreadRef } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { m } from "../../i18n/messages.ts";
 import { activeNavigationRouteAtom, openAppLink } from "../../navigation/rootNavigation.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { useTheme } from "../../ui/theme.ts";
+import { threadEnvironment } from "../../state/threads.ts";
 import { alert } from "../../ui/uikit.ts";
 import { openAssistantCitationSheet } from "./AssistantCitationSheet.tsx";
 import {
@@ -13,9 +19,10 @@ import {
   citationJumpForThread,
   createCitationJumpStore,
 } from "./forkCitationJump.ts";
+import type { RunFoldExpansionController } from "./runFoldExpansion.ts";
 
 const REVEAL_MS = 4_000;
-const MISSING_MS = 8_000;
+const MISSING_MS = 20_000;
 const store = createCitationJumpStore();
 
 /** Opens the cited message's thread, scrolls to the message and marks it for a moment. */
@@ -45,27 +52,56 @@ export function openCitationChip(citation: AssistantCitation): void {
   openAssistantCitationSheet({ citation, onOpenThread: openCitedPassage });
 }
 
-/** The timeline row a pending jump keeps in view; pass it to the thread's List as `anchorItem`. */
-export function useCitationJumpAnchor(threadRef: ScopedThreadRef) {
-  const jump = useSyncExternalStore(store.subscribe, () =>
+export function useCitationJump(threadRef: ScopedThreadRef) {
+  return useSyncExternalStore(store.subscribe, () =>
     citationJumpForThread(store.read(), threadRef.environmentId, threadRef.threadId),
-  );
-  const messageId = jump?.citation.messageId;
-  return useMemo(
-    () =>
-      messageId === undefined
-        ? undefined
-        : { type: "assistant-message" as const, key: messageId, alignment: 0.2 },
-    [messageId],
   );
 }
 
-/**
- * A tint for the assistant message a jump targets, from when its row draws until it fades. The
- * native Markdown views have no inline highlight, so the whole message is marked.
- */
-export function useCitedMessageStyle(threadRef: ScopedThreadRef, messageId: string) {
-  const theme = useTheme();
+export function createCitationReveal(
+  threadRef: ScopedThreadRef,
+  folds: RunFoldExpansionController,
+) {
+  let attemptedLoad: number | undefined;
+  return (
+    id: number | undefined,
+    messageId: MessageId | null,
+    feed: ReadonlyArray<ThreadFeedEntry>,
+    presented: ReadonlyArray<ThreadFeedEntry>,
+    canLoad: boolean,
+  ): (() => void) | undefined => {
+    if (id === undefined || messageId === null) return;
+    const row = presented.find((entry) => threadFeedEntryMatchesSource(entry, messageId));
+    if (row !== undefined) {
+      return () =>
+        store.anchor(id, {
+          type: row.type === "activity-group" ? "activity-group" : "assistant-message",
+          key: row.id,
+          alignment: 0.2,
+        });
+    }
+    if (feed.some((entry) => threadFeedEntryMatchesSource(entry, messageId))) {
+      const runId = messageFoldRunId(feed, messageId, presented);
+      const fold = presented.find((entry) => entry.type === "run-fold" && entry.runId === runId);
+      if (fold?.type === "run-fold" && !folds.getState().expandedRuns.has(fold.runId)) {
+        folds.toggle(fold.runId, fold.deferredWorkItemIds);
+      }
+    } else if (canLoad && attemptedLoad !== id) {
+      attemptedLoad = id;
+      void runAtomCommand(
+        appAtomRegistry,
+        threadEnvironment.loadEarlierHistory,
+        {
+          environmentId: threadRef.environmentId,
+          input: { threadId: threadRef.threadId, throughEntryId: messageId, detach: true },
+        },
+        { reportFailure: false },
+      );
+    }
+  };
+}
+
+export function useCitedMessage(threadRef: ScopedThreadRef, messageId: string) {
   const jump = useSyncExternalStore(store.subscribe, () =>
     citationJumpForMessage(store.read(), threadRef.environmentId, threadRef.threadId, messageId),
   );
@@ -76,9 +112,5 @@ export function useCitedMessageStyle(threadRef: ScopedThreadRef, messageId: stri
     store.markSeen(pendingId);
     setTimeout(() => store.finish(pendingId), REVEAL_MS);
   }, [pendingId]);
-  const active = jump !== null;
-  return useMemo(
-    () => (active ? { background: `${theme.primary}26`, cornerRadius: 12 } : undefined),
-    [active, theme.primary],
-  );
+  return jump?.citation;
 }

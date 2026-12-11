@@ -1,4 +1,7 @@
+import type { AssistantTextSelector } from "@t3tools/shared/assistantCitations";
+import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { T3MarkdownView } from "app-t3markdown";
+import { Platform } from "nitro-ui-core";
 import { memo, type ReactNode, useCallback, useContext } from "react";
 import {
   registerView,
@@ -102,6 +105,7 @@ export function prewarmMarkdown(
 export type { MarkdownImage };
 
 export interface MarkdownProps {
+  readonly citation?: AssistantTextSelector | undefined;
   readonly text: string;
   readonly streaming?: boolean;
   /** A link tapped, or opened from the default menu; without it, web links open in Safari. */
@@ -141,6 +145,7 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
     ) : (
       <MarkdownText
         text={props.text}
+        citation={props.citation}
         streaming={props.streaming}
         onLinkPress={props.onLinkPress}
         linkMenusJson={props.linkMenusJson}
@@ -184,6 +189,7 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
 });
 
 const MarkdownText = memo(function MarkdownText(props: {
+  readonly citation?: AssistantTextSelector | undefined;
   readonly text: string;
   readonly streaming?: boolean | undefined;
   readonly onLinkPress?: ((url: string) => void) | undefined;
@@ -202,7 +208,19 @@ const MarkdownText = memo(function MarkdownText(props: {
   const typography = useAppearanceTypography();
   const requestLayout = useContext(RootLayoutContext);
   const m = useMessages();
-  const styleJson = markdownStyleJson(theme, m, typography, props.variant);
+  const baseStyleJson = markdownStyleJson(theme, m, typography, props.variant);
+  const styleJson =
+    props.citation === undefined || Platform.OS !== "android"
+      ? baseStyleJson
+      : JSON.stringify({
+          ...JSON.parse(baseStyleJson),
+          citation: {
+            text: props.citation.text,
+            prefix: props.citation.prefix,
+            suffix: props.citation.suffix,
+            color: flattenThemeColor(themeColorWithAlpha(theme.primary, 0.45), theme.screen),
+          },
+        });
   const preparedText = markdownWithMultilineFileLinks(markdownWithHtmlImages(props.text));
   const linksJson = joinLinksJson(
     props.linksJson ?? "",

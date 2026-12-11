@@ -4,12 +4,20 @@ import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
-const { registry, phaseAtom, configAtom, runAttachmentUploadCycle, importAttachmentFiles } = vi.hoisted(() => ({
+const {
+  registry,
+  phaseAtom,
+  configAtom,
+  runAttachmentUploadCycle,
+  importAttachmentFiles,
+  cache,
+} = vi.hoisted(() => ({
   registry: { current: undefined as unknown },
   phaseAtom: { current: undefined as unknown },
   configAtom: { current: undefined as unknown },
   runAttachmentUploadCycle: vi.fn(),
   importAttachmentFiles: vi.fn(),
+  cache: new Map<string, string>(),
 }));
 
 vi.mock("app-t3uikit", () => ({
@@ -19,7 +27,13 @@ vi.mock("app-t3uikit", () => ({
 }));
 vi.mock("../platform/native.ts", () => ({
   randomUUID: () => "id",
-  t3Platform: () => ({ writeCacheFile: async () => {} }),
+  t3Platform: () => ({
+    readCacheFile: async (path: string) => cache.get(path),
+    writeCacheFile: async (path: string, value: string) => {
+      cache.set(path, value);
+    },
+    cacheFilesSize: async () => 10,
+  }),
 }));
 vi.mock("../ui/uikit.ts", () => ({ showAlert: async () => {} }));
 vi.mock("../i18n/messages.ts", () => ({ m: String }));
@@ -124,16 +138,18 @@ it("sends a folded paste as pasted text, and a picked file without a source", as
   ]);
 });
 
-it("retries a partially imported Android share without copying an existing attachment twice", async () => {
+it("restores shared files after relaunch and copies only the remaining files on retry", async () => {
   vi.resetModules();
+  cache.clear();
   registry.current = AtomRegistry.make();
   phaseAtom.current = Atom.make("reconnecting").pipe(Atom.keepAlive);
   configAtom.current = Atom.make({
     environment: { capabilities: { fileAttachments: { maxUploadBytes: 1_000_000 } } },
   }).pipe(Atom.keepAlive);
-  const { addSharedAttachmentFiles, readDraftAttachments, restoreDraftAttachments } =
-    await import("./composerAttachments.ts");
+  const initial = await import("./composerAttachments.ts");
   const environmentId = EnvironmentId.make("env");
+  const firstId = `share_${"0".repeat(64)}_0`;
+  const secondId = `share_${"0".repeat(64)}_1`;
   const picked = {
     kind: "file" as const,
     path: "composer-attachments/first.txt",
@@ -144,28 +160,35 @@ it("retries a partially imported Android share without copying an existing attac
     height: 0,
     thumbnailPath: "",
   };
-  restoreDraftAttachments("draft", environmentId, [{ ...picked, id: "share-test-0" }]);
+  initial.restoreDraftAttachments("draft", environmentId, [{ ...picked, id: firstId }]);
+  await initial.flushSharedDraftFiles();
+
+  vi.resetModules();
+  registry.current = AtomRegistry.make();
+  const afterRestart = await import("./composerAttachments.ts");
+  await afterRestart.loadSharedDraftFiles();
   importAttachmentFiles.mockReset().mockResolvedValue({
     attachments: [{ ...picked, path: "composer-attachments/second.txt", name: "second.txt" }],
     failedNames: [],
   });
-  const first = await addSharedAttachmentFiles({
+  const first = await afterRestart.addSharedAttachmentFiles({
     environmentId,
     key: "draft",
     fileURLs: ["file:///share/first.txt"],
-    attachmentId: "share-test-0",
+    attachmentId: firstId,
   });
-  const second = await addSharedAttachmentFiles({
+  const second = await afterRestart.addSharedAttachmentFiles({
     environmentId,
     key: "draft",
     fileURLs: ["file:///share/second.txt"],
-    attachmentId: "share-test-1",
+    attachmentId: secondId,
   });
   expect(first.addedCount).toBe(0);
   expect(second.addedCount).toBe(1);
   expect(importAttachmentFiles).toHaveBeenCalledTimes(1);
-  expect(readDraftAttachments("draft").map(({ id }) => id)).toEqual([
-    "share-test-0",
-    "share-test-1",
+  expect(afterRestart.readDraftAttachments("draft").map(({ id }) => id)).toEqual([
+    firstId,
+    secondId,
   ]);
+  await afterRestart.flushSharedDraftFiles();
 });

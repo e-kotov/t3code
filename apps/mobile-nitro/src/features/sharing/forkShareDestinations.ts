@@ -109,6 +109,7 @@ export interface ForkShareControllerDeps {
 
 export function makeForkShareController(deps: ForkShareControllerDeps) {
   let snapshot: ForkShareSnapshot | null = null;
+  let queuedShare: ParsedIncomingShare | null = null;
   const listeners = new Set<() => void>();
   const set = (next: ForkShareSnapshot | null) => {
     snapshot = next;
@@ -124,6 +125,11 @@ export function makeForkShareController(deps: ForkShareControllerDeps) {
     await deps.writePending(null);
     set(null);
     deps.hideSheet();
+    if (queuedShare !== null) {
+      const queued = queuedShare;
+      queuedShare = null;
+      await offer(queued);
+    }
   }
 
   function fail(error: unknown, reserved: ForkShareDestination | null) {
@@ -152,6 +158,34 @@ export function makeForkShareController(deps: ForkShareControllerDeps) {
     }
   }
 
+  async function offer(share: ParsedIncomingShare) {
+    if (snapshot?.share.fingerprint === share.fingerprint) {
+      if (!snapshot.visible) deps.showWaiting();
+      return;
+    }
+    if (snapshot?.busy) {
+      queuedShare = share;
+      return;
+    }
+    const pending = await deps.readPending();
+    const ours = pending?.fingerprint === share.fingerprint ? pending : null;
+    if (pending !== null && ours === null) await deps.writePending(null);
+    if (ours?.phase === "merged") {
+      await deps.release(share);
+      await deps.writePending(null);
+      return;
+    }
+    set({
+      share,
+      current: deps.currentThread(),
+      reserved: ours?.destination ?? null,
+      busy: false,
+      error: null,
+      visible: true,
+    });
+    deps.showSheet();
+  }
+
   return {
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
@@ -160,30 +194,7 @@ export function makeForkShareController(deps: ForkShareControllerDeps) {
         listeners.delete(listener);
       };
     },
-    /** A share the native side still holds, on arrival or again after a relaunch. */
-    async offer(share: ParsedIncomingShare) {
-      if (snapshot?.share.fingerprint === share.fingerprint) {
-        if (!snapshot.visible) deps.showWaiting();
-        return;
-      }
-      const pending = await deps.readPending();
-      const ours = pending?.fingerprint === share.fingerprint ? pending : null;
-      if (pending !== null && ours === null) await deps.writePending(null);
-      if (ours?.phase === "merged") {
-        await deps.release(share);
-        await deps.writePending(null);
-        return;
-      }
-      set({
-        share,
-        current: deps.currentThread(),
-        reserved: ours?.destination ?? null,
-        busy: false,
-        error: null,
-        visible: true,
-      });
-      deps.showSheet();
-    },
+    offer,
     choose,
     async retry() {
       const reserved = snapshot?.reserved;
