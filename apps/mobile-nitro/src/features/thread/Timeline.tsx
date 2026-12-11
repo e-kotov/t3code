@@ -92,6 +92,7 @@ import { openCitationChip, useCitedMessage } from "./ForkCitationJump.tsx";
 import { openQuoteAssistantMessageSheet } from "./ForkQuotePicker.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
+import { useForkTableCite } from "./useForkTableCite.ts";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
 import { userMessageMarkdown } from "./userMessageText.ts";
@@ -603,6 +604,12 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   );
   const text = liveText ?? message.text;
   const cited = useCitedMessage(threadRef, message.id);
+  const onTableCite = useForkTableCite(
+    threadRef,
+    message.id,
+    text,
+    canQuote && !message.streaming ? onQuote : undefined,
+  );
   const attachments = message.attachments ?? [];
   const hasText = text.trim().length > 0;
   if (!hasText && attachments.length === 0) return null;
@@ -617,6 +624,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
           text={text}
           streaming={message.streaming}
           citation={cited}
+          onTableCite={onTableCite}
         />
       ) : null}
       {attachments.map((attachment) =>
@@ -1267,6 +1275,13 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
   const m = useMessages();
   const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
   const citation = useCitedMessage(threadRef, props.planId);
+  const displayedPlan = stripDisplayedPlanMarkdown(props.markdown);
+  const onTableCite = useForkTableCite(
+    threadRef,
+    MessageId.make(props.planId),
+    displayedPlan,
+    canQuote ? onQuote : undefined,
+  );
   const canWrite = useAtomValue(
     projectEnvironment.writeFile.permissionAtom(threadRef.environmentId),
   );
@@ -1323,7 +1338,7 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
                   environmentId: threadRef.environmentId,
                   threadId: threadRef.threadId,
                   messageId: MessageId.make(props.planId),
-                  markdown: stripDisplayedPlanMarkdown(props.markdown),
+                  markdown: displayedPlan,
                   onCite: onQuote,
                 })
               }
@@ -1335,8 +1350,9 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
         </View>
         <MessageMarkdown
           threadRef={threadRef}
-          text={stripDisplayedPlanMarkdown(props.markdown)}
+          text={displayedPlan}
           citation={citation}
+          onTableCite={onTableCite}
         />
         <View layout={{ flexDirection: "row" }}>
           <Button

@@ -7,6 +7,7 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import { renderCodexInlineDirectivesAsMarkdown } from "@t3tools/shared/codexMarkdownDirectives";
 import { parseMarkdownWithMath } from "@t3tools/shared/markdownMath";
+import type { MarkdownTableSelection } from "app-t3markdown";
 
 /**
  * Assistant Markdown as the plain text every client cites against (apps/mobile's
@@ -23,6 +24,7 @@ export interface CitationPassage {
 export interface CitationTextModel {
   readonly text: string;
   readonly passages: ReadonlyArray<CitationPassage>;
+  readonly tableLines: ReadonlyArray<number>;
 }
 
 type Tree = ReturnType<typeof parseMarkdownWithMath>;
@@ -55,7 +57,7 @@ function renderedText(node: Node): string {
 export function buildCitationTextModel(markdown: string): CitationTextModel {
   const tree = parseMarkdownWithMath(renderCodexInlineDirectivesAsMarkdown(markdown));
   let text = "";
-  let tableIndex = 0;
+  const tableLines: number[] = [];
   const passages: CitationPassage[] = [];
 
   function emit(rendered: string, table?: CitationPassage["table"]) {
@@ -76,7 +78,8 @@ export function buildCitationTextModel(markdown: string): CitationTextModel {
         node.children.forEach(visit);
         break;
       case "table": {
-        const index = tableIndex++;
+        const index = tableLines.length;
+        tableLines.push(node.position?.start.line ?? 0);
         node.children.forEach((row, rowIndex) => {
           row.children.forEach((cell, column) => {
             emit(renderedText(cell), { index, row: rowIndex, column });
@@ -90,7 +93,48 @@ export function buildCitationTextModel(markdown: string): CitationTextModel {
   }
 
   visit(tree);
-  return { text, passages };
+  return { text, passages, tableLines };
+}
+
+/** Lifts a table index from one native view to the enclosing message. */
+export function tableSelectionInMessage(
+  markdown: string,
+  part: string,
+  linesBeforePart: number,
+  selection: MarkdownTableSelection,
+): MarkdownTableSelection | null {
+  const local = buildCitationTextModel(part);
+  const line = local.tableLines[selection.tableIndex];
+  if (local.tableLines.length !== selection.tableCount || line === undefined || line === 0)
+    return null;
+  const full = buildCitationTextModel(markdown);
+  const tableIndex = full.tableLines.indexOf(linesBeforePart + line);
+  return tableIndex < 0 ? null : { ...selection, tableIndex, tableCount: full.tableLines.length };
+}
+
+export function citationSelectorForTableCell(
+  markdown: string,
+  selection: MarkdownTableSelection,
+): AssistantTextSelector | null {
+  const model = buildCitationTextModel(markdown);
+  if (model.tableLines.length !== selection.tableCount) return null;
+  const cell = model.passages.find(
+    ({ table }) =>
+      table?.index === selection.tableIndex &&
+      table.row === selection.row &&
+      table.column === selection.column,
+  );
+  if (
+    cell === undefined ||
+    cell.text !== selection.cellText ||
+    !Number.isSafeInteger(selection.start) ||
+    !Number.isSafeInteger(selection.end) ||
+    selection.start < 0 ||
+    selection.end > cell.text.length
+  ) {
+    return null;
+  }
+  return citationTextSelector(model, cell.start + selection.start, cell.start + selection.end);
 }
 
 /** A selector for `[start, end)` of `model.text`, or null when the range cannot be quoted. */

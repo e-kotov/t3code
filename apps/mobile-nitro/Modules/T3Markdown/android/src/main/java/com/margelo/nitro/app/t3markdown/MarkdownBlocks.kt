@@ -168,13 +168,17 @@ private const val HEADER_ICON_SCALE = 1.08f
 private const val COPIED_MS = 1200L
 
 /** `missingImages`: drawn with a placeholder for an image that was not loaded yet. */
-internal class RenderedDocument(val segments: List<MarkdownSegment>, val missingImages: Boolean)
+internal class RenderedDocument(val segments: List<MarkdownSegment>, val missingImages: Boolean) {
+  val tableCount = segments.count { it is TableSegment }
+}
 
 /** What a document's views tell the hybrid view; one instance per document view. */
 internal class MarkdownCallbacks {
   var onLinkClick: ((String) -> Unit)? = null
   var onLinkLongClick: ((url: String, anchor: View, x: Float, y: Float) -> Unit)? = null
   var onImageClick: ((String) -> Unit)? = null
+  var tableCiteLabel = ""
+  var onTableCite: ((MarkdownTableSelection) -> Unit)? = null
 
   /** The tapped checkbox's index among the document's task items. */
   var onTaskClick: ((index: Int, checked: Boolean, text: String) -> Unit)? = null
@@ -430,10 +434,13 @@ internal class CodeBlockView(context: Context) : ViewGroup(context) {
 }
 
 /** Draws a table's shared grid and takes the taps on the links in its cells. */
-private class TableGridView(context: Context) : View(context) {
+private class TableGridView(context: Context) : ViewGroup(context) {
   var grid: TableGrid? = null
   var tableStyle: MarkdownStyle? = null
   var callbacks: MarkdownCallbacks? = null
+  var tableIndex = 0
+  var tableCount = 0
+  val selection = MarkdownTableSelectionView(this)
   private val radius = BLOCK_RADIUS_DP * resources.displayMetrics.density
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val stroke = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -444,6 +451,7 @@ private class TableGridView(context: Context) : View(context) {
   private var activeUrl: String? = null
 
   init {
+    setWillNotDraw(false)
     fill.style = Paint.Style.FILL
     stroke.style = Paint.Style.STROKE
     outlineProvider = RoundedOutline(radius)
@@ -452,6 +460,10 @@ private class TableGridView(context: Context) : View(context) {
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     setMeasuredDimension(grid?.width ?: 0, grid?.height ?: 0)
+  }
+
+  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+    selection.layout()
   }
 
   override fun onDraw(canvas: Canvas) {
@@ -467,7 +479,7 @@ private class TableGridView(context: Context) : View(context) {
       var x = 0
       for (column in shown.columnWidths.indices) {
         val cell = shown.cells[row][column]
-        if (cell != null) {
+        if (cell != null && !selection.covers(row, column)) {
           val dx = x + half + shown.padH
           val dy = y + half + shown.padV
           canvas.translate(dx, dy)
@@ -494,8 +506,9 @@ private class TableGridView(context: Context) : View(context) {
     canvas.drawRoundRect(box, radius, radius, stroke)
   }
 
-  private fun urlAt(x: Float, y: Float): String? {
+  private fun cellAt(x: Float, y: Float): MarkdownTableCell? {
     val shown = grid ?: return null
+    if (x < 0 || y < 0) return null
     var top = 0
     for (row in shown.rowHeights.indices) {
       val bottom = top + shown.rowHeights[row]
@@ -505,7 +518,8 @@ private class TableGridView(context: Context) : View(context) {
           val right = left + shown.columnWidths[column]
           if (x < right) {
             val cell = shown.cells[row][column] ?: return null
-            return linkAt(cell, (x - left - shown.padH).toInt(), (y - top - shown.padV).toInt())
+            val border = (shown.border / 2f).roundToInt()
+            return MarkdownTableCell(row, column, left + border + shown.padH, top + border + shown.padV, cell)
           }
           left = right
         }
@@ -516,12 +530,40 @@ private class TableGridView(context: Context) : View(context) {
     return null
   }
 
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+      val handlers = callbacks
+      if (handlers?.onTableCite != null) {
+        val hit = cellAt(event.x, event.y)
+        // Install the editor before Android dispatches this same touch to its children.
+        selection.show(hit, handlers.tableCiteLabel, { handlers.onLinkClick?.invoke(it) }) { cell, start, end ->
+          handlers.onTableCite?.invoke(
+            MarkdownTableSelection(
+              tableIndex.toDouble(),
+              tableCount.toDouble(),
+              cell.row.toDouble(),
+              cell.column.toDouble(),
+              cell.layout.text.toString(),
+              start.toDouble(),
+              end.toDouble(),
+            ),
+          )
+        }
+      } else {
+        selection.clear()
+      }
+    }
+    return super.dispatchTouchEvent(event)
+  }
+
   override fun onTouchEvent(event: MotionEvent): Boolean {
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         downX = event.x
         downY = event.y
-        activeUrl = urlAt(event.x, event.y)
+        activeUrl = cellAt(event.x, event.y)?.let { cell ->
+          linkAt(cell.layout, (event.x - cell.left).toInt(), (event.y - cell.top).toInt())
+        }
         return activeUrl != null
       }
       MotionEvent.ACTION_MOVE -> {
@@ -552,8 +594,19 @@ internal class TableView(context: Context) : ViewGroup(context) {
     addView(scrollView)
   }
 
-  fun bind(next: TableSegment, style: MarkdownStyle, callbacks: MarkdownCallbacks) {
+  fun bind(
+    next: TableSegment,
+    style: MarkdownStyle,
+    callbacks: MarkdownCallbacks,
+    tableIndex: Int,
+    tableCount: Int,
+  ) {
+    if (segment !== next || gridView.tableIndex != tableIndex || gridView.tableCount != tableCount ||
+      gridView.callbacks !== callbacks
+    ) clearSelection()
     gridView.callbacks = callbacks
+    gridView.tableIndex = tableIndex
+    gridView.tableCount = tableCount
     if (segment === next && gridView.tableStyle === style) return
     segment = next
     revealCell = next.citedCell
@@ -564,6 +617,8 @@ internal class TableView(context: Context) : ViewGroup(context) {
     scrollView.scrollTo(0, 0)
     requestLayout()
   }
+
+  fun clearSelection() = gridView.selection.clear()
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     val shown = segment?.grid
@@ -619,8 +674,10 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
     val next = document.segments
     val sameStyle = shownStyle === style
     shownStyle = style
+    var tableIndex = 0
     for (index in next.indices) {
       val segment = next[index]
+      val tableNumber = if (segment is TableSegment) tableIndex++ else -1
       var child: View? = getChildAt(index)
       if (child != null && !matches(child, segment)) {
         // Everything from here on is another kind of block: start over from this index.
@@ -638,7 +695,7 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
       when (segment) {
         is TextSegment -> (child as MarkdownTextView).bind(segment, style, callbacks)
         is CodeSegment -> (child as CodeBlockView).bind(segment, style)
-        is TableSegment -> (child as TableView).bind(segment, style, callbacks)
+        is TableSegment -> (child as TableView).bind(segment, style, callbacks, tableNumber, document.tableCount)
       }
     }
     for (stale in childCount - 1 downTo next.size) recycle(stale)
@@ -665,6 +722,7 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
 
   private fun recycle(index: Int) {
     val view = getChildAt(index)
+    if (view is TableView) view.clearSelection()
     removeViewInLayout(view)
     when (view) {
       is MarkdownTextView -> if (textPool.size < POOL_LIMIT) {
@@ -674,6 +732,10 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
       is CodeBlockView -> if (codePool.size < POOL_LIMIT) codePool.addLast(view)
       is TableView -> if (tablePool.size < POOL_LIMIT) tablePool.addLast(view)
     }
+  }
+
+  fun clearTableSelections() {
+    for (index in 0 until childCount) (getChildAt(index) as? TableView)?.clearSelection()
   }
 
   fun invalidateMeasureCache() {

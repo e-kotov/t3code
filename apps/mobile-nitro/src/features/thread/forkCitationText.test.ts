@@ -4,10 +4,13 @@ import {
   findAssistantCitationText,
 } from "@t3tools/shared/assistantCitations";
 
+import { markdownParts } from "../markdown/markdownDocument.ts";
 import {
   buildCitationTextModel,
+  citationSelectorForTableCell,
   citationSelectorsByPart,
   citationTextSelector,
+  tableSelectionInMessage,
 } from "./forkCitationText.ts";
 
 const table = [
@@ -62,6 +65,47 @@ describe("forkCitationText", () => {
     expect(findAssistantCitationText(model.text, selector!)).toEqual({ start, end });
     const point = model.text.indexOf("🗺");
     expect(citationTextSelector(model, point + 1, point + 2)).toBeNull();
+  });
+
+  it("uses the native cell coordinates and range to cite the second repeated phrase", () => {
+    const selection = {
+      tableIndex: 0,
+      tableCount: 1,
+      row: 2,
+      column: 1,
+      cellText: "a repeated value and emoji 🗺️",
+      start: 2,
+      end: 16,
+    };
+    const selector = citationSelectorForTableCell(table, selection);
+    expect(selector?.text).toBe("repeated value");
+    const start = desktopText.lastIndexOf("repeated");
+    expect(findAssistantCitationText(desktopText, selector!)).toEqual({ start, end: start + 14 });
+    expect(citationSelectorForTableCell(table, { ...selection, row: 1 })).toBeNull();
+    expect(citationSelectorForTableCell(table, { ...selection, end: 99 })).toBeNull();
+  });
+
+  it("preserves the table occurrence when a block image split identical tables into two views", () => {
+    const part = "| Name | Detail |\n| --- | --- |\n| A | repeated value |";
+    const before = `${part}\n\n![image](example.png)\n\n`;
+    const document = before + part;
+    const view = markdownParts(document).at(-1);
+    if (view?.kind !== "markdown") throw new Error("Missing the second table's Markdown view");
+    const selection = {
+      tableIndex: 0,
+      tableCount: 1,
+      row: 1,
+      column: 1,
+      cellText: "repeated value",
+      start: 0,
+      end: 14,
+    };
+    const mapped = tableSelectionInMessage(document, view.text, view.line, selection);
+    expect(mapped).toMatchObject({ tableIndex: 1, tableCount: 2 });
+    const rendered = buildCitationTextModel(document).text;
+    const selector = citationSelectorForTableCell(document, mapped!);
+    const start = rendered.lastIndexOf("repeated");
+    expect(findAssistantCitationText(rendered, selector!)).toEqual({ start, end: start + 14 });
   });
 
   it("highlights only the Markdown part containing the cited occurrence across an image", () => {

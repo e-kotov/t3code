@@ -1,1 +1,1 @@
-export { T3MarkdownView } from "./T3MarkdownView.nitro";
+export { T3MarkdownView, type MarkdownTableSelection } from "./T3MarkdownView.nitro";

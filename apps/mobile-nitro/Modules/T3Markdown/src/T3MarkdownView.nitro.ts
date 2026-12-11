@@ -3,6 +3,16 @@ import type { View } from "nitro-ui-renderer/hybrids";
 
 export * from "#nitro/T3MarkdownView";
 
+export interface MarkdownTableSelection {
+  readonly tableIndex: number;
+  readonly tableCount: number;
+  readonly row: number;
+  readonly column: number;
+  readonly cellText: string;
+  readonly start: number;
+  readonly end: number;
+}
+
 /** Markdown rendered by the enriched-markdown fork's native renderer, sized to its content. */
 @iOS({ language: "swift", implementation: { className: "HybridT3MarkdownView" } })
 @Android({ language: "kotlin", implementation: { className: "HybridT3MarkdownView" } })
@@ -37,6 +47,8 @@ export declare class T3MarkdownView extends View {
   setOnLinkPress(listener?: (url: string) => void): void;
   /** An item of a link's own long-press menu (`linkMenusJson`) was chosen. */
   setOnLinkMenuAction(listener?: (url: string, id: string) => void): void;
+  /** Android's native selection menu cited a UTF-16 range in a rendered table cell. */
+  setOnTableCite(label: string, listener?: (selection: MarkdownTableSelection) => void): void;
   /** An image the renderer draws itself was tapped. */
   setOnImagePress(listener?: (url: string) => void): void;
   /** A GFM task-list checkbox was toggled. */

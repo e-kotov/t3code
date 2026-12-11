@@ -140,6 +140,14 @@ private constructor(
     onLinkMenuActionListener = listener
   }
 
+  override fun setOnTableCite(label: String, listener: Callback<(MarkdownTableSelection) -> Unit>?) {
+    container.callbacks.tableCiteLabel = label
+    container.callbacks.onTableCite = listener?.let { { selection -> it.callAndForget(selection) } }
+    if (listener == null) container.post {
+      if (container.callbacks.onTableCite == null) container.clearTableSelections()
+    }
+  }
+
   override fun setOnImagePress(listener: Callback<(url: String) -> Unit>?) {
     onImagePressListener = listener
   }
