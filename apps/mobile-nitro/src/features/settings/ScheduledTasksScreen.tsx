@@ -61,6 +61,11 @@ import { ActionRow, Note, SettingsPage, Switch, TextBlock } from "./controls.tsx
 import { EllipsisMenu } from "./EllipsisMenu.tsx";
 import { type SettingsTarget, settingsTargetsAtom } from "./EnvironmentPicker.tsx";
 import {
+  ForkScheduledTaskDestination,
+  ForkScheduledTaskSearch,
+  useForkScheduledTaskSearch,
+} from "./ForkScheduledTaskControls.tsx";
+import {
   changeDraftProject,
   createDraft,
   editDraft,
@@ -121,6 +126,7 @@ export function ScheduledTasksScreen() {
   }, []);
   return (
     <SettingsPage>
+      {targets.length > 0 ? <ForkScheduledTaskSearch /> : null}
       {targets.length === 0 ? (
         <Note>{m(msg("Connect an environment to view and create scheduled tasks."))}</Note>
       ) : null}
@@ -156,7 +162,8 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
   const result = useAtomValue(tasksAtom(environmentId));
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const data = AsyncResult.getOrElse(result, () => null);
-  const tasks = data?.tasks ?? [];
+  const search = useForkScheduledTaskSearch();
+  const tasks = search.filter(data?.tasks ?? [], environmentId);
   const status =
     result._tag === "Failure"
       ? Cause.hasInterruptsOnly(result.cause)
@@ -165,7 +172,7 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
       : data === null
         ? m(msg("Loading tasks…"))
         : tasks.length === 0
-          ? m(msg("No scheduled tasks yet."))
+          ? m(search.active ? msg("No matching tasks") : msg("No scheduled tasks yet."))
           : null;
 
   const act = async (task: ScheduledTask, action: "run" | "toggle" | "delete") => {
@@ -199,6 +206,7 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
 
   return (
     <GroupedSection title={props.target.label}>
+      <ForkScheduledTaskDestination target={props.target} />
       {status === null ? null : (
         <TextBlock
           key="status"
@@ -226,6 +234,11 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
             <Text fontSize={14} color={theme.secondary} numberOfLines={2}>
               {taskSummary(task, data?.timeZone, props.now, m, locale)}
             </Text>
+            {search.active && search.includePrompts ? (
+              <Text fontSize={14} color={theme.secondary} numberOfLines={2}>
+                {task.prompt}
+              </Text>
+            ) : null}
             {task.blockedByPolicy ? (
               <Text fontSize={14} color={theme.secondary} numberOfLines={2}>
                 {task.blockedByPolicy}
