@@ -106,7 +106,6 @@ export function useCitedMessage(threadRef: ScopedThreadRef, messageId: string) {
     citationJumpForMessage(store.read(), threadRef.environmentId, threadRef.threadId, messageId),
   );
   const pendingId = jump !== null && !jump.seen ? jump.id : null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The fade starts once the cited row is on screen.
   useEffect(() => {
     if (pendingId === null) return;
     store.markSeen(pendingId);

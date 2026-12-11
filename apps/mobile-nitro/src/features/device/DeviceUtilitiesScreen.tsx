@@ -25,13 +25,13 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import {
   ActionRow,
-  ConfirmRow,
   FieldRow,
   Note,
   SettingsPage,
   TextBlock,
   ToggleRow,
 } from "../settings/controls.tsx";
+import { DeviceConfirmRow } from "./DeviceConfirmRow.tsx";
 import {
   clearTermuxWaitingStatus,
   readTermuxCommands,
@@ -133,10 +133,9 @@ function UtilityServiceCard(props: {
       const execute = () =>
         utilitiesController.runAction(service.id, action.id, snapshot.revision);
       const busy = actionRun?.finishedAt === null;
-      // Nitro has no alert host: a confirm row's second tap stands in for apps/mobile's dialog.
       rows.push(
         action.confirm || action.scope === "shared" ? (
-          <ConfirmRow
+          <DeviceConfirmRow
             key={`action-${action.id}`}
             icon="play"
             title={`${action.name}…`}
@@ -185,7 +184,6 @@ function UtilitiesSections() {
   const m = useMessages();
   const { snapshot, error, now, statuses } = useDeviceUtilities();
   const [settings, setSettings] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Refresh the native utility checks when their dashboard becomes visible.
   useEffect(() => {
     utilitiesController.refresh(true);
   }, []);
@@ -239,7 +237,6 @@ function UtilitiesSections() {
         <GroupedSection key="configuration" title={m(msg("Dashboard configuration"))}>
           <TextBlock
             key="path"
-            // oxlint-disable-next-line t3code/no-untranslated-copy -- A file path stays English.
             title="~/.config/t3-utilities/dashboard.json"
             lines={[
               m(
@@ -285,7 +282,6 @@ export function DeviceUtilitiesScreen() {
   const [outputId, setOutputId] = useState<string | null>(null);
   const [active, setActive] = useState(() => currentAppState() === "active");
   const refresh = () => setSnapshot(readSnapshot());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Refresh commands when the app returns to the foreground.
   useEffect(
     () =>
       onAppStateChange((value) => {
@@ -295,7 +291,6 @@ export function DeviceUtilitiesScreen() {
     [],
   );
   const running = state?.runs.some((run) => run.status === "running") ?? false;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Poll Termux results while a command runs and the app is active.
   useEffect(() => {
     if (!running || !active) return;
     const timer = setInterval(() => setSnapshot(readSnapshot()), 1500);
@@ -468,7 +463,7 @@ export function DeviceUtilitiesScreen() {
                   disabled={index === items.length - 1}
                   onPress={() => setDraft(reorderDeviceCommand(items, index, index + 1))}
                 />,
-                <ConfirmRow
+                <DeviceConfirmRow
                   key={`${command.id}-delete`}
                   icon="trash"
                   title={m(msg({ context: "verb, deletes a command" })`Delete`)}
@@ -488,7 +483,7 @@ export function DeviceUtilitiesScreen() {
                     : {})}
                 />,
                 command.confirm ? (
-                  <ConfirmRow
+                  <DeviceConfirmRow
                     key={`${command.id}-run`}
                     icon="play"
                     title={
@@ -542,7 +537,7 @@ export function DeviceUtilitiesScreen() {
         ) : null}
         {editing ? (
           dirty ? (
-            <ConfirmRow
+            <DeviceConfirmRow
               key="discard"
               icon="xmark.circle"
               title={m(msg`Discard changes`)}
@@ -587,7 +582,7 @@ export function DeviceUtilitiesScreen() {
             ]}
           />
           {output.status === "running" ? (
-            <ConfirmRow
+            <DeviceConfirmRow
               key="clear"
               icon="xmark.circle"
               title={m(msg`Clear waiting status`)}

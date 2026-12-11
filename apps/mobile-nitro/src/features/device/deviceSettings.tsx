@@ -1,23 +1,16 @@
 import { msg, type Msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
-import { createStackNavigator, type StackNavigationProp } from "nitro-ui-navigation";
+import { type StackNavigationProp } from "nitro-ui-navigation";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
+import type { SettingsRoutes } from "../../routes.ts";
 import { openTabDetail } from "../../navigation/rootNavigation.ts";
 import { selectSplitDetail, type SplitRole } from "../../navigation/splitView.ts";
 import type { CommandPaletteItem } from "../keyboard/commandPaletteItems.ts";
 import { builtInTailnetController, useBuiltInTailnet } from "./builtInTailnet.ts";
 import { builtInTailnetRowDetail } from "./builtInTailnetPresentation.ts";
-import { BuiltInTailscaleScreen } from "./BuiltInTailscaleScreen.tsx";
-import { DeviceUtilitiesScreen } from "./DeviceUtilitiesScreen.tsx";
 
-/** The fork's Android device pages, pushed onto the Settings stack. */
-export type DeviceSettingsRoutes = {
-  BuiltInTailscale: undefined;
-  DeviceUtilities: undefined;
-};
-
-const DeviceStack = createStackNavigator<DeviceSettingsRoutes>();
+type DeviceSettingsRoutes = Pick<SettingsRoutes, "BuiltInTailscale" | "DeviceUtilities">;
 
 const ROW_IDS: Readonly<Record<keyof DeviceSettingsRoutes, string>> = {
   BuiltInTailscale: "built-in-tailscale",
@@ -31,26 +24,6 @@ const openDevicePage =
       role,
       screen,
     );
-
-/** For the Settings navigator. iOS registers them too but has no way to open them. */
-export function deviceSettingsScreens(m: MessageResolver) {
-  return (
-    <>
-      <DeviceStack.Screen
-        name="BuiltInTailscale"
-        component={BuiltInTailscaleScreen}
-        getId={() => "BuiltInTailscale"}
-        options={{ title: m(msg("Built-in Tailscale")) }}
-      />
-      <DeviceStack.Screen
-        name="DeviceUtilities"
-        component={DeviceUtilitiesScreen}
-        getId={() => "DeviceUtilities"}
-        options={{ title: m(msg("Utilities")) }}
-      />
-    </>
-  );
-}
 
 /** Re-renders the Settings list when the built-in Tailscale row's value changes. */
 export const useDeviceSettingsRowsLive = useBuiltInTailnet;

@@ -111,6 +111,8 @@ catalog:
   unified: 11.0.5
 
 overrides:
+  # Blume 2.2.7 uses Satteri 0.4. MDX 8.2 requires Satteri 0.5.
+  "blume@2.2.7>@astrojs/mdx": 8.1.6
   # Alchemy beta.85 allows newer unenv RCs, but its Cloudflare preset requires rc.24.
   # Keep lockfile-free installs compatible; reassess with the next Alchemy upgrade.
   "@alchemy.run/cloudflare-runtime@2.0.0-beta.85>unenv": 2.0.0-rc.24

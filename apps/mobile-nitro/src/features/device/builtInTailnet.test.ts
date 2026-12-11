@@ -86,51 +86,45 @@ describe("Nitro built-in Tailscale", () => {
     expect(makeBuiltInTailnetController(null, foreground).driver).toBeUndefined();
   });
 
-  it("forwards each target through a running node and reports a failed one", async () => {
+  it.effect("forwards each target through a running node and reports a failed one", function* () {
     const { native, calls } = fakeNative();
     const tailnet = makeBuiltInTailnetController(native, foreground);
-    const ports = await Effect.runPromise(tailnet.driver!.forward(["100.64.0.1:3773", "bad:1"]));
+    const ports = yield* tailnet.driver!.forward(["100.64.0.1:3773", "bad:1"]);
     expect([...ports.keys()]).toEqual(["100.64.0.1:3773"]);
     expect(calls).toEqual(["loadEngine", "start 300", "forward 100.64.0.1:3773", "forward bad:1"]);
     expect(tailnet.getSnapshot().error).toBe("no route");
   });
 
-  it("starts the node only when signed in and visible or notifying", async () => {
+  it.effect("starts the node only when signed in and visible or notifying", function* () {
     const signedOut = fakeNative({ signedIn: false });
-    await Effect.runPromise(
-      makeBuiltInTailnetController(signedOut.native, foreground).driver!.forward(["h:1"]),
-    );
+    yield* makeBuiltInTailnetController(signedOut.native, foreground).driver!.forward(["h:1"]);
     expect(signedOut.calls).toEqual(["loadEngine"]);
 
     const background = fakeNative();
     const hidden = { appActive: () => false, directNotificationsEnabled: () => false };
-    await Effect.runPromise(
-      makeBuiltInTailnetController(background.native, hidden).driver!.forward(["h:1"]),
-    );
+    yield* makeBuiltInTailnetController(background.native, hidden).driver!.forward(["h:1"]);
     expect(background.calls).toEqual(["loadEngine"]);
 
     const notifying = fakeNative();
     const listening = { appActive: () => false, directNotificationsEnabled: () => true };
-    await Effect.runPromise(
-      makeBuiltInTailnetController(notifying.native, listening).driver!.forward(["h:1"]),
-    );
+    yield* makeBuiltInTailnetController(notifying.native, listening).driver!.forward(["h:1"]);
     expect(notifying.calls).toEqual(["loadEngine", "start 300", "forward h:1"]);
   });
 
-  it("stops a node that needs a login, except while Settings signs in", async () => {
+  it.effect("stops a node that needs a login, except while Settings signs in", function* () {
     const attempt = fakeNative({ state: "needs-login" });
     const tailnet = makeBuiltInTailnetController(attempt.native, foreground);
-    const ports = await Effect.runPromise(tailnet.driver!.forward(["h:1"]));
+    const ports = yield* tailnet.driver!.forward(["h:1"]);
     expect(ports.size).toBe(0);
     expect(attempt.calls).toEqual(["loadEngine", "start 300", "waitReady", "stop"]);
 
     const signIn = fakeNative({ state: "needs-login" });
     const settings = makeBuiltInTailnetController(signIn.native, foreground);
-    expect(await settings.beginSignIn()).toBe("https://login.tailscale.com/a/1");
-    await Effect.runPromise(settings.driver!.forward(["h:1"]));
+    expect(yield* Effect.promise(settings.beginSignIn)).toBe("https://login.tailscale.com/a/1");
+    yield* settings.driver!.forward(["h:1"]);
     expect(signIn.calls).not.toContain("stop");
     settings.endSignIn();
-    await Effect.runPromise(settings.driver!.forward(["h:1"]));
+    yield* settings.driver!.forward(["h:1"]);
     expect(signIn.calls.at(-1)).toBe("stop");
   });
 
@@ -145,11 +139,11 @@ describe("Nitro built-in Tailscale", () => {
     expect(tailnet.getSnapshot()).toMatchObject({ enabled: false, position: "first" });
   });
 
-  it("does not load the engine at launch while built-in Tailscale is off", async () => {
+  it.effect("does not load the engine at launch while built-in Tailscale is off", function* () {
     const { native, calls } = fakeNative({ enabled: false });
     const tailnet = makeBuiltInTailnetController(native, foreground);
     expect(tailnet.driver?.mode()).toBe("off");
-    expect((await Effect.runPromise(tailnet.driver!.forward(["h:1"]))).size).toBe(0);
+    expect((yield* tailnet.driver!.forward(["h:1"])).size).toBe(0);
     expect(tailnet.getSnapshot().enabled).toBe(false);
     expect(calls).toEqual([]);
   });

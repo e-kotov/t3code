@@ -310,6 +310,8 @@ export type ServerSettingsPage = "threads" | "source-control" | "worktrees" | "m
 export type SettingsRoutes = {
   Settings: undefined;
   Environments: undefined;
+  BuiltInTailscale: undefined;
+  DeviceUtilities: undefined;
   Environment: { readonly environmentId: EnvironmentId };
   /** `pairingUrl` (from a pairing link) fills in the address and code. */
   AddEnvironment: { readonly pairingUrl?: string } | undefined;

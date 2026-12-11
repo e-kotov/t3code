@@ -22,7 +22,6 @@ export function useBuiltInTailnet() {
 
 /** Keeps the settings status fresh while a screen shows it. */
 export function useBuiltInTailnetStatusPolling(active: boolean) {
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Poll the native node while its settings are visible.
   useEffect(() => {
     if (!active || !builtInTailnetController.isAvailable()) return;
     void builtInTailnetController.refreshStatus();

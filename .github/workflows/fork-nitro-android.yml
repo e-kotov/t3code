@@ -14,13 +14,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: fork-nitro-android-${{ github.event.pull_request.number || github.ref }}
-  # Catalog-only follow-ups can queue while the native build finishes.
-  cancel-in-progress: false
-
 jobs:
   catalogs:
+    concurrency:
+      group: fork-nitro-catalogs-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     if: github.repository == 'e-kotov/t3code'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -60,6 +58,9 @@ jobs:
           path: ${{ runner.temp }}/nitro-generated.patch
           retention-days: 7
   apk:
+    concurrency:
+      group: fork-nitro-android-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
     if: github.repository == 'e-kotov/t3code'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -88,25 +89,35 @@ jobs:
         run: vp run --filter @t3tools/mobile-nitro prepare:native
       - name: Build ARM64 APK
         working-directory: apps/mobile-nitro/android
-        run: ./gradlew :app:assembleRelease --no-daemon -Pandroid.injected.build.abi=arm64-v8a
+        run: ./gradlew :app:assembleRelease --no-daemon -PforkNitroTrialArm64=true
       - name: Verify the APK package and signature
+        id: apk
+        working-directory: apps/mobile-nitro/android
         shell: bash
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          apks=(apps/mobile-nitro/android/app/build/outputs/apk/release/*.apk)
-          [[ ${#apks[@]} -eq 1 ]]
+          mapfile -t apks < <(find app/build/outputs -name '*.apk' -type f | sort)
+          printf 'APK outputs (%d):\n' "${#apks[@]}"
+          printf '  %s\n' "${apks[@]}"
+          if [[ ${#apks[@]} -ne 1 ]]; then
+            echo "::error::Expected one ARM64 Nitro trial APK"
+            exit 1
+          fi
+          apk="${apks[0]}"
           build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$build_tools/apksigner" verify "${apks[0]}"
-          badging=$("$build_tools/aapt" dump badging "${apks[0]}")
-          grep -F "package: name='com.t3tools.nitrotrial'" <<< "$badging"
-          grep -F "'arm64-v8a'" <<< "$badging"
-          unzip -Z1 "${apks[0]}" | grep -Fx 'lib/arm64-v8a/libt3tailnet.so'
+          "$build_tools/apksigner" verify --verbose "$apk"
+          badging=$("$build_tools/aapt" dump badging "$apk")
+          package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")
+          abi=$(sed -n "s/^native-code: '\([^']*\)'[[:space:]]*$/\1/p" <<< "$badging")
+          printf 'Package: %s\nABI: %s\n' "$package" "$abi"
+          [[ "$package" == com.t3tools.nitrotrial && "$abi" == arm64-v8a ]]
+          unzip -Z1 "$apk" | grep -Fx 'lib/arm64-v8a/libt3tailnet.so'
+          echo "path=apps/mobile-nitro/android/$apk" >> "$GITHUB_OUTPUT"
       - name: Upload the side-by-side APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: t3-code-nitro-android-${{ github.run_id }}-${{ github.run_attempt }}
-          path: apps/mobile-nitro/android/app/build/outputs/apk/release/*.apk
+          path: ${{ steps.apk.outputs.path }}
           retention-days: 14
           if-no-files-found: error
       - name: Type-check Nitro

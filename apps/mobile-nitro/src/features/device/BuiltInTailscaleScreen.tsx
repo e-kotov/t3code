@@ -8,12 +8,12 @@ import { GroupedSection } from "../../ui/Grouped.tsx";
 import {
   ActionRow,
   ChoiceRow,
-  ConfirmRow,
   Note,
   SettingsPage,
   TextBlock,
   ToggleRow,
 } from "../settings/controls.tsx";
+import { DeviceConfirmRow } from "./DeviceConfirmRow.tsx";
 import {
   builtInTailnetController as tailnet,
   useBuiltInTailnet,
@@ -33,11 +33,9 @@ export function BuiltInTailscaleScreen() {
   const [failure, setFailure] = useState<string | null>(null);
   const [logs, setLogs] = useState<ReadonlyArray<string> | null>(null);
   useBuiltInTailnetStatusPolling(focused);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Synchronize completion of the native sign-in flow.
   useEffect(() => {
     if (status?.state === "running") tailnet.endSignIn();
   }, [status?.state]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Clear the sign-in guard when this screen unmounts.
   useEffect(() => tailnet.endSignIn, []);
 
   const run = async (work: () => Promise<void> | void) => {
@@ -139,7 +137,7 @@ export function BuiltInTailscaleScreen() {
           />
         )}
         {running ? (
-          <ConfirmRow
+          <DeviceConfirmRow
             key="sign-out"
             icon="person.fill.xmark"
             title={m(msg("Sign out"))}

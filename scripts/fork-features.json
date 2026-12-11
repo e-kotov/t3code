@@ -250,6 +250,7 @@
       "summary": "service health checks and utility processes",
       "tests": [
         "apps/mobile-nitro/src/features/device/utilitiesController.test.ts",
+        "apps/mobile-nitro/src/navigation/appLinks.test.ts",
         "apps/desktop/src/deviceUtilities/DeviceUtilitiesRuntime.test.ts",
         "apps/desktop/src/deviceUtilities/UtilityProcessRunner.test.ts",
         "packages/contracts/src/deviceUtilities.test.ts",
@@ -264,6 +265,7 @@
       "summary": "the phone's server shared over the built-in tailnet and linked to Android",
       "tests": [
         "apps/mobile-nitro/src/features/device/builtInTailnet.test.ts",
+        "apps/mobile-nitro/src/navigation/appLinks.test.ts",
         "apps/mobile/src/features/built-in-tailnet/builtInTailnet.test.ts",
         "apps/mobile/src/features/built-in-tailnet/forkConnectionRows.test.ts",
         "packages/client-runtime/src/connection/builtInTailnet.test.ts",

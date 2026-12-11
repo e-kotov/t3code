@@ -15,7 +15,8 @@ import { IssuesScreen } from "../issues/IssuesScreen.tsx";
 import { PullRequestsScreen } from "../pull-requests/PullRequestsScreen.tsx";
 import { UsageAccountScreen } from "../usage/UsageAccountScreen.tsx";
 import { UsageScreen } from "../usage/UsageScreen.tsx";
-import { deviceSettingsScreens } from "../device/deviceSettings.tsx";
+import { BuiltInTailscaleScreen } from "../device/BuiltInTailscaleScreen.tsx";
+import { DeviceUtilitiesScreen } from "../device/DeviceUtilitiesScreen.tsx";
 import {
   AboutScreen,
   ClientStorageScreen,
@@ -331,7 +332,18 @@ export function SettingsTab() {
         options={{ title: m(msg({ context: "screen title" })`Account`) }}
       />
       {detailScreens(m)}
-      {deviceSettingsScreens(m)}
+      <SettingsStack.Screen
+        name="BuiltInTailscale"
+        component={BuiltInTailscaleScreen}
+        getId={() => "BuiltInTailscale"}
+        options={{ title: m(msg("Built-in Tailscale")) }}
+      />
+      <SettingsStack.Screen
+        name="DeviceUtilities"
+        component={DeviceUtilitiesScreen}
+        getId={() => "DeviceUtilities"}
+        options={{ title: m(msg("Utilities")) }}
+      />
     </SettingsStack.Navigator>
   );
 }

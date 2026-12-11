@@ -585,6 +585,9 @@ export function openAppLink(link: AppLink): void {
         return;
       }
       const { name, ...params } = link.screen;
+      if (Platform.OS !== "android" && (name === "BuiltInTailscale" || name === "DeviceUtilities")) {
+        return;
+      }
       if (name === "Settings") {
         container.navigate("Tabs", { screen: "SettingsTab" });
         return;
