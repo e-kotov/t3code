@@ -34,13 +34,16 @@ vi.mock("./server.ts", () => ({ serverEnvironment: { configValueAtom: () => Atom
 vi.mock("./reviewComments.ts", () => ({
   takeReviewComments: (_key: unknown, text: string) => ({ text, restore: () => {} }),
 }));
-vi.mock("./composerAttachments.ts", () => ({
-  flushSharedDraftFiles: async () => {},
-  loadSharedDraftFiles: async () => {},
-  readDraftAttachments: () => [],
-  restoreDraftAttachments: () => {},
-  detachDraftAttachments: () => {},
-}));
+vi.mock("./composerAttachments.ts", () => {
+  const emptyAttachments: readonly never[] = [];
+  return {
+    flushSharedDraftFiles: async () => {},
+    loadSharedDraftFiles: async () => {},
+    readDraftAttachments: () => emptyAttachments,
+    restoreDraftAttachments: () => {},
+    detachDraftAttachments: () => {},
+  };
+});
 vi.mock("./threadOutbox.ts", () => ({ enqueueNewChat }));
 vi.mock("./threads.ts", () => ({
   composerSettingsAtom: () =>
