@@ -14376,5 +14376,13 @@
   "8b02d3cdb4d6ac64": "Inicie o T3 Code lá e reconecte para vincular sem um código de pareamento.",
   "c582e63ceef6b938": "Script de verificação (opcional)",
   "88ce790ab2ad728f": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
-  "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0."
+  "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
+  "9f97db2868cd0321": "Permita as notificações nas configurações do Android para receber alertas diretos do servidor.",
+  "3a41558477501bdb": "Não foi possível alterar as notificações diretas do servidor.",
+  "2db632124d3dac19": "Servidores pareados",
+  "cc49ee50c20b0a5d": "Receba alertas de servidores privados pareados sem usar o T3 Connect.",
+  "c0367c375392f626": "Notificar quando um subagente terminar",
+  "a772d026ba06d2b0": "Configurações de otimização da bateria",
+  "9c8bd360bdcd70d9": "Não foi possível atualizar as configurações das tarefas",
+  "828035cd37dd3577": "Verifique se o servidor está conectado e se você pode editar as configurações."
 }

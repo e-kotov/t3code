@@ -14430,5 +14430,13 @@
   "8b02d3cdb4d6ac64": "Starte T3 Code dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
   "c582e63ceef6b938": "Gate-Skript (optional)",
   "88ce790ab2ad728f": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
-  "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet."
+  "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
+  "9f97db2868cd0321": "Erlaube Benachrichtigungen in den Android-Einstellungen, um direkte Servermeldungen zu erhalten.",
+  "3a41558477501bdb": "Direkte Serverbenachrichtigungen konnten nicht geändert werden.",
+  "2db632124d3dac19": "Gekoppelte Server",
+  "cc49ee50c20b0a5d": "Erhalte Benachrichtigungen von gekoppelten privaten Servern ohne T3 Connect.",
+  "c0367c375392f626": "Bei Abschluss eines Subagenten benachrichtigen",
+  "a772d026ba06d2b0": "Einstellungen zur Akkuoptimierung",
+  "9c8bd360bdcd70d9": "Aufgabeneinstellungen konnten nicht aktualisiert werden",
+  "828035cd37dd3577": "Prüfe, ob der Server verbunden ist und du seine Einstellungen bearbeiten darfst."
 }

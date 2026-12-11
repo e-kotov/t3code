@@ -14437,5 +14437,13 @@
   "8b02d3cdb4d6ac64": "Lancez T3 Code dessus, puis reconnectez-vous pour associer sans code d’appairage.",
   "c582e63ceef6b938": "Script de contrôle (facultatif)",
   "88ce790ab2ad728f": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
-  "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0."
+  "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
+  "9f97db2868cd0321": "Autorisez les notifications dans les paramètres Android pour recevoir les alertes directes du serveur.",
+  "3a41558477501bdb": "Impossible de modifier les notifications directes du serveur.",
+  "2db632124d3dac19": "Serveurs associés",
+  "cc49ee50c20b0a5d": "Recevez les alertes des serveurs privés associés sans passer par T3 Connect.",
+  "c0367c375392f626": "Notifier lorsqu’un sous-agent a terminé",
+  "a772d026ba06d2b0": "Paramètres d’optimisation de la batterie",
+  "9c8bd360bdcd70d9": "Impossible de mettre à jour les paramètres des tâches",
+  "828035cd37dd3577": "Vérifiez que le serveur est connecté et que vous pouvez modifier ses paramètres."
 }

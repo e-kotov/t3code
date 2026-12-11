@@ -16,7 +16,8 @@ permissions:
 
 concurrency:
   group: fork-nitro-android-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Catalog-only follow-ups can queue while the native build finishes.
+  cancel-in-progress: false
 
 jobs:
   catalogs:
@@ -42,7 +43,10 @@ jobs:
           fi
       - name: Generate the catalogs shared by React Native and Nitro
         working-directory: apps/mobile
-        run: vp run i18n:generate
+        run: |
+          if ! node node_modules/gt/bin/main.js generate --check; then
+            vp run i18n:generate
+          fi
       - name: Check for required formatting and catalog updates
         id: generated-diff
         run: |

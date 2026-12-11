@@ -14165,5 +14165,13 @@
   "8b02d3cdb4d6ac64": "Start T3 Code there, then reconnect to link without a pairing code.",
   "c582e63ceef6b938": "Gate script (optional)",
   "88ce790ab2ad728f": "Runs before each scheduled run. The agent starts only if it exits 0.",
-  "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0."
+  "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
+  "9f97db2868cd0321": "Allow notifications in Android Settings to receive direct server alerts.",
+  "3a41558477501bdb": "Could not change direct server notifications.",
+  "2db632124d3dac19": "Paired servers",
+  "cc49ee50c20b0a5d": "Receive alerts from paired private servers without T3 Connect.",
+  "c0367c375392f626": "Notify on subagent completion",
+  "a772d026ba06d2b0": "Battery optimization settings",
+  "9c8bd360bdcd70d9": "Could not update task settings",
+  "828035cd37dd3577": "Check that the server is connected and that you can edit its settings."
 }

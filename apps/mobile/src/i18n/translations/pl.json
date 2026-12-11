@@ -15484,5 +15484,13 @@
   "8b02d3cdb4d6ac64": "Uruchom tam T3 Code, a następnie połącz się ponownie, aby połączyć bez kodu parowania.",
   "c582e63ceef6b938": "Skrypt warunku (opcjonalnie)",
   "88ce790ab2ad728f": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
-  "b751a2090c6d9411": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0."
+  "b751a2090c6d9411": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
+  "9f97db2868cd0321": "Zezwól na powiadomienia w ustawieniach Androida, aby otrzymywać bezpośrednie powiadomienia z serwera.",
+  "3a41558477501bdb": "Nie udało się zmienić ustawień bezpośrednich powiadomień z serwera.",
+  "2db632124d3dac19": "Sparowane serwery",
+  "cc49ee50c20b0a5d": "Otrzymuj powiadomienia ze sparowanych serwerów prywatnych bez T3 Connect.",
+  "c0367c375392f626": "Powiadamiaj, gdy podagent zakończy pracę",
+  "a772d026ba06d2b0": "Ustawienia optymalizacji baterii",
+  "9c8bd360bdcd70d9": "Nie udało się zaktualizować ustawień zadań",
+  "828035cd37dd3577": "Sprawdź, czy serwer jest połączony i czy masz uprawnienia do edycji jego ustawień."
 }

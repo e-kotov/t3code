@@ -14234,5 +14234,13 @@
   "8b02d3cdb4d6ac64": "Starta T3 Code där och återanslut sedan för att länka utan parkopplingskod.",
   "c582e63ceef6b938": "Kontrollskript (valfritt)",
   "88ce790ab2ad728f": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
-  "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0."
+  "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
+  "9f97db2868cd0321": "Tillåt aviseringar i Androids inställningar för att få direktaviseringar från servern.",
+  "3a41558477501bdb": "Det gick inte att ändra direktaviseringar från servern.",
+  "2db632124d3dac19": "Parkopplade servrar",
+  "cc49ee50c20b0a5d": "Få aviseringar från parkopplade privata servrar utan T3 Connect.",
+  "c0367c375392f626": "Avisera när en underagent är klar",
+  "a772d026ba06d2b0": "Inställningar för batterioptimering",
+  "9c8bd360bdcd70d9": "Det gick inte att uppdatera uppgiftsinställningarna",
+  "828035cd37dd3577": "Kontrollera att servern är ansluten och att du kan ändra dess inställningar."
 }
