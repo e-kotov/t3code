@@ -11,6 +11,7 @@ import {
   type OrchestrationMessageContext,
   ProjectId,
   type RuntimeMode,
+  type ScopedThreadRef,
   type ServerConfig,
   ThreadId,
 } from "@t3tools/contracts";
@@ -98,6 +99,12 @@ export function beginNewChat(): void {
     ...freshDraft(),
     ...(seed === undefined ? {} : seed),
   });
+}
+
+export function restoreSharedNewChat(ref: ScopedThreadRef, projectId: ProjectId | null): void {
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  if (draft?.threadId === ref.threadId && draft.environmentId === ref.environmentId) return;
+  appAtomRegistry.set(newChatDraftAtom, { ...freshDraft(), ...ref, projectId });
 }
 
 /** Opens a draft on the pull request's project, to run in the PR's worktree. */

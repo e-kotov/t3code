@@ -1,9 +1,10 @@
 import { mergeSharedText, type ParsedIncomingShare } from "./incomingShareModel.ts";
 
-/** An existing conversation a share can go into. */
+/** A conversation or a new conversation draft a share can go into. */
 export interface ForkShareDestination {
   readonly environmentId: string;
   readonly threadId: string;
+  readonly newChat?: { readonly projectId: string | null };
 }
 
 export interface ForkShareThread extends ForkShareDestination {
@@ -61,14 +62,21 @@ export function decodeForkPendingShare(raw: string | undefined): ForkPendingShar
       typeof record.fingerprint !== "string" ||
       (record.phase !== "chosen" && record.phase !== "merged") ||
       typeof destination?.environmentId !== "string" ||
-      typeof destination.threadId !== "string"
+      typeof destination.threadId !== "string" ||
+      (destination.newChat !== undefined &&
+        (destination.newChat === null ||
+          (destination.newChat.projectId !== null && typeof destination.newChat.projectId !== "string")))
     ) {
       return null;
     }
     return {
       version: 1,
       fingerprint: record.fingerprint,
-      destination: { environmentId: destination.environmentId, threadId: destination.threadId },
+      destination: {
+        environmentId: destination.environmentId,
+        threadId: destination.threadId,
+        ...(destination.newChat === undefined ? {} : { newChat: destination.newChat }),
+      },
       phase: record.phase,
     };
   } catch {
@@ -95,11 +103,10 @@ export interface ForkShareControllerDeps {
     destination: ForkShareDestination,
     resumed: boolean,
   ) => Promise<void>;
-  /** Puts the share in a new-thread draft; false when no server is available for one. */
-  readonly applyToNewChat: (share: ParsedIncomingShare) => Promise<boolean>;
+  readonly newChatDestination: () => ForkShareDestination | null;
   /** Acknowledges the native share and removes its temporary files. */
   readonly release: (share: ParsedIncomingShare) => Promise<void>;
-  readonly openThread: (destination: ForkShareDestination) => void;
+  readonly openDestination: (destination: ForkShareDestination) => void;
   readonly showSheet: () => void;
   readonly hideSheet: () => void;
   readonly showWaiting: () => void;
@@ -152,7 +159,7 @@ export function makeForkShareController(deps: ForkShareControllerDeps) {
       await deps.apply(share, destination, reserved !== null);
       await deps.writePending({ ...pending, phase: "merged" });
       await finish(share);
-      deps.openThread(destination);
+      deps.openDestination(destination);
     } catch (error) {
       fail(error, destination);
     }
@@ -171,6 +178,7 @@ export function makeForkShareController(deps: ForkShareControllerDeps) {
     const ours = pending?.fingerprint === share.fingerprint ? pending : null;
     if (pending !== null && ours === null) await deps.writePending(null);
     if (ours?.phase === "merged") {
+      if (ours.destination.newChat !== undefined) deps.openDestination(ours.destination);
       await deps.release(share);
       await deps.writePending(null);
       return;
@@ -202,14 +210,12 @@ export function makeForkShareController(deps: ForkShareControllerDeps) {
     },
     async newChat() {
       if (!idle() || snapshot!.reserved !== null) return;
-      const { share } = snapshot!;
-      patch({ busy: true, error: null });
-      try {
-        if (await deps.applyToNewChat(share)) await finish(share);
-        else patch({ busy: false, error: deps.noServerText() });
-      } catch (error) {
-        fail(error, null);
+      const destination = deps.newChatDestination();
+      if (destination === null) {
+        patch({ error: deps.noServerText() });
+        return;
       }
+      await choose(destination);
     },
     /** Frees a reservation nothing was written to, so another conversation can take the share. */
     async move() {

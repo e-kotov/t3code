@@ -18,6 +18,11 @@ const share: ParsedIncomingShare = {
 };
 const first: ForkShareDestination = { environmentId: "env", threadId: "first" };
 const second: ForkShareDestination = { environmentId: "env", threadId: "second" };
+const draft: ForkShareDestination = {
+  environmentId: "env",
+  threadId: "draft",
+  newChat: { projectId: "project" },
+};
 
 function harness(
   options: { pending?: ForkPendingShare | null; failApply?: number; pauseApply?: Promise<void> } = {},
@@ -41,14 +46,11 @@ function harness(
         throw new Error("disk full");
       }
     },
-    applyToNewChat: async () => {
-      log.push("new-chat");
-      return true;
-    },
+    newChatDestination: () => draft,
     release: async () => {
       log.push("release");
     },
-    openThread: (destination) => log.push(`open:${destination.threadId}`),
+    openDestination: (destination) => log.push(`open:${destination.threadId}`),
     showSheet: () => log.push("sheet"),
     hideSheet: () => log.push("hide"),
     showWaiting: () => log.push("waiting"),
@@ -114,7 +116,21 @@ describe("fork share destinations", () => {
     await controller.move();
     expect(controller.getSnapshot()?.reserved).toBeNull();
     await controller.newChat();
-    expect(log.slice(-4)).toEqual(["new-chat", "release", "pending:none", "hide"]);
+    expect(log.slice(-4)).toEqual(["release", "pending:none", "hide", "open:draft"]);
+  });
+
+  it("recovers a new conversation import using the same draft after a restart", async () => {
+    const interrupted = harness({ failApply: 1 });
+    await interrupted.controller.offer(share);
+    await interrupted.controller.newChat();
+    expect(interrupted.pending()?.destination).toEqual(draft);
+    const recovered = harness({
+      pending: decodeForkPendingShare(JSON.stringify(interrupted.pending())),
+    });
+    await recovered.controller.offer(share);
+    await recovered.controller.retry();
+    expect(recovered.log).toContain("apply:draft:resumed");
+    expect(recovered.log.at(-1)).toBe("open:draft");
   });
 
   it("refuses an unavailable conversation and keeps a closed chooser waiting", async () => {

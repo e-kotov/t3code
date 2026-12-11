@@ -1,5 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { T3UIKit } from "app-t3uikit";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
@@ -24,7 +24,7 @@ import {
   waitForComposerDraftsLoaded,
 } from "../../state/composerDrafts.ts";
 import { environmentCatalog } from "../../state/environments.ts";
-import { beginNewChat, newChatDraftAtom } from "../../state/newChat.ts";
+import { beginNewChat, newChatDraftAtom, restoreSharedNewChat } from "../../state/newChat.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentProjects, environmentThreadShells } from "../../state/threads.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
@@ -120,6 +120,7 @@ const controller = makeForkShareController({
     return route.name === "Thread" ? route.threadRef : null;
   },
   validate: (destination) => {
+    if (destination.newChat !== undefined) return null;
     const shell = appAtomRegistry.get(
       environmentThreadShells.threadShellAtom(refOf(destination)),
     );
@@ -128,17 +129,19 @@ const controller = makeForkShareController({
       : null;
   },
   apply: (share, destination, resumed) => applyShare(share, refOf(destination), resumed),
-  applyToNewChat: async (share) => {
+  newChatDestination: () => {
     let draft = appAtomRegistry.get(newChatDraftAtom);
     if (appAtomRegistry.get(activeNavigationRouteAtom).name !== "NewChat" || draft === null) {
       beginNewChat();
       draft = appAtomRegistry.get(newChatDraftAtom);
     }
     const environmentId = newChatEnvironmentId();
-    if (draft === null || environmentId === null) return false;
-    openNewChatWithDraft();
-    await applyShare(share, { environmentId, threadId: draft.threadId });
-    return true;
+    if (draft === null || environmentId === null) return null;
+    return {
+      environmentId,
+      threadId: draft.threadId,
+      newChat: { projectId: draft.environmentId === environmentId ? draft.projectId : null },
+    };
   },
   release: async (share) => {
     const platform = t3Platform();
@@ -151,7 +154,15 @@ const controller = makeForkShareController({
       }
     } catch {}
   },
-  openThread: (destination) => openAppLink({ kind: "thread", ...destination }),
+  openDestination: (destination) => {
+    if (destination.newChat === undefined) {
+      openAppLink({ kind: "thread", ...destination });
+      return;
+    }
+    const projectId = destination.newChat.projectId;
+    restoreSharedNewChat(refOf(destination), projectId === null ? null : ProjectId.make(projectId));
+    openNewChatWithDraft();
+  },
   showSheet: () => {
     hideWaiting?.();
     hideWaiting = undefined;
@@ -304,7 +315,7 @@ function ShareChooser(props: { readonly snapshot: ForkShareSnapshot }) {
   const [query, setQuery] = useState("");
   const { snapshot } = props;
   const label = (destination: ForkShareDestination) =>
-    threads.find(
+    destination.newChat !== undefined ? m(msg("New conversation")) : threads.find(
       (thread) =>
         thread.environmentId === destination.environmentId &&
         thread.threadId === destination.threadId,
