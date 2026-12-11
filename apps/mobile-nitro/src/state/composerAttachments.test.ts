@@ -186,3 +186,35 @@ it("restores shared files after relaunch and copies only the remaining files on 
   ]);
   await afterRestart.flushSharedDraftFiles();
 });
+
+it("moves shared draft files without uploading them to either connected environment", async () => {
+  vi.resetModules();
+  cache.clear();
+  registry.current = AtomRegistry.make();
+  phaseAtom.current = Atom.make("connected").pipe(Atom.keepAlive);
+  configAtom.current = Atom.make({
+    environment: { capabilities: { fileAttachments: { maxUploadBytes: 1_000_000 } } },
+  }).pipe(Atom.keepAlive);
+  runAttachmentUploadCycle.mockClear();
+  const attachments = await import("./composerAttachments.ts");
+  const source = EnvironmentId.make("source");
+  const destination = EnvironmentId.make("destination");
+  const shared = {
+    id: `share_${"1".repeat(64)}_0`,
+    kind: "file" as const,
+    path: "composer-attachments/shared.txt",
+    name: "shared.txt",
+    mimeType: "text/plain",
+    sizeBytes: 10,
+    width: 0,
+    height: 0,
+    thumbnailPath: "",
+  };
+  attachments.restoreDraftAttachments("source", source, [shared]);
+  attachments.restoreDraftAttachments("destination", destination, [shared]);
+  attachments.detachDraftAttachments("source", source, [shared]);
+  await attachments.flushSharedDraftFiles();
+  expect(attachments.readDraftAttachments("source")).toEqual([]);
+  expect(attachments.readDraftAttachments("destination")).toEqual([shared]);
+  expect(runAttachmentUploadCycle).not.toHaveBeenCalled();
+});

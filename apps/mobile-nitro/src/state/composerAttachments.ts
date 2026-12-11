@@ -388,6 +388,20 @@ export function restoreDraftAttachments(
   ]);
 }
 
+/** Removes entries whose cached files are now held by another draft. */
+export function detachDraftAttachments(
+  key: string,
+  environmentId: EnvironmentId,
+  attachments: ReadonlyArray<DraftAttachment>,
+): void {
+  const ids = new Set(attachments.map((attachment) => attachment.id));
+  setDraft(
+    key,
+    environmentId,
+    readDraftAttachments(key).filter((attachment) => !ids.has(attachment.id)),
+  );
+}
+
 /**
  * Takes `attachments` out of the draft for a send, keeping their uploads until `release`, so a
  * failed send puts them back ({@linkcode restoreDraftAttachments}) without uploading again.
@@ -398,12 +412,7 @@ export function takeDraftAttachments(
   attachments: ReadonlyArray<DraftAttachment>,
 ): () => void {
   const releases = attachments.map((attachment) => uploads().hold({ environmentId, attachment }));
-  const ids = new Set(attachments.map((attachment) => attachment.id));
-  setDraft(
-    key,
-    environmentId,
-    readDraftAttachments(key).filter((attachment) => !ids.has(attachment.id)),
-  );
+  detachDraftAttachments(key, environmentId, attachments);
   return () => {
     for (const release of releases) release();
   };

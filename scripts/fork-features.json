@@ -290,6 +290,7 @@
       "summary": "Android shares into a new or an existing conversation",
       "tests": [
         "apps/mobile-nitro/src/features/sharing/forkShareDestinations.test.ts",
+        "apps/mobile-nitro/src/features/sharing/incomingShareModel.test.ts",
         "apps/mobile-nitro/src/state/composerAttachments.test.ts",
         "apps/mobile/src/features/sharing/forkIncomingShareEvents.test.ts",
         "apps/mobile/src/features/sharing/forkShareDestinationController.test.ts",

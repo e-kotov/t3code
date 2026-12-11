@@ -10,13 +10,12 @@ import {
   canToggleActiveInspector,
   canToggleActiveSidebar,
   goBackInActiveStack,
-  openNewChatWithDraft,
+  openNewChatOrResumeShare,
   openTabDetail,
   toggleActiveInspector,
   toggleActiveSidebar,
 } from "../../navigation/rootNavigation.ts";
 import { subscribeTabSplitLayout } from "../../navigation/splitView.ts";
-import { beginNewChat } from "../../state/newChat.ts";
 import { environmentThreadShells } from "../../state/threads.ts";
 import { copyText, hideToast, setHardwareKeyboardCommands, showToast } from "../../ui/uikit.ts";
 import {
@@ -124,8 +123,7 @@ export function HardwareKeyboardCommandProvider() {
       }
 
       if (command === "newTask") {
-        beginNewChat({ restoreShared: true });
-        openNewChatWithDraft();
+        void openNewChatOrResumeShare();
         return;
       }
 

@@ -26,10 +26,12 @@ import { t3Platform } from "../platform/native.ts";
 import { selectForgeList } from "../features/forge/forgeList.tsx";
 import type { TabRoutes } from "../routes.ts";
 import { environmentCatalog, environmentPresentations } from "../state/environments.ts";
-import { beginNewChat } from "../state/newChat.ts";
+import { readComposerDraft, waitForComposerDraftsLoaded } from "../state/composerDrafts.ts";
+import { readSharedNewChats } from "../state/forkSharedNewChat.ts";
+import { beginNewChat, restoreSharedNewChat } from "../state/newChat.ts";
 import { appAtomRegistry } from "../state/registry.ts";
 import { environmentProjects, environmentThreadShells } from "../state/threads.ts";
-import { setComposeTabHidden } from "../ui/uikit.ts";
+import { chooseOption, setComposeTabHidden } from "../ui/uikit.ts";
 import { type AppLink, parseAppLink } from "./appLinks.ts";
 import { notificationLinkFromBody } from "./notificationLinks.ts";
 import { isPresentedRoute } from "./routePresentations.ts";
@@ -237,6 +239,43 @@ export function openNewChatWithDraft(): void {
   if (container === null || !container.isReady()) return;
   const targetTab: keyof TabRoutes = hasTab("Chats") ? "Chats" : "SettingsTab";
   showDetailInTab(targetTab, { name: "NewChat" }, [], (route) => route.name === "NewChat");
+}
+
+export async function openNewChatOrResumeShare(): Promise<void> {
+  if (container === null || !container.isReady()) return;
+  const drafts = readSharedNewChats();
+  if (drafts.length <= 1) {
+    beginNewChat({ restoreShared: true });
+    openNewChatWithDraft();
+    return;
+  }
+
+  await waitForComposerDraftsLoaded();
+  const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
+  const projects = appAtomRegistry.get(environmentProjects.projectsAtom);
+  const choices = drafts.map((draft) => {
+    const key = `${draft.environmentId}:${draft.threadId}`;
+    const detail = readComposerDraft(key).text.trim().replace(/\s+/g, " ").slice(0, 60);
+    const project = projects.find(
+      (entry) => entry.environmentId === draft.environmentId && entry.id === draft.projectId,
+    );
+    const server = catalog.entries.get(draft.environmentId)?.target.label ?? draft.environmentId;
+    return {
+      title: [project?.title, server, detail || m(msg("Shared files"))].filter(Boolean).join(" · "),
+      selected: false,
+    };
+  });
+  const result = await chooseOption(m(msg("Resume a shared draft")), [
+    ...choices,
+    { title: m(msg("New conversation")), selected: false },
+  ]);
+  if (result === drafts.length) beginNewChat();
+  else {
+    const draft = drafts[result];
+    if (draft === undefined) return;
+    restoreSharedNewChat(draft, draft.projectId);
+  }
+  openNewChatWithDraft();
 }
 
 /** Pushes a drill-in detail screen onto `tab`'s stack (used by Command Palette and global shortcuts). */

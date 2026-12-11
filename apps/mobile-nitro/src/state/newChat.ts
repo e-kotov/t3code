@@ -30,7 +30,7 @@ import {
   loadSharedDraftFiles,
   readDraftAttachments,
   restoreDraftAttachments,
-  takeDraftAttachments,
+  detachDraftAttachments,
 } from "./composerAttachments.ts";
 import {
   clearComposerDraft,
@@ -182,13 +182,11 @@ export async function selectNewChatDestination(
   },
 ): Promise<boolean> {
   const draft = appAtomRegistry.get(newChatDraftAtom);
-  const saved = readSharedNewChat();
-  if (
-    draft === null ||
-    saved === null ||
-    saved.threadId !== draft.threadId ||
-    saved.environmentId !== draft.environmentId
-  ) {
+  const saved =
+    draft?.environmentId != null
+      ? readSharedNewChat({ environmentId: draft.environmentId, threadId: draft.threadId })
+      : null;
+  if (draft === null || saved === null) {
     updateNewChat(patch);
     return true;
   }
@@ -214,7 +212,7 @@ export async function selectNewChatDestination(
     await rememberSharedNewChat(next, patch.projectId);
     updateNewChat(patch);
     clearComposerDraft(sourceKey);
-    takeDraftAttachments(sourceKey, saved.environmentId, files)();
+    detachDraftAttachments(sourceKey, saved.environmentId, files);
     return true;
   } finally {
     reassigningSharedDraft = false;

@@ -20,7 +20,6 @@ import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { currentAppState, onAppStateChange } from "../../platform/deviceSignals.ts";
-import { appAtomRegistry } from "../../state/registry.ts";
 import {
   readEnvironmentScope,
   serverEnvironment,
@@ -157,10 +156,7 @@ export function ForkThreadCacheHud(props: {
   const signature = useAtomValue(detailAtom, (detail) =>
     JSON.stringify(focusedCacheHud(thread.cacheHud, detail?.projection)),
   );
-  const hud = useMemo(
-    () => focusedCacheHud(thread.cacheHud, appAtomRegistry.get(detailAtom)?.projection),
-    [signature, thread.cacheHud, detailAtom],
-  );
+  const hud = useMemo(() => JSON.parse(signature) as OrchestrationV2CacheHud | null, [signature]);
   const config = useAtomValue(serverEnvironment.configValueAtom(thread.environmentId));
   const view = useCacheHudView(hud);
   const selection = thread.modelSelection;

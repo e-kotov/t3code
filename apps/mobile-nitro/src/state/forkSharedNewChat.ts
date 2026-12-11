@@ -10,36 +10,58 @@ const Draft = Schema.Struct({
   projectId: Schema.NullOr(ProjectId),
 });
 type SharedNewChat = typeof Draft.Type;
-const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Draft));
+const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Draft)));
+const decodeLegacy = Schema.decodeUnknownOption(Schema.fromJsonString(Draft));
 
-export function readSharedNewChat(): SharedNewChat | null {
+export function readSharedNewChats(): ReadonlyArray<SharedNewChat> {
   try {
-    const draft = decode(t3Platform().readCacheFileSync(FILE));
-    return draft._tag === "Some" ? draft.value : null;
+    const raw = t3Platform().readCacheFileSync(FILE);
+    const drafts = decode(raw);
+    if (drafts._tag === "Some") return drafts.value;
+    const legacy = decodeLegacy(raw);
+    return legacy._tag === "Some" ? [legacy.value] : [];
   } catch {
-    return null;
+    return [];
   }
+}
+
+export function readSharedNewChat(ref?: ScopedThreadRef): SharedNewChat | null {
+  const drafts = readSharedNewChats();
+  if (ref === undefined) return drafts[0] ?? null;
+  return (
+    drafts.find(
+      ({ threadId, environmentId }) =>
+        threadId === ref.threadId && environmentId === ref.environmentId,
+    ) ?? null
+  );
 }
 
 let writes: Promise<void> = Promise.resolve();
 
-function updateSharedNewChat(update: (draft: SharedNewChat | null) => SharedNewChat | null) {
+function updateSharedNewChats(
+  update: (drafts: ReadonlyArray<SharedNewChat>) => ReadonlyArray<SharedNewChat>,
+) {
   const write = writes.then(async () => {
-    const old = readSharedNewChat();
+    const old = readSharedNewChats();
     const next = update(old);
-    if (next === old) return;
-    await t3Platform().writeCacheFile(FILE, next === null ? "" : JSON.stringify(next));
+    if (next.length === old.length && next.every((draft, index) => draft === old[index])) return;
+    await t3Platform().writeCacheFile(FILE, JSON.stringify(next));
   });
   writes = write.catch(() => undefined);
   return write;
 }
 
 export function rememberSharedNewChat(ref: ScopedThreadRef, projectId: ProjectId | null) {
-  return updateSharedNewChat(() => ({ ...ref, projectId }));
+  return updateSharedNewChats((drafts) => [
+    { ...ref, projectId },
+    ...drafts.filter((draft) => draft.threadId !== ref.threadId),
+  ]);
 }
 
 export function forgetSharedNewChat(ref: ScopedThreadRef) {
-  return updateSharedNewChat((draft) =>
-    draft?.environmentId === ref.environmentId && draft.threadId === ref.threadId ? null : draft,
+  return updateSharedNewChats((drafts) =>
+    drafts.filter(
+      (draft) => draft.environmentId !== ref.environmentId || draft.threadId !== ref.threadId,
+    ),
   );
 }

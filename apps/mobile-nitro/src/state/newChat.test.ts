@@ -37,7 +37,7 @@ vi.mock("./composerAttachments.ts", () => ({
   loadSharedDraftFiles: async () => {},
   readDraftAttachments: () => [],
   restoreDraftAttachments: () => {},
-  takeDraftAttachments: () => () => {},
+  detachDraftAttachments: () => {},
 }));
 vi.mock("./threadOutbox.ts", () => ({ enqueueNewChat }));
 vi.mock("./threads.ts", () => ({
@@ -59,7 +59,11 @@ import {
 } from "./newChat.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { readComposerDraft, setComposerDraftText } from "./composerDrafts.ts";
-import { readSharedNewChat, rememberSharedNewChat } from "./forkSharedNewChat.ts";
+import {
+  readSharedNewChat,
+  readSharedNewChats,
+  rememberSharedNewChat,
+} from "./forkSharedNewChat.ts";
 
 const pullRequestReference = "https://github.com/acme/repo/pull/123";
 
@@ -165,4 +169,28 @@ it("keeps the import in the composer after choosing another server and restartin
   appAtomRegistry.set(newChatDraftAtom, null);
   beginNewChat({ restoreShared: true });
   expect(appAtomRegistry.get(newChatDraftAtom)).toMatchObject({ environmentId: other, threadId });
+});
+
+it("keeps both completed shares available and clears only the one that is sent", async () => {
+  const first = { environmentId: EnvironmentId.make("alpha"), threadId: ThreadId.make("one") };
+  const second = { environmentId: EnvironmentId.make("beta"), threadId: ThreadId.make("two") };
+  const projectId = ProjectId.make("project");
+  await rememberSharedNewChat(first, projectId);
+  await rememberSharedNewChat(second, projectId);
+  expect(readSharedNewChats()).toEqual([
+    { ...second, projectId },
+    { ...first, projectId },
+  ]);
+  beginNewChat({ restoreShared: true });
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  if (draft === null) throw new Error("no recovered draft");
+  await startNewChat({
+    draft,
+    text: "Second share",
+    attachments: [],
+    currentBranch: null,
+    isGitRepo: null,
+    tracksGitRepositories: false,
+  });
+  expect(readSharedNewChats()).toEqual([{ ...first, projectId }]);
 });

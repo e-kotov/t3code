@@ -29,6 +29,8 @@ function harness(
     pending?: ForkPendingShare | null;
     failApply?: number;
     pauseApply?: Promise<void>;
+    nextShare?: () => ParsedIncomingShare | null;
+    moveBlockReason?: string;
   } = {},
 ) {
   const log: string[] = [];

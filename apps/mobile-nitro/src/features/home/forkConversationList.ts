@@ -419,13 +419,7 @@ export interface ForkListArrangement {
   readonly selectedThreadKey: string | null;
 }
 
-/**
- * The Home rows as the fork shows them: Working-only drops pending tasks, Working first lifts
- * the Working shelf above the main list, and machine headers either split each run by machine
- * or, without grouping, lead the list. Collapsed machine sections hide their rows (except the
- * open thread); a chosen sort or grouping turns off manual moves of the rows it reorders.
- * Always returns a fresh array.
- */
+/** Preserves upstream row order unless a selected sort, grouping, or filter overrides it. */
 export function arrangeForkConversationItems<P extends ForkPendingTask>(
   items: ReadonlyArray<ThreadListV2ListItem<P>>,
   input: ForkListArrangement,

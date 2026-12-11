@@ -153,16 +153,8 @@ const controller = makeForkShareController({
     }
   },
   newChatDestination: (target) => {
-    let draft = appAtomRegistry.get(newChatDraftAtom);
-    if (appAtomRegistry.get(activeNavigationRouteAtom).name !== "NewChat" || draft === null) {
-      beginNewChat({ restoreShared: true });
-      draft = appAtomRegistry.get(newChatDraftAtom);
-    }
-    if (draft === null) return null;
-    if (draft.environmentId !== null && draft.environmentId !== target.environmentId) {
-      beginNewChat();
-      draft = appAtomRegistry.get(newChatDraftAtom);
-    }
+    beginNewChat();
+    const draft = appAtomRegistry.get(newChatDraftAtom);
     return draft === null
       ? null
       : {
