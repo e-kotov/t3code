@@ -143,6 +143,7 @@ it("takes the exact offsets from the latest native Cite action and preserves sel
   render({ onCiteRange: cite });
   send({ kind: "height", height: 100 });
   const native = webview.props!;
+  expect(native).not.toHaveProperty("dataDetectorTypes");
   const [citeItem, copyItem] = native.menuItems!;
   expect(citeItem?.label).toBe("Cite");
   expect(copyItem?.label).toBe("Copy");

@@ -285,7 +285,6 @@ function TableSurface(
             onRenderProcessGone={renderFailed}
             onContentProcessDidTerminate={renderFailed}
             allowsLinkPreview={false}
-            dataDetectorTypes="none"
             textZoom={100}
             domStorageEnabled={false}
             cacheEnabled={false}
