@@ -10,7 +10,7 @@ import * as Layer from "effect/Layer";
 import * as Config from "../config.ts";
 import * as Environment from "../environment/ServerEnvironment.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
-import * as PairingLinks from "../persistence/AuthPairingLinks.ts";
+import * as ConnectDevices from "../persistence/AuthConnectDevices.ts";
 import * as Policy from "../policy/ManagedPolicy.ts";
 import * as Secrets from "./ServerSecretStore.ts";
 import * as Auth from "./EnvironmentAuth.ts";
@@ -31,7 +31,7 @@ const makeLayer = (policy?: Parameters<typeof Policy.layerTest>[0]) =>
 it.effect("serializes approval with device revocation so trust cannot be restored", () =>
   Effect.gen(function* () {
     const auth = yield* Auth.EnvironmentAuth;
-    const repository = yield* PairingLinks.AuthPairingLinkRepository;
+    const devices = yield* ConnectDevices.AuthConnectDeviceRepository;
     const grants = yield* Grants.PairingGrantStore;
     const revokeEntered = yield* Deferred.make<void>();
     const originalRevoke = grants.revokeConnectDevice;
@@ -45,23 +45,21 @@ it.effect("serializes approval with device revocation so trust cannot be restore
     const request = (yield* auth.listPairingLinks()).find(
       (x) => x.connectDeviceRequest !== undefined,
     )!;
-    const read = yield* Deferred.make<void>();
+    const approvalEntered = yield* Deferred.make<void>();
     const resume = yield* Deferred.make<void>();
-    const original = repository.getActiveById;
-    using _read = vi.spyOn(repository, "getActiveById").mockImplementation((input) =>
-      original(input).pipe(
-        Effect.tap(() =>
-          input.id === request.id
-            ? Effect.gen(function* () {
-                yield* Deferred.succeed(read, undefined);
-                yield* Deferred.await(resume);
-              })
-            : Effect.void,
-        ),
-      ),
-    );
+    const original = devices.trustFromActiveConnectRequest;
+    using _approve = vi
+      .spyOn(devices, "trustFromActiveConnectRequest")
+      .mockImplementation((input) =>
+        input.pairingLinkId === request.id
+          ? Deferred.succeed(approvalEntered, undefined).pipe(
+              Effect.andThen(Deferred.await(resume)),
+              Effect.andThen(original(input)),
+            )
+          : original(input),
+      );
     const approval = yield* auth.approveConnectDevice(request.id).pipe(Effect.forkChild);
-    yield* Deferred.await(read);
+    yield* Deferred.await(approvalEntered);
     const revocation = yield* auth
       .revokeConnectDevice(key)
       .pipe(Effect.forkChild({ startImmediately: true }));
