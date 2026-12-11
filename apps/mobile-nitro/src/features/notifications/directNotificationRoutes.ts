@@ -48,7 +48,7 @@ function notificationRoute(environmentId: string, socketUrl: string, token: stri
   }
 }
 
-export function directNotificationProfiles(entry: ConnectionCatalogEntry) {
+function directNotificationProfiles(entry: ConnectionCatalogEntry) {
   if (!entry.enabled || entry.unsupportedReason || entry.target._tag !== "BearerConnectionTarget") {
     return [];
   }
@@ -61,4 +61,23 @@ export function directNotificationProfiles(entry: ConnectionCatalogEntry) {
       ? [saved]
       : [];
   });
+}
+
+export function directNotificationRouteCandidates(
+  entry: ConnectionCatalogEntry,
+  prepared: PreparedConnection | null,
+) {
+  const saved = directNotificationProfiles(entry);
+  if (
+    !entry.enabled ||
+    entry.unsupportedReason ||
+    prepared?.target._tag !== "BearerConnectionTarget"
+  ) {
+    return { saved, preferred: null };
+  }
+  const route = preparedDirectNotificationRoute(prepared);
+  return {
+    saved,
+    preferred: route === null ? null : { route, connectionId: prepared.target.connectionId },
+  };
 }

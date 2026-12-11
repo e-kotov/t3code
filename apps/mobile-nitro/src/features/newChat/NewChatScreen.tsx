@@ -26,6 +26,7 @@ import {
   type NewChatDraft,
   newChatDraftAtom,
   resetNewChat,
+  selectNewChatDestination,
   startNewChat,
   updateNewChat,
 } from "../../state/newChat.ts";
@@ -214,12 +215,15 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
       }
       return;
     }
-    updateNewChat({
+    await selectNewChatDestination({
       environmentId: result.value.environmentId,
       projectId: result.value.id,
       workspaceMode: "local",
       baseBranch: null,
       repositories: null,
+    }).catch(() => {
+      alert(m(msg("Could not move the shared draft")), m(msg("Please try again.")));
+      return false;
     });
   };
   const openPicker = (

@@ -137,13 +137,18 @@ export function makeForkShareController(deps: ForkShareControllerDeps) {
   };
   const idle = () => snapshot !== null && !snapshot.busy;
 
-  async function finish(share: ParsedIncomingShare, destination?: ForkShareDestination) {
+  async function acknowledge(share: ParsedIncomingShare, destination?: ForkShareDestination) {
     await deps.release(share);
     await deps.writePending(null);
     const next = deps.nextShare();
     set(null);
     if (next === null) deps.hideSheet();
     if (destination !== undefined) deps.openDestination(destination);
+    return next;
+  }
+
+  async function finish(share: ParsedIncomingShare, destination?: ForkShareDestination) {
+    const next = await acknowledge(share, destination);
     if (next !== null) await offer(next);
   }
 
@@ -172,28 +177,39 @@ export function makeForkShareController(deps: ForkShareControllerDeps) {
     }
   }
 
+  let acceptingOffer = false;
   async function offer(share: ParsedIncomingShare) {
     if (snapshot?.share.fingerprint === share.fingerprint) {
       if (!snapshot.visible) deps.showWaiting();
       return;
     }
-    if (snapshot !== null) return;
-    const pending = await deps.readPending();
-    const ours = pending?.fingerprint === share.fingerprint ? pending : null;
-    if (pending !== null && ours === null) await deps.writePending(null);
-    if (ours?.phase === "merged") {
-      await finish(share, ours.destination.newChat === undefined ? undefined : ours.destination);
-      return;
+    if (snapshot !== null || acceptingOffer) return;
+    acceptingOffer = true;
+    let next: ParsedIncomingShare | null = null;
+    try {
+      const pending = await deps.readPending();
+      const ours = pending?.fingerprint === share.fingerprint ? pending : null;
+      if (pending !== null && ours === null) await deps.writePending(null);
+      if (ours?.phase === "merged") {
+        next = await acknowledge(
+          share,
+          ours.destination.newChat === undefined ? undefined : ours.destination,
+        );
+      } else {
+        set({
+          share,
+          current: deps.currentThread(),
+          reserved: ours?.destination ?? null,
+          busy: false,
+          error: null,
+          visible: true,
+        });
+        deps.showSheet();
+      }
+    } finally {
+      acceptingOffer = false;
     }
-    set({
-      share,
-      current: deps.currentThread(),
-      reserved: ours?.destination ?? null,
-      busy: false,
-      error: null,
-      visible: true,
-    });
-    deps.showSheet();
+    if (next !== null) await offer(next);
   }
 
   return {

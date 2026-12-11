@@ -13,7 +13,7 @@ import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  directNotificationProfiles,
+  directNotificationRouteCandidates,
   directNotificationRoute,
   preparedDirectNotificationRoute,
 } from "./directNotificationRoutes.ts";
@@ -58,6 +58,33 @@ describe("Android direct notification routes", () => {
     expect(preparedDirectNotificationRoute({ ...connection, httpAuthorization: null })).toBeNull();
   });
 
+  it("keeps a saved bearer candidate when the prepared route uses DPoP", () => {
+    const target = new BearerConnectionTarget({
+      environmentId: profile.environmentId,
+      connectionId: profile.connectionId,
+      label: profile.label,
+    });
+    const direct = new BearerConnectionProfile({ ...profile, connectionId: "bearer-alternate" });
+    const candidates = directNotificationRouteCandidates(
+      {
+        target,
+        profile: Option.none(),
+        alternateRoutes: [{ target, profile: Option.some(direct) }],
+        enabled: true,
+      },
+      {
+        environmentId: profile.environmentId,
+        label: profile.label,
+        target,
+        httpBaseUrl: profile.httpBaseUrl,
+        socketUrl: profile.wsBaseUrl,
+        httpAuthorization: { _tag: "Dpop", accessToken: "fake", expiresAtEpochMs: 1 },
+      },
+    );
+    expect(candidates.preferred).toBeNull();
+    expect(candidates.saved).toEqual([direct]);
+  });
+
   it("omits routes the bearer-only native service cannot use", () => {
     const saved = new BearerConnectionProfile(profile);
     expect(
@@ -81,12 +108,17 @@ describe("Android direct notification routes", () => {
       profile: Option.some(saved),
       enabled: true,
     };
-    expect(directNotificationProfiles({ ...entry, enabled: false })).toEqual([]);
+    expect(directNotificationRouteCandidates({ ...entry, enabled: false }, null).saved).toEqual([]);
     expect(
-      directNotificationProfiles({
-        ...entry,
-        profile: Option.some(new BearerConnectionProfile({ ...profile, pairedOver: "t3-connect" })),
-      }),
+      directNotificationRouteCandidates(
+        {
+          ...entry,
+          profile: Option.some(
+            new BearerConnectionProfile({ ...profile, pairedOver: "t3-connect" }),
+          ),
+        },
+        null,
+      ).saved,
     ).toEqual([]);
   });
 });

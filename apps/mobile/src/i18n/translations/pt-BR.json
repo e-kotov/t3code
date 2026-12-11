@@ -14425,5 +14425,7 @@
   "a10f766b45fb492b": "Select across table cells",
   "657c64562efbaf54": "Quote selection in reply",
   "1e9246d9fd7816a5": "No working threads",
-  "74d16fcf94b4107d": "Select Show all to see the rest of your conversations."
+  "74d16fcf94b4107d": "Select Show all to see the rest of your conversations.",
+  "a97928b5d07fd64e": "Could not move the shared draft",
+  "e7fcd15298f65868": "Some content is already in this draft. Finish the import here, or clear that content before choosing another conversation."
 }

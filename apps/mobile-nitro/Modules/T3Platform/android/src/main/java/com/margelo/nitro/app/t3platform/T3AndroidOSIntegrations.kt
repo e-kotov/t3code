@@ -174,7 +174,11 @@ internal object T3AndroidIncomingShareStore {
       val rootDir = File(File(appContext.cacheDir, "t3code"), SHARE_REL_DIR)
       val queued = synchronized(lock) {
         val batches = readBatches(appContext)
-        (0 until batches.length()).mapNotNull { batches.optJSONObject(it)?.optString("id") }.toSet()
+        (0 until batches.length()).mapNotNull { index ->
+          val batch = batches.optJSONObject(index) ?: return@mapNotNull null
+          val id = batch.optString("id")
+          if (id.isNotBlank()) id else legacyDirectory(batch, rootDir)
+        }.toSet()
       }
       pruneStaleBatches(rootDir, queued)
       val batchDir = File(rootDir, batchId).apply { mkdirs() }
@@ -286,6 +290,19 @@ internal object T3AndroidIncomingShareStore {
     } else {
       intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
     }
+
+  private fun legacyDirectory(batch: JSONObject, root: File): String? {
+    val items = batch.optJSONArray("payloads") ?: return null
+    for (index in 0 until items.length()) {
+      val value = items.optJSONObject(index)?.optString("value") ?: continue
+      val uri = Uri.parse(value)
+      if (uri.scheme != "file") continue
+      val path = uri.path ?: continue
+      val parent = File(path).parentFile ?: continue
+      if (parent.parentFile == root) return parent.name
+    }
+    return null
+  }
 
   private fun pruneStaleBatches(root: File, queued: Set<String>) {
     val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L

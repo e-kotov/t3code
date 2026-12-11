@@ -98,7 +98,8 @@ export function createCitationReveal(
           if (
             rows.some(
               ({ item }) =>
-                item.id === messageId || ("messageId" in item && item.messageId === messageId),
+                String(item.id) === messageId ||
+                ("messageId" in item && item.messageId === messageId),
             )
           ) {
             return null;

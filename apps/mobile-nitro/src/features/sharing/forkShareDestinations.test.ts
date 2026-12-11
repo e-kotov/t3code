@@ -31,13 +31,17 @@ function harness(
     pauseApply?: Promise<void>;
     nextShare?: () => ParsedIncomingShare | null;
     moveBlockReason?: string;
+    beforeReadPending?: () => Promise<void>;
   } = {},
 ) {
   const log: string[] = [];
   let pending = options.pending ?? null;
   let failures = options.failApply ?? 0;
   const controller = makeForkShareController({
-    readPending: async () => pending,
+    readPending: async () => {
+      await options.beforeReadPending?.();
+      return pending;
+    },
     writePending: async (next) => {
       pending = next;
       log.push(`pending:${next === null ? "none" : `${next.phase}:${next.destination.threadId}`}`);
@@ -98,6 +102,20 @@ describe("fork share destinations", () => {
     await controller.choose(first);
     expect(controller.getSnapshot()?.share).toEqual(next);
     expect(log.filter((entry) => entry === "release")).toHaveLength(1);
+  });
+
+  it("reads a queued share once when startup and the native callback both offer it", async () => {
+    const waiting = Promise.withResolvers<void>();
+    let reads = 0;
+    const { controller, log } = harness({
+      beforeReadPending: () => (++reads === 1 ? waiting.promise : Promise.resolve()),
+    });
+    const firstOffer = controller.offer(share);
+    await controller.offer(share);
+    waiting.resolve();
+    await firstOffer;
+    expect(reads).toBe(1);
+    expect(log).toEqual(["sheet"]);
   });
 
   it("acknowledges a share a relaunch finds already merged without adding it again", async () => {

@@ -2,8 +2,9 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
-const { enqueueNewChat, deviceCache } = vi.hoisted(() => ({
+const { enqueueNewChat, deviceCache, beforeCacheWrite } = vi.hoisted(() => ({
   deviceCache: new Map<string, string>(),
+  beforeCacheWrite: { current: undefined as ((path: string) => Promise<void>) | undefined },
   enqueueNewChat: vi.fn(async (_chat: { readonly pullRequestReference?: string }) => ({
     queued: true,
   })),
@@ -15,6 +16,7 @@ vi.mock("../platform/native.ts", () => ({
     readCacheFileSync: (path: string) => deviceCache.get(path),
     readCacheFile: async (path: string) => deviceCache.get(path),
     writeCacheFile: async (path: string, value: string) => {
+      await beforeCacheWrite.current?.(path);
       deviceCache.set(path, value);
     },
   }),
@@ -70,6 +72,7 @@ const pullRequestReference = "https://github.com/acme/repo/pull/123";
 beforeEach(() => {
   enqueueNewChat.mockClear();
   deviceCache.clear();
+  beforeCacheWrite.current = undefined;
   beginNewChatFromPullRequest({
     environmentId: EnvironmentId.make("env"),
     projectId: ProjectId.make("project"),
@@ -193,4 +196,31 @@ it("keeps both completed shares available and clears only the one that is sent",
     tracksGitRepositories: false,
   });
   expect(readSharedNewChats()).toEqual([{ ...first, projectId }]);
+});
+
+it("keeps the original share when the composer changes during a server move", async () => {
+  const ref = { environmentId: EnvironmentId.make("old"), threadId: ThreadId.make("shared") };
+  await rememberSharedNewChat(ref, null);
+  beginNewChat({ restoreShared: true });
+  const sourceKey = `${ref.environmentId}:${ref.threadId}`;
+  setComposerDraftText(sourceKey, "Keep this draft");
+  const started = Promise.withResolvers<void>();
+  const pause = Promise.withResolvers<void>();
+  beforeCacheWrite.current = async (path) => {
+    if (path === "composer-drafts.json") {
+      started.resolve();
+      await pause.promise;
+    }
+  };
+  const move = selectNewChatDestination({
+    environmentId: EnvironmentId.make("new"),
+    projectId: null,
+  });
+  await started.promise;
+  beginNewChat();
+  pause.resolve();
+  expect(await move).toBe(false);
+  expect(readComposerDraft(sourceKey).text).toBe("Keep this draft");
+  expect(readSharedNewChat()).toMatchObject(ref);
+  expect(appAtomRegistry.get(newChatDraftAtom)?.threadId).toBe(ThreadId.make("thread"));
 });

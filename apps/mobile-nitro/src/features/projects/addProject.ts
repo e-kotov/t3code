@@ -22,8 +22,13 @@ import type { StackNavigationProp } from "nitro-ui-navigation";
 import { m } from "../../i18n/messages.ts";
 import { openAppLink } from "../../navigation/rootNavigation.ts";
 import { openUrl } from "../../platform/native.ts";
-import { setComposerDraftText } from "../../state/composerDrafts.ts";
-import { newChatDraftAtom, selectNewChatProject } from "../../state/newChat.ts";
+import { readComposerDraft, setComposerDraftText } from "../../state/composerDrafts.ts";
+import { readSharedNewChat } from "../../state/forkSharedNewChat.ts";
+import {
+  newChatDraftAtom,
+  selectNewChatDestination,
+  selectNewChatProject,
+} from "../../state/newChat.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
@@ -134,14 +139,31 @@ export function openNewChatOnProject(
     if (!ref.prompt) return;
     const draft = appAtomRegistry.get(newChatDraftAtom);
     if (draft !== null) {
-      setComposerDraftText(`${ref.environmentId}:${draft.threadId}`, ref.prompt);
+      const key = `${ref.environmentId}:${draft.threadId}`;
+      const shared = readSharedNewChat({
+        environmentId: ref.environmentId,
+        threadId: draft.threadId,
+      });
+      const previous = shared === null ? "" : readComposerDraft(key).text.trimEnd();
+      setComposerDraftText(key, previous === "" ? ref.prompt : `${previous}\n\n${ref.prompt}`);
     }
   };
   const routes = navigation.getState().routes;
   if (routes.some((route) => route.name === "NewChat")) {
-    selectNewChatProject(ref.environmentId, ref.projectId);
-    applyPrompt();
-    navigation.popTo("NewChat");
+    void selectNewChatDestination({
+      environmentId: ref.environmentId,
+      projectId: ref.projectId,
+      baseBranch: null,
+      repositories: null,
+    })
+      .then((changed) => {
+        if (!changed) return;
+        applyPrompt();
+        navigation.popTo("NewChat");
+      })
+      .catch(() => {
+        alert(m(msg("Could not move the shared draft")), m(msg("Please try again.")));
+      });
     return;
   }
   const firstAddProject = routes.findIndex((route) => route.name.startsWith("AddProject"));

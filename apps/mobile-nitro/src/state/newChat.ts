@@ -191,25 +191,39 @@ export async function selectNewChatDestination(
     return true;
   }
   if (reassigningSharedDraft) return false;
+  const ownsDraft = () => appAtomRegistry.get(newChatDraftAtom) === draft;
   reassigningSharedDraft = true;
   try {
     const next = { environmentId: patch.environmentId, threadId: draft.threadId };
     if (saved.environmentId === next.environmentId) {
       await rememberSharedNewChat(next, patch.projectId);
+      if (!ownsDraft()) {
+        await rememberSharedNewChat(saved, saved.projectId);
+        return false;
+      }
       updateNewChat(patch);
       return true;
     }
 
     await Promise.all([waitForComposerDraftsLoaded(), loadSharedDraftFiles()]);
-    if (appAtomRegistry.get(newChatDraftAtom)?.threadId !== draft.threadId) return false;
+    if (!ownsDraft()) return false;
     const sourceKey = `${saved.environmentId}:${saved.threadId}`;
     const nextKey = `${next.environmentId}:${next.threadId}`;
     const source = readComposerDraft(sourceKey);
     const files = readDraftAttachments(sourceKey);
+    const sourceUnchanged = () =>
+      ownsDraft() &&
+      readComposerDraft(sourceKey) === source &&
+      readDraftAttachments(sourceKey) === files;
     restoreComposerDraft(nextKey, source.text, source.records);
     restoreDraftAttachments(nextKey, next.environmentId, files);
     await Promise.all([flushComposerDrafts(), flushSharedDraftFiles()]);
+    if (!sourceUnchanged()) return false;
     await rememberSharedNewChat(next, patch.projectId);
+    if (!sourceUnchanged()) {
+      await rememberSharedNewChat(saved, saved.projectId);
+      return false;
+    }
     updateNewChat(patch);
     clearComposerDraft(sourceKey);
     detachDraftAttachments(sourceKey, saved.environmentId, files);

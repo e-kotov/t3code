@@ -13,7 +13,7 @@ import { environmentCatalog } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentSession } from "../../state/server.ts";
 import {
-  directNotificationProfiles,
+  directNotificationRouteCandidates,
   directNotificationRoute,
   preparedDirectNotificationRoute,
 } from "./directNotificationRoutes.ts";
@@ -83,13 +83,12 @@ async function updateRoutes() {
         Effect.gen(function* () {
           if (!entry.enabled || entry.unsupportedReason) return null;
           const id = entry.target.environmentId;
-          if (prepared !== null) {
-            const route = preparedDirectNotificationRoute(prepared);
-            if (route === null) lastPreparedRoutes.delete(id);
-            else lastPreparedRoutes.set(id, { connectionId: prepared.target.connectionId, route });
-            return route;
+          const { saved: profiles, preferred } = directNotificationRouteCandidates(entry, prepared);
+          if (preferred !== null) {
+            lastPreparedRoutes.set(id, preferred);
+            return preferred.route;
           }
-          const profiles = directNotificationProfiles(entry);
+          if (prepared !== null) lastPreparedRoutes.delete(id);
           const last = lastPreparedRoutes.get(id);
           if (
             last !== undefined &&

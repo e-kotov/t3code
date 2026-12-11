@@ -232,6 +232,14 @@ const controller = makeForkShareController({
   noServerText: () => mNow(msg("Connect to a server to start a new conversation.")),
 });
 
+export function usePendingAndroidShare(): boolean {
+  return useSyncExternalStore(controller.subscribe, () => controller.getSnapshot() !== null);
+}
+
+export function reopenPendingAndroidShare(): void {
+  controller.reopen();
+}
+
 let awaitingCatalog: ParsedIncomingShare | null = null;
 let stopCatalog: (() => void) | null = null;
 
