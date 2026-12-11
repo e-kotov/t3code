@@ -1,6 +1,15 @@
-import { type OrchestrationV2Command, type ServerSettings as Settings } from "@t3tools/contracts";
+import {
+  CommandId,
+  IDLE_COMPACTION_TEXT,
+  MessageId,
+  type RunId,
+  type ThreadId,
+  type OrchestrationV2Command,
+  type ServerSettings as Settings,
+} from "@t3tools/contracts";
 import {
   cacheWarmingEnabled,
+  MACHINE_IDLE_COMPACTION_MESSAGE_PREFIX,
   isIdleThreadProvider,
   isNeonCacheModel,
   resolveThreadIdleCompaction,
@@ -12,6 +21,8 @@ import { hasWarmCacheEvidence, isUserIdleTurn, machineWarmWindow } from "./IdleT
 import { isActiveRun } from "./CommandPolicy.ts";
 import { idleCompactionWindow, type IdleCompactionRecords } from "./IdleCompaction.ts";
 
+import type { OrchestratorV2Shape } from "./Orchestrator.ts";
+import * as Duration from "effect/Duration";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -121,4 +132,35 @@ export const checkBackgroundCachePolicy = Effect.fn("ThreadCachePolicyDispatch.c
   ) {
     return yield* new ThreadCachePolicyChanged();
   }
+});
+
+export const dispatchIdleCompaction = Effect.fn("ThreadCachePolicyDispatch.compact")(function* (
+  orchestrator: Pick<OrchestratorV2Shape, "dispatch">,
+  threadId: ThreadId,
+  runId: RunId,
+  machinePolicy: boolean,
+  remainingMs: number,
+) {
+  const submission = yield* Effect.result(
+    orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make(`server:idle-compact:${threadId}:${runId}`),
+      messageId: MessageId.make(
+        `${machinePolicy ? MACHINE_IDLE_COMPACTION_MESSAGE_PREFIX : "idle-compact:"}${threadId}:${runId}`,
+      ),
+      threadId,
+      text: IDLE_COMPACTION_TEXT,
+      attachments: [],
+      createdBy: "agent",
+      creationSource: "server",
+      idleCompaction: "beforeCacheExpires",
+      dispatchMode: { type: "start_immediately" },
+    }),
+  );
+  if (submission._tag === "Success") return "done" as const;
+  if (!retryableCachePolicyRejection(submission.failure)) return yield* submission.failure;
+  const retryMs = Math.min(30_000, remainingMs);
+  if (retryMs <= 0) return "done" as const;
+  yield* Effect.sleep(Duration.millis(retryMs));
+  return "retry" as const;
 });

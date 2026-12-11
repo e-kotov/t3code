@@ -594,6 +594,7 @@
       "tests": [
         "apps/server/src/auth/forkDirectAttachmentRoute.test.ts",
         "apps/server/src/assets/forkAttachmentCopyHeadroom.test.ts",
+        "apps/web/src/components/chat/forkComposerAttachmentBytes.test.ts",
         "packages/provider-pi/src/server/forkNativeAttachment.test.ts"
       ]
     },

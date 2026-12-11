@@ -1,4 +1,5 @@
 import { EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
+import { resolveSidebarProjectScope } from "../../sidebarProjectGrouping";
 
 export type SidebarMachineScope = string | readonly string[] | null;
 
@@ -45,4 +46,20 @@ export function scopeSidebarProjectKeysToEnvironments(
         : [];
     }),
   );
+}
+
+export function resolveSidebarProjectScopeForMachines(
+  input: Parameters<typeof resolveSidebarProjectScope>[0] & {
+    readonly environmentIds: readonly EnvironmentId[];
+  },
+) {
+  const resolved = resolveSidebarProjectScope(input);
+  return {
+    ...resolved,
+    scopedProjectKeys: scopeSidebarProjectKeysToEnvironments(
+      resolved.scopedProjectKeys,
+      input.environmentIds,
+      input.groups.flatMap((project) => project.memberProjectRefs),
+    ),
+  };
 }

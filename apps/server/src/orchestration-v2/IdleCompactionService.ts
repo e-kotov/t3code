@@ -1,16 +1,11 @@
 import {
-  CommandId,
-  IDLE_COMPACTION_TEXT,
   MessageId,
   resolveProjectProviderInstanceEnabled,
   scheduledTaskThreadMode,
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
-import {
-  MACHINE_IDLE_COMPACTION_MESSAGE_PREFIX,
-  resolveThreadIdleCompaction,
-} from "@t3tools/shared/threadCachePolicy";
+import { resolveThreadIdleCompaction } from "@t3tools/shared/threadCachePolicy";
 import { watchThreadCachePolicies } from "./ThreadCachePolicyService.ts";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -21,7 +16,7 @@ import * as Stream from "effect/Stream";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { retryableCachePolicyRejection } from "./ThreadCachePolicyDispatch.ts";
+import { dispatchIdleCompaction } from "./ThreadCachePolicyDispatch.ts";
 import { idleCompactionWindow } from "./IdleCompaction.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -153,30 +148,14 @@ export const make = Effect.gen(function* () {
           yield* Effect.sleep(Duration.millis(window.startMs - nowMs));
           continue;
         }
-        const submission = yield* Effect.result(
-          orchestrator.dispatch({
-            type: "message.dispatch",
-            // One compaction per completed run, even across duplicate events.
-            commandId: CommandId.make(`server:idle-compact:${threadId}:${run.id}`),
-            messageId: MessageId.make(
-              `${current.machineIdlePolicy === undefined ? "idle-compact:" : MACHINE_IDLE_COMPACTION_MESSAGE_PREFIX}${threadId}:${run.id}`,
-            ),
-            threadId,
-            text: IDLE_COMPACTION_TEXT,
-            attachments: [],
-            createdBy: "agent",
-            creationSource: "server",
-            idleCompaction: "beforeCacheExpires",
-            dispatchMode: { type: "start_immediately" },
-          }),
+        const submission = yield* dispatchIdleCompaction(
+          orchestrator,
+          threadId,
+          run.id,
+          current.machineIdlePolicy !== undefined,
+          window.endMs - nowMs,
         );
-        if (submission._tag === "Failure") {
-          if (!retryableCachePolicyRejection(submission.failure)) return yield* submission.failure;
-          const retryMs = Math.min(30_000, window.endMs - nowMs);
-          if (retryMs <= 0) return;
-          yield* Effect.sleep(Duration.millis(retryMs));
-          continue;
-        }
+        if (submission === "retry") continue;
         return;
       }
     },

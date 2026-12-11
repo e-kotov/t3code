@@ -285,6 +285,9 @@ export const make = Effect.fn("BetterWrightHandoff.make")(function* (
     return {
       output,
       input: (message: unknown) => Effect.sync(() => bridge.input(id, message)),
+      // BetterWright sends one shared capture stream. A per-viewer cap must
+      // not resize it for every viewer or change the page's input viewport.
+      setFrameCap: () => Effect.void,
       setPaused: (next: boolean) =>
         Effect.sync(() => {
           if (paused === next) return;

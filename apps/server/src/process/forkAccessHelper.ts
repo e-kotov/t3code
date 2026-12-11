@@ -1,19 +1,57 @@
 // @effect-diagnostics nodeBuiltinImport:off - isolated CLI helper; never runs in the server process.
 import * as NodeFS from "node:fs";
 
+// Keep the kernel's interpreter path as bytes. Do not follow a potentially blocking
+// FIFO read if the executable is replaced between stat and open.
+function scriptInterpreter(path: string): Buffer | undefined {
+  let fd: number | undefined;
+  try {
+    fd = NodeFS.openSync(path, NodeFS.constants.O_RDONLY | NodeFS.constants.O_NONBLOCK);
+    if (!NodeFS.fstatSync(fd).isFile()) return undefined;
+    const buffer = Buffer.alloc(256);
+    const length = NodeFS.readSync(fd, buffer, 0, buffer.length, 0);
+    if (length < 2 || buffer[0] !== 0x23 || buffer[1] !== 0x21) return undefined;
+    const blank = (byte: number | undefined) => byte === 0x20 || byte === 0x09;
+    let start = 2;
+    while (start < length && blank(buffer[start])) start++;
+    let end = start;
+    while (end < length && !blank(buffer[end]) && buffer[end] !== 0x0a) end++;
+    return end > start ? buffer.subarray(start, end) : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    if (fd !== undefined) NodeFS.closeSync(fd);
+  }
+}
+
+function executableStats(path: string | Buffer) {
+  const stats = NodeFS.statSync(path);
+  if (stats.isDirectory()) {
+    throw Object.assign(new Error(`access '${String(path)}'`), {
+      code: "EACCES",
+      syscall: "access",
+      path: String(path),
+    });
+  }
+  return stats;
+}
+
 export function runAccessHelper(): void {
   process.on("disconnect", () => process.exit(0));
-  process.on("message", (message: { path: string; mode: number }) => {
+  process.on("message", (message: { path: string; mode: number; cwd?: string }) => {
     let error = null;
     try {
       NodeFS.accessSync(message.path, message.mode);
-      // An executable directory passes X_OK, but execve refuses it. Keep stat in this helper.
-      if (message.mode === NodeFS.constants.X_OK && NodeFS.statSync(message.path).isDirectory()) {
-        throw Object.assign(new Error(`access '${message.path}'`), {
-          code: "EACCES",
-          syscall: "access",
-          path: message.path,
-        });
+      if (message.mode === NodeFS.constants.X_OK && executableStats(message.path).isFile()) {
+        const interpreter = scriptInterpreter(message.path);
+        if (interpreter !== undefined) {
+          const target =
+            message.cwd === undefined || interpreter[0] === 0x2f
+              ? interpreter
+              : Buffer.concat([Buffer.from(`${message.cwd}/`), interpreter]);
+          NodeFS.accessSync(target, message.mode);
+          executableStats(target);
+        }
       }
     } catch (cause) {
       const failure = cause as NodeJS.ErrnoException;

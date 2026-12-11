@@ -123,6 +123,7 @@ export function useConfiguredEditors(
       input: entry.custom
         ? {
             cwd: target,
+            position: {},
             editor: "custom",
             customEditor: {
               name: entry.name,
@@ -132,6 +133,7 @@ export function useConfiguredEditors(
           }
         : {
             cwd: target,
+            position: {},
             editor: entry.builtIn!,
             ...(options?.revealFileManager && entry.builtIn === "file-manager"
               ? { reveal: true }

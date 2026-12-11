@@ -671,7 +671,12 @@ export function ForkWorkspaceMarkdownPreview({
   // Exact rendered quotes need one complete DOM. Keep that mode bounded; larger Markdown
   // uses upstream virtualization and can still be commented on in the source view.
   if (text.length > 32 * 1024) {
-    return <ChunkedMarkdown {...splitMarkdown(text, undefined, { math })} {...previewProps} />;
+    return (
+      <ChunkedMarkdown
+        {...splitMarkdown(text, undefined, { math, mathHtmlBlocks: true })}
+        {...previewProps}
+      />
+    );
   }
   return (
     <ScrollableCommentableMarkdown text={text} commentTarget={commentTarget} {...previewProps} />

@@ -51,7 +51,7 @@ beforeEach(() => {
   state.openCustom.mockResolvedValue(true);
   vi.stubGlobal("window", { desktopBridge: { openCustomEditor: state.openCustom } });
 });
-it("launches the selected custom command in the correct environment", async () => {
+it("launches the selected custom command on the exact path in the correct environment", async () => {
   expect(
     await useConfiguredEditors(environmentId, []).open("/my project/file.ts:8:2"),
   ).toMatchObject({ _tag: "Success", value: custom.id });
@@ -59,6 +59,7 @@ it("launches the selected custom command in the correct environment", async () =
     environmentId,
     input: {
       cwd: "/my project/file.ts:8:2",
+      position: {},
       editor: "custom",
       customEditor: { name: "My editor", command: "/tools/editor", args: ["{path}"] },
     },
@@ -108,10 +109,11 @@ it("asks the file manager to reveal only when the caller requests it", async () 
   await open("/project/file.ts", "file-manager");
   await open("/project/file.ts", custom.id, { revealFileManager: true });
   expect(state.invoke.mock.calls.map(([call]) => call.input)).toEqual([
-    { cwd: "/project/file.ts", editor: "file-manager", reveal: true },
-    { cwd: "/project/file.ts", editor: "file-manager" },
+    { cwd: "/project/file.ts", position: {}, editor: "file-manager", reveal: true },
+    { cwd: "/project/file.ts", position: {}, editor: "file-manager" },
     {
       cwd: "/project/file.ts",
+      position: {},
       editor: "custom",
       customEditor: { name: "My editor", command: "/tools/editor", args: ["{path}"] },
     },

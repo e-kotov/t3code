@@ -1,3 +1,4 @@
+import * as PlatformError from "effect/PlatformError";
 // @effect-diagnostics nodeBuiltinImport:off - filesystem preflights must not use the server's libuv pool.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeURL from "node:url";
@@ -109,7 +110,7 @@ const create = (): Entry => {
 };
 
 /** access() with native errno details, isolated from the server's filesystem thread pool. */
-export const access = (path: string, mode: number): Promise<void> =>
+export const access = (path: string, mode: number, cwd?: string): Promise<void> =>
   new Promise((resolve, reject) => {
     // Do not replace a stuck check on the same path or grow an unbounded helper pool.
     if (paths.has(path) || (idle.length === 0 && helpers.size >= MAX_HELPERS)) {
@@ -134,7 +135,7 @@ export const access = (path: string, mode: number): Promise<void> =>
     entry.helper.ref();
     entry.helper.channel?.ref();
     try {
-      entry.helper.send({ path, mode }, (error) => {
+      entry.helper.send({ path, mode, cwd }, (error) => {
         if (error) quarantine(entry, error);
       });
     } catch (error) {
@@ -148,3 +149,17 @@ export const isUnavailable = (error: unknown): boolean =>
   error !== null &&
   "preflightUnavailable" in error &&
   error.preflightUnavailable === true;
+
+// Resource exhaustion and deadlines are preflight failures, not evidence of executability.
+export function spawnPreflightFailure(candidate: string, error: unknown) {
+  return isUnavailable(error)
+    ? PlatformError.systemError({
+        _tag: "Unknown",
+        module: "ChildProcess",
+        method: "spawn",
+        pathOrDescriptor: candidate,
+        syscall: "access",
+        cause: error,
+      })
+    : undefined;
+}
