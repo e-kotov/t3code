@@ -28,13 +28,18 @@ export function DirectNotificationSettings() {
           m(msg("Allow notifications in Android Settings to receive direct server alerts.")),
         );
       }
+    } catch {
+      await showAlert(
+        m(msg("Notifications unavailable")),
+        m(msg("Could not change direct server notifications.")),
+      );
     } finally {
       setUpdating(false);
     }
   };
 
   return (
-    <GroupedSection title={m(msg("Direct server notifications"))}>
+    <GroupedSection title={m(msg("Paired servers"))}>
       <ToggleRow
         title={m(msg("Direct server notifications"))}
         description={m(msg("Receive alerts from paired private servers without T3 Connect."))}

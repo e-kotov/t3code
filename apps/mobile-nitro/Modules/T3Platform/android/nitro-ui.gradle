@@ -5,10 +5,12 @@ dependencies {
   implementation("androidx.lifecycle:lifecycle-process:2.9.3")
 }
 
+def directNotificationSourceDir = layout.buildDirectory.dir("generated/forkDirectNotifications")
 def directNotificationSources = tasks.register("syncForkDirectNotificationSources", Sync) {
   from(rootProject.file("../../mobile/modules/t3-agent-notifications/android/src/main/java")) {
     include "**/DirectNotificationService.kt", "**/DirectAgentEvents.kt"
   }
-  into(layout.buildDirectory.dir("generated/forkDirectNotifications"))
+  into(directNotificationSourceDir)
 }
-android.sourceSets.main.java.srcDir(directNotificationSources)
+android.sourceSets.main.java.srcDir(directNotificationSourceDir.get().asFile)
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(directNotificationSources) }

@@ -562,9 +562,11 @@ class HybridT3Platform : HybridT3PlatformSpec() {
   }
 
   override fun openAndroidBatteryOptimizationSettings() {
-    AndroidHost.context.startActivity(
-      Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    )
+    runCatching {
+      AndroidHost.context.startActivity(
+        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      )
+    }.getOrElse { openAppSettings() }
   }
 
   override fun openAndroidLiveUpdateSettings(): Boolean =
