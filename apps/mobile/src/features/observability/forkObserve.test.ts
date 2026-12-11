@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import * as NodeModule from "node:module";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 const { config, nativeImport } = vi.hoisted(() => ({
   config: {
@@ -7,9 +8,27 @@ const { config, nativeImport } = vi.hoisted(() => ({
   nativeImport: vi.fn(),
 }));
 vi.mock("expo-constants", () => ({ default: { expoConfig: config } }));
-vi.mock("expo-observe", () => {
-  nativeImport();
-  throw new Error("Project ID is required to send observability metrics.");
+// Vite may resolve the mock while building the module graph without running the SDK.
+vi.mock("expo-observe", () => ({}));
+
+beforeEach(() => {
+  // The Metro adapter uses CommonJS require, which the ESM mock does not intercept.
+  const require = NodeModule.createRequire(import.meta.url);
+  const id = require.resolve("expo-observe");
+  const prior = require.cache[id];
+  const mock = new NodeModule.Module(id);
+  mock.loaded = true;
+  mock.exports = {
+    get Observe() {
+      nativeImport();
+      throw new Error("Mock loader was accessed.");
+    },
+  };
+  require.cache[id] = mock;
+  return () => {
+    if (prior === undefined) delete require.cache[id];
+    else require.cache[id] = prior;
+  };
 });
 
 afterEach(() => {
@@ -35,3 +54,9 @@ it.each([undefined, "", "  ", null])(
     expect(nativeImport).not.toHaveBeenCalled();
   },
 );
+
+it("accesses the mocked native loader when given a project ID", async () => {
+  config.extra = { eas: { projectId: "test-project-id" } };
+  await expect(import("./forkObserve")).rejects.toThrow("Mock loader was accessed.");
+  expect(nativeImport).toHaveBeenCalledOnce();
+});

@@ -921,8 +921,9 @@ describe("rendered Markdown fragment links", () => {
     style.textContent = appCss;
     document.head.append(style);
     using _style = { [Symbol.dispose]: () => style.remove() };
+    // Cross the fork’s small-document cutoff to exercise the virtualized preview.
     const sections = Array.from(
-      { length: 40 },
+      { length: 80 },
       (_, index) => `## Part ${index}\n\n${"Words. ".repeat(80)}`,
     );
     const contents = `[Jump](#bottom-section)\n\n## Setup\n\n${sections.join("\n\n")}\n\n## Bottom Section\n\n<a id="setup">Explicit</a> [Back](#setup-1)\n`;
