@@ -3,7 +3,7 @@ import { EnvironmentId, ProjectId, type ScopedThreadRef, ThreadId } from "@t3too
 import { T3UIKit } from "app-t3uikit";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
-import { renderRoot, Text, TextInput, View, ViewController } from "nitro-ui-renderer";
+import { renderRoot, Text, TextInput, ViewController } from "nitro-ui-renderer";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
@@ -15,6 +15,7 @@ import {
 import { t3Platform, toArrayBuffer } from "../../platform/native.ts";
 import {
   addSharedAttachmentFiles,
+  readDraftAttachments,
   flushSharedDraftFiles,
   loadSharedDraftFiles,
 } from "../../state/composerAttachments.ts";
@@ -24,6 +25,7 @@ import {
   waitForComposerDraftsLoaded,
 } from "../../state/composerDrafts.ts";
 import { environmentCatalog } from "../../state/environments.ts";
+import { rememberSharedNewChat } from "../../state/forkSharedNewChat.ts";
 import { beginNewChat, newChatDraftAtom, restoreSharedNewChat } from "../../state/newChat.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentProjects, environmentThreadShells } from "../../state/threads.ts";
@@ -36,6 +38,7 @@ import { queueComposerDraft } from "../thread/Composer.tsx";
 import {
   decodeForkPendingShare,
   filterForkShareThreads,
+  type ForkNewShareTarget,
   type ForkShareDestination,
   type ForkShareSnapshot,
   type ForkShareThread,
@@ -45,6 +48,7 @@ import {
 import {
   incomingShareFingerprint,
   mergeSharedText,
+  parseIncomingSharePayloads,
   type ParsedIncomingShare,
 } from "./incomingShareModel.ts";
 
@@ -55,6 +59,13 @@ const refOf = (destination: ForkShareDestination): ScopedThreadRef => ({
   environmentId: EnvironmentId.make(destination.environmentId),
   threadId: ThreadId.make(destination.threadId),
 });
+
+function sharedAttachmentPrefix(key: string, fingerprint: string): string {
+  const encoded = new TextEncoder().encode(JSON.stringify([key, fingerprint]));
+  const digest = new Uint8Array(t3Platform().digest("SHA-256", toArrayBuffer(encoded)));
+  const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `share_${hex}_`;
+}
 
 async function applyShare(
   share: ParsedIncomingShare,
@@ -68,16 +79,14 @@ async function applyShare(
     queueComposerDraft(target, merge(readComposerDraft(key).text, share.text));
   }
   if (share.fileURLs.length > 0) {
-    const encoded = new TextEncoder().encode(JSON.stringify([key, share.fingerprint]));
-    const digest = new Uint8Array(t3Platform().digest("SHA-256", toArrayBuffer(encoded)));
-    const fingerprint = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const prefix = sharedAttachmentPrefix(key, share.fingerprint);
     const warnings = new Set<string>();
     for (const [index, fileURL] of share.fileURLs.entries()) {
       const imported = await addSharedAttachmentFiles({
         key,
         environmentId: target.environmentId,
         fileURLs: [fileURL],
-        attachmentId: `share_${fingerprint}_${index}`,
+        attachmentId: `${prefix}${index}`,
       });
       for (const warning of imported.warnings) warnings.add(warning);
     }
@@ -90,15 +99,6 @@ async function applyShare(
 
 export function restoreAndroidSharedDraftFiles(): void {
   if (Platform.OS === "android") void loadSharedDraftFiles().catch(() => undefined);
-}
-
-function newChatEnvironmentId(): EnvironmentId | null {
-  const draft = appAtomRegistry.get(newChatDraftAtom);
-  if (draft?.environmentId) return draft.environmentId;
-  const firstProject = appAtomRegistry.get(environmentProjects.projectsAtom)[0];
-  if (firstProject) return firstProject.environmentId;
-  const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
-  return catalog.entries.values().next().value?.target.environmentId ?? null;
 }
 
 let native: T3UIKit | undefined;
@@ -121,27 +121,55 @@ const controller = makeForkShareController({
   },
   validate: (destination) => {
     if (destination.newChat !== undefined) return null;
-    const shell = appAtomRegistry.get(
-      environmentThreadShells.threadShellAtom(refOf(destination)),
-    );
+    const shell = appAtomRegistry.get(environmentThreadShells.threadShellAtom(refOf(destination)));
     return shell == null || shell.archivedAt !== null
       ? mNow(msg("That conversation is unavailable. Reconnect to its server and try again."))
       : null;
   },
-  apply: (share, destination, resumed) => applyShare(share, refOf(destination), resumed),
-  newChatDestination: () => {
+  moveBlockReason: async (share, destination) => {
+    await Promise.all([waitForComposerDraftsLoaded(), loadSharedDraftFiles()]);
+    const key = `${destination.environmentId}:${destination.threadId}`;
+    const text = share.text.trim();
+    const prefix =
+      share.fileURLs.length === 0 ? null : sharedAttachmentPrefix(key, share.fingerprint);
+    if (
+      (text === "" || !readComposerDraft(key).text.includes(text)) &&
+      (prefix === null || !readDraftAttachments(key).some(({ id }) => id.startsWith(prefix)))
+    ) {
+      return null;
+    }
+    return mNow(
+      msg(
+        "Some content is already in this draft. Finish the import here, or clear that content before choosing another conversation.",
+      ),
+    );
+  },
+  apply: async (share, destination, resumed) => {
+    const ref = refOf(destination);
+    await applyShare(share, ref, resumed);
+    if (destination.newChat !== undefined) {
+      const projectId = destination.newChat.projectId;
+      await rememberSharedNewChat(ref, projectId === null ? null : ProjectId.make(projectId));
+    }
+  },
+  newChatDestination: (target) => {
     let draft = appAtomRegistry.get(newChatDraftAtom);
     if (appAtomRegistry.get(activeNavigationRouteAtom).name !== "NewChat" || draft === null) {
+      beginNewChat({ restoreShared: true });
+      draft = appAtomRegistry.get(newChatDraftAtom);
+    }
+    if (draft === null) return null;
+    if (draft.environmentId !== null && draft.environmentId !== target.environmentId) {
       beginNewChat();
       draft = appAtomRegistry.get(newChatDraftAtom);
     }
-    const environmentId = newChatEnvironmentId();
-    if (draft === null || environmentId === null) return null;
-    return {
-      environmentId,
-      threadId: draft.threadId,
-      newChat: { projectId: draft.environmentId === environmentId ? draft.projectId : null },
-    };
+    return draft === null
+      ? null
+      : {
+          environmentId: target.environmentId,
+          threadId: draft.threadId,
+          newChat: { projectId: target.projectId },
+        };
   },
   release: async (share) => {
     const platform = t3Platform();
@@ -154,6 +182,7 @@ const controller = makeForkShareController({
       }
     } catch {}
   },
+  nextShare: () => parseIncomingSharePayloads(t3Platform().getIncomingSharePayloads()),
   openDestination: (destination) => {
     if (destination.newChat === undefined) {
       openAppLink({ kind: "thread", ...destination });
@@ -253,8 +282,7 @@ function useShareThreads(): ReadonlyArray<ForkShareThread> {
     );
     return shells
       .filter(
-        (shell) =>
-          shell.archivedAt === null && shell.lineage.relationshipToParent !== "subagent",
+        (shell) => shell.archivedAt === null && shell.lineage.relationshipToParent !== "subagent",
       )
       .map((shell) => ({
         environmentId: shell.environmentId,
@@ -308,18 +336,63 @@ function shareSummary(share: ParsedIncomingShare, m: ReturnType<typeof useMessag
   return [text, names.join(", ")].filter(Boolean).join("\n") || m(msg("Shared text"));
 }
 
+function ShareNewConversationTargets(props: {
+  readonly onSelect: (target: ForkNewShareTarget) => void;
+  readonly onBack: () => void;
+}) {
+  const m = useMessages();
+  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  const projects = useAtomValue(environmentProjects.projectsAtom);
+  return (
+    <>
+      {Array.from(catalog.entries.values())
+        .filter((entry) => entry.enabled)
+        .map(({ target }) => (
+          <GroupedSection key={target.environmentId} title={target.label}>
+            <ChoiceRow
+              title={m(msg("New conversation"))}
+              onPress={() =>
+                props.onSelect({ environmentId: target.environmentId, projectId: null })
+              }
+            />
+            {projects
+              .filter(
+                (project) =>
+                  project.environmentId === target.environmentId && project.archivedAt == null,
+              )
+              .map((project) => (
+                <ChoiceRow
+                  key={project.id}
+                  title={project.title}
+                  onPress={() =>
+                    props.onSelect({ environmentId: target.environmentId, projectId: project.id })
+                  }
+                />
+              ))}
+          </GroupedSection>
+        ))}
+      <GroupedSection>
+        <ChoiceRow title={m(msg("Back"))} onPress={props.onBack} />
+      </GroupedSection>
+    </>
+  );
+}
+
 function ShareChooser(props: { readonly snapshot: ForkShareSnapshot }) {
   const theme = useTheme();
   const m = useMessages();
   const threads = useShareThreads();
   const [query, setQuery] = useState("");
+  const [pickingNewTarget, setPickingNewTarget] = useState(false);
   const { snapshot } = props;
   const label = (destination: ForkShareDestination) =>
-    destination.newChat !== undefined ? m(msg("New conversation")) : threads.find(
-      (thread) =>
-        thread.environmentId === destination.environmentId &&
-        thread.threadId === destination.threadId,
-    )?.title || m(msg("Untitled conversation"));
+    destination.newChat !== undefined
+      ? m(msg("New conversation"))
+      : threads.find(
+          (thread) =>
+            thread.environmentId === destination.environmentId &&
+            thread.threadId === destination.threadId,
+        )?.title || m(msg("Untitled conversation"));
   const matches = filterForkShareThreads(threads, query).slice(0, MAX_LISTED);
 
   return (
@@ -359,6 +432,11 @@ function ShareChooser(props: { readonly snapshot: ForkShareSnapshot }) {
             onPress={() => void controller.move()}
           />
         </GroupedSection>
+      ) : pickingNewTarget ? (
+        <ShareNewConversationTargets
+          onSelect={(target) => void controller.newChat(target)}
+          onBack={() => setPickingNewTarget(false)}
+        />
       ) : (
         <>
           <GroupedSection>
@@ -371,7 +449,7 @@ function ShareChooser(props: { readonly snapshot: ForkShareSnapshot }) {
             )}
             <ChoiceRow
               title={m(msg("New conversation"))}
-              onPress={() => void controller.newChat()}
+              onPress={() => setPickingNewTarget(true)}
             />
           </GroupedSection>
           <TextInput
@@ -382,9 +460,7 @@ function ShareChooser(props: { readonly snapshot: ForkShareSnapshot }) {
           {matches.length === 0 ? (
             <Text fontSize={13} color={theme.muted}>
               {m(
-                msg(
-                  "No matching conversations. Connect to the server to load its conversations.",
-                ),
+                msg("No matching conversations. Connect to the server to load its conversations."),
               )}
             </Text>
           ) : (

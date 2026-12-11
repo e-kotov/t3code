@@ -69,14 +69,15 @@ function useSlurmTimeLeft(presentation: EnvironmentPresentation | undefined) {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-function moveMachine(environmentId: string, delta: -1 | 1) {
+function moveMachine(item: ForkMachineHeaderListItem, delta: -1 | 1) {
   const ordered = moveMachineInOrder(
     appAtomRegistry
       .get(workspaceConnections.environmentsAtom)
       .map((environment) => String(environment.environmentId)),
     appAtomRegistry.get(forkConversationOptionsAtom).machineOrder,
-    environmentId,
+    item.environmentId,
     delta,
+    item.visibleMachines,
   );
   if (ordered !== null) saveForkConversationOptions({ machineOrder: ordered });
 }
@@ -157,7 +158,7 @@ export function ForkMachineHeader(props: {
               <Pressable
                 key={delta}
                 layout={CONTROL_LAYOUT}
-                onPress={() => moveMachine(item.environmentId, delta)}
+                onPress={() => moveMachine(item, delta)}
               >
                 {icon}
               </Pressable>

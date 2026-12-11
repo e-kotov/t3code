@@ -261,10 +261,13 @@ const uploadRequestsAtom = Atom.make((get) =>
       ) &&
       Option.isSome(get(environmentSession.preparedConnectionValueAtom(environmentId)));
     const config = get(serverEnvironment.configValueAtom(environmentId));
-    return attachments.map((attachment) => ({
-      startable: connected && canUpload(attachment, config),
-      request: { environmentId, attachment },
-    }));
+    // A native share stays on the device until the user sends its draft.
+    return attachments
+      .filter((attachment) => !isSharedDraftFile(attachment))
+      .map((attachment) => ({
+        startable: connected && canUpload(attachment, config),
+        request: { environmentId, attachment },
+      }));
   }),
 ).pipe(Atom.withLabel("nitro:composer-attachment-upload-requests"));
 

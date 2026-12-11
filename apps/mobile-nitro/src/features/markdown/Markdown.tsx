@@ -15,6 +15,7 @@ import { type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { appearanceTypographyAtom, useAppearanceTypography } from "../../ui/fonts.ts";
 import { type Theme, useTheme } from "../../ui/theme.ts";
+import { citationSelectorsByPart } from "../thread/forkCitationText.ts";
 import {
   joinLinksJson,
   type MarkdownImage,
@@ -159,6 +160,13 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
       />
     );
   }
+  const citations =
+    props.citation === undefined
+      ? null
+      : citationSelectorsByPart(
+          parts.map((part) => (part.kind === "markdown" ? part.text : null)),
+          props.citation,
+        );
   let imageIndex = 0;
   return (
     <View layout={PARTS_LAYOUT}>
@@ -171,6 +179,7 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
           <MarkdownText
             key={`md:${part.line}`}
             text={part.text}
+            citation={citations?.[index] ?? undefined}
             streaming={props.streaming === true && index === parts.length - 1}
             onLinkPress={props.onLinkPress}
             linkMenusJson={props.linkMenusJson}

@@ -11,13 +11,14 @@ import { useEffect, useSyncExternalStore } from "react";
 import { m } from "../../i18n/messages.ts";
 import { activeNavigationRouteAtom, openAppLink } from "../../navigation/rootNavigation.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { threadEnvironment } from "../../state/threads.ts";
+import { environmentThreadDetails, threadEnvironment } from "../../state/threads.ts";
 import { alert } from "../../ui/uikit.ts";
 import { openAssistantCitationSheet } from "./AssistantCitationSheet.tsx";
 import {
   citationJumpForMessage,
   citationJumpForThread,
   createCitationJumpStore,
+  loadCitationHistory,
 } from "./forkCitationJump.ts";
 import type { RunFoldExpansionController } from "./runFoldExpansion.ts";
 
@@ -88,15 +89,45 @@ export function createCitationReveal(
       }
     } else if (canLoad && attemptedLoad !== id) {
       attemptedLoad = id;
-      void runAtomCommand(
-        appAtomRegistry,
-        threadEnvironment.loadEarlierHistory,
-        {
-          environmentId: threadRef.environmentId,
-          input: { threadId: threadRef.threadId, throughEntryId: messageId, detach: true },
+      void loadCitationHistory({
+        active: () => store.read()?.id === id && !store.read()?.seen,
+        remaining: () => {
+          const rows = appAtomRegistry.get(
+            environmentThreadDetails.timelineVisibleTurnItemsAtom(threadRef),
+          );
+          if (
+            rows.some(
+              ({ item }) =>
+                item.id === messageId || ("messageId" in item && item.messageId === messageId),
+            )
+          ) {
+            return null;
+          }
+          const history = appAtomRegistry.get(environmentThreadDetails.historyAtom(threadRef));
+          const deferred = rows
+            .filter(({ item }) => item.deferredWork?.deferredTurn === true)
+            .map(({ sourceItemId }) => sourceItemId);
+          return history.historyCursor === null && deferred.length === 0
+            ? null
+            : JSON.stringify([history.historyCursor, deferred]);
         },
-        { reportFailure: false },
-      );
+        load: async () => {
+          const result = await runAtomCommand(
+            appAtomRegistry,
+            threadEnvironment.loadEarlierHistory,
+            {
+              environmentId: threadRef.environmentId,
+              input: { threadId: threadRef.threadId, throughEntryId: messageId },
+            },
+            { reportFailure: false },
+          );
+          if (result._tag !== "Success") return "stop";
+          const status = result.value._tag;
+          return status === "loaded" || status === "busy" ? status : "stop";
+        },
+      }).then((result) => {
+        if (result === "busy" && attemptedLoad === id) attemptedLoad = undefined;
+      });
     }
   };
 }

@@ -74,3 +74,20 @@ export function citationJumpForMessage(
   const scoped = citationJumpForThread(jump, environmentId, threadId);
   return scoped?.citation.messageId === messageId ? scoped : null;
 }
+
+/** A successful load can expand a bounded batch of deferred turns before it finds the source. */
+export async function loadCitationHistory(input: {
+  readonly active: () => boolean;
+  readonly remaining: () => string | null;
+  readonly load: () => Promise<"loaded" | "busy" | "stop">;
+}): Promise<"busy" | "stop"> {
+  const tried = new Set<string>();
+  while (input.active()) {
+    const progress = input.remaining();
+    if (progress === null || tried.has(progress)) break;
+    tried.add(progress);
+    const result = await input.load();
+    if (result !== "loaded") return result;
+  }
+  return "stop";
+}

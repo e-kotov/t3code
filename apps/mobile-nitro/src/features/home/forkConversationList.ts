@@ -108,11 +108,16 @@ export function moveMachineInOrder(
   preferredOrder: ReadonlyArray<string>,
   environmentId: string,
   delta: -1 | 1,
+  visibleMachines: ReadonlyArray<string> = environmentIds,
 ): string[] | null {
-  const ordered = [...new Set(environmentIds)].sort(compareMachineOrder(preferredOrder));
+  const order = compareMachineOrder(preferredOrder);
+  const visible = [...new Set(visibleMachines)].sort(order);
+  const visibleIndex = visible.indexOf(environmentId);
+  const neighbor = visible[visibleIndex + delta];
+  if (visibleIndex < 0 || neighbor === undefined) return null;
+  const ordered = [...new Set([...environmentIds, ...visible])].sort(order);
   const index = ordered.indexOf(environmentId);
-  const target = index + delta;
-  if (index < 0 || target < 0 || target >= ordered.length) return null;
+  const target = ordered.indexOf(neighbor);
   [ordered[index], ordered[target]] = [ordered[target]!, ordered[index]!];
   return ordered;
 }
@@ -194,7 +199,8 @@ export function arrangeForkConversationLayout(
   const activeEnd = layout.workingShelfHeaderIndex ?? workingEnd;
   const pinnedEnd = pinnedRunLength(items, activeEnd);
   const threads = items.map((item) => item.thread);
-  const working = options.workingOnly && !folders ? new Set(filterWorkingThreads(threads, true)) : null;
+  const working =
+    options.workingOnly && !folders ? new Set(filterWorkingThreads(threads, true)) : null;
   const visible = (section: ReadonlyArray<ThreadListV2Item>) =>
     working === null ? section : section.filter((item) => working.has(item.thread));
   const arrange = (section: ReadonlyArray<ThreadListV2Item>) =>
@@ -238,6 +244,7 @@ export interface ForkMachineHeaderListItem {
   readonly environmentId: string;
   readonly position: number;
   readonly count: number;
+  readonly visibleMachines: ReadonlyArray<string>;
   readonly machineKind: EnvironmentMachineKind | undefined;
   readonly collapsible: boolean;
   readonly collapsed: boolean;
@@ -362,6 +369,7 @@ function groupByMachine<P extends ForkPendingTask>(
         environmentId,
         position,
         count: machines.length,
+        visibleMachines: machines,
         machineKind: context.machineKinds.get(environmentId),
         collapsible: false,
         collapsed: false,
@@ -393,6 +401,7 @@ function withMachineContext<P extends ForkPendingTask>(
     environmentId,
     position,
     count: ordered.length,
+    visibleMachines: ordered,
     machineKind: context.machineKinds.get(environmentId) ?? "server",
     collapsible: false,
     collapsed: false,

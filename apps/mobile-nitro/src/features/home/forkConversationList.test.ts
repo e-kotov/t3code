@@ -167,7 +167,10 @@ describe("arrangeForkConversationLayout", () => {
   it("sorts before taking the project folder preview", () => {
     const input = {
       groups: [
-        { key: "project", memberProjectRefs: [{ environmentId: machineA, projectId: oldest.projectId }] },
+        {
+          key: "project",
+          memberProjectRefs: [{ environmentId: machineA, projectId: oldest.projectId }],
+        },
       ],
       collapsedKeys: new Set<string>(),
       showAllKeys: new Set<string>(),
@@ -188,7 +191,11 @@ describe("arrangeForkConversationLayout", () => {
       NOW_MS,
     );
     const layout = buildThreadListV2Items({
-      ...plan, environmentId: null, searchQuery: "", now: NOW, isWorking,
+      ...plan,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      isWorking,
     });
     expect(layout.projectFolders?.[0]?.hiddenCount).toBe(1);
     expect(layout.items.map(({ thread }) => thread.id)).toEqual([
@@ -207,7 +214,11 @@ describe("arrangeForkConversationLayout", () => {
       [oldest, working, settled],
       {
         groups: [
-          { key: "project", memberProjectRefs: [{ environmentId: machineA, projectId: oldest.projectId }], keepEmpty: true },
+          {
+            key: "project",
+            memberProjectRefs: [{ environmentId: machineA, projectId: oldest.projectId }],
+            keepEmpty: true,
+          },
           { key: "empty", memberProjectRefs: [], keepEmpty: true },
         ],
         collapsedKeys: new Set<string>(),
@@ -218,7 +229,11 @@ describe("arrangeForkConversationLayout", () => {
       NOW_MS,
     );
     const layout = buildThreadListV2Items({
-      ...plan, environmentId: null, searchQuery: "", now: NOW, isWorking,
+      ...plan,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      isWorking,
     });
     const shown = arrangeForkConversationLayout(layout, filter, false, NOW_MS);
     expect(shown.projectFolders?.map((folder) => folder.key)).toEqual(["project"]);
@@ -425,6 +440,10 @@ describe("saved machine order and options", () => {
     expect(moveMachineInOrder(["a", "b", "c"], ["c"], "a", -1)).toEqual(["a", "c", "b"]);
     expect(moveMachineInOrder(["a", "b", "c"], ["c"], "c", -1)).toBeNull();
     expect(moveMachineInOrder(["a", "b"], [], "b", 1)).toBeNull();
+  });
+
+  it("moves a machine relative to the neighbors shown in its shelf", () => {
+    expect(moveMachineInOrder(["a", "b", "c"], [], "c", -1, ["a", "c"])).toEqual(["c", "b", "a"]);
   });
 
   it("round-trips saved options and falls back on damaged files", () => {

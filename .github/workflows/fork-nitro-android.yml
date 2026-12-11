@@ -84,6 +84,9 @@ jobs:
       - name: Test Nitro client behavior
         working-directory: apps/mobile-nitro
         run: vp test run
+      - name: Type-check Nitro
+        working-directory: apps/mobile-nitro
+        run: vp run typecheck
       - uses: ./.github/actions/build-fork-tailnet
       - name: Prepare native Android project
         run: vp run --filter @t3tools/mobile-nitro prepare:native
@@ -120,6 +123,3 @@ jobs:
           path: ${{ steps.apk.outputs.path }}
           retention-days: 14
           if-no-files-found: error
-      - name: Type-check Nitro
-        working-directory: apps/mobile-nitro
-        run: vp run typecheck

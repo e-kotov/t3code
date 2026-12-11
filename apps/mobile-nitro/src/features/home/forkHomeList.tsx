@@ -74,6 +74,9 @@ export const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualB
     left.data.item.label === right.data.item.label &&
     left.data.item.position === right.data.item.position &&
     left.data.item.count === right.data.item.count &&
+    left.data.item.visibleMachines.every(
+      (id, index) => id === right.data.item.visibleMachines[index],
+    ) &&
     left.data.item.machineKind === right.data.item.machineKind &&
     left.data.item.collapsible === right.data.item.collapsible &&
     left.data.item.collapsed === right.data.item.collapsed,

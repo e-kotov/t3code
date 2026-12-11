@@ -2,6 +2,7 @@ import { CredentialStore } from "@t3tools/client-runtime/connection";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import { Atom } from "effect/reactivity";
 import { Platform } from "nitro-ui-core";
 import { useSyncExternalStore } from "react";
 
@@ -10,11 +11,30 @@ import { currentAppState, onAppStateChange } from "../../platform/deviceSignals.
 import { t3Platform } from "../../platform/native.ts";
 import { environmentCatalog } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { directNotificationProfiles, directNotificationRoute } from "./directNotificationRoutes.ts";
+import { environmentSession } from "../../state/server.ts";
+import {
+  directNotificationProfiles,
+  directNotificationRoute,
+  preparedDirectNotificationRoute,
+} from "./directNotificationRoutes.ts";
 
 const listeners = new Set<() => void>();
 let snapshot = { enabled: false, subagentAlerts: false, status: "" };
 let generation = 0;
+
+const routeInputs = Atom.make((get) => {
+  const catalog = get(environmentCatalog.catalogValueAtom);
+  if (!catalog.isReady) return null;
+  return Array.from(catalog.entries.values(), (entry) => ({
+    entry,
+    prepared: Option.getOrNull(
+      get(environmentSession.preparedConnectionValueAtom(entry.target.environmentId)),
+    ),
+  }));
+});
+
+type DirectRoute = NonNullable<ReturnType<typeof preparedDirectNotificationRoute>>;
+const lastPreparedRoutes = new Map<string, { connectionId: string; route: DirectRoute }>();
 
 function refreshSnapshot() {
   const native = t3Platform();
@@ -44,15 +64,41 @@ export function useAndroidDirectNotificationSettings() {
 async function updateRoutes() {
   const request = ++generation;
   const native = t3Platform();
-  const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
-  if (!catalog.isReady || !native.androidDirectNotificationsEnabled()) return;
+  const inputs = appAtomRegistry.get(routeInputs);
+  if (inputs === null || !native.androidDirectNotificationsEnabled()) return;
+
+  const active = new Set(
+    inputs
+      .filter(({ entry }) => entry.enabled)
+      .map(({ entry }) => String(entry.target.environmentId)),
+  );
+  for (const id of lastPreparedRoutes.keys()) {
+    if (!active.has(id)) lastPreparedRoutes.delete(id);
+  }
 
   const routes = await Effect.runPromise(
     Effect.gen(function* () {
       const store = yield* CredentialStore.ConnectionCredentialStore;
-      return yield* Effect.forEach(catalog.entries.values(), (entry) =>
+      return yield* Effect.forEach(inputs, ({ entry, prepared }) =>
         Effect.gen(function* () {
-          for (const profile of directNotificationProfiles(entry)) {
+          if (!entry.enabled || entry.unsupportedReason) return null;
+          const id = entry.target.environmentId;
+          if (prepared !== null) {
+            const route = preparedDirectNotificationRoute(prepared);
+            if (route === null) lastPreparedRoutes.delete(id);
+            else lastPreparedRoutes.set(id, { connectionId: prepared.target.connectionId, route });
+            return route;
+          }
+          const profiles = directNotificationProfiles(entry);
+          const last = lastPreparedRoutes.get(id);
+          if (
+            last !== undefined &&
+            profiles.some(({ connectionId }) => connectionId === last.connectionId)
+          ) {
+            return last.route;
+          }
+          lastPreparedRoutes.delete(id);
+          for (const profile of profiles) {
             const credential = Option.getOrNull(yield* store.get(profile.connectionId));
             const route = credential && directNotificationRoute(profile, credential);
             if (route) return route;
@@ -79,11 +125,7 @@ export function installAndroidDirectNotifications() {
   const native = t3Platform();
   refreshSnapshot();
   native.setAndroidDirectNotificationListener(refreshSnapshot);
-  const stopCatalog = appAtomRegistry.subscribe(
-    environmentCatalog.catalogValueAtom,
-    scheduleUpdate,
-    { immediate: true },
-  );
+  const stopCatalog = appAtomRegistry.subscribe(routeInputs, scheduleUpdate, { immediate: true });
   const stopAppState = onAppStateChange((state) => {
     if (state !== "active") return;
     refreshSnapshot();
@@ -101,6 +143,7 @@ export async function setAndroidDirectNotificationPreference(enabled: boolean) {
   const native = t3Platform();
   if (enabled && (await native.requestNotificationPermission()) !== "granted") return false;
   native.setAndroidDirectNotificationsEnabled(enabled);
+  if (!enabled) lastPreparedRoutes.clear();
   refreshSnapshot();
   scheduleUpdate();
   return true;

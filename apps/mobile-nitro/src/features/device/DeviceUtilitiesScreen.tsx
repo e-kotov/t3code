@@ -130,8 +130,7 @@ function UtilityServiceCard(props: {
   );
   if (service.enabled) {
     for (const action of service.actions) {
-      const execute = () =>
-        utilitiesController.runAction(service.id, action.id, snapshot.revision);
+      const execute = () => utilitiesController.runAction(service.id, action.id, snapshot.revision);
       const busy = actionRun?.finishedAt === null;
       rows.push(
         action.confirm || action.scope === "shared" ? (

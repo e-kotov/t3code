@@ -1183,20 +1183,6 @@ export function Composer(props: {
             current.slice(0, start) + updated + current.slice(end),
           );
         },
-        onOpenThread: (target) => {
-          if (
-            target.environmentId === props.threadRef.environmentId &&
-            target.threadId === props.threadRef.threadId
-          ) {
-            return;
-          }
-          navigation.push("Thread", {
-            environmentId: target.environmentId,
-            threadId: target.threadId,
-            title: "",
-            subtitle: "",
-          });
-        },
       });
       return;
     }

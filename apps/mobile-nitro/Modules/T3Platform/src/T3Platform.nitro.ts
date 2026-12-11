@@ -47,6 +47,8 @@ export interface IncomingSharePayload {
   readonly originalName: string;
   /** Byte size when known, or -1. */
   readonly sizeBytes: number;
+  /** Android's persisted share batch, including distinct shares containing the same text. */
+  readonly batchId?: string;
 }
 
 /** Platform services Hermes lacks under Nitro UI: secure randomness, digests, P-256 and secret storage. */
@@ -278,7 +280,7 @@ export declare class T3Platform extends HybridObject {
   /** Returns pending payloads handed off by the iOS Share Extension or Android Share Intent. */
   getIncomingSharePayloads(): IncomingSharePayload[];
 
-  /** Clears acknowledged native incoming-share payloads. */
+  /** Acknowledges the current share, advancing Android’s queue. */
   clearIncomingSharePayloads(): void;
 
   /** Calls `listener` whenever a new incoming share arrives while the app is running. */

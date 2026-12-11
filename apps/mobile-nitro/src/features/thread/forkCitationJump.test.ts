@@ -5,6 +5,7 @@ import {
   citationJumpForMessage,
   citationJumpForThread,
   createCitationJumpStore,
+  loadCitationHistory,
 } from "./forkCitationJump.ts";
 
 const citation = {
@@ -20,6 +21,33 @@ const citation = {
 };
 
 describe("forkCitationJump", () => {
+  it("keeps loading after deferred turns are expanded and stops when the target appears", async () => {
+    const pages = ["five deferred", "three deferred", "one deferred", null];
+    let calls = 0;
+    await loadCitationHistory({
+      active: () => true,
+      remaining: () => pages[calls] ?? null,
+      load: async () => {
+        calls++;
+        return "loaded";
+      },
+    });
+    expect(calls).toBe(3);
+  });
+
+  it("stops when the cursor and deferred turns did not advance", async () => {
+    let calls = 0;
+    await loadCitationHistory({
+      active: () => true,
+      remaining: () => "unchanged",
+      load: async () => {
+        calls++;
+        return "loaded";
+      },
+    });
+    expect(calls).toBe(1);
+  });
+
   it("anchors a proposed plan using its timeline row and ignores a replaced jump", () => {
     const store = createCitationJumpStore();
     const before = store.start(citation);

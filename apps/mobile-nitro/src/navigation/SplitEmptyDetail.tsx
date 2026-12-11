@@ -49,7 +49,7 @@ function ChatsEmptyDetail() {
       onAction={
         showAction
           ? () => {
-              beginNewChat();
+              beginNewChat({ restoreShared: true });
               openNewChatWithDraft();
             }
           : undefined

@@ -1,6 +1,7 @@
 import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@t3tools/contracts";
 import {
   createAssistantTextSelector,
+  findAssistantCitationText,
   splitsSurrogatePair,
   type AssistantTextSelector,
 } from "@t3tools/shared/assistantCitations";
@@ -111,4 +112,23 @@ export function citationTextSelector(
     return null;
   }
   return createAssistantTextSelector(model.text, start, end);
+}
+
+/** Resolves a quote across the native Markdown views separated by standalone images. */
+export function citationSelectorsByPart(
+  parts: ReadonlyArray<string | null>,
+  citation: AssistantTextSelector,
+): ReadonlyArray<AssistantTextSelector | null> {
+  const text = parts.map((part) =>
+    part === null ? "" : buildCitationTextModel(part).text.replace(/\s+/g, " ").trim(),
+  );
+  const located = findAssistantCitationText(text.filter(Boolean).join(" "), citation);
+  let offset = 0;
+  return text.map((part) => {
+    if (located === null || part === "") return null;
+    const start = Math.max(0, located.start - offset);
+    const end = Math.min(part.length, located.end - offset);
+    offset += part.length + 1;
+    return start < end ? createAssistantTextSelector(part, start, end) : null;
+  });
 }

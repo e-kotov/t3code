@@ -2,6 +2,7 @@ import type {
   ConnectionCatalogEntry,
   ConnectionCredential,
   ConnectionProfile,
+  PreparedConnection,
 } from "@t3tools/client-runtime/connection";
 import {
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
@@ -22,14 +23,26 @@ export function directNotificationRoute(
   ) {
     return null;
   }
+  return notificationRoute(profile.environmentId, profile.wsBaseUrl, credential.token);
+}
+
+export function preparedDirectNotificationRoute(prepared: PreparedConnection) {
+  const credential = prepared.httpAuthorization;
+  return prepared.target._tag === "BearerConnectionTarget" && credential?._tag === "Bearer"
+    ? notificationRoute(prepared.environmentId, prepared.socketUrl, credential.token)
+    : null;
+}
+
+function notificationRoute(environmentId: string, socketUrl: string, token: string) {
+  if (token.length === 0) return null;
   try {
-    const url = new URL("/ws", profile.wsBaseUrl);
+    const url = new URL("/ws", socketUrl);
     if (!["ws:", "wss:"].includes(url.protocol) || url.username || url.password) return null;
     url.searchParams.set(
       ORCHESTRATION_PROTOCOL_QUERY_PARAM,
       String(ORCHESTRATION_PROTOCOL_VERSION),
     );
-    return { environmentId: profile.environmentId, url: url.toString(), token: credential.token };
+    return { environmentId, url: url.toString(), token };
   } catch {
     return null;
   }

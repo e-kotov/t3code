@@ -4,7 +4,11 @@ import {
   findAssistantCitationText,
 } from "@t3tools/shared/assistantCitations";
 
-import { buildCitationTextModel, citationTextSelector } from "./forkCitationText.ts";
+import {
+  buildCitationTextModel,
+  citationSelectorsByPart,
+  citationTextSelector,
+} from "./forkCitationText.ts";
 
 const table = [
   "Before the table.",
@@ -58,6 +62,21 @@ describe("forkCitationText", () => {
     expect(findAssistantCitationText(model.text, selector!)).toEqual({ start, end });
     const point = model.text.indexOf("🗺");
     expect(citationTextSelector(model, point + 1, point + 2)).toBeNull();
+  });
+
+  it("highlights only the Markdown part containing the cited occurrence across an image", () => {
+    const source = "First repeated value\nSecond repeated value";
+    const start = source.lastIndexOf("repeated");
+    const citation = createAssistantTextSelector(source, start, start + "repeated value".length)!;
+    const byPart = citationSelectorsByPart(
+      ["First repeated value", null, "Second **repeated** value"],
+      citation,
+    );
+    expect(byPart).toEqual([
+      null,
+      null,
+      createAssistantTextSelector("Second repeated value", 7, 21),
+    ]);
   });
 
   it("keeps a cell line break and selects across cells", () => {

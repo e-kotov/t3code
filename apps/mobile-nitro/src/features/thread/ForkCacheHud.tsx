@@ -78,7 +78,8 @@ function ContextControl(props: {
   const canOperate = hasScope && !props.readOnly;
   const view = presentCacheHud(hud, 0);
   const compact = () => {
-    if (!canOperate || !readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)) return;
+    if (!canOperate || !readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope))
+      return;
     void sendMessage({
       environmentId: thread.environmentId,
       threadId: thread.id,

@@ -12,7 +12,11 @@ import {
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 
-import { directNotificationProfiles, directNotificationRoute } from "./directNotificationRoutes.ts";
+import {
+  directNotificationProfiles,
+  directNotificationRoute,
+  preparedDirectNotificationRoute,
+} from "./directNotificationRoutes.ts";
 
 const profile = {
   connectionId: "direct-route",
@@ -30,6 +34,28 @@ describe("Android direct notification routes", () => {
       url: `wss://example.test/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
       token: credential.token,
     });
+  });
+
+  it("uses the embedded Tailscale loopback socket for the active bearer route", () => {
+    const target = new BearerConnectionTarget({
+      environmentId: profile.environmentId,
+      connectionId: profile.connectionId,
+      label: profile.label,
+    });
+    const connection = {
+      environmentId: profile.environmentId,
+      label: profile.label,
+      target,
+      httpBaseUrl: "http://127.0.0.1:4123",
+      socketUrl: "ws://127.0.0.1:4123/ws?discard=old",
+      httpAuthorization: { _tag: "Bearer" as const, token: credential.token },
+    };
+    expect(preparedDirectNotificationRoute(connection)).toEqual({
+      environmentId: profile.environmentId,
+      url: `ws://127.0.0.1:4123/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
+      token: credential.token,
+    });
+    expect(preparedDirectNotificationRoute({ ...connection, httpAuthorization: null })).toBeNull();
   });
 
   it("omits routes the bearer-only native service cannot use", () => {

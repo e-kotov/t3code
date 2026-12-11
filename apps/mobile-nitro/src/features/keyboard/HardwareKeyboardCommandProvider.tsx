@@ -124,7 +124,7 @@ export function HardwareKeyboardCommandProvider() {
       }
 
       if (command === "newTask") {
-        beginNewChat();
+        beginNewChat({ restoreShared: true });
         openNewChatWithDraft();
         return;
       }

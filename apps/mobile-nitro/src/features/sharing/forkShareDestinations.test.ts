@@ -25,7 +25,11 @@ const draft: ForkShareDestination = {
 };
 
 function harness(
-  options: { pending?: ForkPendingShare | null; failApply?: number; pauseApply?: Promise<void> } = {},
+  options: {
+    pending?: ForkPendingShare | null;
+    failApply?: number;
+    pauseApply?: Promise<void>;
+  } = {},
 ) {
   const log: string[] = [];
   let pending = options.pending ?? null;
@@ -38,6 +42,7 @@ function harness(
     },
     currentThread: () => first,
     validate: (destination) => (destination.threadId === "archived" ? "unavailable" : null),
+    moveBlockReason: async () => options.moveBlockReason ?? null,
     apply: async (_share, destination, resumed) => {
       log.push(`apply:${destination.threadId}${resumed ? ":resumed" : ""}`);
       await options.pauseApply;
@@ -50,6 +55,7 @@ function harness(
     release: async () => {
       log.push("release");
     },
+    nextShare: options.nextShare ?? (() => null),
     openDestination: (destination) => log.push(`open:${destination.threadId}`),
     showSheet: () => log.push("sheet"),
     hideSheet: () => log.push("hide"),
@@ -80,16 +86,14 @@ describe("fork share destinations", () => {
     expect(controller.getSnapshot()).toBeNull();
   });
 
-  it("keeps a second share queued until the first import finishes", async () => {
-    const pause = Promise.withResolvers<void>();
-    const { controller, log } = harness({ pauseApply: pause.promise });
+  it("retains a dismissed share ahead of the next native batch", async () => {
+    const next = { ...share, fingerprint: "share-2" };
+    const { controller, log } = harness({ nextShare: () => next });
     await controller.offer(share);
-    const firstImport = controller.choose(first);
-    const next = { ...share, fingerprint: "share-2", text: "Another note" };
+    controller.close();
     await controller.offer(next);
     expect(controller.getSnapshot()?.share).toEqual(share);
-    pause.resolve();
-    await firstImport;
+    await controller.choose(first);
     expect(controller.getSnapshot()?.share).toEqual(next);
     expect(log.filter((entry) => entry === "release")).toHaveLength(1);
   });
@@ -98,7 +102,7 @@ describe("fork share destinations", () => {
     const merged = { version: 1 as const, fingerprint: "share-1", destination: first };
     const { controller, log } = harness({ pending: { ...merged, phase: "merged" } });
     await controller.offer(share);
-    expect(log).toEqual(["release", "pending:none"]);
+    expect(log).toEqual(["release", "pending:none", "hide"]);
     expect(controller.getSnapshot()).toBeNull();
   });
 
@@ -115,14 +119,23 @@ describe("fork share destinations", () => {
     expect(controller.getSnapshot()?.reserved).toEqual(first);
     await controller.move();
     expect(controller.getSnapshot()?.reserved).toBeNull();
-    await controller.newChat();
+    await controller.newChat({ environmentId: "env", projectId: "project" });
     expect(log.slice(-4)).toEqual(["release", "pending:none", "hide", "open:draft"]);
+  });
+
+  it("keeps the old destination when it already holds part of an interrupted import", async () => {
+    const { controller, pending } = harness({ failApply: 1, moveBlockReason: "Draft has content" });
+    await controller.offer(share);
+    await controller.choose(first);
+    await controller.move();
+    expect(pending()?.destination).toEqual(first);
+    expect(controller.getSnapshot()?.error).toBe("Draft has content");
   });
 
   it("recovers a new conversation import using the same draft after a restart", async () => {
     const interrupted = harness({ failApply: 1 });
     await interrupted.controller.offer(share);
-    await interrupted.controller.newChat();
+    await interrupted.controller.newChat({ environmentId: "env", projectId: "project" });
     expect(interrupted.pending()?.destination).toEqual(draft);
     const recovered = harness({
       pending: decodeForkPendingShare(JSON.stringify(interrupted.pending())),
