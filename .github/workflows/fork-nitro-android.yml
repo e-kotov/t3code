@@ -43,7 +43,7 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/mobile-nitro...
+          install-args: --filter=@t3tools/mobile-nitro... --filter=@t3tools/monorepo
       - name: Test Nitro client behavior
         working-directory: apps/mobile-nitro
         run: vp test run
@@ -52,6 +52,18 @@ jobs:
       - name: Build ARM64 APK
         working-directory: apps/mobile-nitro/android
         run: ./gradlew :app:assembleRelease --no-daemon -Pandroid.injected.build.abi=arm64-v8a
+      - name: Verify the APK package and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(apps/mobile-nitro/android/app/build/outputs/apk/release/*.apk)
+          [[ ${#apks[@]} -eq 1 ]]
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$build_tools/apksigner" verify "${apks[0]}"
+          badging=$("$build_tools/aapt" dump badging "${apks[0]}")
+          grep -F "package: name='com.t3tools.nitrotrial'" <<< "$badging"
+          grep -F "'arm64-v8a'" <<< "$badging"
       - name: Upload the side-by-side APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -59,3 +71,6 @@ jobs:
           path: apps/mobile-nitro/android/app/build/outputs/apk/release/*.apk
           retention-days: 14
           if-no-files-found: error
+      - name: Type-check Nitro
+        working-directory: apps/mobile-nitro
+        run: vp run typecheck
