@@ -125,11 +125,13 @@ const service = (saved: Ref.Ref<ReadonlyArray<ScheduledTaskUpsertInput>>) =>
         Layer.mock(SecretRequests.SecretRequests)({}),
         Layer.mock(RemoteDelegation.RemoteDelegation)({}),
         Layer.mock(ScheduledTaskService.ScheduledTaskService)({
-          upsert: (input) =>
-            Ref.update(saved, (all) => [...all, input]).pipe(
+          upsert: (input) => {
+            const { gateScript, ...taskInput } = input;
+            return Ref.update(saved, (all) => [...all, input]).pipe(
               Effect.as({
                 task: {
-                  ...input,
+                  ...taskInput,
+                  ...(gateScript == null ? {} : { gateScript }),
                   id: ScheduledTaskId.make("scheduled-task:model"),
                   threadId: null,
                   schedule: { type: "once" as const, runAt },
@@ -144,7 +146,8 @@ const service = (saved: Ref.Ref<ReadonlyArray<ScheduledTaskUpsertInput>>) =>
                   runCount: 0,
                 },
               }),
-            ),
+            );
+          },
         }),
       ),
     ),
