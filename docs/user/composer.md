@@ -76,20 +76,9 @@ Mobile keeps local copies of draft attachments so you can preview them and queue
 
 - **Web and desktop**: Select text in an assistant message or an expanded proposed plan and click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.
 
-In **Settings → Appearance**, **Typing with text selected** defaults to **Goes to the composer**.
-Choose **Cites the selection** to start a citation comment by typing or pasting plain text while **Cite** is available.
-The same setting starts a file sidebar comment when **Comment** is available for your selection.
-This includes rendered Markdown, source files, and PDFs with selectable text in the in-app viewer.
-Further typing continues at the end of the comment.
-
-On iOS and Android, select text in an assistant response or proposed plan and choose **Cite** to insert a quote.
-If the passage repeats, choose its occurrence or select more surrounding text.
-Tap the draft chip to add or edit a comment, or choose **Remove from draft**.
-
-Tap a sent quote to see its text and comment. **Go to message** opens the source
-response. Android also tries to highlight the passage; changed text, collapsed
-sections, or ambiguous repeats may prevent an exact match. If the source is
-unavailable, the saved quote and comment remain readable.
+- Set **Appearance → Typing with text selected** to **Cites the selection** to start a citation or sidebar file comment by typing or pasting plain text while **Cite** or **Comment** is available. The file sidebar supports rendered Markdown, source files, and PDFs with selectable text.
+- **Mobile**: Select response or plan text and tap **Cite**. If the passage repeats, choose the occurrence or select more text. Tap the draft chip to edit its comment or remove it.
+- Tap a sent quote to read it. **Go to message** opens the source. Android highlights the passage when it finds an exact match; the quote remains readable if the source is unavailable.
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash).
 

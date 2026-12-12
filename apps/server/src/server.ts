@@ -261,6 +261,7 @@ import * as ThreadSettlementService from "./orchestration-v2/ThreadSettlementSer
 import * as CacheWarmingService from "./orchestration-v2/CacheWarmingService.ts";
 import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService.ts";
 import * as ThreadReferenceIndex from "./orchestration-v2/ThreadReferenceIndex.ts";
+import * as BackgroundCompactionService from "./orchestration-v2/BackgroundCompactionService.ts";
 import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as RunFinalizationService from "./orchestration-v2/RunFinalizationService.ts";
@@ -733,6 +734,10 @@ const layerIdleCompactionWorker = Layer.effectDiscard(
 const layerThreadReferenceIndexWorker = Layer.effectDiscard(ThreadReferenceIndex.start()).pipe(
   Layer.provide(RuntimeLayer.layerEventSink),
 );
+
+const layerBackgroundCompactionWorker = Layer.effectDiscard(
+  BackgroundCompactionService.make.pipe(Effect.flatMap((service) => service.start())),
+).pipe(Layer.provide(ProjectionStoreV2.layer));
 
 const layerThreadPullRequestWorker = Layer.effectDiscard(
   ThreadPullRequestService.make.pipe(Effect.flatMap((service) => service.start())),
@@ -1412,6 +1417,8 @@ const layerMakeServer = Layer.unwrap(
       Layer.tap(() => Deferred.succeed(routesReady, undefined).pipe(Effect.orDie)),
     );
     const layerServerApplication = Layer.mergeAll(
+      // Discard unused forks before runtime shutdown closes the provider connections.
+      layerBackgroundCompactionWorker,
       layerRoutes,
       layerHttpListening,
       layerDesktopReadySignal,

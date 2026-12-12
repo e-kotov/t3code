@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { visibleThreadReferences } from "@t3tools/client-runtime/state/thread-tree";
 import type {
   EnvironmentId,
@@ -33,12 +34,13 @@ const RUNNING_STATUSES = new Set<OrchestrationV2RunStatus>([
  */
 export function ThreadsPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
   const navigate = useNavigate();
+  const fromPopout = useOwnerWindow() !== window;
   // A thread of this environment opens as a tab beside the chat; one elsewhere replaces it.
   const onOpen: RelatedThreadOpener = (ref, shell, intent) => {
     const toMain = (target: ScopedThreadRef) =>
       void navigate({
         to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(resolveThreadOpenRoute(target, shell)),
+        params: buildThreadRouteParams(resolveThreadOpenRoute(target, shell, fromPopout)),
       });
     if (ref.environmentId !== threadRef.environmentId) {
       toMain(ref);

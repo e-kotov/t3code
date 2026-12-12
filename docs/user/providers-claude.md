@@ -28,16 +28,9 @@ Add a second Claude instance in **Settings → Providers** (or **Add Claude acco
 
 ## Claude Artifacts
 
-Enable **Claude Artifacts (experimental)** in a thread's model options to let Claude
-publish artifacts to claude.ai. Ask Claude to create or update an artifact and return
-its link. Availability still depends on your Claude account and organization settings.
+Enable **Claude Artifacts (experimental)** in a thread's model options, then ask Claude to publish an artifact on claude.ai and return its link. Availability depends on your account and organization settings.
 
-An agent can select a Claude provider and enable it for one child using `delegate_task` with
-`target.options: { artifacts: true }`. Combine it with other options advertised by
-`orchestrator_capabilities`, such as effort. Set `artifacts: false` to turn it off for
-that child. This changes the child's settings without changing its parent or the
-provider's defaults. Changing this option restarts that thread's Claude process;
-finish or stop its background work first.
+For one child thread, set `target.options: { artifacts: true }` in `delegate_task`, alongside options from `orchestrator_capabilities`. Use `false` to turn it off. This does not change the parent or provider defaults. Finish or stop the child's background work before changing this option, which restarts its Claude process.
 
 ## Compact long conversations
 
