@@ -88,6 +88,10 @@ describe("forkFingerprintEmailResolver", () => {
     ];
     for (const order of permutations(machines)) {
       expect(accountsOf(order)).toEqual(["Cluster+Mac+Workstation", "Mac+Workstation"]);
+      const emails = collectLimitAccounts(new Map(order) satisfies LimitPresentations).map(
+        (account) => account.email?.toLowerCase(),
+      );
+      expect(emails.toSorted()).toEqual(["a1@example.com", "a2@example.com"]);
     }
   });
 

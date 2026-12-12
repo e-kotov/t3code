@@ -423,6 +423,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
     const resolvedQuotaPlan = preferences.quotaPlan(key);
     accounts.set(key, {
       ...basePrevious,
+      email: previous.email ?? next.email,
       displayName:
         hubEmail &&
         displayName?.toLowerCase() === PROVIDER_DISPLAY_NAMES[previous.driver]?.toLowerCase()
