@@ -40,6 +40,7 @@ export function useAssistantCitationSourceTarget(input: {
   readonly contentPresentation: ThreadContentPresentation;
   readonly latestRun: ThreadFeedLatestRun | null;
   readonly runlessWorkActive: boolean;
+  readonly foldAgents: boolean;
   readonly activeWorkStartedAt: string | null;
   readonly feed: ReadonlyArray<ThreadFeedEntry>;
   readonly visible: ReadonlyArray<{ readonly id: string }>;
@@ -137,6 +138,8 @@ Your saved quote is unchanged.`,
           input.latestRun,
           isWorking && input.runlessWorkActive,
           m,
+          undefined,
+          input.foldAgents,
         );
         for (const fold of folds.values()) {
           if (fold.hiddenEntryIds.has(entryId)) return fold.runId;
