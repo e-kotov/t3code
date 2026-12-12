@@ -434,13 +434,13 @@ internal class CodeBlockView(context: Context) : ViewGroup(context) {
 }
 
 /** Draws a table's shared grid and takes the taps on the links in its cells. */
-private class TableGridView(context: Context) : ViewGroup(context) {
+private class TableGridView(context: Context) : View(context) {
   var grid: TableGrid? = null
   var tableStyle: MarkdownStyle? = null
   var callbacks: MarkdownCallbacks? = null
   var tableIndex = 0
   var tableCount = 0
-  val selection = MarkdownTableSelectionView(this)
+  val selection = MarkdownTableSelectionView(this, ::cellAt)
   private val radius = BLOCK_RADIUS_DP * resources.displayMetrics.density
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val stroke = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -451,7 +451,6 @@ private class TableGridView(context: Context) : ViewGroup(context) {
   private var activeUrl: String? = null
 
   init {
-    setWillNotDraw(false)
     fill.style = Paint.Style.FILL
     stroke.style = Paint.Style.STROKE
     outlineProvider = RoundedOutline(radius)
@@ -462,8 +461,9 @@ private class TableGridView(context: Context) : ViewGroup(context) {
     setMeasuredDimension(grid?.width ?: 0, grid?.height ?: 0)
   }
 
-  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-    selection.layout()
+  override fun onDetachedFromWindow() {
+    selection.clear()
+    super.onDetachedFromWindow()
   }
 
   override fun onDraw(canvas: Canvas) {
@@ -479,7 +479,7 @@ private class TableGridView(context: Context) : ViewGroup(context) {
       var x = 0
       for (column in shown.columnWidths.indices) {
         val cell = shown.cells[row][column]
-        if (cell != null && !selection.covers(row, column)) {
+        if (cell != null) {
           val dx = x + half + shown.padH
           val dy = y + half + shown.padV
           canvas.translate(dx, dy)
@@ -504,6 +504,7 @@ private class TableGridView(context: Context) : ViewGroup(context) {
     }
     box.set(half, half, width - half, height - half)
     canvas.drawRoundRect(box, radius, radius, stroke)
+    selection.draw(canvas)
   }
 
   private fun cellAt(x: Float, y: Float): MarkdownTableCell? {
@@ -530,33 +531,12 @@ private class TableGridView(context: Context) : ViewGroup(context) {
     return null
   }
 
-  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-      val handlers = callbacks
-      if (handlers?.onTableCite != null) {
-        val hit = cellAt(event.x, event.y)
-        // Install the editor before Android dispatches this same touch to its children.
-        selection.show(hit, handlers.tableCiteLabel, { handlers.onLinkClick?.invoke(it) }) { cell, start, end ->
-          handlers.onTableCite?.invoke(
-            MarkdownTableSelection(
-              tableIndex.toDouble(),
-              tableCount.toDouble(),
-              cell.row.toDouble(),
-              cell.column.toDouble(),
-              cell.layout.text.toString(),
-              start.toDouble(),
-              end.toDouble(),
-            ),
-          )
-        }
-      } else {
-        selection.clear()
-      }
-    }
-    return super.dispatchTouchEvent(event)
-  }
-
   override fun onTouchEvent(event: MotionEvent): Boolean {
+    val handlers = callbacks
+    val shown = grid
+    if (handlers?.onTableCite != null && shown != null) {
+      return selection.onTouch(event, shown, handlers, tableIndex, tableCount)
+    }
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         downX = event.x

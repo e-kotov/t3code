@@ -47,7 +47,7 @@ export declare class T3MarkdownView extends View {
   setOnLinkPress(listener?: (url: string) => void): void;
   /** An item of a link's own long-press menu (`linkMenusJson`) was chosen. */
   setOnLinkMenuAction(listener?: (url: string, id: string) => void): void;
-  /** Android's native selection menu cited a UTF-16 range in a rendered table cell. */
+  /** Android cites a UTF-16 range in cellText, the newline-joined cells starting at row/column. */
   setOnTableCite(label: string, listener?: (selection: MarkdownTableSelection) => void): void;
   /** An image the renderer draws itself was tapped. */
   setOnImagePress(listener?: (url: string) => void): void;

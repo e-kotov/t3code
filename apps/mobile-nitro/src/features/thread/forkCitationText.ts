@@ -118,23 +118,33 @@ export function citationSelectorForTableCell(
 ): AssistantTextSelector | null {
   const model = buildCitationTextModel(markdown);
   if (model.tableLines.length !== selection.tableCount) return null;
-  const cell = model.passages.find(
+  const first = model.passages.find(
     ({ table }) =>
       table?.index === selection.tableIndex &&
       table.row === selection.row &&
       table.column === selection.column,
   );
   if (
-    cell === undefined ||
-    cell.text !== selection.cellText ||
+    first === undefined ||
     !Number.isSafeInteger(selection.start) ||
     !Number.isSafeInteger(selection.end) ||
     selection.start < 0 ||
-    selection.end > cell.text.length
+    selection.start >= first.text.length ||
+    selection.end > selection.cellText.length
   ) {
     return null;
   }
-  return citationTextSelector(model, cell.start + selection.start, cell.start + selection.end);
+  // Android sends the complete touched cells in reading order, with offsets relative
+  // to the first one. Verify the entire span so an edit in a middle cell fails closed.
+  const end = first.start + selection.end;
+  const last = model.passages.find((passage) => passage.start < end && end <= passage.end);
+  if (
+    last?.table?.index !== selection.tableIndex ||
+    model.text.slice(first.start, last.end) !== selection.cellText
+  ) {
+    return null;
+  }
+  return citationTextSelector(model, first.start + selection.start, end);
 }
 
 /** A selector for `[start, end)` of `model.text`, or null when the range cannot be quoted. */

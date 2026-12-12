@@ -85,6 +85,46 @@ describe("forkCitationText", () => {
     expect(citationSelectorForTableCell(table, { ...selection, end: 99 })).toBeNull();
   });
 
+  it("cites a native drag between partial cells across rows and jumps to that exact range", () => {
+    const selection = {
+      tableIndex: 0,
+      tableCount: 1,
+      row: 1,
+      column: 1,
+      cellText: "a repeated value\nB\na repeated value and emoji 🗺️",
+      start: 2,
+      end: "a repeated value\nB\na repeated".length,
+    };
+    const quote = "repeated value\nB\na repeated";
+    const selector = citationSelectorForTableCell(table, selection);
+    expect(selector?.text).toBe(quote);
+    const start = desktopText.indexOf(quote);
+    expect(findAssistantCitationText(desktopText, selector!)).toEqual({
+      start,
+      end: start + quote.length,
+    });
+    expect(citationSelectorForTableCell(table.replace("| B |", "| C |"), selection)).toBeNull();
+    expect(citationSelectorForTableCell(table, { ...selection, start: 17 })).toBeNull();
+    expect(citationSelectorForTableCell(table, { ...selection, end: 17 })).toBeNull();
+  });
+
+  it("skips empty cells and keeps line breaks in native cross-column quotes", () => {
+    const source = "| A | B | C |\n| --- | --- | --- |\n| left<br>side | | right |";
+    const selection = {
+      tableIndex: 0,
+      tableCount: 1,
+      row: 1,
+      column: 0,
+      cellText: "left\nside\nright",
+      start: 5,
+      end: 13,
+    };
+    expect(citationSelectorForTableCell(source, selection)?.text).toBe("side\nrig");
+    const nextBlock = source + "\n\nAfter";
+    const outside = { ...selection, cellText: selection.cellText + "\nAfter", end: 21 };
+    expect(citationSelectorForTableCell(nextBlock, outside)).toBeNull();
+  });
+
   it("preserves the table occurrence when a block image split identical tables into two views", () => {
     const part = "| Name | Detail |\n| --- | --- |\n| A | repeated value |";
     const before = `${part}\n\n![image](example.png)\n\n`;
