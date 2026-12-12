@@ -48,6 +48,7 @@ import {
 } from "./adapter.ts";
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
 import * as CursorSdk from "./CursorSdk.ts";
+import { makeCursorFixtureHome } from "./forkCursorFixtureHome.testkit.ts";
 import { cursorWorkspaceMcpServers } from "./workspaceMcpServers.ts";
 
 const layerTest = Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer).pipe(
@@ -2573,7 +2574,7 @@ describe("CursorAdapterV2", () => {
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "cursor-ancestor-rules-" });
+      const home = yield* makeCursorFixtureHome(fileSystem, "cursor-ancestor-rules-");
       const workspace = path.join(home, "repo");
       const rules = path.join(home, ".cursor", "rules");
       yield* fileSystem.makeDirectory(workspace);
@@ -2640,7 +2641,7 @@ describe("CursorAdapterV2", () => {
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "cursor-new-model-" });
+      const home = yield* makeCursorFixtureHome(fileSystem, "cursor-new-model-");
       const backend = yield* fakeCursorBackend;
       yield* scopedProcessEnv({
         HOME: home,

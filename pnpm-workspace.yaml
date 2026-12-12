@@ -111,11 +111,9 @@ catalog:
   unified: 11.0.5
 
 overrides:
-  # Preserve Blume 2.2.7’s compatible Astro, MDX and Node adapter in lockfile-free installs.
   "blume@2.2.7>astro": 7.3.5
   "blume@2.2.7>@astrojs/mdx": 8.1.6
   "blume@2.2.7>@astrojs/node": 11.1.15
-  # Alchemy’s Cloudflare preset needs rc.24; revisit on its next upgrade.
   "@alchemy.run/cloudflare-runtime@2.0.0-beta.85>unenv": 2.0.0-rc.24
   # Pin every patched package, including transitive dependencies, so lockfile-free
   # release installs cannot drift past the patch. Update these with patchedDependencies.
