@@ -33,6 +33,7 @@ export function withMobileMachineContext<T extends { readonly type: string }>(
     if (!isThreadListV2ListItem(item)) continue;
     if (item.type === "v2-thread") ids.add(item.item.thread.environmentId);
     if (item.type === "v2-pending") ids.add(item.pendingTask.environmentId);
+    if (item.type === "v2-group") for (const id of item.heading.environmentIds) ids.add(id);
   }
   if (ids.size === 0) return items;
 

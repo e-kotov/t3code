@@ -12,6 +12,7 @@ import {
 } from "./machineGroupedThreadList";
 import {
   buildThreadListV2Items,
+  buildThreadListV2ListItems,
   threadListV2ListItemsAreEqual,
   type ThreadListV2ListItem,
 } from "./threadListV2";
@@ -582,4 +583,115 @@ it("moves the Working section after pending and pinned rows before applying mach
     "main-a:after-working",
     "main-b",
   ]);
+});
+
+describe("upstream thread groups with fork machine and project views", () => {
+  const environments = [
+    { environmentId: "machine-a", label: "A" },
+    { environmentId: "machine-b", label: "B" },
+  ];
+  const options = {
+    environments,
+    machineKinds: new Map(),
+    machineOrder: ["machine-b", "machine-a"],
+  };
+  const shared = { id: "shared-group", name: "Shared" };
+  const local = { id: "local-group", name: "Local" };
+  const thread = (machine: string, id: string, order: string, group?: typeof shared) =>
+    makeThread({
+      environmentId: EnvironmentId.make(machine),
+      id: ThreadId.make(id),
+      title: id,
+      activeOrderKey: order,
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test-model" },
+      ...(group ? { group } : {}),
+    });
+  const a1 = thread("machine-a", "a1", "a", local);
+  const a2 = thread("machine-a", "a2", "z", local);
+  const aShared = thread("machine-a", "a-shared", "d", shared);
+  const bShared = thread("machine-b", "b-shared", "f", shared);
+  const b1 = thread("machine-b", "b1", "c");
+  const items = (grouping: "machine" | "project", toggledGroupKeys = new Set<string>()) => {
+    const layout = buildThreadListV2Items({
+      threads: [a1, b1, aShared, bShared, a2],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      conversationGrouping: grouping,
+      toggledGroupKeys,
+    });
+    return buildThreadListV2ListItems({
+      items: layout.items,
+      pendingTasks: [],
+      groupHeadings: layout.groupHeadings,
+    });
+  };
+  const block = (
+    rows: ReadonlyArray<{ readonly type: string; readonly key: string }>,
+    name: string,
+    count: number,
+  ) => {
+    const at = rows.findIndex((row) => row.type === "v2-group" && row.key.endsWith(name));
+    expect(at).toBeGreaterThanOrEqual(0);
+    return rows.slice(at, at + count).map(keyOf);
+  };
+
+  it("nests a single-machine group and keeps a cross-machine group together", () => {
+    const rows = arrangeMobileConversationList(items("machine"), {
+      ...options,
+      grouping: "machine",
+    });
+    expect(block(rows, "local-group", 3)).toEqual([
+      "v2-group:active:local-group",
+      "v2-thread:machine-a:a1",
+      "v2-thread:machine-a:a2",
+    ]);
+    expect(block(rows, "shared-group", 3)).toEqual([
+      "v2-group:active:shared-group",
+      "v2-thread:machine-a:a-shared",
+      "v2-thread:machine-b:b-shared",
+    ]);
+    const localHead = rows.findIndex((row) => row.key === "v2-group:active:local-group");
+    expect(keyOf(rows[localHead - 1]!)).toBe("[machine-a]");
+  });
+
+  it("hides nested group headings only with their collapsed machine", () => {
+    const rows = arrangeMobileConversationList(items("machine"), {
+      ...options,
+      grouping: "machine",
+      collapsedMachineGroups: [machineGroupKey("machine-a")],
+    });
+    expect(rows.map(keyOf)).not.toContain("v2-group:active:local-group");
+    expect(rows.map(keyOf)).not.toContain("v2-thread:machine-a:a1");
+    expect(block(rows, "shared-group", 3)).toEqual([
+      "v2-group:active:shared-group",
+      "v2-thread:machine-a:a-shared",
+      "v2-thread:machine-b:b-shared",
+    ]);
+  });
+
+  it("shows cross-machine group summaries without a no-op machine collapse action", () => {
+    const rows = arrangeMobileConversationList(
+      items("machine").filter((row) => row.key.includes("shared")),
+      { ...options, grouping: "machine" },
+    );
+    expect(
+      rows.filter((item) => item.type === "v2-machine-header").map((item) => item.collapsible),
+    ).toEqual([false, false]);
+    expect(block(rows, "shared-group", 3)).toEqual([
+      "v2-group:active:shared-group",
+      "v2-thread:machine-a:a-shared",
+      "v2-thread:machine-b:b-shared",
+    ]);
+  });
+
+  it("keeps group collapse in the project-sorted view", () => {
+    const rows = arrangeMobileConversationList(items("project", new Set(["local-group"])), {
+      ...options,
+      grouping: "project",
+    });
+    expect(rows.map(keyOf)).toContain("v2-group:active:local-group");
+    expect(rows.map(keyOf)).not.toContain("v2-thread:machine-a:a1");
+    expect(rows.map(keyOf)).not.toContain("v2-thread:machine-a:a2");
+  });
 });
