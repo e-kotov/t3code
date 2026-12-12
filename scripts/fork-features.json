@@ -75,6 +75,7 @@
         "apps/server/src/provider/forkAntigravityQuotaIdentity.test.ts",
         "apps/server/src/provider/CodexProvider.usageLimits.test.ts",
         "packages/shared/src/antigravityUsagePool.test.ts",
+        "packages/shared/src/forkAccountFingerprintEmail.test.ts",
         "packages/shared/src/forkQuotaPlan.test.ts",
         "packages/shared/src/forkStableAccountOrder.test.ts",
         "apps/mobile/src/features/usage/forkUsageLimitsOrder.test.tsx"
