@@ -24,6 +24,7 @@ export function machineFilterOptionPresentation(
 ) {
   const count = formatFilterOptionSubtitle(environment.nonSettledCount);
   const status = environment.filterConnectionStatus;
+  const icon = status ? ("circle.fill" as const) : environment.icon;
   const subtitle = [status?.label, count].filter(Boolean).join(" · ");
   return {
     title: [
@@ -33,11 +34,8 @@ export function machineFilterOptionPresentation(
       .filter(Boolean)
       .join(" · "),
     ...(subtitle ? { subtitle } : {}),
-    ...(status
-      ? { icon: "circle.fill" as const, iconColor: status.color }
-      : environment.icon
-        ? { icon: environment.icon }
-        : {}),
+    ...(icon ? { icon } : {}),
+    ...(status ? { iconColor: status.color } : {}),
   };
 }
 
