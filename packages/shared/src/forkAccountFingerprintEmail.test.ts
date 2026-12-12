@@ -6,10 +6,14 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { forkEmailFingerprint } from "./forkAccountFingerprintEmail.ts";
 import { collectLimitAccounts, type LimitPresentations } from "./usageLimits.ts";
 
-const FP_A1 = "antigravity-google-email:a1";
-const FP_A2 = "antigravity-google-email:a2";
+// SHA-256 of the lower-case addresses, computed outside this code (Python hashlib).
+const FP_A1 =
+  "antigravity-google-email:78877041d8d23c093922a072cdf7d1f5a5fe5db6171c043ac37da5a148f1a7f0";
+const FP_A2 =
+  "antigravity-google-email:c4b228f080c0be99244049b01635d6e1798d331c70a76a9b5e48f4390a72c210";
 
 function provider(input: {
   readonly instanceId: string;
@@ -62,9 +66,12 @@ function permutations<T>(items: readonly T[]): T[][] {
   );
 }
 
+const collect = (machines: readonly Machine[]) =>
+  collectLimitAccounts(new Map(machines) satisfies LimitPresentations);
+
 // Each displayed account, named by the machines that reported it.
 const accountsOf = (machines: readonly Machine[]) =>
-  collectLimitAccounts(new Map(machines) satisfies LimitPresentations)
+  collect(machines)
     .map((account) =>
       account.environments
         .map((entry) => entry.label)
@@ -74,6 +81,11 @@ const accountsOf = (machines: readonly Machine[]) =>
     .toSorted();
 
 describe("forkFingerprintEmailResolver", () => {
+  it("hashes addresses as the server's quota identity does", () => {
+    expect(forkEmailFingerprint(" A1@Example.com ")).toBe(FP_A1);
+    expect(forkEmailFingerprint("a2@example.com")).toBe(FP_A2);
+  });
+
   it("joins a machine that reports only the email fingerprint to that account", () => {
     const machines = [
       machine("Mac", [
@@ -88,35 +100,34 @@ describe("forkFingerprintEmailResolver", () => {
     ];
     for (const order of permutations(machines)) {
       expect(accountsOf(order)).toEqual(["Cluster+Mac+Workstation", "Mac+Workstation"]);
-      const emails = collectLimitAccounts(new Map(order) satisfies LimitPresentations).map(
-        (account) => account.email?.toLowerCase(),
-      );
+      const emails = collect(order).map((account) => account.email?.toLowerCase());
       expect(emails.toSorted()).toEqual(["a1@example.com", "a2@example.com"]);
     }
   });
 
-  it("lends no address when a fingerprint or an address is paired ambiguously", () => {
-    const sharedFingerprint = [
-      machine("Mac", [
-        provider({ instanceId: "antigravity", email: "a1@example.com", fingerprint: FP_A1 }),
-      ]),
-      machine("Workstation", [
-        provider({ instanceId: "antigravity", email: "a2@example.com", fingerprint: FP_A1 }),
-      ]),
-      machine("Cluster", [provider({ instanceId: "antigravity", fingerprint: FP_A1 })]),
-    ];
-    expect(accountsOf(sharedFingerprint)).toContain("Cluster");
-
-    const sharedAddress = [
-      machine("Mac", [
-        provider({ instanceId: "antigravity", email: "a1@example.com", fingerprint: FP_A1 }),
-      ]),
-      machine("Workstation", [
-        provider({ instanceId: "antigravity", email: "a1@example.com", fingerprint: FP_A2 }),
-      ]),
-      machine("Cluster", [provider({ instanceId: "antigravity", fingerprint: FP_A2 })]),
-    ];
-    expect(accountsOf(sharedAddress)).toContain("Cluster");
+  it("keeps a reading with its own account after a sign-in switch stamps another address", () => {
+    // The switched machine still holds A1's quota, but its health check stamped A2's address.
+    const switched = machine("Switched", [
+      provider({ instanceId: "antigravity", email: "a2@example.com", fingerprint: FP_A1 }),
+    ]);
+    const unstamped = machine("Cluster", [
+      provider({ instanceId: "antigravity", fingerprint: FP_A1 }),
+    ]);
+    const a2 = machine("Mac", [
+      provider({ instanceId: "antigravity", email: "a2@example.com", fingerprint: FP_A2 }),
+    ]);
+    for (const order of permutations([switched, unstamped])) {
+      expect(accountsOf(order)).toEqual(["Cluster+Switched"]);
+    }
+    for (const order of permutations([switched, unstamped, a2])) {
+      expect(accountsOf(order)).toEqual(["Cluster+Switched", "Mac"]);
+    }
+    const a2Unfingerprinted = machine("Mac", [
+      provider({ instanceId: "antigravity", email: "a2@example.com" }),
+    ]);
+    for (const order of permutations([switched, unstamped, a2Unfingerprinted])) {
+      expect(accountsOf(order)).toEqual(["Cluster+Switched", "Mac"]);
+    }
   });
 
   it("leaves other credential fingerprints to their own accounts", () => {

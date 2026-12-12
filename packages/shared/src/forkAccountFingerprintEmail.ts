@@ -1,3 +1,4 @@
+import { sha256 } from "@noble/hashes/sha2";
 import type { ServerProvider, ServerProviderUsageLimits } from "@t3tools/contracts";
 
 interface FingerprintedReport {
@@ -6,34 +7,30 @@ interface FingerprintedReport {
   readonly usageLimits?: ServerProviderUsageLimits | undefined;
 }
 
-// The fork's Antigravity quota fingerprint hashes the Google address of the reading itself.
+// The fork's Antigravity quota fingerprint is this hash of the address of the reading's own sign-in.
 const EMAIL_FINGERPRINT_PREFIX = "antigravity-google-email:";
 
+export function forkEmailFingerprint(email: string): string {
+  const digest = sha256(new TextEncoder().encode(email.trim().toLowerCase()));
+  const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${EMAIL_FINGERPRINT_PREFIX}${hex}`;
+}
+
 /**
- * Lends an address to reports that carry only an email fingerprint, so a machine whose health
- * check has not stamped the address still joins that account. Ambiguous pairings lend nothing.
+ * Names an email-fingerprinted reading by the address that hashes to its fingerprint, from any
+ * report, so a machine without a stamped address joins that account. A stamped address that does
+ * not hash to the reading's fingerprint belongs to a later sign-in and is not trusted.
  */
 export function forkFingerprintEmailResolver(reports: Iterable<FingerprintedReport>) {
-  const emailByFingerprint = new Map<string, string | null>();
-  const fingerprintByEmail = new Map<string, string | null>();
-  const pair = <V>(map: Map<string, V | null>, key: string, value: V) => {
-    const known = map.get(key);
-    map.set(key, known === undefined || known === value ? value : null);
-  };
+  const emailByFingerprint = new Map<string, string>();
   for (const report of reports) {
-    const fingerprint = report.usageLimits?.credentialFingerprint;
-    const email = report.email?.trim().toLowerCase();
-    if (!email || !fingerprint?.startsWith(EMAIL_FINGERPRINT_PREFIX)) continue;
-    pair(emailByFingerprint, `${report.driver}\0${fingerprint}`, email);
-    pair(fingerprintByEmail, `${report.driver}\0${email}`, fingerprint);
+    const email = report.driver === "antigravity" ? report.email?.trim() : undefined;
+    if (email) emailByFingerprint.set(forkEmailFingerprint(email), email);
   }
   return (report: FingerprintedReport): string | undefined => {
-    if (report.email?.trim()) return report.email;
     const fingerprint = report.usageLimits?.credentialFingerprint;
     if (!fingerprint?.startsWith(EMAIL_FINGERPRINT_PREFIX)) return report.email;
-    const email = emailByFingerprint.get(`${report.driver}\0${fingerprint}`);
-    return email && fingerprintByEmail.get(`${report.driver}\0${email}`) === fingerprint
-      ? email
-      : report.email;
+    // Unmatched, the reading keeps its own fingerprint as its identity.
+    return emailByFingerprint.get(fingerprint);
   };
 }
