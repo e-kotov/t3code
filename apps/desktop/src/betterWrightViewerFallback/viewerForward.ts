@@ -52,6 +52,7 @@ const waitUntilAnswering = Effect.fn("desktop.betterWrightFallback.waitUntilAnsw
   yield* client.execute(HttpClientRequest.get(`http://127.0.0.1:${localPort}/`)).pipe(
     Effect.flatMap((response) => response.text),
     Effect.timeout(Duration.seconds(2)),
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- attemptForward cancels this probe when SSH exits or the 25-second startup deadline expires.
     Effect.retry(Schedule.spaced(Duration.millis(250))),
   );
 });

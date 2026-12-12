@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - models uninterruptible helper filesystem calls.
 import * as NodeEvents from "node:events";
 import * as NodeURL from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";

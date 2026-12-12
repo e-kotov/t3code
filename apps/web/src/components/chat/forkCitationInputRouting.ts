@@ -1,42 +1,41 @@
 import { getClientSettings } from "~/hooks/useSettings";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import { eventDocument } from "~/lib/ownerWindow";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 
 export function isSideChatInput(event: Event): boolean {
   return (
     isInSideChatPane(event.target) ||
-    isInSideChatPane(window.getSelection()?.anchorNode?.parentElement ?? null)
+    isInSideChatPane(eventDocument(event).getSelection()?.anchorNode?.parentElement ?? null)
   );
 }
 
-let pendingCitation: AssistantCitationSourceAnchor | undefined;
-
 type ActiveCite = (text: string) => AssistantCitationSourceAnchor | null;
-let activeCite: ActiveCite | undefined;
+type CitationInput = {
+  cite: ActiveCite;
+  pending?: AssistantCitationSourceAnchor;
+};
+const activeInputs = new WeakMap<Document, CitationInput>();
 
-function releasePendingCitation() {
-  pendingCitation?.commentInput?.release();
-  pendingCitation = undefined;
-}
-
-export function registerActiveCite(cite: ActiveCite) {
-  releasePendingCitation();
-  activeCite = cite;
+export function registerActiveCite(cite: ActiveCite, doc = document) {
+  activeInputs.get(doc)?.pending?.commentInput?.release();
+  const input: CitationInput = { cite };
+  activeInputs.set(doc, input);
   return () => {
-    if (activeCite === cite) {
-      activeCite = undefined;
-      releasePendingCitation();
-    }
+    if (activeInputs.get(doc) !== input) return;
+    activeInputs.delete(doc);
+    input.pending?.commentInput?.release();
   };
 }
 
 export function citeSelectionInput(event: Event, text: string): boolean {
   if (getClientSettings().typingWithSelection !== "cite") return false;
+  const pendingCitation = activeInputs.get(eventDocument(event))?.pending;
   const pending = pendingCitation?.commentInput;
   if (
     pending?.pending &&
     pendingCitation?.source.isConnected &&
-    window.getSelection()?.isCollapsed
+    eventDocument(event).getSelection()?.isCollapsed
   ) {
     pending.append(text);
     pendingCitation.initialComment = pending.text;
@@ -44,19 +43,25 @@ export function citeSelectionInput(event: Event, text: string): boolean {
     event.stopPropagation();
     return true;
   }
-  pendingCitation = activeCite?.(text) ?? undefined;
-  if (!pendingCitation) return false;
+  const input = activeInputs.get(eventDocument(event));
+  const citation = input?.cite(text);
+  if (!input || !citation) {
+    if (input) delete input.pending;
+    return false;
+  }
+  input.pending = citation;
   event.preventDefault();
   event.stopPropagation();
   return true;
 }
 
 export function handlePendingCitationKey(event: KeyboardEvent): boolean {
+  const pendingCitation = activeInputs.get(eventDocument(event))?.pending;
   const pending = pendingCitation?.commentInput;
   if (
     pending?.pending &&
     pendingCitation?.source.isConnected &&
-    window.getSelection()?.isCollapsed &&
+    eventDocument(event).getSelection()?.isCollapsed &&
     ["Backspace", "Delete", "Escape", "Enter"].includes(event.key)
   ) {
     if (event.key === "Backspace") pending.backspace();
@@ -72,7 +77,7 @@ export function handlePendingCitationKey(event: KeyboardEvent): boolean {
 export function hasBlockingCitationLayer(layers: NodeListOf<Element>): boolean {
   return Array.from(layers).some(
     (layer) =>
-      !pendingCitation?.commentInput?.pending ||
+      !activeInputs.get(layer.ownerDocument)?.pending?.commentInput?.pending ||
       !layer.querySelector("[data-citation-comment-editor]"),
   );
 }

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Tests real Chromium and local proxy sockets.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests real Chromium and local proxy sockets.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";

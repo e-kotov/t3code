@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimersInEffect:off - The bridge owns native process/socket callbacks.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers-in-effect -- The bridge owns native process/socket callbacks.
 import * as NodeCrypto from "node:crypto";
 import { OrchestratorMcpFailure, ThreadId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";

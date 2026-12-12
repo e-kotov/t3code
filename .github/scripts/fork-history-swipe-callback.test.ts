@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Standalone Node test compiles a native fixture in a temporary directory.
 import * as NodeAssert from "node:assert/strict";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -41,7 +42,10 @@ NodeTest.test(
       ]);
 
       const phases: unknown[] = [];
-      const received = Promise.withResolvers<void>();
+      let notifyReceived: () => void = () => {};
+      const received = new Promise<void>((resolve) => {
+        notifyReceived = resolve;
+      });
       let ready: (() => Promise<boolean>) | undefined;
       const window = {
         isDestroyed: () => false,
@@ -66,7 +70,7 @@ NodeTest.test(
           send(channel: string, phase: unknown) {
             NodeAssert.equal(channel, FORK_HISTORY_SWIPE_PHASE);
             phases.push(phase);
-            if (phases.length === 6) received.resolve();
+            if (phases.length === 6) notifyReceived();
           },
         },
       };
@@ -79,7 +83,9 @@ NodeTest.test(
           isPackaged: true,
           path: NodePath,
           resourcesPath,
-        } as MonitorArguments[1],
+          rootDir: resourcesPath,
+          processArch: "arm64",
+        },
         (cause) => {
           failure = cause;
         },
@@ -87,7 +93,7 @@ NodeTest.test(
 
       NodeAssert.ok(ready);
       NodeAssert.equal(await ready(), true, String(failure));
-      await received.promise;
+      await received;
       NodeAssert.deepEqual(phases, [
         { kind: "begin", at: 1000 },
         { kind: "end", at: 1020, deltaX: -160, travelX: 170, travelY: 6 },

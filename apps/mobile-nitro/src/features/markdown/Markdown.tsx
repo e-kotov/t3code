@@ -149,7 +149,11 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
     ) : (
       <MarkdownText
         text={props.text}
-        citation={props.citation}
+        citation={
+          props.citation === undefined
+            ? undefined
+            : (citationSelectorsByPart([props.text], props.citation)[0] ?? undefined)
+        }
         onTableCite={props.onTableCite}
         streaming={props.streaming}
         onLinkPress={props.onLinkPress}

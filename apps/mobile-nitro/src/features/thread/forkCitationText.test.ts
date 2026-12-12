@@ -125,6 +125,33 @@ describe("forkCitationText", () => {
     expect(citationSelectorForTableCell(nextBlock, outside)).toBeNull();
   });
 
+  it("keeps the first duplicate fare distinct when native layout has image decoration", () => {
+    const source = [
+      "| Row | Fare |",
+      "| --- | --- |",
+      "| A | fare ![note](note.png)&euro;5 |",
+      "| B | fare €5 |",
+    ].join("\n");
+    const model = buildCitationTextModel(source);
+    const selection = {
+      tableIndex: 0,
+      tableCount: 1,
+      row: 1,
+      column: 1,
+      cellText: "fare €5",
+      start: 5,
+      end: 7,
+    };
+    const quote = citationSelectorForTableCell(source, selection);
+    const start = model.text.indexOf("€5");
+    expect(quote?.text).toBe("€5");
+    expect(findAssistantCitationText(model.text, quote!)).toEqual({ start, end: start + 2 });
+    expect(citationSelectorsByPart([source], quote!)[0]?.prefix).toContain("A fare ");
+    expect(
+      citationSelectorForTableCell(source, { ...selection, cellText: "fare \uFFFC€5" }),
+    ).toBeNull();
+  });
+
   it("preserves the table occurrence when a block image split identical tables into two views", () => {
     const part = "| Name | Detail |\n| --- | --- |\n| A | repeated value |";
     const before = `${part}\n\n![image](example.png)\n\n`;

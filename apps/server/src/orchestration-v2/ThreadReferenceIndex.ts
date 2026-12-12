@@ -364,6 +364,7 @@ export const start = Effect.fn("ThreadReferenceIndex.start")(function* () {
   yield* forkParked(
     run(sql, here, eventSink).pipe(
       Effect.tapCause((cause) => Effect.logWarning("thread reference index stopped", cause)),
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- This scoped index service must recover even after long storage outages; shutdown interrupts it.
       Effect.retry(Schedule.spaced(Duration.minutes(1))),
       Effect.ignore,
     ),

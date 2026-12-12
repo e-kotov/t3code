@@ -5,13 +5,18 @@ import {
   FORK_HISTORY_SWIPE_PHASE,
 } from "./forkHistorySwipeChannels.ts";
 
+type HistorySwipeEnvironment = Pick<
+  DesktopEnvironment["Service"],
+  "platform" | "isPackaged" | "resourcesPath" | "rootDir" | "processArch"
+> & { readonly path: Pick<DesktopEnvironment["Service"]["path"], "join"> };
+
 const LIBRARY = "t3-fork-history-swipe";
 const BINARY = "libt3-history-swipe.dylib";
 let libraryOpen = false;
 
 export function bindForkHistorySwipeMonitor(
   window: BrowserWindow,
-  environment: DesktopEnvironment["Service"],
+  environment: HistorySwipeEnvironment,
   onError: (cause: unknown) => void,
 ): void {
   if (environment.platform !== "darwin" || !window.webContents.ipc) return;
@@ -24,7 +29,7 @@ export function bindForkHistorySwipeMonitor(
 
 async function startMonitor(
   window: BrowserWindow,
-  environment: DesktopEnvironment["Service"],
+  environment: HistorySwipeEnvironment,
 ): Promise<boolean> {
   const ffi = await import("ffi-rs");
   if (window.isDestroyed()) return false;

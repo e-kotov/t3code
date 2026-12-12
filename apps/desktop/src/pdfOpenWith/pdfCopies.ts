@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- A plain Node adapter, so its copy rules run in unit tests without the desktop runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- A plain Node adapter, so its copy rules run in unit tests without the desktop runtime.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

@@ -78,15 +78,38 @@ private class TableRange(
   val startCell = table.entries[first]
   val endCell = table.entries[last]
 
-  fun citation(index: Int, count: Int) = MarkdownTableSelection(
-    index.toDouble(),
-    count.toDouble(),
-    startCell.cell.row.toDouble(),
-    startCell.cell.column.toDouble(),
-    table.text.substring(startCell.start, endCell.end),
-    (start - startCell.start).toDouble(),
-    (end - startCell.start).toDouble(),
-  )
+  fun citation(index: Int, count: Int): MarkdownTableSelection? {
+    var firstCell: MarkdownTableCell? = null
+    var canonicalStart = 0
+    var canonicalEnd = 0
+    val text = buildString {
+      for (i in first..last) {
+        val entry = table.entries[i]
+        val projection = projectCitationText(entry.cell.layout.text)
+        val start = projection.canonicalBoundary(maxOf(0, this@TableRange.start - entry.start))
+        val end = projection.canonicalBoundary(minOf(entry.cell.layout.text.length, this@TableRange.end - entry.start))
+        if (start >= end) continue
+        if (firstCell == null) {
+          firstCell = entry.cell
+          canonicalStart = start
+        } else {
+          append('\n')
+        }
+        canonicalEnd = length + end
+        append(projection.text)
+      }
+    }
+    val cell = firstCell ?: return null
+    return MarkdownTableSelection(
+      index.toDouble(),
+      count.toDouble(),
+      cell.row.toDouble(),
+      cell.column.toDouble(),
+      text,
+      canonicalStart.toDouble(),
+      canonicalEnd.toDouble(),
+    )
+  }
 }
 
 /** Draw selection on the original layouts so a drag can continue through every cell of a table. */
@@ -301,7 +324,7 @@ internal class MarkdownTableSelectionView(
       override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
         val selected = range ?: return false
         when (item.itemId) {
-          CITE -> callbacks.onTableCite?.invoke(selected.citation(tableIndex, tableCount))
+          CITE -> selected.citation(tableIndex, tableCount)?.let { callbacks.onTableCite?.invoke(it) }
           android.R.id.copy -> {
             val text = selected.table.text.substring(selected.start, selected.end)
             val clipboard = host.context.getSystemService(ClipboardManager::class.java)

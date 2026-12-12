@@ -688,7 +688,7 @@ private constructor(
 
     private val ENTITIES = mapOf(
       "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to "\u00a0",
-      "copy" to "\u00a9", "reg" to "\u00ae", "trade" to "\u2122", "hellip" to "\u2026",
+      "euro" to "\u20ac", "copy" to "\u00a9", "reg" to "\u00ae", "trade" to "\u2122", "hellip" to "\u2026",
       "mdash" to "\u2014", "ndash" to "\u2013", "lsquo" to "\u2018", "rsquo" to "\u2019",
       "ldquo" to "\u201c", "rdquo" to "\u201d", "laquo" to "\u00ab", "raquo" to "\u00bb",
       "larr" to "\u2190", "rarr" to "\u2192", "uarr" to "\u2191", "darr" to "\u2193",
@@ -1636,7 +1636,11 @@ private constructor(
                 EXCLUSIVE,
               )
               sb.setSpan(ForegroundColorSpan(style.inlineCodeColor), start, end, EXCLUSIVE)
-              if (padded) sb.setSpan(BackgroundColorSpan(style.inlineCodeBg), start, end, EXCLUSIVE)
+              if (padded) {
+                sb.setSpan(BackgroundColorSpan(style.inlineCodeBg), start, end, EXCLUSIVE)
+                sb.setSpan(CitationTextOmission(), start, start + 1, EXCLUSIVE)
+                sb.setSpan(CitationTextOmission(), end - 1, end, EXCLUSIVE)
+              }
             }
           }
           imgUrl != null -> {

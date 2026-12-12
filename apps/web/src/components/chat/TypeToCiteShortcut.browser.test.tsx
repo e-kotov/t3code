@@ -3,6 +3,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 import type { ChatComposerHandle } from "./ChatComposer";
+import { shouldTypeToFocusComposer } from "./composerFocusRedirect";
 import { registerActiveCite } from "./forkCitationInputRouting";
 import { useChatShortcuts } from "./useChatShortcuts";
 
@@ -111,3 +112,35 @@ it.each(["terminalFocus", "modelPickerOpen"] as const)(
     expect(composerKeys).toEqual([]);
   },
 );
+
+it("routes citation typing to its own window and never forwards secret input", () => {
+  const iframe = document.createElement("iframe");
+  document.body.append(iframe);
+  const doc = iframe.contentDocument!;
+  const mainCite = vi.fn(() => null);
+  const childCite = vi.fn(() => ({
+    source: doc.body,
+    viewport: doc.body,
+    range: doc.createRange(),
+  }));
+  using _main = { [Symbol.dispose]: registerActiveCite(mainCite) };
+  using _child = { [Symbol.dispose]: registerActiveCite(childCite, doc) };
+  const secret = doc.createElement("div");
+  secret.dataset.v2ItemType = "secret_request";
+  doc.body.append(secret);
+  const fallback: boolean[] = [];
+  doc.addEventListener("keydown", (event) => fallback.push(shouldTypeToFocusComposer(event)));
+  try {
+    secret.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+    expect(fallback).toEqual([false]);
+    expect(childCite).not.toHaveBeenCalled();
+    const event = new KeyboardEvent("keydown", { key: "y", bubbles: true, cancelable: true });
+    doc.body.dispatchEvent(event);
+    expect(fallback).toEqual([false, false]);
+    expect(event.defaultPrevented).toBe(true);
+    expect(childCite).toHaveBeenCalledExactlyOnceWith("y");
+    expect(mainCite).not.toHaveBeenCalled();
+  } finally {
+    iframe.remove();
+  }
+});

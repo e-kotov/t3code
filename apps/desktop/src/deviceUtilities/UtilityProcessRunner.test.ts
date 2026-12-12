@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Real harmless subprocesses prove split output and bounded parsing.
 import { describe, expect, it } from "vite-plus/test";
 import { UtilityProcessRunner } from "./UtilityProcessRunner.ts";
 

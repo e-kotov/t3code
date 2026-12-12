@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - models helpers stuck in kernel filesystem calls.
 import * as NodeEvents from "node:events";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - Owns the external viewer process and WebSocket outside Effect.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Owns the external viewer process and WebSocket outside Effect.
 import * as NodeChildProcess from "node:child_process";
 import type { ServerBrowserViewerOutput } from "./ServerBrowser.ts";
 
@@ -14,7 +14,7 @@ export interface BetterWrightProcess {
   readonly stop: () => Promise<void>;
 }
 
-// @effect-diagnostics-next-line extendsNativeError:off - thrown across native Promise boundaries outside the Effect runtime and carries a live Promise callers await.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- thrown across native Promise boundaries outside the Effect runtime and carries a live Promise callers await.
 export class BetterWrightCleanupError extends Error {
   readonly processId: number | undefined;
   readonly closed: Promise<void>;

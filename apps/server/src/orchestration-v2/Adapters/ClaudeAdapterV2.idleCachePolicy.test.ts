@@ -163,7 +163,7 @@ it.effect.each(["warm", "off"] as const)(
     ).pipe(
       Effect.provide(
         Layer.mergeAll(
-          IdAllocator.layer,
+          IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
           McpProviderSessions.layer,
           NodeServices.layer,
           NodeCrypto.layer,

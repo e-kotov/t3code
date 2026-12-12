@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The relay owns its loopback Node HTTP server.
+// oxlint-disable effecttsgo/node-builtin-import -- The relay owns its loopback Node HTTP server.
 import * as NodeHttp from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as Context from "effect/Context";
