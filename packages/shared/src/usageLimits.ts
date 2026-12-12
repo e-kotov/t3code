@@ -29,7 +29,7 @@ import {
   type ForkLimitPresentationTargetExtras,
   resolvePoolMemberWeights,
 } from "./forkQuotaPlan.ts";
-import { forkFingerprintEmailResolver } from "./forkAccountFingerprintEmail.ts";
+import * as ForkIdentity from "./forkAccountFingerprintEmail.ts";
 import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
 
 const MINUTE = 60_000;
@@ -235,6 +235,8 @@ function accountKey(
   email: string | undefined,
   limits?: ServerProviderUsageLimits,
 ): string | null {
+  const forkKey = ForkIdentity.forkAccountKey(driver, email, limits);
+  if (forkKey) return forkKey;
   const normalizedEmail = email?.trim().toLowerCase();
   if (normalizedEmail) return `${driver}:${normalizedEmail}`;
   return limits?.credentialFingerprint
@@ -257,17 +259,16 @@ const nativeReport = (provider: ServerProvider): AccountReport => ({
 });
 
 // Include every enabled login, even unreadable workspaces.
-function accountKeyResolver(reports: readonly AccountReport[]) {
-  const emailOf = forkFingerprintEmailResolver(reports);
+function accountKeyResolver(reports: Iterable<AccountReport>) {
   const workspaces = new Map<string, Set<string>>();
   for (const report of reports) {
-    const key = accountKey(report.driver, emailOf(report), report.usageLimits);
+    const key = accountKey(report.driver, report.email, report.usageLimits);
     if (key && report.workspaceId) {
       workspaces.set(key, (workspaces.get(key) ?? new Set()).add(report.workspaceId));
     }
   }
   return (report: AccountReport): string | null => {
-    const key = accountKey(report.driver, emailOf(report), report.usageLimits);
+    const key = accountKey(report.driver, report.email, report.usageLimits);
     if (!key) return null;
     if (report.workspaceId) return `${key}:${report.workspaceId}`;
     const known = workspaces.get(key);
@@ -456,7 +457,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
         key: `${environmentId}:${provider.instanceId}`,
         driver: provider.driver,
         displayName: provider.displayName?.trim() || null,
-        email: provider.auth.email,
+        email: ForkIdentity.forkVerifiedEmail(nativeReport(provider)),
         plan: provider.auth.label,
         ...(preferences.quotaPlan(rowKey) ? { quotaPlan: preferences.quotaPlan(rowKey) } : {}),
         accentColor: preferences.accent(rowKey),
@@ -1172,7 +1173,7 @@ export function collectProviderUsageLimits(
           : { instanceId: credits?.provider.instanceId ?? provider.instanceId },
       ...(provider.displayName ? { displayName: provider.displayName } : {}),
       ...(provider.accentColor ? { accentColor: provider.accentColor } : {}),
-      ...(provider.auth.email ? { email: provider.auth.email } : {}),
+      ...ForkIdentity.forkVerifiedEmailField(nativeReport(provider)),
       limits: shownCredits ? { ...orderedLimits, resetCredits: shownCredits } : orderedLimits,
     });
   }

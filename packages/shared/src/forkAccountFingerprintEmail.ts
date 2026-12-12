@@ -1,7 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2";
 import type { ServerProvider, ServerProviderUsageLimits } from "@t3tools/contracts";
 
-interface FingerprintedReport {
+interface AccountReport {
   readonly driver: ServerProvider["driver"];
   readonly email?: string | undefined;
   readonly usageLimits?: ServerProviderUsageLimits | undefined;
@@ -16,21 +16,35 @@ export function forkEmailFingerprint(email: string): string {
   return `${EMAIL_FINGERPRINT_PREFIX}${hex}`;
 }
 
+const readingFingerprint = (limits: ServerProviderUsageLimits | undefined) => {
+  const fingerprint = limits?.credentialFingerprint;
+  return fingerprint?.startsWith(EMAIL_FINGERPRINT_PREFIX) ? fingerprint : undefined;
+};
+
 /**
- * Names an email-fingerprinted reading by the address that hashes to its fingerprint, from any
- * report, so a machine without a stamped address joins that account. A stamped address that does
- * not hash to the reading's fingerprint belongs to a later sign-in and is not trusted.
+ * Antigravity accounts are keyed by the address hash, so a reading without a stamped address
+ * joins its account. A reading's own fingerprint wins over its stamped address, which after a
+ * sign-in switch can name the new account while the cached quota still belongs to the old one.
  */
-export function forkFingerprintEmailResolver(reports: Iterable<FingerprintedReport>) {
-  const emailByFingerprint = new Map<string, string>();
-  for (const report of reports) {
-    const email = report.driver === "antigravity" ? report.email?.trim() : undefined;
-    if (email) emailByFingerprint.set(forkEmailFingerprint(email), email);
-  }
-  return (report: FingerprintedReport): string | undefined => {
-    const fingerprint = report.usageLimits?.credentialFingerprint;
-    if (!fingerprint?.startsWith(EMAIL_FINGERPRINT_PREFIX)) return report.email;
-    // Unmatched, the reading keeps its own fingerprint as its identity.
-    return emailByFingerprint.get(fingerprint);
-  };
+export function forkAccountKey(
+  driver: ServerProvider["driver"],
+  email: string | undefined,
+  limits?: ServerProviderUsageLimits,
+): string | undefined {
+  const fingerprint = readingFingerprint(limits);
+  if (fingerprint) return `${driver}:credential:${fingerprint}`;
+  const address = driver === "antigravity" ? email?.trim() : undefined;
+  return address ? `${driver}:credential:${forkEmailFingerprint(address)}` : undefined;
 }
+
+/** The stamped address, unless it is not the address of the reading's own sign-in. */
+export function forkVerifiedEmail(report: AccountReport): string | undefined {
+  const fingerprint = readingFingerprint(report.usageLimits);
+  if (!fingerprint || !report.email?.trim()) return report.email;
+  return forkEmailFingerprint(report.email) === fingerprint ? report.email : undefined;
+}
+
+export const forkVerifiedEmailField = (report: AccountReport) => {
+  const email = forkVerifiedEmail(report);
+  return email ? { email } : {};
+};

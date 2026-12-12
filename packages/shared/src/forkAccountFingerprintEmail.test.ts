@@ -7,7 +7,13 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import { forkEmailFingerprint } from "./forkAccountFingerprintEmail.ts";
-import { collectLimitAccounts, type LimitPresentations } from "./usageLimits.ts";
+import {
+  collectLimitAccounts,
+  collectProviderUsageLimits,
+  type LimitPresentations,
+} from "./usageLimits.ts";
+
+const NOW = Date.parse("2026-12-12T19:30:00Z");
 
 // SHA-256 of the lower-case addresses, computed outside this code (Python hashlib).
 const FP_A1 =
@@ -105,7 +111,7 @@ describe("forkFingerprintEmailResolver", () => {
     }
   });
 
-  it("keeps a reading with its own account after a sign-in switch stamps another address", () => {
+  it("keeps the old account's cached quota with that account after a sign-in switch", () => {
     // The switched machine still holds A1's quota, but its health check stamped A2's address.
     const switched = machine("Switched", [
       provider({ instanceId: "antigravity", email: "a2@example.com", fingerprint: FP_A1 }),
@@ -116,18 +122,47 @@ describe("forkFingerprintEmailResolver", () => {
     const a2 = machine("Mac", [
       provider({ instanceId: "antigravity", email: "a2@example.com", fingerprint: FP_A2 }),
     ]);
-    for (const order of permutations([switched, unstamped])) {
-      expect(accountsOf(order)).toEqual(["Cluster+Switched"]);
-    }
-    for (const order of permutations([switched, unstamped, a2])) {
-      expect(accountsOf(order)).toEqual(["Cluster+Switched", "Mac"]);
-    }
     const a2Unfingerprinted = machine("Mac", [
       provider({ instanceId: "antigravity", email: "a2@example.com" }),
     ]);
-    for (const order of permutations([switched, unstamped, a2Unfingerprinted])) {
-      expect(accountsOf(order)).toEqual(["Cluster+Switched", "Mac"]);
+    for (const order of permutations([switched, unstamped])) {
+      expect(accountsOf(order)).toEqual(["Cluster+Switched"]);
     }
+    for (const other of [a2, a2Unfingerprinted]) {
+      for (const order of permutations([switched, unstamped, other])) {
+        expect(accountsOf(order)).toEqual(["Cluster+Switched", "Mac"]);
+      }
+    }
+  });
+
+  it("never shows the new address on the old account's cached quota", () => {
+    const switched = machine("Switched", [
+      provider({ instanceId: "antigravity", email: "a2@example.com", fingerprint: FP_A1 }),
+    ]);
+    const a1 = machine("Workstation", [
+      provider({ instanceId: "antigravity", email: "a1@example.com", fingerprint: FP_A1 }),
+    ]);
+    const a2 = machine("Mac", [
+      provider({ instanceId: "antigravity", email: "a2@example.com", fingerprint: FP_A2 }),
+    ]);
+    const emailOf = (machines: readonly Machine[], label: string) =>
+      collect(machines).find((account) =>
+        account.environments.some((entry) => entry.label === label),
+      )?.email;
+    // The switched machine first, alone and before the machines that know each address.
+    expect(emailOf([switched], "Switched")).toBeUndefined();
+    for (const order of permutations([a1, a2])) {
+      expect(emailOf([switched, ...order], "Switched")).toBe("a1@example.com");
+      expect(emailOf([switched, ...order], "Mac")).toBe("a2@example.com");
+    }
+    // The machine's own report lists the reading without the address of another sign-in.
+    const [own] = switched[1].serverConfig.providers;
+    const report = collectProviderUsageLimits(own!.instanceId, [own!], [], NOW);
+    expect(report?.accounts).toHaveLength(1);
+    expect(report?.accounts[0]?.email).toBeUndefined();
+    const [verified] = a1[1].serverConfig.providers;
+    const verifiedReport = collectProviderUsageLimits(verified!.instanceId, [verified!], [], NOW);
+    expect(verifiedReport?.accounts[0]?.email).toBe("a1@example.com");
   });
 
   it("leaves other credential fingerprints to their own accounts", () => {
