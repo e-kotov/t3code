@@ -7,6 +7,7 @@ import { useConfiguredEditors } from "../../useConfiguredEditors";
 import { isOpenFavoriteEditorShortcut } from "../../keybindings";
 import { m } from "../../i18n/messages";
 import { announce } from "../../lib/announce";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { registerCommands } from "../../shortcuts/dispatcher";
 
 /** Marks an OpenInPicker's primary button as the target of `editor.openFavorite`. */
@@ -48,6 +49,7 @@ export function useOpenFavoriteEditorShortcut({
   openInCwd: string | null;
 }) {
   const { preferredEditor, open, remote } = useConfiguredEditors(environmentId, availableEditors);
+  const view = useOwnerWindow();
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a window keydown listener for the open-in-editor shortcut while enabled
   useEffect(() => {
@@ -67,7 +69,7 @@ export function useOpenFavoriteEditorShortcut({
         if (result._tag === "Success") announce(m(msg`Opened in ${{ editor: label }}`));
       });
     };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [enabled, keybindings, openInCwd, open, preferredEditor, remote.mode]);
+    view.addEventListener("keydown", handler);
+    return () => view.removeEventListener("keydown", handler);
+  }, [view, enabled, keybindings, openInCwd, open, preferredEditor, remote.mode]);
 }

@@ -151,7 +151,7 @@ export function ForkMarkdownBlockquote({ children, ...props }: ComponentProps<"b
   const plainCopyLabel = gt`Copy quote as plain text`;
 
   return (
-    <div className="group/blockquote">
+    <div className="group/blockquote" data-fork-quote="">
       <blockquote ref={blockquoteRef} {...props}>
         <InsideBlockquoteContext value={true}>{children}</InsideBlockquoteContext>
       </blockquote>

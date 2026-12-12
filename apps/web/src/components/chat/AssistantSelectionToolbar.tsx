@@ -79,8 +79,10 @@ export function AssistantSelectionToolbar({
         editableFocus: isEditableFocused(event.target),
       };
       if (
-        !context.editableFocus &&
-        resolveShortcutCommand(event, keybindings, { context }) === "chat.citeSelection"
+        resolveShortcutCommand(event, keybindings, { context }) === "chat.citeSelection" &&
+        // Screen readers can select reply text while focus stays in the composer.
+        (!context.editableFocus ||
+          (viewport !== null && captureAssistantTextSelection(viewport, view.getSelection())))
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -250,8 +252,8 @@ export function AssistantSelectionToolbar({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the foreground toolbar with the window input router
   useEffect(() => {
     if (backgroundThread) return;
-    return registerActiveCite(typeToCite);
-  }, [backgroundThread]);
+    return registerActiveCite(typeToCite, view.document);
+  }, [backgroundThread, view]);
 
   if (!selection) return null;
   const askInSideChat = () => {
@@ -313,6 +315,6 @@ export function AssistantSelectionToolbar({
         </Button>
       ) : null}
     </div>,
-    portalContainer ?? document.body,
+    portalContainer ?? view.document.body,
   );
 }

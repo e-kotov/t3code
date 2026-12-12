@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 
+import { eventDocument } from "~/lib/ownerWindow";
 import { getClientSettings } from "~/hooks/useSettings";
 import { createCitationCommentInput } from "~/lib/forkCitationCommentInput";
 
@@ -87,6 +88,8 @@ export function routeFileCommentInput(
   interactiveSelector: string,
 ) {
   if (
+    // This router still uses the main document’s file viewer selection and pending editor.
+    eventDocument(event) !== document ||
     surfaces.size === 0 ||
     event.defaultPrevented ||
     getClientSettings().typingWithSelection !== "cite"
@@ -122,6 +125,7 @@ export function routeFileCommentInput(
   if (text === null) return false;
 
   for (const [surface, readAction] of surfaces) {
+    if (surface.ownerDocument !== document) continue;
     const action = readAction();
     if (
       !action ||
