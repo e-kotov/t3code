@@ -12,11 +12,6 @@ import {
   nativeMachineFilterOptionPresentation,
 } from "./machineFilterPresentation";
 
-// The menu data test does not render the React Native icons.
-vi.mock("../../components/EnvironmentMachineSymbol", () => ({
-  ENVIRONMENT_MACHINE_SYMBOLS: { server: "server.rack" },
-}));
-
 it("uses the machine icon when there is no connection status to show", () => {
   expect(
     nativeMachineFilterOptionPresentation({ label: "Compute", icon: "server.rack" }),
