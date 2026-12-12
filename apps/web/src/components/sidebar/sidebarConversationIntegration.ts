@@ -77,32 +77,27 @@ export function resolveForkSidebarDropTarget(
   // The collision detector uses the source row as its fallback for a rejected drop.
   if (activeKey === overId) return null;
   const target = resolveSidebarDropTarget(items, activeKey, overId);
-  if (!target || !memberKeys?.length) return target;
-
+  if (!memberKeys?.length || target?.section === "settled") return target;
   // A restored heading can sit above a follower. Only the true lead can pass its key on.
-  const { heir, ...withoutHeir } = target;
-  const drop = heir === undefined || memberKeys[0] === activeKey ? target : withoutHeir;
-  if (drop.section === "settled") return drop;
-
-  // A bucket can separate the group, or its restored heading can hide the real ordering bound.
+  let drop = target;
+  if (target?.heir !== undefined && memberKeys[0] !== activeKey) {
+    const { heir: _heir, ...withoutHeir } = target;
+    drop = withoutHeir;
+  }
   const overIndex = items.findIndex((row) => sidebarListItemId(row) === overId);
   const over = items[overIndex];
   const prior = items[overIndex - 1];
-  if (
-    over?.kind !== "thread" ||
-    over.group === undefined ||
-    over.section !== drop.section ||
-    !memberKeys.includes(overId)
-  ) {
+  if (over?.kind !== "thread" || over.group === undefined || !memberKeys.includes(overId)) {
     return drop;
   }
-  const startsContinuation =
-    (drop.group === null && isBucketHeader(prior)) ||
-    (drop.group === over.group &&
-      prior?.kind === "group" &&
-      prior.group === over.group &&
-      !items.some((row) => row.kind === "thread" && row.key === memberKeys[0]));
-  if (!startsContinuation) return drop;
+  const group = over.group;
+  const bucketStart = isBucketHeader(prior);
+  const restoredHeading =
+    drop?.group === group &&
+    prior?.kind === "group" &&
+    prior.group === group &&
+    !items.some((row) => row.kind === "thread" && row.key === memberKeys[0]);
+  if (!bucketStart && !restoredHeading) return drop;
 
   // This slot only represents reordering inside the same bucket, not moving machines/projects.
   const activeIndex = items.findIndex((row) => sidebarListItemId(row) === activeKey);
@@ -111,11 +106,27 @@ export function resolveForkSidebarDropTarget(
     activeIndex <= overIndex ||
     active?.kind !== "thread" ||
     active.section !== over.section ||
-    active.group !== over.group ||
+    active.group !== group ||
     items.slice(overIndex, activeIndex).some(isBucketHeader)
   ) {
     return null;
   }
+
+  // At a bucket header the upstream Active guard sees a loose row entering a group.
+  // Show it a local heading for this validated same-group reorder only.
+  const headerId = prior && sidebarListItemId(prior);
+  const continuation =
+    drop ??
+    (bucketStart && headerId !== undefined
+      ? resolveSidebarDropTarget(
+          items.map((row) =>
+            row === prior ? { kind: "group", key: headerId, section: over.section, group } : row,
+          ),
+          activeKey,
+          overId,
+        )
+      : null);
+  if (!continuation || continuation.section !== over.section) return null;
 
   const otherMembers = memberKeys.filter((key) => key !== activeKey);
   const overMemberIndex = otherMembers.indexOf(overId);
@@ -123,8 +134,9 @@ export function resolveForkSidebarDropTarget(
   // Without a predecessor this reorder would also move the whole group's lead.
   if (before === undefined || memberKeys[0] === activeKey) return null;
   return {
-    ...drop,
-    group: over.group,
+    ...continuation,
+    rows: continuation.rows.filter((id) => !bucketStart || id !== headerId),
+    group,
     bounds: { before, after: overId },
     above: otherMembers.slice(0, overMemberIndex),
   };
