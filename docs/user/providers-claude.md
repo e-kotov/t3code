@@ -26,9 +26,7 @@ Add a second Claude instance in **Settings → Providers** (or **Add Claude acco
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
 
-## Claude Artifacts
-
-Enable **Claude Artifacts (experimental)** in a thread's model options, then ask Claude to publish an artifact on claude.ai and return its link. Availability depends on your account and organization settings.
+**Claude Artifacts.** Enable **Claude Artifacts (experimental)** in a thread's model options, then ask Claude to publish an artifact on claude.ai and return its link. Availability depends on your account and organization settings.
 
 For one child thread, set `target.options: { artifacts: true }` in `delegate_task`, alongside options from `orchestrator_capabilities`. Use `false` to turn it off. This does not change the parent or provider defaults. Finish or stop the child's background work before changing this option, which restarts its Claude process.
 
