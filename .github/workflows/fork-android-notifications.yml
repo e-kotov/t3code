@@ -26,7 +26,8 @@ jobs:
           cache: true
       - run: vp install
       - name: Typecheck mobile
-        run: vp run --filter @t3tools/mobile typecheck
+        working-directory: apps/mobile
+        run: vp exec effect-tsgo tsrs --noEmit --pretty false
       - name: Check notification frontend
         run: vp test run apps/mobile/src/features/agent-awareness/directNotifications.test.ts
       - uses: actions/setup-java@v4
