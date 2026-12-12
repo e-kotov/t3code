@@ -485,6 +485,23 @@ it("creates and restores subline comments from text selections in read-only exte
   await screen.unmount();
   await using reopened = await render(preview(path, contents));
   await expect.element(reopened.getByText("Split this clause.", { exact: true })).toBeVisible();
+  const reopenedRow = shadow(reopened)!.querySelector<HTMLElement>('[data-line="2"]')!;
+  const reopenedMatch = findTextNode(reopenedRow, "second sentence");
+  await selectDomRange(
+    reopenedRow,
+    reopenedMatch.node,
+    reopenedMatch.index,
+    reopenedMatch.node,
+    reopenedMatch.index + "second sentence".length,
+  );
+  await userEvent.click(page.getByRole("button", { name: "Quote selection in composer" }));
+  expect(
+    useComposerDraftStore.getState().getComposerDraft(threadRef)?.reviewComments,
+  ).toMatchObject([
+    { text: "Split this clause.", diff: "second sentence" },
+    { text: "", diff: "First sentence. Keep the second sentence short.", rangeLabel: "L2" },
+  ]);
+  expect(reopened.container.querySelectorAll("[data-diff-comment-annotation]")).toHaveLength(1);
   expect(state.writeFile).not.toHaveBeenCalled();
 });
 

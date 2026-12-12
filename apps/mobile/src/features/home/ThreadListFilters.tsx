@@ -51,6 +51,7 @@ export function ThreadListFilters(
     >
       <ListFilterMenu
         label={selectedEnvironment?.label ?? gt`All environments`}
+        selectionIcon={selectedEnvironment?.icon}
         accessibilityLabel={gt`Filter threads by environment`}
         active={selectedEnvironment !== undefined || props.workingOnly === true}
         actions={[

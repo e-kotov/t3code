@@ -4,10 +4,13 @@ import {
   type EnvironmentPresentation,
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentId } from "@t3tools/contracts";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import type { ColorValue } from "react-native";
 import { formatFilterOptionSubtitle, formatFilterOptionTitle } from "./mobileNonSettledCounts";
 
 export interface MachineFilterDetails {
+  readonly nonSettledCount?: number;
+  readonly icon?: Extract<AppSymbolName, string>;
   readonly filterConnectionStatus?: {
     readonly label: string;
     readonly phase: EnvironmentConnectionPhase;
@@ -17,7 +20,7 @@ export interface MachineFilterDetails {
 }
 
 export function machineFilterOptionPresentation(
-  environment: MachineFilterDetails & { readonly label: string; readonly nonSettledCount?: number },
+  environment: MachineFilterDetails & { readonly label: string },
 ) {
   const count = formatFilterOptionSubtitle(environment.nonSettledCount);
   const status = environment.filterConnectionStatus;
@@ -30,7 +33,11 @@ export function machineFilterOptionPresentation(
       .filter(Boolean)
       .join(" · "),
     ...(subtitle ? { subtitle } : {}),
-    ...(status ? { icon: "circle.fill", iconColor: status.color } : {}),
+    ...(status
+      ? { icon: "circle.fill" as const, iconColor: status.color }
+      : environment.icon
+        ? { icon: environment.icon }
+        : {}),
   };
 }
 

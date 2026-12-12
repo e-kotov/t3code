@@ -250,6 +250,12 @@ function CommentableSource({ commentTarget, ...props }: Props & { commentTarget:
         contents={props.text}
         disabled={draft !== null}
         onComment={beginQuoteComment}
+        onQuote={
+          props.onQuoteSelection
+            ? ({ startLine, endLine, contents }) =>
+                props.onQuoteSelection?.({ startLine, endLine, contents })
+            : undefined
+        }
       />
     </div>
   );
