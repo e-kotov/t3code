@@ -401,7 +401,7 @@ effectIt.effect("restores a missing worktree before a send only under the worksp
   }).pipe(Effect.provide(layerRestoreLeaseTest())),
 );
 
-effectIt.effect("hands a checkout left by a failed recreate to the next restore for setup", () => {
+effectIt.effect("records setup immediately for a checkout left by a failed recreate", () => {
   const worktreePath = `${managedWorktreesDir}/project/feature-restore`;
   let checkedOut = false;
   const pendingSetupMarkers = new Set<string>();
@@ -427,7 +427,7 @@ effectIt.effect("hands a checkout left by a failed recreate to the next restore 
     };
     const failed = yield* restore(retry).pipe(Effect.flip);
     expect(failed._tag).toBe("WorktreeRecreateError");
-    expect(yield* pendingSetup({ projectId, worktreePath })).toBeUndefined();
+    expect(yield* pendingSetup({ projectId, worktreePath })).toMatchObject({ worktreePath });
     // The kept checkout is reused, never removed or created again.
     yield* restore(retry);
     expect(createWorktree).toHaveBeenCalledTimes(1);

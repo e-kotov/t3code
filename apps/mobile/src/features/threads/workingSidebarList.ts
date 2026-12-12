@@ -17,15 +17,31 @@ export function arrangeWorkingSidebarList(
   const start = items.findIndex((item) => item.type === "v2-working-shelf");
   if (!workingFirst || start < 0) return items;
   let end = start + 1;
-  while (items[end]?.type === "v2-thread") end += 1;
+  while (items[end]?.type === "v2-thread" || items[end]?.type === "v2-group") end += 1;
   let insertion = 0;
+  let pinnedGroup: string | undefined;
   for (const item of items) {
-    if (item.type !== "v2-pending" && !(item.type === "v2-thread" && item.item.pinned)) break;
+    if (
+      item.type === "v2-group"
+        ? item.heading.section !== "pinned"
+        : item.type !== "v2-pending" &&
+          !(
+            item.type === "v2-thread" &&
+            (item.item.pinned ||
+              (pinnedGroup === item.item.thread.group?.id && pinnedGroup !== undefined))
+          )
+    )
+      break;
+    if (item.type === "v2-group") pinnedGroup = item.heading.group.id;
+    else if (item.type !== "v2-thread" || item.item.thread.group?.id !== pinnedGroup)
+      pinnedGroup = undefined;
     insertion += 1;
   }
   const main: WorkingSidebarListItem[] = items
     .slice(insertion, start)
-    .map((item) => (item.type === "v2-thread" ? { ...item, workingMain: true } : item));
+    .map((item) =>
+      item.type === "v2-thread" || item.type === "v2-group" ? { ...item, workingMain: true } : item,
+    );
   const [first, ...rest] = main;
   return [
     ...items.slice(0, insertion),
