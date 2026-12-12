@@ -1,9 +1,8 @@
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
 import {
   buildConversationListFilterSubmenus,
   workingOnlyFilterTitle,
-  type ConversationListControls,
 } from "./conversationListOptions";
 import { projectFilterOptionPresentation } from "./mobileNonSettledCounts";
 import * as Arr from "effect/Array";
@@ -15,6 +14,7 @@ import {
 } from "./machineFilterPresentation";
 import { msg } from "gt-react-native";
 
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
@@ -22,10 +22,12 @@ import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 export interface HomeListFilterMenuEnvironment extends MachineFilterDetails {
   readonly environmentId: EnvironmentId;
   readonly label: string;
-  readonly nonSettledCount?: number;
 }
 
-export function homeListFilterEnvironments(environments: ReadonlyArray<WorkspaceEnvironment>) {
+export function homeListFilterEnvironments(
+  environments: ReadonlyArray<WorkspaceEnvironment>,
+  machineByEnvironmentId: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>,
+) {
   return orderPinnedEnvironmentsFirst(
     Arr.sort(
       environments
@@ -33,6 +35,9 @@ export function homeListFilterEnvironments(environments: ReadonlyArray<Workspace
         .map((environment) => ({
           environmentId: environment.environmentId,
           label: environment.environmentLabel,
+          icon: ENVIRONMENT_MACHINE_SYMBOLS[
+            machineByEnvironmentId.get(environment.environmentId) ?? "server"
+          ],
           connectionState: environment.connectionState,
           isPinned: environment.isPinned,
         })),
@@ -56,10 +61,9 @@ export function buildHomeListFilterMenuItems(
     readonly selectedProjectKey: string | null;
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
     readonly onProjectChange: (projectKey: string | null) => void;
-    readonly machineSummary?: string;
     readonly workingCount?: number;
     readonly onSelectThreads?: () => void;
-  } & Partial<ConversationListControls>,
+  } & Parameters<typeof buildConversationListFilterSubmenus>[0],
   resolve: MessageResolver = m,
 ): AppBarMenuItem[] {
   const items: AppBarMenuItem[] = [

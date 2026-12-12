@@ -1,5 +1,6 @@
 import { type SelectedLineRange, uniformLineEndings } from "@pierre/diffs";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { isFileQuoteReviewComment } from "@t3tools/shared/reviewCommentFormat";
 import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 
 import { ForkFileCommentAnnotation } from "./ForkFileCommentAnnotation";
@@ -40,7 +41,13 @@ export function useForkFileReviewComments(
   filePath: string,
   contents: string,
 ): ReviewCommentContext[] {
-  return fileReviewCommentsFor(usePromptReviewComments(composerDraftTarget), filePath, contents);
+  return fileReviewCommentsFor(
+    usePromptReviewComments(composerDraftTarget).filter(
+      (comment) => !isFileQuoteReviewComment(comment),
+    ),
+    filePath,
+    contents,
+  );
 }
 
 type StagedSourceComment = {
@@ -96,7 +103,11 @@ export function useForkEditableFileComments(
   const surfaceKey = useId();
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const promptComments = usePromptReviewComments(composerDraftTarget);
-  const comments = fileReviewCommentsFor(promptComments, relativePath, contents);
+  const comments = fileReviewCommentsFor(
+    promptComments.filter((comment) => !isFileQuoteReviewComment(comment)),
+    relativePath,
+    contents,
+  );
   const [annotationState, setLineAnnotations] = useState<FileCommentLineAnnotation[]>(() =>
     withPromptCommentAnnotations([], comments),
   );
@@ -132,6 +143,7 @@ export function useForkEditableFileComments(
   return {
     surfaceKey,
     contents,
+    readContents: () => editorTextRef.current,
     comments,
     quoteOf,
     stagedSelections,
@@ -209,7 +221,7 @@ export function useForkEditableFileComments(
         next = carryQuotedFileComment(previous, editChangesRef.current ?? [], comment);
       } else {
         const selection = stagedSelections.get(comment.id)?.selection;
-        if (selection) next = quoteSubmittedFileComment(comment, selection, contents);
+        if (selection) next = quoteSubmittedFileComment(comment, selection, editorTextRef.current);
       }
       addReviewComment(target, next, options);
     },
@@ -256,10 +268,12 @@ export function ForkEditableSourceComments({
   comments,
   disabled,
   onComment,
+  onQuote,
 }: {
   readonly comments: ReturnType<typeof useForkEditableFileComments>;
   readonly disabled: boolean;
   readonly onComment: (range: SelectedLineRange) => void;
+  readonly onQuote: (selection: SourceSelection) => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const surfaceEl = anchor?.parentElement ?? null;
@@ -285,7 +299,9 @@ export function ForkEditableSourceComments({
         surfaceEl={surfaceEl}
         portalTarget={surfaceEl}
         contents={contents}
+        readContents={comments.readContents}
         disabled={disabled}
+        onQuote={onQuote}
         onComment={(selection, input) => {
           stageSelection(selection, input);
           onComment({ start: selection.startLine, end: selection.endLine });

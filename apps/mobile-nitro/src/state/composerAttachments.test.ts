@@ -19,6 +19,9 @@ vi.mock("app-t3uikit", () => ({
     importAttachmentFiles = importAttachmentFiles;
   },
 }));
+vi.mock("./preferences.ts", () => ({
+  readPreferences: () => ({ resizeImageAttachments: true }),
+}));
 vi.mock("../platform/native.ts", () => ({
   randomUUID: () => "id",
   t3Platform: () => ({
