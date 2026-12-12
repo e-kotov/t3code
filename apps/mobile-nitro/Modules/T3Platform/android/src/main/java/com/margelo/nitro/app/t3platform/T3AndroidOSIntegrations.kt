@@ -158,6 +158,7 @@ internal object T3AndroidIncomingShareStore {
           mimeType = intent.type ?: "text/plain",
           originalName = "",
           sizeBytes = -1.0,
+          batchId = batchId,
         ),
       )
     }
@@ -171,10 +172,18 @@ internal object T3AndroidIncomingShareStore {
 
     if (uris.isNotEmpty()) {
       val rootDir = File(File(appContext.cacheDir, "t3code"), SHARE_REL_DIR)
-      pruneStaleBatches(rootDir)
+      val queued = synchronized(lock) {
+        val batches = readBatches(appContext)
+        (0 until batches.length()).mapNotNull { index ->
+          val batch = batches.optJSONObject(index) ?: return@mapNotNull null
+          val id = batch.optString("id")
+          if (id.isNotBlank()) id else legacyDirectory(batch, rootDir)
+        }.toSet()
+      }
+      pruneStaleBatches(rootDir, queued)
       val batchDir = File(rootDir, batchId).apply { mkdirs() }
       uris.forEachIndexed { index, uri ->
-        copyUriToBatch(appContext, uri, intent.type, batchDir, index)?.let { payloads.add(it) }
+        copyUriToBatch(appContext, uri, intent.type, batchDir, index, batchId)?.let { payloads.add(it) }
       }
     }
 
@@ -192,12 +201,10 @@ internal object T3AndroidIncomingShareStore {
         },
       )
     }
-    appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-      .edit()
-      .putString(KEY_PAYLOADS, array.toString())
-      .apply()
-
     val target = synchronized(lock) {
+      val batches = readBatches(appContext)
+      batches.put(JSONObject().put("id", batchId).put("payloads", array))
+      prefs(appContext).edit().putString(KEY_PAYLOADS, batches.toString()).apply()
       val current = listener
       if (current == null) {
         hasPendingEvent = true
@@ -210,31 +217,50 @@ internal object T3AndroidIncomingShareStore {
     return true
   }
 
-  fun getPayloads(context: Context): Array<IncomingSharePayload> {
-    val raw = context.applicationContext
-      .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-      .getString(KEY_PAYLOADS, null) ?: return emptyArray()
+  private fun prefs(context: Context) =
+    context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+  private fun readBatches(context: Context): JSONArray {
+    val raw = prefs(context).getString(KEY_PAYLOADS, null) ?: return JSONArray()
     return runCatching {
-      val arr = JSONArray(raw)
-      Array(arr.length()) { i ->
-        val obj = arr.getJSONObject(i)
+      val array = JSONArray(raw)
+      if (array.optJSONObject(0)?.has("shareType") == true) {
+        // The first trial builds persisted a single batch as a plain list of payloads.
+        JSONArray().put(JSONObject().put("payloads", array))
+      } else {
+        array
+      }
+    }.getOrDefault(JSONArray())
+  }
+
+  fun getPayloads(context: Context): Array<IncomingSharePayload> = synchronized(lock) {
+    val batch = readBatches(context).optJSONObject(0) ?: return@synchronized emptyArray()
+    val payloads = batch.optJSONArray("payloads") ?: return@synchronized emptyArray()
+    val batchId = batch.optString("id").takeIf { it.isNotBlank() }
+    runCatching {
+      Array(payloads.length()) { i ->
+        val obj = payloads.getJSONObject(i)
         IncomingSharePayload(
           shareType = obj.optString("shareType", "file"),
           value = obj.optString("value", ""),
           mimeType = obj.optString("mimeType", ""),
           originalName = obj.optString("originalName", ""),
           sizeBytes = obj.optDouble("sizeBytes", -1.0),
+          batchId = batchId,
         )
       }
     }.getOrDefault(emptyArray())
   }
 
   fun clearPayloads(context: Context) {
-    context.applicationContext
-      .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-      .edit()
-      .remove(KEY_PAYLOADS)
-      .apply()
+    synchronized(lock) {
+      val batches = readBatches(context)
+      batches.remove(0)
+      val update = prefs(context).edit()
+      if (batches.length() == 0) update.remove(KEY_PAYLOADS)
+      else update.putString(KEY_PAYLOADS, batches.toString())
+      update.apply()
+    }
   }
 
   fun removeOwnedFile(context: Context, uriString: String) {
@@ -265,10 +291,23 @@ internal object T3AndroidIncomingShareStore {
       intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
     }
 
-  private fun pruneStaleBatches(root: File) {
+  private fun legacyDirectory(batch: JSONObject, root: File): String? {
+    val items = batch.optJSONArray("payloads") ?: return null
+    for (index in 0 until items.length()) {
+      val value = items.optJSONObject(index)?.optString("value") ?: continue
+      val uri = Uri.parse(value)
+      if (uri.scheme != "file") continue
+      val path = uri.path ?: continue
+      val parent = File(path).parentFile ?: continue
+      if (parent.parentFile == root) return parent.name
+    }
+    return null
+  }
+
+  private fun pruneStaleBatches(root: File, queued: Set<String>) {
     val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
     root.listFiles()?.forEach { child ->
-      if (child.lastModified() < cutoff) child.deleteRecursively()
+      if (child.name !in queued && child.lastModified() < cutoff) child.deleteRecursively()
     }
   }
 
@@ -278,6 +317,7 @@ internal object T3AndroidIncomingShareStore {
     fallbackMime: String?,
     batchDir: File,
     index: Int,
+    batchId: String,
   ): IncomingSharePayload? {
     val resolver = context.contentResolver
     val mime = resolver.getType(uri)
@@ -321,6 +361,7 @@ internal object T3AndroidIncomingShareStore {
       mimeType = mime,
       originalName = safeName,
       sizeBytes = dest.length().toDouble(),
+      batchId = batchId,
     )
   }
 }

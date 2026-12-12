@@ -26,7 +26,11 @@ import { Text, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
-import { type NewChatDraft, newChatDraftAtom, updateNewChat } from "../../state/newChat.ts";
+import {
+  type NewChatDraft,
+  newChatDraftAtom,
+  selectNewChatDestination,
+} from "../../state/newChat.ts";
 import { preferencesAtom } from "../../state/preferences.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -189,16 +193,19 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
     dismissKeyboard();
     navigation.push("AddProject", environmentId === null ? undefined : { environmentId });
   };
-  const choose = (project: EnvironmentProject) => {
+  const choose = async (project: EnvironmentProject) => {
     scratchRequest.current += 1;
     dismissKeyboard();
-    updateNewChat({
+    const changed = await selectNewChatDestination({
       environmentId: project.environmentId,
       projectId: project.id,
       baseBranch: null,
       repositories: null,
+    }).catch(() => {
+      alert(m(msg("Could not move the shared draft")), m(msg("Please try again.")));
+      return false;
     });
-    navigation.goBack();
+    if (changed) navigation.goBack();
   };
   const startScratch = async () => {
     if (environmentId === null || !context.scratchReady || openingScratch.current) return;
@@ -222,14 +229,17 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
       }
       return;
     }
-    updateNewChat({
+    const changed = await selectNewChatDestination({
       environmentId: result.value.environmentId,
       projectId: result.value.id,
       workspaceMode: "local",
       baseBranch: null,
       repositories: null,
+    }).catch(() => {
+      alert(m(msg("Could not move the shared draft")), m(msg("Please try again.")));
+      return false;
     });
-    navigation.goBack();
+    if (changed) navigation.goBack();
   };
 
   return (
@@ -321,7 +331,7 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
                         )
                       : project.workspaceRoot
                   }
-                  onPress={() => choose(project)}
+                  onPress={() => void choose(project)}
                 />
               );
             })}

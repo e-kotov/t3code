@@ -81,6 +81,7 @@ const QueuedNewChat = Schema.Struct({
   projectTitle: Schema.String,
   projectCwd: Schema.String,
   workspaceMode: Schema.Literals(["local", "worktree"]),
+  worktreePath: Schema.optional(Schema.String),
   /** The checkout's branch, or a new worktree's base; null takes HEAD. */
   branch: Schema.NullOr(Schema.String),
   startFromOrigin: Schema.Boolean,
@@ -190,7 +191,7 @@ export function withLaunchingThreads(
               projectId: chat.projectId,
               branch: chat.branch,
               workspaceMode: chat.workspaceMode,
-              worktreePath: null,
+              worktreePath: chat.worktreePath ?? null,
             },
           },
           chat.title,
@@ -335,7 +336,7 @@ async function deliver(chat: QueuedNewChat) {
       else scheduleRetry(chat);
       return;
     }
-    const workspace = await pullRequestWorkspace(chat);
+    const workspace = await resolveNewChatWorkspace(chat);
     if (workspace === null) return;
     const isWorktree = workspace.workspaceMode === "worktree";
     const result = await runAtomCommand(
@@ -414,10 +415,14 @@ function retryOrFail(chat: QueuedNewChat, cause: Cause.Cause<unknown>, fallback:
  * Where the thread runs. A thread started from a pull request first gets the PR's worktree at its
  * head, as apps/mobile's outbox prepares it; null when that failed and the chat was settled.
  */
-async function pullRequestWorkspace(chat: QueuedNewChat) {
+async function resolveNewChatWorkspace(chat: QueuedNewChat) {
   // Older builds saved the pull request even for a Current checkout chat.
   if (chat.pullRequestReference === undefined || chat.workspaceMode !== "worktree")
-    return { workspaceMode: chat.workspaceMode, branch: chat.branch, worktreePath: null };
+    return {
+      workspaceMode: chat.workspaceMode,
+      branch: chat.branch,
+      worktreePath: chat.worktreePath ?? null,
+    };
   const checkout = await runAtomCommand(
     appAtomRegistry,
     gitEnvironment.preparePullRequestThread,

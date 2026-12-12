@@ -6,6 +6,20 @@ import {
 } from "./incomingShareModel.ts";
 
 describe("incomingShareModel", () => {
+  it("distinguishes Android shares with identical text", () => {
+    const item = {
+      shareType: "text",
+      value: "Same note",
+      mimeType: "text/plain",
+      originalName: "",
+      sizeBytes: -1,
+    };
+    const first = parseIncomingSharePayloads([{ ...item, batchId: "first" }]);
+    const second = parseIncomingSharePayloads([{ ...item, batchId: "second" }]);
+    expect(first?.text).toBe(second?.text);
+    expect(first?.fingerprint).not.toBe(second?.fingerprint);
+  });
+
   it("deduplicates text and URL payloads and joins them with blank lines", () => {
     const text = sharedTextFromPayloads([
       {

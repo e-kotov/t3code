@@ -69,6 +69,18 @@ describe("parseAppLink", () => {
     });
   });
 
+  it("opens Android device pages from the existing mobile links", () => {
+    expect(parseAppLink("t3code://utilities")).toEqual({
+      kind: "settings",
+      screen: { name: "DeviceUtilities" },
+    });
+    expect(parseAppLink("t3nitro://settings/built-in-tailscale")).toEqual({
+      kind: "settings",
+      screen: { name: "BuiltInTailscale" },
+    });
+    expect(parseAppLink("t3code://utilities/not-a-page")).toBeNull();
+  });
+
   it("parses workflow runs and all thread sub-routes", () => {
     expect(parseAppLink("https://app.t3.codes/workflows/env-1/run-9")).toEqual({
       kind: "workflow-run",

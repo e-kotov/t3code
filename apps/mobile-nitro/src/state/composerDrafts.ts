@@ -64,35 +64,37 @@ function load() {
   return loading;
 }
 
+/** Saves the current draft before a native handoff can be acknowledged. */
+export function flushComposerDrafts(): Promise<void> {
+  clearTimeout(timer);
+  const write = writes.then(load).then(() => {
+    const drafts = Object.fromEntries(
+      Object.entries(appAtomRegistry.get(state).drafts).flatMap(([key, draft]) =>
+        draft.text.trim() === "" && draft.records.length === 0
+          ? []
+          : [
+              [
+                key,
+                {
+                  text: draft.text,
+                  ...(draft.records.length > 0
+                    ? { context: { version: 1 as const, records: draft.records } }
+                    : {}),
+                },
+              ] as const,
+            ],
+      ),
+    );
+    return t3Platform().writeCacheFile(DRAFTS_FILE, encodeDocument({ version: 1, drafts }));
+  });
+  // A failed write leaves drafts in memory and allows the next save to try again.
+  writes = write.catch(() => undefined);
+  return write;
+}
+
 function scheduleSave() {
   clearTimeout(timer);
-  timer = setTimeout(() => {
-    // After the read, so a save never drops drafts the file holds.
-    writes = writes
-      .then(load)
-      .then(() => {
-        const drafts = Object.fromEntries(
-          Object.entries(appAtomRegistry.get(state).drafts).flatMap(([key, draft]) =>
-            draft.text.trim() === "" && draft.records.length === 0
-              ? []
-              : [
-                  [
-                    key,
-                    {
-                      text: draft.text,
-                      ...(draft.records.length > 0
-                        ? { context: { version: 1 as const, records: draft.records } }
-                        : {}),
-                    },
-                  ] as const,
-                ],
-          ),
-        );
-        return t3Platform().writeCacheFile(DRAFTS_FILE, encodeDocument({ version: 1, drafts }));
-      })
-      // A failed write leaves the draft in memory; the next edit writes again.
-      .catch(() => undefined);
-  }, SAVE_DELAY_MS);
+  timer = setTimeout(() => void flushComposerDrafts().catch(() => undefined), SAVE_DELAY_MS);
 }
 
 function update(key: string, transform: (draft: ComposerDraft) => ComposerDraft) {

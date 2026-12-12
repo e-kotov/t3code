@@ -389,6 +389,10 @@ export interface ThreadListV2ProjectFolders {
   }>;
   readonly collapsedKeys: ReadonlySet<string>;
   readonly showAllKeys: ReadonlySet<string>;
+  /** Applied within each folder before choosing its preview rows. */
+  readonly orderThreads?: (
+    threads: ReadonlyArray<EnvironmentThreadShell>,
+  ) => ReadonlyArray<EnvironmentThreadShell>;
 }
 
 export interface ThreadListV2ProjectFolder {
@@ -444,7 +448,8 @@ export function buildProjectFolderSections(input: {
   const visibleThreads: EnvironmentThreadShell[] = [];
   for (let index = 0; index < groups.length; index += 1) {
     const group = groups[index]!;
-    const threads = buckets[index]!;
+    const bucket = buckets[index]!;
+    const threads = input.projectFolders.orderThreads?.(bucket) ?? bucket;
     if (threads.length === 0 && !group.keepEmpty) continue;
     const collapsed = collapsedKeys.has(group.key);
     const showAll = !collapsed && showAllKeys.has(group.key);

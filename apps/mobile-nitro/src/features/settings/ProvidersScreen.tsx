@@ -33,6 +33,7 @@ import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts.tsx";
 import { CLAUDE_DRIVER } from "./claudeAccounts.ts";
 import { ActionRow, FieldRow, Note, SettingsPage, TextBlock } from "./controls.tsx";
+import { ForkMachineIdleSections } from "./ForkMachineIdleSettings.tsx";
 import { type SettingsTarget, settingsTargetsAtom } from "./EnvironmentPicker.tsx";
 
 export function ProvidersScreen() {
@@ -51,6 +52,7 @@ export function ProvidersScreen() {
           )}
         />
       ))}
+      <ForkMachineIdleSections />
     </SettingsPage>
   );
 }

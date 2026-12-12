@@ -11,6 +11,7 @@ import {
   type OrchestrationMessageContext,
   ProjectId,
   type RuntimeMode,
+  type ScopedThreadRef,
   type ServerConfig,
   ThreadId,
 } from "@t3tools/contracts";
@@ -23,8 +24,27 @@ import { buildModelOptions, findModelOption } from "../features/modelPicker/mode
 import { armLiveActivityForLocalWork } from "../features/notifications/pushRegistration.ts";
 import { m as mNow } from "../i18n/messages.ts";
 import { randomUUID } from "../platform/native.ts";
-import type { DraftAttachment } from "./composerAttachments.ts";
+import {
+  type DraftAttachment,
+  flushSharedDraftFiles,
+  loadSharedDraftFiles,
+  readDraftAttachments,
+  restoreDraftAttachments,
+  detachDraftAttachments,
+} from "./composerAttachments.ts";
+import {
+  clearComposerDraft,
+  flushComposerDrafts,
+  readComposerDraft,
+  restoreComposerDraft,
+  waitForComposerDraftsLoaded,
+} from "./composerDrafts.ts";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import {
+  forgetSharedNewChat,
+  readSharedNewChat,
+  rememberSharedNewChat,
+} from "./forkSharedNewChat.ts";
 import { readPreferences, savePreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
@@ -51,6 +71,10 @@ export type NewChatDraft = {
   readonly repositories: ReadonlyArray<string> | null;
   /** A pull request the thread starts from, in its own worktree at the PR's head. */
   readonly pullRequestReference?: string;
+  /** A referenced thread's existing checkout. */
+  readonly referenceWorktree?:
+    | { readonly path: string; readonly branch: string | null }
+    | undefined;
 };
 
 const freshDraft = (previous?: NewChatDraft): NewChatDraft => ({
@@ -75,7 +99,12 @@ export const newChatDraftAtom = Atom.make<NewChatDraft | null>(null).pipe(
 );
 
 /** Opens a draft: reuses the last project when `useLastProjectForNewThreads` is enabled. */
-export function beginNewChat(): void {
+export function beginNewChat(options?: { readonly restoreShared?: boolean }): void {
+  const savedShare = options?.restoreShared === true ? readSharedNewChat() : null;
+  if (savedShare !== null) {
+    restoreSharedNewChat(savedShare, savedShare.projectId);
+    return;
+  }
   const preferences = readPreferences();
   if (!preferences.useLastProjectForNewThreads) {
     appAtomRegistry.set(newChatDraftAtom, freshDraft());
@@ -98,6 +127,16 @@ export function beginNewChat(): void {
   });
 }
 
+export function restoreSharedNewChat(ref: ScopedThreadRef, projectId: ProjectId | null): void {
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  if (draft?.threadId === ref.threadId && draft.environmentId === ref.environmentId) {
+    if (draft.projectId !== projectId)
+      updateNewChat({ projectId, baseBranch: null, repositories: null });
+    return;
+  }
+  appAtomRegistry.set(newChatDraftAtom, { ...freshDraft(), ...ref, projectId });
+}
+
 /** Opens a draft on the pull request's project, to run in the PR's worktree. */
 export function beginNewChatFromPullRequest(input: {
   readonly environmentId: EnvironmentId;
@@ -118,7 +157,7 @@ export function beginNewChatFromPullRequest(input: {
 export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): void {
   const current = appAtomRegistry.get(newChatDraftAtom);
   if (current === null) return;
-  const { pullRequestReference, ...rest } = current;
+  const { pullRequestReference, referenceWorktree, ...rest } = current;
   // A pull request belongs to the project it was opened on.
   const sameProject =
     (patch.environmentId === undefined || patch.environmentId === current.environmentId) &&
@@ -126,8 +165,72 @@ export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): v
   appAtomRegistry.set(newChatDraftAtom, {
     ...rest,
     ...(sameProject && pullRequestReference !== undefined ? { pullRequestReference } : {}),
+    ...(sameProject && patch.workspaceMode === undefined && referenceWorktree !== undefined
+      ? { referenceWorktree }
+      : {}),
     ...patch,
   });
+}
+
+let reassigningSharedDraft = false;
+
+/** Move a shared draft to the selected server before changing the composer's key. */
+export async function selectNewChatDestination(
+  patch: Partial<Omit<NewChatDraft, "threadId">> & {
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId | null;
+  },
+): Promise<boolean> {
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  const saved =
+    draft?.environmentId != null
+      ? readSharedNewChat({ environmentId: draft.environmentId, threadId: draft.threadId })
+      : null;
+  if (draft === null || saved === null) {
+    updateNewChat(patch);
+    return true;
+  }
+  if (reassigningSharedDraft) return false;
+  const ownsDraft = () => appAtomRegistry.get(newChatDraftAtom) === draft;
+  reassigningSharedDraft = true;
+  try {
+    const next = { environmentId: patch.environmentId, threadId: draft.threadId };
+    if (saved.environmentId === next.environmentId) {
+      await rememberSharedNewChat(next, patch.projectId);
+      if (!ownsDraft()) {
+        await rememberSharedNewChat(saved, saved.projectId);
+        return false;
+      }
+      updateNewChat(patch);
+      return true;
+    }
+
+    await Promise.all([waitForComposerDraftsLoaded(), loadSharedDraftFiles()]);
+    if (!ownsDraft()) return false;
+    const sourceKey = `${saved.environmentId}:${saved.threadId}`;
+    const nextKey = `${next.environmentId}:${next.threadId}`;
+    const source = readComposerDraft(sourceKey);
+    const files = readDraftAttachments(sourceKey);
+    const sourceUnchanged = () =>
+      ownsDraft() &&
+      readComposerDraft(sourceKey) === source &&
+      readDraftAttachments(sourceKey) === files;
+    restoreComposerDraft(nextKey, source.text, source.records);
+    restoreDraftAttachments(nextKey, next.environmentId, files);
+    await Promise.all([flushComposerDrafts(), flushSharedDraftFiles()]);
+    if (!sourceUnchanged()) return false;
+    await rememberSharedNewChat(next, patch.projectId);
+    if (!sourceUnchanged()) {
+      await rememberSharedNewChat(saved, saved.projectId);
+      return false;
+    }
+    updateNewChat(patch);
+    clearComposerDraft(sourceKey);
+    detachDraftAttachments(sourceKey, saved.environmentId, files);
+    return true;
+  } finally {
+    reassigningSharedDraft = false;
+  }
 }
 
 export function projectSettingsOf(config: ServerConfig | null, project: EnvironmentProject | null) {
@@ -225,11 +328,17 @@ export async function startNewChat(input: {
       ? settings.runtimeMode
       : defaultNewThreadRuntimeMode(config, project);
   const canWorktree = input.isGitRepo !== false || input.tracksGitRepositories;
-  const workspaceMode = canWorktree
-    ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))
-    : "local";
+  const reference = draft.referenceWorktree;
+  const workspaceMode =
+    canWorktree && reference === undefined
+      ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))
+      : "local";
   const branch =
-    workspaceMode === "worktree" ? (draft.baseBranch ?? input.currentBranch) : input.currentBranch;
+    reference !== undefined
+      ? reference.branch
+      : workspaceMode === "worktree"
+        ? (draft.baseBranch ?? input.currentBranch)
+        : input.currentBranch;
   const startFromOrigin =
     input.isGitRepo !== false &&
     (draft.startFromOrigin ?? projectSettingsOf(config, project).newWorktreesStartFromOrigin);
@@ -264,6 +373,7 @@ export async function startNewChat(input: {
     projectId: project.id,
     projectTitle: project.title,
     projectCwd: project.workspaceRoot,
+    ...(reference === undefined ? {} : { worktreePath: reference.path }),
     workspaceMode,
     branch,
     startFromOrigin,
@@ -272,6 +382,7 @@ export async function startNewChat(input: {
       : {}),
     createdAt: new Date().toISOString(),
   });
+  await forgetSharedNewChat({ environmentId, threadId: draft.threadId }).catch(() => undefined);
   armLiveActivityForLocalWork({
     environmentId,
     threadTitle: title,
