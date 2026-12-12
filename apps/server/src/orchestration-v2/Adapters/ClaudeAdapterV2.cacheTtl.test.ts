@@ -218,7 +218,7 @@ const reportedTtls = (frames: ReadonlyArray<SDKMessage>) =>
     return ttls;
   });
 const adapterLayer = Layer.mergeAll(
-  IdAllocator.layer,
+  IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
   McpProviderSessions.layer,
   NodeServices.layer,
   NodeCrypto.layer,

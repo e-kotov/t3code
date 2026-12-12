@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Device-local configuration and subprocess boundary, never a remote environment.
-// @effect-diagnostics globalTimers:off -- One Electron-main scheduler owns every renderer's leases.
+// oxlint-disable effecttsgo/node-builtin-import -- Device-local configuration and subprocess boundary, never a remote environment.
+// oxlint-disable effecttsgo/global-timers -- One Electron-main scheduler owns every renderer's leases.
 import {
   decodeUtilityConfig,
   UTILITY_CONFIG_LIMIT,

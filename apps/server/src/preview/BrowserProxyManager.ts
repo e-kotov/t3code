@@ -17,6 +17,7 @@ const make = Effect.gen(function* () {
       const current = yield* settings.getSettings.pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- Do not expose proxy settings or credentials in an error returned to the caller.
             new BrowserProxyError({
               message: "Could not read the environment's browser proxy settings.",
             }),

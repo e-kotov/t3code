@@ -1,5 +1,5 @@
 import * as PlatformError from "effect/PlatformError";
-// @effect-diagnostics nodeBuiltinImport:off - filesystem preflights must not use the server's libuv pool.
+// oxlint-disable effecttsgo/node-builtin-import -- filesystem preflights must not use the server's libuv pool.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeURL from "node:url";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -128,7 +128,7 @@ export const access = (path: string, mode: number, cwd?: string): Promise<void> 
       path,
       resolve,
       reject,
-      // @effect-diagnostics-next-line globalTimers:off - The deadline must outlive cancellation of the requesting fiber.
+      // oxlint-disable-next-line effecttsgo/global-timers -- The deadline must outlive cancellation of the requesting fiber.
       timer: setTimeout(() => quarantine(entry, unavailable(path, "ETIMEDOUT")), DEADLINE_MS),
     };
     paths.set(path, entry);

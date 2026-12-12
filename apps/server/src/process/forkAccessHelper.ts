@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - isolated CLI helper; never runs in the server process.
+// oxlint-disable effecttsgo/node-builtin-import -- isolated CLI helper; never runs in the server process.
 import * as NodeFS from "node:fs";
 
 // Keep the kernel's interpreter path as bytes. Do not follow a potentially blocking

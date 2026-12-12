@@ -24,6 +24,7 @@ export const openWithBrowserProxy = Effect.fn("BrowserProxy.open")(function* (
     const config = yield* request(WS_METHODS.serverGetConfig, {}).pipe(
       Effect.mapError(
         () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- Do not expose proxy settings or credentials in an error returned to the caller.
           new BrowserProxyError({
             message: "Could not verify proxy support. The page was not opened.",
           }),

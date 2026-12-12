@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Owns Playwright resources outside the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- Owns Playwright resources outside the Effect runtime.
 import { normalizeBrowserProxyUrl } from "@t3tools/contracts";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";

@@ -94,11 +94,15 @@ jobs:
           git checkout --detach FETCH_HEAD
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+          install-args: --filter=@t3tools/monorepo --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
       - run: node scripts/update-release-package-versions.ts "$RELEASE_VERSION"
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
-      - run: vp run --concurrency-limit 2 --filter @t3tools/contracts --filter @t3tools/shared --filter @t3tools/client-runtime --filter @t3tools/web --filter ./apps/server typecheck
+      - name: Typecheck Termux release packages
+        run: |
+          for package in packages/contracts packages/shared packages/client-runtime apps/web apps/server; do
+            (cd "$package" && vp exec effect-tsgo tsrs --noEmit --pretty false) || exit 1
+          done
       - run: vp run build:desktop:bundle
       - name: Package native Termux ARM64 server
         env:
@@ -311,11 +315,13 @@ jobs:
       - run: ccache --zero-stats
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/mobile...
+          install-args: --filter=@t3tools/monorepo --filter=@t3tools/mobile...
       - name: Check standalone startup without an Expo project
         working-directory: apps/mobile
         run: vp test run fork-app-identity.test.ts src/features/observability/forkObserve.test.ts
-      - run: vp run --filter @t3tools/mobile typecheck
+      - name: Typecheck mobile
+        working-directory: apps/mobile
+        run: vp exec effect-tsgo tsrs --noEmit --pretty false
       - run: vp exec --filter @t3tools/mobile -- expo prebuild --clean --platform android --no-install
       # One Gradle run checks the release runtime classpath, runs native unit
       # tests, and builds the release APK; a failing check stops the build.

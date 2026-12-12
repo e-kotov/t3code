@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Real temporary filesystem fixtures verify atomic writes and symlink preservation.
+// oxlint-disable effecttsgo/node-builtin-import -- Real temporary filesystem fixtures verify atomic writes and symlink preservation.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - Tests real DOM hit-testing through the public Playwright page API.
 import * as NodeVM from "node:vm";
 import { chromium, type Page } from "playwright-core";
 import { expect, it } from "vite-plus/test";

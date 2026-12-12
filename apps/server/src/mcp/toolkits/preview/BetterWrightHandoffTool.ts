@@ -14,7 +14,7 @@ export { layer as serviceLayer } from "../../../preview/BetterWrightHandoff.ts";
 export const toolkit = Toolkit.make(
   Tool.make("browser_handoff", {
     description:
-      "Hand an existing BetterWright page to the user on desktop or mobile. Get session and pageId from tabs; pass the same profile. Wait for Take control then Release control. Do not drive the page while waiting. Recheck that page; release does not prove CAPTCHA success. Disconnect does not complete the handoff. No file uploads, downloads, or native dialogs.",
+      "BetterWright (desktop/mobile): same profile, tabs' session/pageId. Wait for Take control then Release control; don't drive. Recheck: release not CAPTCHA success, disconnect not done. No uploads/downloads/native dialogs.",
     parameters: BrowserHandoffInput,
     success: BrowserHandoffResult,
     failure: OrchestratorMcpFailure,

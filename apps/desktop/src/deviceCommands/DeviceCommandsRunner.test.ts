@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Native child-process stream fixtures exercise the desktop adapter without a shell or desktop session.
+// oxlint-disable effecttsgo/node-builtin-import -- Native child-process stream fixtures exercise the desktop adapter without a shell or desktop session.
 import type { DeviceCommand, DeviceCommandRun } from "@t3tools/contracts";
 import * as NodeEvents from "node:events";
 import * as NodeStream from "node:stream";

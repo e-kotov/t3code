@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off -- This desktop process adapter owns native POSIX process groups and child-process streams.
-// @effect-diagnostics globalTimers:off -- Child-process callbacks coalesce output and enforce a native shutdown deadline outside Effect fibers.
+// oxlint-disable effecttsgo/node-builtin-import -- This desktop process adapter owns native POSIX process groups and child-process streams.
+// oxlint-disable effecttsgo/global-timers -- Child-process callbacks coalesce output and enforce a native shutdown deadline outside Effect fibers.
 import {
   appendDeviceCommandOutput,
   finishedDeviceCommandStatus,
