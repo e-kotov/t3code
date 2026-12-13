@@ -64,8 +64,10 @@ export function ForkThreadRowCacheItem(props: {
   );
 }
 
+export type ThreadRowCacheHud = OrchestrationV2CacheHud | null | undefined;
+
 export function renderThreadRowCacheNode(
-  hud: OrchestrationV2CacheHud | null | undefined,
+  hud: ThreadRowCacheHud,
   fade?: boolean,
   followEnvironment?: boolean,
 ): ReactNode {

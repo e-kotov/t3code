@@ -1725,6 +1725,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         token.id !== "time" &&
         !endsOutline(token),
     );
+  const hasRowItemContent = (token: SidebarRowToken) =>
+    token.id === "cache" ? Boolean(thread.cacheHud) : nodeFor(token) !== null;
   const resolvedLines = resolveSidebarRowLines(
     inFolderVariant
       ? {
@@ -1748,13 +1750,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           // The merged line keeps whenever any of the card's lines is kept. Outline rows always keep
           // it, so the provider icon stays under the title.
           keepLines: props.layout.keepLines.length > 0 || variant === "outline" ? ["bottom"] : [],
-          hasContent: (token) => nodeFor(token) !== null,
+          hasContent: hasRowItemContent,
         }
       : {
           lines: props.layout,
           titleLine,
           keepLines: props.layout.keepLines,
-          hasContent: (token) => nodeFor(token) !== null,
+          hasContent: hasRowItemContent,
         },
   );
   const middleFolds = resolvedLines.middle === null;

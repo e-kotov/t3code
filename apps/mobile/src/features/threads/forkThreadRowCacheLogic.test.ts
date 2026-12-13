@@ -31,19 +31,41 @@ function makeThread(withCache: boolean) {
 }
 
 describe("resolveThreadRowCachePlan", () => {
-  it("returns null when a thread has no cache HUD so empty lines can collapse", () => {
-    expect(resolveThreadRowCachePlan(makeThread(false))).toBeNull();
+  it("keeps the policy control available before cache telemetry arrives when supported", () => {
+    expect(resolveThreadRowCachePlan(makeThread(false), { policySupported: true })).toEqual({
+      hud: null,
+      showPolicyControl: true,
+    });
   });
 
-  it("enables both readout and policy control for live cached rows", () => {
-    expect(resolveThreadRowCachePlan(makeThread(true))).toEqual({
+  it("returns null when a thread has neither cache telemetry nor policy support", () => {
+    expect(resolveThreadRowCachePlan(makeThread(false), { policySupported: false })).toBeNull();
+  });
+
+  it("returns null for preview rows without cache telemetry even when policy is supported", () => {
+    expect(
+      resolveThreadRowCachePlan(makeThread(false), { preview: true, policySupported: true }),
+    ).toBeNull();
+  });
+
+  it("enables both readout and policy control for live cached rows when supported", () => {
+    expect(resolveThreadRowCachePlan(makeThread(true), { policySupported: true })).toEqual({
       hud: cacheHud,
       showPolicyControl: true,
     });
   });
 
+  it("shows only the readout when cache telemetry exists but policy control is unsupported", () => {
+    expect(resolveThreadRowCachePlan(makeThread(true), { policySupported: false })).toEqual({
+      hud: cacheHud,
+      showPolicyControl: false,
+    });
+  });
+
   it("suppresses the live policy control for layout preview rows", () => {
-    expect(resolveThreadRowCachePlan(makeThread(true), true)).toEqual({
+    expect(
+      resolveThreadRowCachePlan(makeThread(true), { preview: true, policySupported: true }),
+    ).toEqual({
       hud: cacheHud,
       showPolicyControl: false,
     });

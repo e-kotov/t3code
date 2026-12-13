@@ -9,7 +9,18 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock(import("../chat/CacheHud"), () => ({ CacheHud: () => <i data-cache="readout" /> }));
 vi.mock(import("../ThreadCachePolicyControl"), () => ({
-  ThreadCachePolicyControl: () => <i data-cache="policy" />,
+  ThreadCachePolicyControl: (props: {
+    readonly instanceId?: string;
+    readonly model?: string;
+    readonly driver?: string | null;
+  }) => (
+    <i
+      data-cache="policy"
+      data-instance={props.instanceId ?? ""}
+      data-model={props.model ?? ""}
+      data-driver={props.driver ?? ""}
+    />
+  ),
 }));
 
 import { sidebarThreadRowCacheNode } from "./SidebarThreadCache";
@@ -39,14 +50,26 @@ function makeThread(withCache: boolean) {
 const marks = (html: string) => [...html.matchAll(/data-cache="([^"]+)"/g)].map((m) => m[1]);
 
 describe("sidebarThreadRowCacheNode", () => {
-  it("returns null when a thread has no cache HUD so empty lines can fold", () => {
-    expect(sidebarThreadRowCacheNode(makeThread(false))).toBeNull();
+  it("keeps the policy control mounted before cache telemetry arrives", () => {
+    const node = sidebarThreadRowCacheNode(makeThread(false));
+    expect(node).not.toBeNull();
+    const html = renderToStaticMarkup(<>{node}</>);
+    expect(marks(html)).toEqual(["policy"]);
+    expect(html).toContain('data-instance="claude"');
+    expect(html).toContain('data-model="claude"');
+    expect(html).toContain('data-driver=""');
+  });
+
+  it("returns null for preview rows without cache telemetry", () => {
+    expect(sidebarThreadRowCacheNode(makeThread(false), true)).toBeNull();
   });
 
   it("renders the compact cache readout and policy control for a cached thread", () => {
     const node = sidebarThreadRowCacheNode(makeThread(true));
     expect(node).not.toBeNull();
-    expect(marks(renderToStaticMarkup(<>{node}</>))).toEqual(["readout", "policy"]);
+    const html = renderToStaticMarkup(<>{node}</>);
+    expect(marks(html)).toEqual(["readout", "policy"]);
+    expect(html).toContain('data-driver="claudeAgent"');
   });
 
   it("omits the live policy control in layout preview rows", () => {

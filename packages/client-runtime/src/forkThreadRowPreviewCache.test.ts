@@ -88,6 +88,7 @@ describe("thread row cache layout item", () => {
       hasContent: (token) => token.id !== "cache",
     });
     expect(empty.bottom).toBeNull();
+    expect(empty.top?.map((token) => token.id)).toContain("cache");
 
     const populated = resolveSidebarRowLines({
       lines: layout,

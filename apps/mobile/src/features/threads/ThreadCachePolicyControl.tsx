@@ -65,7 +65,7 @@ export function useThreadCachePolicyMenu(thread: CacheThread) {
       });
     return true;
   };
-  return { policy, actions, handleAction, supported, canWrite };
+  return { policy, driver, actions, handleAction, supported, canWrite };
 }
 
 export function ThreadCachePolicyControl({
@@ -85,8 +85,8 @@ export function ThreadCachePolicyControl({
       ? colors["--color-warning-foreground"]
       : colors["--color-foreground-muted"];
   const label =
-    cachePolicyChoices(thread.cacheHud?.driver).find((choice) => choice.value === menu.policy)
-      ?.label ?? "Compact before expiry";
+    cachePolicyChoices(menu.driver).find((choice) => choice.value === menu.policy)?.label ??
+    "Compact before expiry";
   return (
     <Menu
       key={`${thread.environmentId}:${thread.id}`}

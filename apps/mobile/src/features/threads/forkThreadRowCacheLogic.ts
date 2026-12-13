@@ -6,13 +6,25 @@ export type RowCacheThread = Pick<
   "environmentId" | "id" | "cacheHud" | "modelSelection"
 >;
 
+interface ThreadRowCachePlan {
+  readonly hud: OrchestrationV2CacheHud | null;
+  readonly showPolicyControl: boolean;
+}
+
+export interface ResolveThreadRowCacheOptions {
+  readonly preview?: boolean | undefined;
+  readonly policySupported?: boolean | undefined;
+}
+
 export function resolveThreadRowCachePlan(
   thread: RowCacheThread,
-  preview?: boolean,
-): { readonly hud: OrchestrationV2CacheHud; readonly showPolicyControl: boolean } | null {
-  if (!thread.cacheHud) return null;
+  options?: ResolveThreadRowCacheOptions,
+): ThreadRowCachePlan | null {
+  const hud = thread.cacheHud ?? null;
+  const showPolicyControl = !options?.preview && options?.policySupported !== false;
+  if (!hud && !showPolicyControl) return null;
   return {
-    hud: thread.cacheHud,
-    showPolicyControl: !preview,
+    hud,
+    showPolicyControl,
   };
 }

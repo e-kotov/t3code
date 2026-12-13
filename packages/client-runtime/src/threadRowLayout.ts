@@ -324,7 +324,7 @@ export function resolveSidebarRowLines(input: {
   };
   const folded = (["middle", "bottom"] as const).filter(folds);
   const foldedAgents = folded.flatMap((line) =>
-    input.lines[line].filter((token) => token.id === "agents"),
+    input.lines[line].filter((token) => token.id === "agents" || token.id === "cache"),
   );
   const resolve = (line: SidebarRowVisibleLine) =>
     folded.includes(line as SidebarRowCollapsibleLine)

@@ -2209,7 +2209,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const rowItemContent: ThreadRowItemContent = {
     environmentId: thread.environmentId,
     title: thread.title,
-    cacheNode: threadRowCacheNode(thread, props.preview),
+    cacheNode: threadRowCacheNode(thread, {
+      preview: props.preview,
+      policySupported: cachePolicyMenu.supported,
+    }),
     titleClassName: cn(
       "text-base",
       !recede && "font-t3-medium",

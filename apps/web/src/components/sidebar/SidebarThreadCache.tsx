@@ -10,11 +10,11 @@ type CacheThread = Pick<
 >;
 
 /**
- * Returns the row's prompt-cache item, or null when the thread has no cache telemetry so empty
- * layout lines still collapse under "Fit each thread".
+ * Returns the row's prompt-cache item, keeping the live policy control mounted before telemetry
+ * arrives while returning null for telemetry-less preview rows.
  */
 export function sidebarThreadRowCacheNode(thread: CacheThread, preview?: boolean): ReactNode {
-  if (!thread.cacheHud) return null;
+  if (preview && !thread.cacheHud) return null;
   return <SidebarThreadRowCache thread={thread} preview={preview} />;
 }
 
@@ -22,22 +22,24 @@ function SidebarThreadRowCache(props: {
   readonly thread: CacheThread;
   readonly preview?: boolean | undefined;
 }) {
-  if (!props.thread.cacheHud) return null;
+  const hud = props.thread.cacheHud;
+  const policyControl = props.preview ? null : (
+    <ThreadCachePolicyControl
+      environmentId={props.thread.environmentId}
+      threadId={props.thread.id}
+      instanceId={props.thread.modelSelection.instanceId}
+      model={props.thread.modelSelection.model}
+      driver={hud?.driver}
+      reveal
+    />
+  );
+  if (!hud) return policyControl;
   return (
     <span className="flex h-4 min-w-0 shrink-[0.01] items-center gap-1.5">
       <span className="flex min-w-0">
-        <CacheHud hud={props.thread.cacheHud} compact />
+        <CacheHud hud={hud} compact />
       </span>
-      {props.preview ? null : (
-        <ThreadCachePolicyControl
-          environmentId={props.thread.environmentId}
-          threadId={props.thread.id}
-          instanceId={props.thread.modelSelection.instanceId}
-          model={props.thread.modelSelection.model}
-          driver={props.thread.cacheHud.driver}
-          reveal
-        />
-      )}
+      {policyControl}
     </span>
   );
 }
