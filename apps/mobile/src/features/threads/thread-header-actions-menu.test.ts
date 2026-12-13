@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { makeThreadShellFixture } from "../../test-fixtures";
 import {
   buildThreadHeaderActionsMenu,
+  composeThreadHeaderMenus,
   resolveThreadHeaderPlacement,
 } from "./thread-header-actions-menu";
 
@@ -88,4 +89,25 @@ describe("buildThreadHeaderActionsMenu", () => {
     expect(onSnooze).toHaveBeenCalledWith("later-today");
     expect(built.items.at(-1)).toMatchObject({ title: "Regenerating…", disabled: true });
   });
+});
+
+it("keeps activity, terminal and fork actions reachable in the single Android workspace menu", () => {
+  const thread = {
+    ...menu(),
+    items: [{ id: "thread-side-chats", title: "Side chats", onPress: vi.fn() }],
+  };
+  const terminal = { ...menu(), items: [{ id: "terminal", title: "Terminal", onPress: vi.fn() }] };
+  const actions = menu();
+  const menus = composeThreadHeaderMenus(thread, terminal, actions, "android");
+  expect(menus).toHaveLength(1);
+  expect(ids(menus[0]?.items ?? [])).toEqual([
+    "thread-side-chats",
+    "terminal",
+    ...ids(actions.items),
+  ]);
+  expect(composeThreadHeaderMenus(thread, terminal, actions, "ios")).toEqual([
+    thread,
+    terminal,
+    actions,
+  ]);
 });

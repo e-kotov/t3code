@@ -122,3 +122,16 @@ export function buildThreadHeaderActionsMenu(
     ],
   };
 }
+
+export function composeThreadHeaderMenus(
+  thread: AppBarMenu | null | undefined,
+  terminal: AppBarMenu | null | undefined,
+  actions: AppBarMenu | null | undefined,
+  platform: string,
+): ReadonlyArray<AppBarMenu> {
+  const menus = [thread, terminal, actions].filter((menu) => menu != null);
+  // Android's workspace AppBar exposes only its first menu.
+  const [first, ...others] = menus;
+  if (platform !== "android" || !first || others.length === 0) return menus;
+  return [{ ...first, items: [...first.items, ...others.flatMap((menu) => menu.items)] }];
+}
