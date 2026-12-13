@@ -606,6 +606,13 @@
       "summary": "mobile upgrades keep the fork's saved preferences and cached Home data",
       "readme": false,
       "tests": ["apps/mobile/src/persistence/forkMobileDatabaseMigration.test.ts"]
+    },
+    {
+      "id": "tunnelled-provider-signin",
+      "group": "Connections",
+      "summary": "paired remote servers reached over loopback tunnels route provider sign-in as remote",
+      "readme": false,
+      "tests": ["apps/web/src/components/settings/forkProviderSignInRouting.test.ts"]
     }
   ]
 }
