@@ -6,15 +6,14 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentPresentations } from "../../state/presentation";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { readPreparedConnection } from "../../state/session";
+import { isForkLocalProviderSignInConnection } from "./forkProviderSignInRouting";
 
 /**
  * Whether the server runs on this client's machine. An SSH tunnel also gives a loopback URL, but
  * only for the forwarded API port, so the provider's callback port on the remote stays unreachable.
  */
 export const isLocalConnection = (connection: PreparedConnection | null) =>
-  connection !== null &&
-  connection.target._tag !== "SshConnectionTarget" &&
-  isLoopbackHost(new URL(connection.httpBaseUrl).hostname);
+  isForkLocalProviderSignInConnection(connection);
 
 const isLocalEnvironment = (environmentId: EnvironmentId) =>
   isLocalConnection(readPreparedConnection(environmentId));
