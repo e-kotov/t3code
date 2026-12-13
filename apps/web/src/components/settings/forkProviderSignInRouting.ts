@@ -6,7 +6,8 @@ import { readHostEnvironmentId } from "../../state/primaryEnvironment";
 
 /**
  * Paired remote servers reached over external loopback tunnels (such as Tailscale `ncat` or manual
- * SSH forwards on `127.0.0.1`) use `BearerConnectionTarget` and must route sign-in as remote.
+ * SSH forwards on `127.0.0.1`) use `BearerConnectionTarget` and must route sign-in as remote,
+ * while preserving `isLoopbackHost` (including `0.0.0.0`) for direct primary connections.
  */
 export function isForkLocalProviderSignInConnection(
   connection: PreparedConnection | null,
@@ -23,6 +24,8 @@ export function isForkLocalProviderSignInConnection(
     return false;
   }
   if (!isLoopbackHost(hostname)) return false;
+  if (connection.target._tag === "PrimaryConnectionTarget") return true;
+  if (connection.target._tag === "SshConnectionTarget") return false;
   const isDesktopRenderer =
     options?.isDesktopRenderer ??
     (typeof window !== "undefined" && window.desktopBridge !== undefined);

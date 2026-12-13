@@ -7,12 +7,19 @@ import {
   SshConnectionTarget,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { hostEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import { environmentPresentations } from "../../state/presentation";
+import { hostEnvironmentIdAtom, primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import { environmentSession } from "../../state/session";
 import { isForkLocalProviderSignInConnection } from "./forkProviderSignInRouting";
-import { isLocalConnection } from "./providerSignInRouting";
+import {
+  isLocalConnection,
+  readChatGptSignInRouting,
+  readProviderAuthCallbackMode,
+} from "./providerSignInRouting";
 
 const PRIMARY = EnvironmentId.make("primary-host");
 const SERVICE = EnvironmentId.make("host-service");
@@ -58,37 +65,62 @@ function primary(environmentId: EnvironmentId, httpBaseUrl: string): PreparedCon
   );
 }
 
+function spyEnvironmentRoutingState(input: {
+  readonly primaryId: EnvironmentId | null;
+  readonly primaryConnected?: boolean;
+  readonly connections: ReadonlyMap<EnvironmentId, PreparedConnection>;
+}) {
+  const primaryPresentationAtom =
+    input.primaryId !== null ? environmentPresentations.presentationAtom(input.primaryId) : null;
+  const preparedAtoms = new Map(
+    [...input.connections.entries()].map(([id, conn]) => [
+      environmentSession.preparedConnectionValueAtom(id),
+      Option.some(conn),
+    ]),
+  );
+  const get = appAtomRegistry.get.bind(appAtomRegistry);
+  const spy = vi.spyOn(appAtomRegistry, "get");
+  return spy.mockImplementation(((atom: Parameters<typeof get>[0]) => {
+    if (atom === primaryEnvironmentIdAtom) return input.primaryId;
+    if (primaryPresentationAtom !== null && atom === primaryPresentationAtom) {
+      return { connection: { phase: input.primaryConnected ? "connected" : "offline" } };
+    }
+    const preparedConnection = preparedAtoms.get(
+      atom as ReturnType<typeof environmentSession.preparedConnectionValueAtom>,
+    );
+    if (preparedConnection !== undefined) return preparedConnection;
+    return get(atom);
+  }) as typeof get);
+}
+
 afterEach(() => {
   appAtomRegistry.set(hostEnvironmentIdAtom, null);
   vi.unstubAllGlobals();
 });
 
 describe("isForkLocalProviderSignInConnection", () => {
-  it("treats paired remote servers reached over loopback tunnels as remote on desktop and web", () => {
+  it("treats paired loopback tunnels as remote on desktop and web", () => {
     const tunnelledRemote = bearer(REMOTE, "http://127.0.0.1:44777");
     const localhostRemote = bearer(REMOTE, "http://localhost:44778");
+    const wildcardRemote = bearer(REMOTE, "http://0.0.0.0:44779");
 
-    expect(
-      isForkLocalProviderSignInConnection(tunnelledRemote, {
-        hostEnvironmentId: SERVICE,
-        isDesktopRenderer: true,
-      }),
-    ).toBe(false);
-    expect(
-      isForkLocalProviderSignInConnection(localhostRemote, {
-        hostEnvironmentId: SERVICE,
-        isDesktopRenderer: true,
-      }),
-    ).toBe(false);
-    expect(
-      isForkLocalProviderSignInConnection(tunnelledRemote, {
-        hostEnvironmentId: null,
-        isDesktopRenderer: false,
-      }),
-    ).toBe(false);
+    for (const connection of [tunnelledRemote, localhostRemote, wildcardRemote]) {
+      expect(
+        isForkLocalProviderSignInConnection(connection, {
+          hostEnvironmentId: SERVICE,
+          isDesktopRenderer: true,
+        }),
+      ).toBe(false);
+      expect(
+        isForkLocalProviderSignInConnection(connection, {
+          hostEnvironmentId: null,
+          isDesktopRenderer: false,
+        }),
+      ).toBe(false);
+    }
   });
 
-  it("treats the desktop primary, desktop host service, and direct browser loopback as local", () => {
+  it("treats desktop primary, host service, and browser 0.0.0.0/localhost as local", () => {
     expect(
       isForkLocalProviderSignInConnection(primary(PRIMARY, "http://127.0.0.1:3773"), {
         hostEnvironmentId: null,
@@ -103,6 +135,12 @@ describe("isForkLocalProviderSignInConnection", () => {
     ).toBe(true);
     expect(
       isForkLocalProviderSignInConnection(primary(PRIMARY, "http://localhost:3773"), {
+        hostEnvironmentId: null,
+        isDesktopRenderer: false,
+      }),
+    ).toBe(true);
+    expect(
+      isForkLocalProviderSignInConnection(primary(PRIMARY, "http://0.0.0.0:3773"), {
         hostEnvironmentId: null,
         isDesktopRenderer: false,
       }),
@@ -160,16 +198,61 @@ describe("isForkLocalProviderSignInConnection", () => {
 });
 
 describe("providerSignInRouting mount", () => {
-  it("routes loopback-tunnelled remote servers as remote through isLocalConnection", () => {
-    vi.stubGlobal("window", { desktopBridge: {} });
+  it("routes desktop tunnelled remote sign-in to client callback and Codex primary handoff", () => {
+    vi.stubGlobal("window", {
+      desktopBridge: {},
+      location: { hostname: "127.0.0.1" },
+    });
     appAtomRegistry.set(hostEnvironmentIdAtom, SERVICE);
+    const localPrimary = primary(PRIMARY, "http://127.0.0.1:3773");
+    const hostService = bearer(SERVICE, "http://127.0.0.1:3773");
+    const tunnelledRemote = bearer(REMOTE, "http://127.0.0.1:44777");
+    using _atoms = spyEnvironmentRoutingState({
+      primaryId: PRIMARY,
+      primaryConnected: true,
+      connections: new Map([
+        [PRIMARY, localPrimary],
+        [SERVICE, hostService],
+        [REMOTE, tunnelledRemote],
+      ]),
+    });
 
-    expect(isLocalConnection(primary(PRIMARY, "http://127.0.0.1:3773"))).toBe(true);
-    expect(isLocalConnection(bearer(SERVICE, "http://127.0.0.1:3773"))).toBe(true);
-    expect(isLocalConnection(bearer(REMOTE, "http://127.0.0.1:44777"))).toBe(false);
+    expect(isLocalConnection(localPrimary)).toBe(true);
+    expect(isLocalConnection(hostService)).toBe(true);
+    expect(isLocalConnection(tunnelledRemote)).toBe(false);
+    expect(readProviderAuthCallbackMode(PRIMARY)).toBe("server");
+    expect(readProviderAuthCallbackMode(SERVICE)).toBe("server");
+    expect(readProviderAuthCallbackMode(REMOTE)).toBe("client");
+    expect(readChatGptSignInRouting(REMOTE)).toEqual({
+      clientCallback: true,
+      remoteWeb: false,
+      primaryAuthEnvironmentId: PRIMARY,
+    });
+  });
 
-    vi.stubGlobal("window", {});
-    expect(isLocalConnection(primary(PRIMARY, "http://127.0.0.1:3773"))).toBe(true);
-    expect(isLocalConnection(bearer(REMOTE, "http://127.0.0.1:44777"))).toBe(false);
+  it("keeps browser primary on 0.0.0.0 local while routing paired tunnels as remote", () => {
+    vi.stubGlobal("window", {
+      location: { hostname: "0.0.0.0" },
+    });
+    const browserPrimary = primary(PRIMARY, "http://0.0.0.0:3773");
+    const tunnelledRemote = bearer(REMOTE, "http://127.0.0.1:44777");
+    using _atoms = spyEnvironmentRoutingState({
+      primaryId: PRIMARY,
+      primaryConnected: true,
+      connections: new Map([
+        [PRIMARY, browserPrimary],
+        [REMOTE, tunnelledRemote],
+      ]),
+    });
+
+    expect(isLocalConnection(browserPrimary)).toBe(true);
+    expect(isLocalConnection(tunnelledRemote)).toBe(false);
+    expect(readProviderAuthCallbackMode(PRIMARY)).toBe("server");
+    expect(readProviderAuthCallbackMode(REMOTE)).toBe("client");
+    expect(readChatGptSignInRouting(REMOTE)).toEqual({
+      clientCallback: true,
+      remoteWeb: true,
+      primaryAuthEnvironmentId: PRIMARY,
+    });
   });
 });
