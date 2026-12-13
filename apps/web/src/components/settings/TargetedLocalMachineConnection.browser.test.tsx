@@ -32,10 +32,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 const fixture = vi.hoisted(() => ({ environments: [] as EnvironmentPresentation[] }));
 vi.mock(import("../../state/environments"), async (original) => {
