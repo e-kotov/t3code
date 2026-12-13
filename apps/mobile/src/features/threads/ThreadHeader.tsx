@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+import { composeThreadHeaderMenus } from "./thread-header-actions-menu";
 import type { ReactNode } from "react";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
@@ -30,6 +32,7 @@ export function ThreadHeader(props: {
   readonly subtitle: string;
   readonly subtitleAccent?: boolean;
   readonly gitControls: ThreadGitControlsProps;
+  readonly activityMenu?: AppBarMenu | null;
   readonly onReturnToThread?: () => void;
   readonly draft?: boolean;
   readonly hasThreadCwd: boolean;
@@ -82,9 +85,11 @@ export function ThreadHeader(props: {
       },
     });
   }
-  const menus = [gitMenu, terminalMenu, props.headerMenu ?? null].filter(
-    (menu): menu is AppBarMenu => menu !== null,
-  );
+  const threadMenu =
+    gitMenu && props.activityMenu
+      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
+      : (gitMenu ?? props.activityMenu);
+  const menus = composeThreadHeaderMenus(threadMenu, terminalMenu, props.headerMenu, Platform.OS);
 
   const appBar = (
     <AppBar

@@ -27,10 +27,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 it("shows the machine's slurm countdown in the header and the filter menu", async () => {
   const thread = threadWithHistory("header-machine-slurm", 1);

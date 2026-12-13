@@ -28,10 +28,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 vi.mock(import("~/lib/t3ProjectFileDefaults"), async (original) => ({
   ...(await original()),
   readT3ProjectFile: async () => null,
