@@ -1,24 +1,20 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { samplePreviewCacheHud } from "@t3tools/client-runtime/thread-row-preview-threads";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { CacheHud } from "./CacheHud";
+import { resolveThreadRowCachePlan, type RowCacheThread } from "./forkThreadRowCacheLogic";
 import { ThreadCachePolicyControl } from "./ThreadCachePolicyControl";
 
-type CacheThread = Pick<
-  EnvironmentThreadShell,
-  "environmentId" | "id" | "cacheHud" | "modelSelection"
->;
-
-export function threadRowCacheNode(thread: CacheThread, preview?: boolean): ReactNode {
-  if (!thread.cacheHud) return null;
+export function threadRowCacheNode(thread: RowCacheThread, preview?: boolean): ReactNode {
+  const plan = resolveThreadRowCachePlan(thread, preview);
+  if (!plan) return null;
   return (
     <View className="min-w-0 shrink flex-row items-center gap-1.5">
       <View className="min-w-0 shrink">
-        <CacheHud hud={thread.cacheHud} compact />
+        <CacheHud hud={plan.hud} compact />
       </View>
-      {preview ? null : <ThreadCachePolicyControl thread={thread} compact />}
+      {plan.showPolicyControl ? <ThreadCachePolicyControl thread={thread} compact /> : null}
     </View>
   );
 }
