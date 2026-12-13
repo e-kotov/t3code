@@ -13,15 +13,12 @@ type CacheThread = Pick<
  * Returns the row's prompt-cache item, or null when the thread has no cache telemetry so empty
  * layout lines still collapse under "Fit each thread".
  */
-export function sidebarThreadRowCacheNode(
-  thread: CacheThread,
-  preview?: boolean,
-): ReactNode {
+export function sidebarThreadRowCacheNode(thread: CacheThread, preview?: boolean): ReactNode {
   if (!thread.cacheHud) return null;
   return <SidebarThreadRowCache thread={thread} preview={preview} />;
 }
 
-export function SidebarThreadRowCache(props: {
+function SidebarThreadRowCache(props: {
   readonly thread: CacheThread;
   readonly preview?: boolean | undefined;
 }) {

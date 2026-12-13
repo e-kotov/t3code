@@ -27,7 +27,7 @@ function cacheHudExpiryMs(hud: OrchestrationV2CacheHud): number | null {
   return Number.isFinite(updatedMs) ? updatedMs + hud.ttlMs : null;
 }
 
-function cacheColor(theme: Theme, state: "hot" | "expiring" | "cold" | "unknown"): string {
+function cacheColor(theme: Theme, state: string): string {
   if (state === "expiring") return theme.warningForeground;
   if (state === "cold" || state === "unknown") return theme.tertiary;
   return theme.foreground;
@@ -70,7 +70,5 @@ export function renderThreadRowCacheNode(
   followEnvironment?: boolean,
 ): ReactNode {
   if (!hud) return null;
-  return (
-    <ForkThreadRowCacheItem hud={hud} fade={fade} followEnvironment={followEnvironment} />
-  );
+  return <ForkThreadRowCacheItem hud={hud} fade={fade} followEnvironment={followEnvironment} />;
 }

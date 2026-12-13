@@ -4,21 +4,12 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@t3tools/contracts";
-import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { isValidElement, type ReactNode } from "react";
+import { describe, expect, it } from "vite-plus/test";
 
-vi.mock("react-native", () => ({
-  View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
-vi.mock("./CacheHud", () => ({
-  CacheHud: () => <span data-cache="readout">~12:56 96% ⇣120k</span>,
-}));
-vi.mock("./ThreadCachePolicyControl", () => ({
-  ThreadCachePolicyControl: () => <span data-cache="policy">policy</span>,
-}));
-
+import { CacheHud } from "./CacheHud";
 import { sampleThreadRowCacheNode, threadRowCacheNode } from "./ForkThreadRowCache";
+import { ThreadCachePolicyControl } from "./ThreadCachePolicyControl";
 
 const cacheHud = {
   driver: ProviderDriverKind.make("claudeAgent"),
@@ -42,17 +33,11 @@ function makeThread(withCache: boolean) {
   };
 }
 
-function renderNode(node: ReactNode) {
-  const host = document.createElement("div");
-  const root = createRoot(host);
-  const globals = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
-  const previous = globals.IS_REACT_ACT_ENVIRONMENT;
-  globals.IS_REACT_ACT_ENVIRONMENT = true;
-  act(() => root.render(<>{node}</>));
-  const html = host.innerHTML;
-  act(() => root.unmount());
-  globals.IS_REACT_ACT_ENVIRONMENT = previous;
-  return html;
+function containsElementType(node: ReactNode, target: unknown): boolean {
+  if (Array.isArray(node)) return node.some((child) => containsElementType(child, target));
+  if (!isValidElement<{ children?: ReactNode }>(node)) return false;
+  if (node.type === target) return true;
+  return containsElementType(node.props.children, target);
 }
 
 describe("ForkThreadRowCache", () => {
@@ -60,18 +45,19 @@ describe("ForkThreadRowCache", () => {
     expect(threadRowCacheNode(makeThread(false))).toBeNull();
   });
 
-  it("renders both the cache readout and policy control for live rows", () => {
-    const html = renderNode(threadRowCacheNode(makeThread(true)));
-    expect(html).toContain('data-cache="readout"');
-    expect(html).toContain('data-cache="policy"');
+  it("includes both CacheHud and ThreadCachePolicyControl for live rows", () => {
+    const node = threadRowCacheNode(makeThread(true));
+    expect(containsElementType(node, CacheHud)).toBe(true);
+    expect(containsElementType(node, ThreadCachePolicyControl)).toBe(true);
   });
 
-  it("omits the policy control in preview rows and sample chips", () => {
-    const previewHtml = renderNode(threadRowCacheNode(makeThread(true), true));
-    expect(previewHtml).toContain('data-cache="readout"');
-    expect(previewHtml).not.toContain('data-cache="policy"');
+  it("omits ThreadCachePolicyControl in preview rows and sample chips", () => {
+    const previewNode = threadRowCacheNode(makeThread(true), true);
+    expect(containsElementType(previewNode, CacheHud)).toBe(true);
+    expect(containsElementType(previewNode, ThreadCachePolicyControl)).toBe(false);
 
-    const chipHtml = renderNode(sampleThreadRowCacheNode(Date.parse("2026-06-02T12:00:00.000Z")));
-    expect(chipHtml).toContain('data-cache="readout"');
+    const chipNode = sampleThreadRowCacheNode(Date.parse("2026-06-02T12:00:00.000Z"));
+    expect(containsElementType(chipNode, CacheHud)).toBe(true);
+    expect(containsElementType(chipNode, ThreadCachePolicyControl)).toBe(false);
   });
 });

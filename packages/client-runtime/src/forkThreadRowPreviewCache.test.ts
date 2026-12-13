@@ -51,7 +51,15 @@ describe("thread row cache layout item", () => {
       top: ["projectIcon", "title", "time"],
       middle: [],
       bottom: ["cache", "spacer", "agents"],
-      hidden: ["projectName", "environment", "branch", "terminals", "subagents", "pullRequest", "issues"],
+      hidden: [
+        "projectName",
+        "environment",
+        "branch",
+        "terminals",
+        "subagents",
+        "pullRequest",
+        "issues",
+      ],
     });
     const empty = resolveSidebarRowLines({
       lines: layout,
@@ -78,9 +86,11 @@ describe("thread row cache layout item", () => {
       now,
       random: null,
     });
-    expect(samples.some((sample) => sample.thread.cacheHud !== null && sample.thread.cacheHud !== undefined)).toBe(
-      true,
-    );
+    expect(
+      samples.some(
+        (sample) => sample.thread.cacheHud !== null && sample.thread.cacheHud !== undefined,
+      ),
+    ).toBe(true);
     expect(samples.some((sample) => sample.thread.cacheHud === null)).toBe(true);
     expect(samplePreviewCacheHud(now).usage.cachedInputTokens).toBe(120_000);
   });
