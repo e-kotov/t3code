@@ -18,8 +18,3 @@ export const usagePopupSettings = {
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_USAGE_POPUP_HOVER_DELAY_MS)),
   ),
 };
-
-export const usagePopupPatch = {
-  usagePopupEnabled: Schema.optionalKey(Schema.Boolean),
-  usagePopupHoverDelayMs: Schema.optionalKey(UsagePopupHoverDelayMs),
-};
