@@ -1,9 +1,10 @@
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
-import { ClientSettingsPatch, ClientSettingsSchema } from "./settings.ts";
+import { settleNavigationPatch } from "./settleNavigationSettings.ts";
+import { ClientSettingsSchema } from "./settings.ts";
 
 const decodeSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodePatch = Schema.decodeUnknownSync(ClientSettingsPatch);
+const decodePatch = Schema.decodeUnknownSync(Schema.Struct(settleNavigationPatch));
 
 it("keeps clients without a saved choice on the settled thread", () => {
   expect(decodeSettings({}).settleNavigation).toBe("stay");

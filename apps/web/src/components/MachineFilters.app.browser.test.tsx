@@ -5,7 +5,7 @@ import {
   type EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
@@ -112,7 +112,7 @@ function machine(
     serverConfig: {
       newProjectsRoot: "/workspace",
       environment: { platform: { machine: "server" }, capabilities: {} },
-      settings: {},
+      settings: DEFAULT_SERVER_SETTINGS,
       slurmJobStatus: {
         jobId: "16627419",
         state: "running",

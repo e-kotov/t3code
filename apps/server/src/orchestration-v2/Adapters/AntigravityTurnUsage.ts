@@ -310,18 +310,20 @@ export const withAntigravityTurnUsage = Effect.fn("withAntigravityTurnUsage")(fu
         });
         return yield* send(turnInput);
       });
+    const subscribeEvents = runtime.subscribeEvents;
     return {
       ...runtime,
       events: enrichStream(runtime.events),
-      ...(runtime.subscribeEvents === undefined
+      ...(subscribeEvents === undefined
         ? {}
         : {
-            subscribeEvents: runtime.subscribeEvents.pipe(
-              Effect.map((subscription) => ({
-                ...subscription,
-                events: enrichStream(subscription.events),
-              })),
-            ),
+            subscribeEvents: (accept) =>
+              subscribeEvents(accept).pipe(
+                Effect.map((subscription) => ({
+                  ...subscription,
+                  events: enrichStream(subscription.events),
+                })),
+              ),
           }),
       startTurn: withTurnUsage(runtime.startTurn),
       ...(runtime.compactThread === undefined
