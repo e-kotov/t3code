@@ -10,9 +10,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 vi.mock(import("../chat/CacheHud"), () => ({ CacheHud: () => <i data-cache="readout" /> }));
 vi.mock(import("../ThreadCachePolicyControl"), () => ({
   ThreadCachePolicyControl: (props: {
-    readonly instanceId?: string;
-    readonly model?: string;
-    readonly driver?: string | null;
+    readonly instanceId?: ProviderInstanceId | undefined;
+    readonly model?: string | undefined;
+    readonly driver?: string | null | undefined;
   }) => (
     <i
       data-cache="policy"
