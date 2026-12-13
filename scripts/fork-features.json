@@ -38,9 +38,10 @@
         "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.cacheUsage.test.ts",
         "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.cacheTtl.test.ts",
         "packages/shared/src/cacheHud.test.ts",
+        "packages/client-runtime/src/forkThreadRowPreviewCache.test.ts",
         "apps/mobile/src/features/threads/CacheHud.test.tsx",
+        "apps/mobile/src/features/threads/ForkThreadRowCache.test.tsx",
         "apps/web/src/components/chat/CacheHud.browser.test.tsx",
-        "apps/web/src/components/sidebar/sidebarCachePlacement.test.ts",
         "apps/web/src/components/sidebar/SidebarThreadCache.test.tsx"
       ]
     },

@@ -2,26 +2,66 @@ name: Fork cache HUD
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, "sync/subagent-context-*", "feat/*"]
+  pull_request:
+    branches: [main]
     paths:
       - ".github/workflows/fork-cache-hud.yml"
       - "packages/shared/src/cacheHud*"
+      - "packages/client-runtime/src/threadRowLayout*"
+      - "packages/client-runtime/src/threadRowPreviewThreads*"
+      - "packages/client-runtime/src/forkThreadRowPreviewCache*"
+      - "packages/client-runtime/src/state/threadGroups.ts"
       - "apps/web/src/components/settings/MachineIdleSettings.tsx"
       - "apps/web/src/components/settings/CodexCacheWarmAfterSetting.browser.test.tsx"
+      - "apps/web/src/components/settings/SidebarRowLayoutRow.tsx"
+      - "apps/web/src/components/sidebar/SidebarThread*"
       - "apps/server/src/orchestration-v2/ProjectionCacheHud*"
       - "apps/server/src/orchestration-v2/IdleCompaction*"
       - "apps/server/src/orchestration-v2/Adapters/AntigravityTurnUsage*"
       - "apps/web/src/components/ChatView.tsx"
       - "apps/web/src/components/chat/CacheHud*"
       - "apps/mobile/src/features/threads/CacheHud*"
+      - "apps/mobile/src/features/threads/ForkThreadRowCache*"
+      - "apps/mobile/src/features/threads/ThreadCachePolicyControl.tsx"
+      - "apps/mobile/src/features/threads/thread-list-v2-items.tsx"
       - "apps/mobile/src/features/threads/CacheThreadHeader.tsx"
+      - "apps/mobile/src/features/settings/SettingsThreadRowsRouteScreen.tsx"
+      - "apps/mobile-nitro/src/features/home/ForkThreadRowCacheItem.tsx"
+      - "apps/mobile-nitro/src/features/home/ThreadRowLines.tsx"
+      - "apps/mobile-nitro/src/features/home/ThreadListRow.tsx"
+  push:
+    branches: [main, "sync/subagent-context-*", "feat/*"]
+    paths:
+      - ".github/workflows/fork-cache-hud.yml"
+      - "packages/shared/src/cacheHud*"
+      - "packages/client-runtime/src/threadRowLayout*"
+      - "packages/client-runtime/src/threadRowPreviewThreads*"
+      - "packages/client-runtime/src/forkThreadRowPreviewCache*"
+      - "packages/client-runtime/src/state/threadGroups.ts"
+      - "apps/web/src/components/settings/MachineIdleSettings.tsx"
+      - "apps/web/src/components/settings/CodexCacheWarmAfterSetting.browser.test.tsx"
+      - "apps/web/src/components/settings/SidebarRowLayoutRow.tsx"
+      - "apps/web/src/components/sidebar/SidebarThread*"
+      - "apps/server/src/orchestration-v2/ProjectionCacheHud*"
+      - "apps/server/src/orchestration-v2/IdleCompaction*"
+      - "apps/server/src/orchestration-v2/Adapters/AntigravityTurnUsage*"
+      - "apps/web/src/components/ChatView.tsx"
+      - "apps/web/src/components/chat/CacheHud*"
+      - "apps/mobile/src/features/threads/CacheHud*"
+      - "apps/mobile/src/features/threads/ForkThreadRowCache*"
+      - "apps/mobile/src/features/threads/ThreadCachePolicyControl.tsx"
+      - "apps/mobile/src/features/threads/thread-list-v2-items.tsx"
+      - "apps/mobile/src/features/threads/CacheThreadHeader.tsx"
+      - "apps/mobile/src/features/settings/SettingsThreadRowsRouteScreen.tsx"
+      - "apps/mobile-nitro/src/features/home/ForkThreadRowCacheItem.tsx"
+      - "apps/mobile-nitro/src/features/home/ThreadRowLines.tsx"
+      - "apps/mobile-nitro/src/features/home/ThreadListRow.tsx"
 
 permissions:
   contents: read
 
 concurrency:
-  group: cache-hud-${{ github.ref }}
+  group: cache-hud-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -36,7 +76,7 @@ jobs:
     steps:
       - name: Checkout without vendored gitlinks
         env:
-          CHECKOUT_REF: ${{ github.sha }}
+          CHECKOUT_REF: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git init .
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
@@ -73,6 +113,11 @@ jobs:
           vp run check:changed "$base"
           vp test run packages/shared/src/cacheHud.test.ts
           vp test run packages/shared/src/usageLimits.test.ts
+          vp test run packages/client-runtime/src/threadRowLayout.test.ts
+          vp test run packages/client-runtime/src/forkThreadRowPreviewCache.test.ts
+          vp test run apps/web/src/components/sidebar/SidebarThreadCache.test.tsx
+          vp test run apps/web/src/components/Sidebar.browser.test.tsx -t "every card fits the height it reserves"
+          vp test run apps/mobile/src/features/threads/ForkThreadRowCache.test.tsx
           vp test run apps/server/src/orchestration-v2/ProjectionCacheHud.test.ts
           vp test run apps/server/src/orchestration-v2/Adapters/AntigravityTurnUsage.test.ts
       - name: Check selected-model quota and capture composer evidence
@@ -104,6 +149,8 @@ jobs:
       - name: Capture formatting fixes
         if: failure()
         run: |
+          (cd apps/web && vp run i18n:generate) || true
+          (cd apps/mobile && vp run i18n:generate) || true
           git diff --name-only --diff-filter=AM -z refs/remotes/origin/main HEAD |
             xargs -0 -r vp fmt --no-error-on-unmatched-pattern
           git diff --binary > "$RUNNER_TEMP/cache-format.patch"

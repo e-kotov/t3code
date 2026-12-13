@@ -1,7 +1,6 @@
 import { useNewThreadReferenceMenu } from "./useNewThreadReferenceMenu";
-import { ThreadCachePolicyControl, useThreadCachePolicyMenu } from "./ThreadCachePolicyControl";
-import { CacheHud } from "./CacheHud";
-import { CacheThreadRowTitle } from "./CacheThreadTitle";
+import { useThreadCachePolicyMenu } from "./ThreadCachePolicyControl";
+import { threadRowCacheNode } from "./ForkThreadRowCache";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
@@ -2161,7 +2160,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const rowItemContent: ThreadRowItemContent = {
     environmentId: thread.environmentId,
     title: thread.title,
-    renderTitle: (titleProps) => <CacheThreadRowTitle thread={thread} {...titleProps} />,
+    cacheNode: threadRowCacheNode(thread, props.preview),
     titleClassName: cn(
       "text-base",
       !recede && "font-t3-medium",
@@ -2547,7 +2546,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                 {providerNameLabel}
               </Text>
             ) : null}
-            <CacheHud hud={thread.cacheHud} compact />
             {props.searchMatch ? (
               <ThreadSearchMatchExcerpt
                 sidebar={sidebarPane}
@@ -2557,7 +2555,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               />
             ) : null}
           </View>
-          <ThreadCachePolicyControl thread={thread} />
+          {!rowLayout.hidden.some((token) => token.id === "cache")
+            ? threadRowItemNode({ id: "cache", form: null, key: "cache" }, rowItemContent)
+            : null}
           {pinnedRow ? (
             <SymbolView
               name="pin"
@@ -2707,7 +2707,7 @@ export interface ThreadRowItemContent {
   readonly environmentId: EnvironmentId;
   readonly title: string;
   readonly titleClassName: string;
-  readonly renderTitle?: (props: ComponentProps<typeof Text>) => ReactNode;
+  readonly cacheNode?: ReactNode;
   readonly project:
     | (Pick<
         ComponentProps<typeof ProjectFavicon>,
@@ -2783,15 +2783,16 @@ export function threadRowItemNode(
 ): ReactNode {
   const { metrics, tone, project, pr, agents } = content;
   switch (token.id) {
-    case "title": {
-      const titleProps = {
-        className: content.titleClassName,
-        numberOfLines: token.form === "truncate" ? 1 : 2,
-        onTextLayout: metrics.onTitleTextLayout,
-        children: content.title,
-      };
-      return content.renderTitle ? content.renderTitle(titleProps) : <Text {...titleProps} />;
-    }
+    case "title":
+      return (
+        <Text
+          className={content.titleClassName}
+          numberOfLines={token.form === "truncate" ? 1 : 2}
+          onTextLayout={metrics.onTitleTextLayout}
+        >
+          {content.title}
+        </Text>
+      );
     case "projectIcon": {
       if (!project) return null;
       const favicon = (
@@ -2974,6 +2975,8 @@ export function threadRowItemNode(
           <Text className={cn("font-mono text-xs", tone.text)}>{content.subagents}</Text>
         </View>
       ) : null;
+    case "cache":
+      return content.cacheNode ?? null;
     case "time":
       return content.timeLabel ? (
         <Text className={cn("text-xs tabular-nums", tone.time)}>{content.timeLabel}</Text>
@@ -2988,6 +2991,7 @@ export function threadRowItemNode(
 const isTextItem = (token: SidebarRowToken) =>
   token.id === "title" ||
   token.id === "projectName" ||
+  token.id === "cache" ||
   ((token.id === "branch" || token.id === "environment") && token.form !== "compact");
 
 const VISIBLE_ROW_LINES = ["top", "middle", "bottom"] as const;

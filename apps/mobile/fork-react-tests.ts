@@ -4,6 +4,7 @@ export const FORK_REACT_TESTS = [
   "src/features/home/useMachineFilterEnvironments.test.tsx",
   "src/features/threads/ReferencedNewTaskDraftScreen.test.tsx",
   "src/features/threads/CacheHud.test.tsx",
+  "src/features/threads/ForkThreadRowCache.test.tsx",
   "src/features/threads/MobileContextControl.test.tsx",
   "src/features/threads/MobileCitationTable.test.tsx",
   "src/lib/mobileTableCitationDocument.test.ts",

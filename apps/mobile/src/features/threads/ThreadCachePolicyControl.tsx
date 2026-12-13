@@ -68,7 +68,13 @@ export function useThreadCachePolicyMenu(thread: CacheThread) {
   return { policy, actions, handleAction, supported, canWrite };
 }
 
-export function ThreadCachePolicyControl({ thread }: { readonly thread: CacheThread }) {
+export function ThreadCachePolicyControl({
+  thread,
+  compact = false,
+}: {
+  readonly thread: CacheThread;
+  readonly compact?: boolean | undefined;
+}) {
   const gt = useGT();
   const menu = useThreadCachePolicyMenu(thread);
   const { themeVariables: colors } = useAppearancePreferences();
@@ -96,12 +102,16 @@ export function ThreadCachePolicyControl({ thread }: { readonly thread: CacheThr
         accessibilityHint={gt`Choose Default, Keep warm, Compact before expiry (Claude), or Off.`}
         disabled={!menu.canWrite}
         onTouchStart={(event) => event.stopPropagation()}
-        className="ml-1 h-11 w-11 items-center justify-center"
+        className={
+          compact
+            ? "-m-2.5 items-center justify-center p-2.5"
+            : "ml-1 h-11 w-11 items-center justify-center"
+        }
         accessibilityState={{ disabled: !menu.canWrite }}
       >
         <Svg
-          width={18}
-          height={18}
+          width={compact ? 15 : 18}
+          height={compact ? 15 : 18}
           viewBox="0 0 24 24"
           fill="none"
           stroke={color}
