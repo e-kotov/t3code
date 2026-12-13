@@ -140,6 +140,7 @@ const finalRequestUsage = (updatedAt: string) => ({
 
 const setup = Effect.fn("test.antigravityTurnUsage")(function* (
   initialAccess: "allowed" | "denied" | undefined,
+  subscriptionEvents?: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const databaseChecks = yield* Ref.make(0);
@@ -160,8 +161,20 @@ const setup = Effect.fn("test.antigravityTurnUsage")(function* (
   const conversations = path.join(profile, "antigravity-acp", "conversations");
   yield* fileSystem.makeDirectory(conversations, { recursive: true });
   const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+  const subscriptionsClosed = yield* Ref.make(0);
+  const subscribeEvents: ProviderAdapter.ProviderAdapterV2SessionRuntime["subscribeEvents"] =
+    subscriptionEvents === undefined
+      ? undefined
+      : (accept) =>
+          Effect.succeed({
+            events: Stream.fromIterable(
+              accept === undefined ? subscriptionEvents : subscriptionEvents.filter(accept),
+            ),
+            close: Ref.update(subscriptionsClosed, (count) => count + 1),
+          });
   const runtime = {
     events: Stream.fromQueue(events),
+    ...(subscribeEvents === undefined ? {} : { subscribeEvents }),
     startTurn: () => Effect.void,
     compactThread: () => Effect.void,
   } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
@@ -211,6 +224,8 @@ const setup = Effect.fn("test.antigravityTurnUsage")(function* (
     startTurn,
     compactThread,
     databaseChecks,
+    subscribeEvents: session.subscribeEvents,
+    subscriptionsClosed,
     setAccess,
     emit,
   };
@@ -230,6 +245,34 @@ it.effect.each(["startTurn", "compactThread"] as const)(
         turnEvent("provider-turn:1", "completed", DateTime.makeUnsafe("2026-10-27T15:00:00.000Z")),
       ]);
       assert.deepStrictEqual(tokenUsageOf(settled), finalRequestUsage("2026-10-27T15:00:00.000Z"));
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect.each([false, true])(
+  "enriches subscriptions without losing their optional filter (filtered: %s)",
+  (filtered) =>
+    Effect.gen(function* () {
+      const updatedAt = "2026-10-27T15:00:00.000Z";
+      const other = turnEvent("provider-turn:other", "running");
+      const target = turnEvent("provider-turn:target", "completed", DateTime.makeUnsafe(updatedAt));
+      const { database, startTurn, subscribeEvents, subscriptionsClosed } = yield* setup(
+        "allowed",
+        [threadEvent(contextUsage, updatedAt), other, target],
+      );
+      yield* startTurn();
+      yield* insertGeneration(database, finalRequest);
+      const subscription = yield* subscribeEvents!(
+        filtered
+          ? (event) =>
+              event.type !== "provider_turn.updated" ||
+              event.providerTurn.id !== ProviderTurnId.make("provider-turn:other")
+          : undefined,
+      );
+      const events = yield* Stream.runCollect(subscription.events);
+      assert.lengthOf(events, filtered ? 2 : 3);
+      assert.deepStrictEqual(tokenUsageOf(events.at(-1)), finalRequestUsage(updatedAt));
+      yield* subscription.close;
+      assert.strictEqual(yield* Ref.get(subscriptionsClosed), 1);
     }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
