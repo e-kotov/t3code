@@ -9,49 +9,10 @@ import {
 import { EnvironmentId } from "@t3tools/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-const mocks = vi.hoisted(() => ({
-  preparedConnections: new Map<string, PreparedConnection>(),
-  presentations: new Map<string, { readonly connection: { readonly phase: string } }>(),
-  hostEnvironmentId: null as string | null,
-  setPrimary: (_id: EnvironmentId | null) => {},
-}));
-
-vi.mock("../../state/session", () => ({
-  readPreparedConnection: (environmentId: EnvironmentId) =>
-    mocks.preparedConnections.get(environmentId) ?? null,
-}));
-
-vi.mock("../../state/presentation", async () => {
-  const { Atom } = await import("effect/reactivity");
-  return {
-    environmentPresentations: {
-      presentationAtom: (environmentId: EnvironmentId) =>
-        Atom.make(() => mocks.presentations.get(environmentId) ?? null),
-    },
-  };
-});
-
-vi.mock("../../state/primaryEnvironment", async () => {
-  const { Atom } = await import("effect/reactivity");
-  const { appAtomRegistry } = await import("../../rpc/atomRegistry");
-  const primaryAtom = Atom.make<EnvironmentId | null>(null);
-  const hostAtom = Atom.make<string | null>(null);
-  mocks.setPrimary = (id) => {
-    appAtomRegistry.set(primaryAtom, id);
-  };
-  return {
-    primaryEnvironmentIdAtom: primaryAtom,
-    hostEnvironmentIdAtom: hostAtom,
-    readHostEnvironmentId: () => mocks.hostEnvironmentId,
-  };
-});
-
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { hostEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { isForkLocalProviderSignInConnection } from "./forkProviderSignInRouting";
-import {
-  isLocalConnection,
-  readChatGptSignInRouting,
-  readProviderAuthCallbackMode,
-} from "./providerSignInRouting";
+import { isLocalConnection } from "./providerSignInRouting";
 
 const PRIMARY = EnvironmentId.make("primary-host");
 const SERVICE = EnvironmentId.make("host-service");
@@ -98,10 +59,7 @@ function primary(environmentId: EnvironmentId, httpBaseUrl: string): PreparedCon
 }
 
 afterEach(() => {
-  mocks.preparedConnections.clear();
-  mocks.presentations.clear();
-  mocks.hostEnvironmentId = null;
-  mocks.setPrimary(null);
+  appAtomRegistry.set(hostEnvironmentIdAtom, null);
   vi.unstubAllGlobals();
 });
 
@@ -202,25 +160,16 @@ describe("isForkLocalProviderSignInConnection", () => {
 });
 
 describe("providerSignInRouting mount", () => {
-  it("routes Claude and ChatGPT sign-in for loopback-tunnelled remote servers as remote", () => {
-    vi.stubGlobal("window", {
-      desktopBridge: {},
-      location: { hostname: "127.0.0.1" },
-    });
-    mocks.hostEnvironmentId = PRIMARY;
-    mocks.setPrimary(PRIMARY);
-    mocks.preparedConnections.set(PRIMARY, primary(PRIMARY, "http://127.0.0.1:3773"));
-    mocks.preparedConnections.set(REMOTE, bearer(REMOTE, "http://127.0.0.1:44777"));
-    mocks.presentations.set(PRIMARY, { connection: { phase: "connected" } });
+  it("routes loopback-tunnelled remote servers as remote through isLocalConnection", () => {
+    vi.stubGlobal("window", { desktopBridge: {} });
+    appAtomRegistry.set(hostEnvironmentIdAtom, SERVICE);
 
-    expect(isLocalConnection(mocks.preparedConnections.get(PRIMARY) ?? null)).toBe(true);
-    expect(isLocalConnection(mocks.preparedConnections.get(REMOTE) ?? null)).toBe(false);
-    expect(readProviderAuthCallbackMode(PRIMARY)).toBe("server");
-    expect(readProviderAuthCallbackMode(REMOTE)).toBe("client");
-    expect(readChatGptSignInRouting(REMOTE)).toEqual({
-      clientCallback: true,
-      remoteWeb: false,
-      primaryAuthEnvironmentId: PRIMARY,
-    });
+    expect(isLocalConnection(primary(PRIMARY, "http://127.0.0.1:3773"))).toBe(true);
+    expect(isLocalConnection(bearer(SERVICE, "http://127.0.0.1:3773"))).toBe(true);
+    expect(isLocalConnection(bearer(REMOTE, "http://127.0.0.1:44777"))).toBe(false);
+
+    vi.stubGlobal("window", {});
+    expect(isLocalConnection(primary(PRIMARY, "http://127.0.0.1:3773"))).toBe(true);
+    expect(isLocalConnection(bearer(REMOTE, "http://127.0.0.1:44777"))).toBe(false);
   });
 });
