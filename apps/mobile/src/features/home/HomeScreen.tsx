@@ -86,7 +86,7 @@ import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissio
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
-import { useThreadRowLayout } from "../threads/thread-row-layout";
+import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
 import {
   renderThreadListV2ProjectFolderRow,
   ThreadListV2GroupHeader,
@@ -267,6 +267,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const { machineOrder, moveMachine } = useConversationMachineOrder(props.environments);
   const gt = useGT();
   const rowLayout = useThreadRowLayout();
+  const threadSwipes = useThreadSwipes();
   const m = useMessages();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const workspace = useWorkspaceTabControls();
@@ -793,6 +794,7 @@ export function HomeScreen(props: HomeScreenProps) {
     return (
       <ThreadListV2Row
         workingDivider={hasWorkingDivider(item)}
+        threadSwipes={threadSwipes}
         rowLayout={rowLayout}
         pane={sidebarSurface ? "sidebar" : "screen"}
         selected={threadKey === selectedThreadKey}
@@ -907,6 +909,7 @@ export function HomeScreen(props: HomeScreenProps) {
     folderScopeByKey,
     threadSearchMatchByKey,
     rowLayout,
+    threadSwipes,
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
