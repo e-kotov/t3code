@@ -44,6 +44,26 @@ describe("thread row cache layout item", () => {
       hidden: ["branch:wide", "terminals", "subagents", "pullRequest", "issues"],
     });
     expect(legacy.bottom.map((token) => token.id)).toContain("cache");
+
+    const emptyBottom = resolveSidebarRowLayout({
+      top: [],
+      middle: ["title"],
+      bottom: [],
+      hidden: [
+        "projectIcon",
+        "projectName",
+        "environment",
+        "branch",
+        "terminals",
+        "subagents",
+        "pullRequest",
+        "issues",
+        "agents",
+      ],
+      keep: ["middle", "bottom"],
+    });
+    expect(emptyBottom.bottom).toEqual([]);
+    expect(emptyBottom.hidden.map((token) => token.id)).toContain("cache");
   });
 
   it("folds an otherwise empty bottom line when cache has no content", () => {

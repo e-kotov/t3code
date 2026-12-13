@@ -157,7 +157,11 @@ export function resolveSidebarRowLayout(
   for (const line of SIDEBAR_ROW_LINES) {
     for (const value of defaults[line]) {
       const token = parseToken(value);
-      if (token && token.id !== "spacer") place(line, token);
+      if (token && token.id !== "spacer") {
+        const target =
+          token.id === "cache" && hasStored && stored[line]?.length === 0 ? "hidden" : line;
+        place(target, token);
+      }
     }
   }
   return layout;
