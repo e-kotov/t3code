@@ -8,8 +8,14 @@ runs:
       shell: bash
       run: |
         if ! command -v pkg-config >/dev/null || ! pkg-config --exists libsecret-1; then
-          sudo timeout 300 apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update
-          sudo timeout 300 apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y --no-install-recommends libsecret-1-dev pkg-config
+          apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+          # These packages come from Ubuntu. Keep vendor repositories out of this refresh.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [[ -r "$ubuntu_sources" ]]; then
+            apt_options+=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=false)
+          fi
+          sudo timeout 300 apt-get "${apt_options[@]}" update
+          sudo timeout 300 apt-get "${apt_options[@]}" install -y --no-install-recommends libsecret-1-dev pkg-config
         fi
         pkg-config --exists libsecret-1
 

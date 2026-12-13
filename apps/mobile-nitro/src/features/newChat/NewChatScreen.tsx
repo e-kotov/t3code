@@ -26,6 +26,7 @@ import {
   type NewChatDraft,
   newChatDraftAtom,
   resetNewChat,
+  selectNewChatDestination,
   startNewChat,
   updateNewChat,
 } from "../../state/newChat.ts";
@@ -214,12 +215,15 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
       }
       return;
     }
-    updateNewChat({
+    await selectNewChatDestination({
       environmentId: result.value.environmentId,
       projectId: result.value.id,
       workspaceMode: "local",
       baseBranch: null,
       repositories: null,
+    }).catch(() => {
+      alert(m(msg("Could not move the shared draft")), m(msg("Please try again.")));
+      return false;
     });
   };
   const openPicker = (
@@ -295,12 +299,18 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
       />
     ) : null;
 
+  const referenceWorktree = draft.referenceWorktree;
   const worktree = workspaceMode === "worktree";
   const pullRequest =
     worktree && draft.pullRequestReference
       ? sourceControlClients.parseChangeRequestUrl(draft.pullRequestReference)
       : null;
-  const shownBranch = worktree ? baseBranch : currentBranch;
+  const shownBranch =
+    referenceWorktree === undefined
+      ? worktree
+        ? baseBranch
+        : currentBranch
+      : referenceWorktree.branch;
   const branchLabel =
     pullRequest !== null
       ? m(
@@ -370,10 +380,19 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     <View layout={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 2 }}>
       <InlineControl
         icon={<WorkspaceIcon worktree={worktree} />}
-        label={worktree ? m(msg("New worktree")) : m(msg("Current checkout"))}
-        {...(context.canWorktree
+        label={
+          referenceWorktree !== undefined
+            ? m(msg("Current worktree"))
+            : worktree
+              ? m(msg("New worktree"))
+              : m(msg("Current checkout"))
+        }
+        {...(context.canWorktree || referenceWorktree !== undefined
           ? {
-              onPress: () => updateNewChat({ workspaceMode: worktree ? "local" : "worktree" }),
+              onPress: () =>
+                updateNewChat({
+                  workspaceMode: worktree || referenceWorktree !== undefined ? "local" : "worktree",
+                }),
             }
           : {})}
       />
@@ -388,7 +407,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
           chevron
         />
       ) : null}
-      {worktree && !gitRepo ? (
+      {referenceWorktree?.branch === null ? null : worktree && !gitRepo ? (
         <View layout={{ height: 44, justifyContent: "center", paddingLeft: 8, paddingRight: 8 }}>
           <Text
             fontSize={14}
@@ -404,8 +423,10 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
         <InlineControl
           icon="arrow.triangle.branch"
           label={branchLabel}
-          {...(gitRepo ? { onPress: () => openPicker("NewChatBranch") } : {})}
-          chevron
+          {...(gitRepo && referenceWorktree === undefined
+            ? { onPress: () => openPicker("NewChatBranch") }
+            : {})}
+          chevron={referenceWorktree === undefined}
         />
       )}
     </View>

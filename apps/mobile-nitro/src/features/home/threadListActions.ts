@@ -41,6 +41,7 @@ import {
 } from "../../state/threads.ts";
 import { alert, chooseOption, confirm, impactHaptic, pickDate, prompt } from "../../ui/uikit.ts";
 import { showThreadUndoNotice } from "./threadUndoNotice.ts";
+export { newThreadReferenceMenu, startNewThreadWithReference } from "./forkNewThreadReference.ts";
 
 // apps/mobile's useThreadListActions, as plain functions: Nitro's list rows call them from
 // native menus and swipes, outside React.

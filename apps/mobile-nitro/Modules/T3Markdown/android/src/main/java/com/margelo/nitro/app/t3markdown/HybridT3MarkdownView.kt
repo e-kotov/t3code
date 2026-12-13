@@ -140,6 +140,14 @@ private constructor(
     onLinkMenuActionListener = listener
   }
 
+  override fun setOnTableCite(label: String, listener: Callback<(MarkdownTableSelection) -> Unit>?) {
+    container.callbacks.tableCiteLabel = label
+    container.callbacks.onTableCite = listener?.let { { selection -> it.callAndForget(selection) } }
+    if (listener == null) container.post {
+      if (container.callbacks.onTableCite == null) container.clearTableSelections()
+    }
+  }
+
   override fun setOnImagePress(listener: Callback<(url: String) -> Unit>?) {
     onImagePressListener = listener
   }
@@ -490,6 +498,11 @@ private constructor(
           inlineImageSize = obj.optDouble("inlineImageSize", 20.0).toFloat(),
           copyLabel = labels?.optString("copy").orEmpty().ifEmpty { "Copy" },
           copiedLabel = labels?.optString("copied").orEmpty().ifEmpty { "Copied" },
+          citation = obj.optJSONObject("citation")?.let { citation ->
+            parseCssColor(citation.optString("color"))?.let { color ->
+              MarkdownCitation(citation.optString("text"), citation.optString("prefix"), citation.optString("suffix"), color)
+            }
+          },
         )
       } catch (_: Throwable) {
         MarkdownStyle.DEFAULT
@@ -657,7 +670,9 @@ private constructor(
         // 17: a character reference
         "|&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});"
 
-    private val INLINE_RE = Regex(INLINE_PATTERN)
+    private const val INLINE_BREAK = """|(?<htmlBreak>(?i:<br[ \t]*/?>))"""
+
+    private val INLINE_RE = Regex(INLINE_PATTERN + INLINE_BREAK)
 
     // Used only by a document that defines link references, so no other pays for these.
     private val INLINE_REF_RE = Regex(
@@ -667,12 +682,13 @@ private constructor(
         // 20: link label, 21: its reference (empty: the label)
         "|\\[((?:\\\\.|[^\\]\\\\])+)\\]\\[([^\\]]*)\\]" +
         // 22: a label that is its own reference
-        "|\\[((?:\\\\.|[^\\]\\\\])+)\\]",
+        "|\\[((?:\\\\.|[^\\]\\\\])+)\\]" +
+        INLINE_BREAK,
     )
 
     private val ENTITIES = mapOf(
       "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to "\u00a0",
-      "copy" to "\u00a9", "reg" to "\u00ae", "trade" to "\u2122", "hellip" to "\u2026",
+      "euro" to "\u20ac", "copy" to "\u00a9", "reg" to "\u00ae", "trade" to "\u2122", "hellip" to "\u2026",
       "mdash" to "\u2014", "ndash" to "\u2013", "lsquo" to "\u2018", "rsquo" to "\u2019",
       "ldquo" to "\u201c", "rdquo" to "\u201d", "laquo" to "\u00ab", "raquo" to "\u00bb",
       "larr" to "\u2190", "rarr" to "\u2192", "uarr" to "\u2191", "darr" to "\u2193",
@@ -886,7 +902,8 @@ private constructor(
       val out = DocumentBuilder(RenderContext(style, links, density, softBreaks, onImageLoaded, references))
       renderBlocks(out, lines, 0)
       out.flushText()
-      return RenderedDocument(out.segments, out.context.missingImages)
+      val segments = style.citation?.highlight(out.segments) ?: out.segments
+      return RenderedDocument(segments, out.context.missingImages)
     }
 
     /**
@@ -1619,7 +1636,11 @@ private constructor(
                 EXCLUSIVE,
               )
               sb.setSpan(ForegroundColorSpan(style.inlineCodeColor), start, end, EXCLUSIVE)
-              if (padded) sb.setSpan(BackgroundColorSpan(style.inlineCodeBg), start, end, EXCLUSIVE)
+              if (padded) {
+                sb.setSpan(BackgroundColorSpan(style.inlineCodeBg), start, end, EXCLUSIVE)
+                sb.setSpan(CitationTextOmission(), start, start + 1, EXCLUSIVE)
+                sb.setSpan(CitationTextOmission(), end - 1, end, EXCLUSIVE)
+              }
             }
           }
           imgUrl != null -> {
@@ -1672,6 +1693,7 @@ private constructor(
             if (cleaned.length < bareUrl.length) sb.append(bareUrl, cleaned.length, bareUrl.length)
           }
           entity != null -> sb.append(decodeEntity(entity) ?: match.value)
+          match.groups["htmlBreak"] != null -> sb.append('\n')
         }
         cursor = match.range.last + 1
       }
@@ -1946,6 +1968,7 @@ internal data class MarkdownStyle(
   val inlineImageSize: Float = 20f,
   val copyLabel: String = "Copy",
   val copiedLabel: String = "Copied",
+  val citation: MarkdownCitation? = null,
 ) {
   companion object {
     val DEFAULT = MarkdownStyle()

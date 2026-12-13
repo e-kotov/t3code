@@ -83,6 +83,8 @@ import {
 import * as Actions from "./threadListActions.ts";
 import { threadPrBadge } from "./threadPrBadge.ts";
 import { rememberActiveThreadSearch } from "./threadSearchHistory.ts";
+import { ForkThreadCachePolicy } from "../thread/ForkThreadCachePolicy.tsx";
+import { ForkThreadRowCache } from "./ForkThreadRowCache.tsx";
 import {
   renderThreadRowToken,
   ThreadRowLines,
@@ -1196,6 +1198,8 @@ function ThreadListRowView(props: ThreadRowData) {
         });
         selectSplitDetail<DetailRoutes, "NewChat">(navigation, splitRole, "NewChat", undefined);
         return;
+      case "new-thread-with-reference":
+        return Actions.startNewThreadWithReference(thread);
       case "copy-thread":
         copyText(
           threadChipCopyTarget(
@@ -1509,6 +1513,7 @@ function ThreadListRowView(props: ThreadRowData) {
             {item.snoozeWakeLabelText}
           </Text>
         ) : null}
+        <ForkThreadRowCache thread={thread} color={tone.muted} />
       </>
     ) : (
       <View
@@ -1565,6 +1570,7 @@ function ThreadListRowView(props: ThreadRowData) {
             {...(tone.status === null ? {} : { color: tone.status })}
           />
         )}
+        <ForkThreadCachePolicy thread={thread} />
         {showsSlimIssues
           ? renderThreadRowToken(
               SLIM_ISSUES_TOKEN,
@@ -1818,6 +1824,7 @@ function threadRowMenu(input: {
       : []),
   ];
   const organizeBase: RowMenuAction[] = [
+    Actions.newThreadReferenceMenu(thread, m),
     ...(input.canMoveWorkspace
       ? [
           {

@@ -118,6 +118,8 @@ const IGNORED_LIFECYCLE_LINK =
 const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   "": { name: "Settings" },
   environments: { name: "Environments" },
+  "built-in-tailscale": { name: "BuiltInTailscale" },
+  utilities: { name: "DeviceUtilities" },
   "environment-new": { name: "AddEnvironment" },
   notifications: { name: "Notifications" },
   appearance: { name: "Appearance" },
@@ -302,6 +304,10 @@ export function parseAppLink(href: string): AppLink | null {
         host,
       );
     }
+    case "utilities":
+      return segments.length === 1
+        ? { kind: "settings", screen: { name: "DeviceUtilities" } }
+        : null;
     case "connect-onboarding":
       return segments.length === 1
         ? { kind: "settings", screen: { name: "ConnectOnboarding" } }

@@ -116,6 +116,8 @@ final class HybridT3MarkdownView: HybridT3MarkdownViewSpec {
     view.onLinkMenuAction = listener.map { listener in { url, id in listener.callAndForget(url, id) } }
   }
 
+  func setOnTableCite(label: String, listener: (any Callback<(MarkdownTableSelection), Void>)?) throws {}
+
   func setOnImagePress(listener: (any Callback<(String), Void>)?) throws {
     view.onImagePress = listener.map { listener in { url in listener.callAndForget(url) } }
   }

@@ -136,6 +136,7 @@ import {
 import { useTheme } from "../../ui/theme.ts";
 import { impactHaptic, isListScrolling, waitForScrollIdle } from "../../ui/uikit.ts";
 import { HostPressurePill } from "./HostPressurePill.tsx";
+import * as ForkHome from "./forkHomeList.tsx";
 import * as Actions from "./threadListActions.ts";
 import { ThreadListSelectionBar } from "./ThreadListSelectionBar.tsx";
 import {
@@ -228,7 +229,7 @@ type Rows = {
     readonly sidebarPane: boolean;
   };
   empty: { readonly title: string; readonly detail: string };
-};
+} & ForkHome.Rows;
 
 const SHELF_PREFERENCE = {
   working: "threadListWorkingShelfExpanded",
@@ -237,6 +238,7 @@ const SHELF_PREFERENCE = {
 } as const;
 
 const chatRenderers: ListRenderers<Rows> = {
+  ...ForkHome.renderers,
   shelfGap: ({ item }) => <View layout={{ height: item.height }} />,
   chips: ({ item }) => <MenuChips groups={item.data.groups} inset={20} />,
   thread: ({ item }) => <ThreadListRow {...item.data} />,
@@ -330,6 +332,8 @@ function measureChatRows(
     projectFolderMore: measured("projectFolderMore"),
     shelf: measured("shelf"),
     showMore: measured("showMore"),
+    forkMachineHeader: measured("forkMachineHeader"),
+    forkWorkingDivider: measured("forkWorkingDivider"),
   };
   function subscribe() {
     const unsubscribe = rows.subscribe(schedule);
@@ -347,6 +351,7 @@ const sameThreadRow = (left: { data: ThreadRowData }, right: { data: ThreadRowDa
   threadRowsEqual(left.data, right.data);
 
 const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]> = {
+  ...ForkHome.rowContent,
   shelfGap: () => true,
   chips: (left, right) => left.key === right.key,
   thread: sameThreadRow,
@@ -661,6 +666,7 @@ function ChatsContent() {
       },
     };
   }, [changeQuery, m, recalledQuery, searchHistory]);
+  const fork = ForkHome.useList(threads, environmentFilter, projectRefs, searching);
   const machineByEnvironmentId = listEnvironments.machineByEnvironmentId;
   const { chipGroups, chipsKey } = useMemo(() => {
     const chipGroups = [
@@ -670,7 +676,7 @@ function ChatsContent() {
           { value: "all" as const, label: m(msg("All environments")) },
           ...filterEnvironments.map((environment) => ({
             value: environment.environmentId,
-            label: environment.environmentLabel,
+            label: fork.environmentLabel(environment),
             systemImage:
               ENVIRONMENT_MACHINE_SYMBOLS[
                 machineByEnvironmentId.get(environment.environmentId) ?? "server"
@@ -689,6 +695,7 @@ function ChatsContent() {
         projectFilter,
         (value) => saveFilters({ projectKey: value === "all" ? null : value }),
       ),
+      ...fork.filterGroups,
     ];
     return { chipGroups, chipsKey: JSON.stringify(chipGroups.map((group) => group.items)) };
   }, [
@@ -699,6 +706,7 @@ function ChatsContent() {
     projectFilter,
     projectOptions,
     saveFilters,
+    fork,
   ]);
   const listChips = useMemo(
     (): ReadonlyArray<FilterGroup | ChipButton> =>
@@ -769,7 +777,7 @@ function ChatsContent() {
   const layoutTime = threadListV2LayoutTime({ threads, now, searchQuery: query });
   const workingShelfEnabled = preferences.workingShelfEnabled;
   const boringSidebarEnabled = preferences.boringSidebarEnabled;
-  const activeReorderDisabled = workingShelfEnabled || boringSidebarEnabled;
+  const activeReorderDisabled = workingShelfEnabled || boringSidebarEnabled || fork.locked;
   const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
   const { projectFolders, folderScopeByKey } = useMemo(() => {
     if (!boringSidebarEnabled) {
@@ -849,11 +857,12 @@ function ChatsContent() {
     threadListSnoozedShelfExpanded: snoozedShelfExpanded,
     threadListSettledShelfExpanded: settledShelfExpanded,
   } = preferences;
-  const layout = useMemo(
+  const folderList = ForkHome.useFolderList(fork, threads, projectFolders, layoutTime);
+  const upstreamLayout = useMemo(
     () =>
       buildThreadListV2Items({
         pendingOrder,
-        threads,
+        ...folderList,
         environmentId: environmentFilter === "all" ? null : environmentFilter,
         projectRefs,
         searchQuery: query,
@@ -868,7 +877,6 @@ function ChatsContent() {
         now: layoutTime,
         workingShelfEnabled,
         workingShelfExpanded,
-        projectFolders,
         inboxReturnAt: inbox.returnedAt,
         isWorking: inbox.isWorking,
         snoozedShelfExpanded,
@@ -877,7 +885,7 @@ function ChatsContent() {
       }),
     [
       pendingOrder,
-      threads,
+      folderList,
       environmentFilter,
       projectRefs,
       query,
@@ -891,7 +899,6 @@ function ChatsContent() {
       layoutTime,
       workingShelfEnabled,
       workingShelfExpanded,
-      projectFolders,
       inbox,
       snoozedShelfExpanded,
       settledShelfExpanded,
@@ -912,7 +919,8 @@ function ChatsContent() {
     );
   }, [allPendingTasks, environmentFilter, projectRefs, searchQuery]);
   const snoozeLabelNow = `${now.slice(0, 16)}:00.000Z`;
-  const items = useMemo(
+  const layout = ForkHome.useLayout(fork, upstreamLayout, layoutTime);
+  const upstreamItems = useMemo(
     () =>
       buildThreadListV2ListItems({
         items: layout.items,
@@ -945,6 +953,7 @@ function ChatsContent() {
     ],
   );
 
+  const items = ForkHome.useItems(fork, upstreamItems, selectedThreadKey);
   const visibleThreads = useMemo(
     () => items.flatMap((item) => (item.type === "v2-thread" ? [item.item.thread] : [])),
     [items],
@@ -1279,7 +1288,8 @@ function ChatsContent() {
     return thread ? { environmentId: thread.environmentId, projectId: thread.projectId } : null;
   }, [selectedThreadKey, threads]);
 
-  const { title: emptyTitle, detail: emptyDetail } = listEmpty;
+  const { title: emptyTitle, detail: emptyDetail } =
+    !searching && fork.options.workingOnly ? ForkHome.workingEmpty(m) : listEmpty;
   const hiddenSettledCount = layout.hiddenSettledCount;
 
   // Chats stays mounted under a thread. Submit rows only when Chats is visible. A layout effect
@@ -1371,6 +1381,8 @@ function ChatsContent() {
             onPress: () => toggleProjectFolderShowAll(entry.folderKey),
           },
         });
+      } else if (ForkHome.isRow(entry)) {
+        listRows.push(ForkHome.row(entry, inSidebar));
       } else {
         const kind: ShelfKind =
           entry.type === "v2-working-shelf"

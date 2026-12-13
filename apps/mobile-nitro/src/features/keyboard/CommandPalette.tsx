@@ -84,6 +84,8 @@ import {
   nextPaletteIndex,
 } from "./commandPaletteItems.ts";
 import { type HardwareKeyboardCommand, threadJumpIndex } from "./hardwareKeyboardCommands.ts";
+import { reopenPendingAndroidShare, usePendingAndroidShare } from "../sharing/ForkShareChooser.tsx";
+import { deviceCommandPaletteActions } from "../device/deviceSettings.tsx";
 
 export const PALETTE_HARDWARE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
@@ -377,6 +379,7 @@ function CommandPaletteContent() {
     [search.matches],
   );
 
+  const pendingAndroidShare = usePendingAndroidShare();
   const items = useMemo((): CommandPaletteItem[] => {
     const runCommand = (cmd: HardwareKeyboardCommand) => paletteCommandRunner?.(cmd);
     const actions: CommandPaletteItem[] = [
@@ -452,6 +455,7 @@ function CommandPaletteContent() {
         searchTerms: ["restore", "history"],
         run: () => openAppLink({ kind: "settings", screen: { name: "Archive" } }),
       },
+      ...deviceCommandPaletteActions(m),
     ];
 
     if (canToggleActiveInspector()) {
@@ -470,6 +474,16 @@ function CommandPaletteContent() {
         title: m(msg("Toggle sidebar")),
         searchTerms: ["sidebar", "pane", "left", "split", "list"],
         run: () => runCommand("toggleSidebar"),
+      });
+    }
+
+    if (pendingAndroidShare) {
+      actions.push({
+        key: "pendingAndroidShare",
+        kind: "action",
+        title: m(msg("Continue pending share")),
+        searchTerms: ["share", "draft", "import"],
+        run: reopenPendingAndroidShare,
       });
     }
 
@@ -611,6 +625,7 @@ function CommandPaletteContent() {
     shareWithGuestAllowed,
     canTriage,
     labelByEnvironmentId,
+    pendingAndroidShare,
     m,
     presentations.length,
     projects,

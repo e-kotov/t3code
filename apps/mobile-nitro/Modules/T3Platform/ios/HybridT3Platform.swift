@@ -388,6 +388,15 @@ final class HybridT3Platform: HybridT3PlatformSpec {
 
   func clearAndroidAgentNotifications() throws {}
 
+  func androidDirectNotificationsEnabled() throws -> Bool { false }
+  func setAndroidDirectNotificationsEnabled(enabled: Bool) throws {}
+  func androidDirectSubagentAlertsEnabled() throws -> Bool { false }
+  func setAndroidDirectSubagentAlertsEnabled(enabled: Bool) throws {}
+  func androidDirectNotificationStatus() throws -> String { "" }
+  func setAndroidDirectNotificationListener(listener: (any Callback<(), Void>)?) throws {}
+  func updateAndroidDirectNotificationRoutes(routesJson: String, scheme: String) throws {}
+  func openAndroidBatteryOptimizationSettings() throws {}
+
   func openAndroidLiveUpdateSettings() throws -> Bool { false }
 
   func getIncomingSharePayloads() throws -> [IncomingSharePayload] {

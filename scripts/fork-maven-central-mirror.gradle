@@ -1,0 +1,21 @@
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// Hosted Nitro builds can share a runner IP that Maven Central rate-limits.
+def useCentralMirror = { repositories ->
+  repositories.withType(MavenArtifactRepository).all { repository ->
+    def url = repository.url
+    if (url?.host == 'repo.maven.apache.org' && url.path in ['/maven2', '/maven2/']) {
+      repository.setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
+    }
+  }
+}
+
+gradle.beforeSettings { settings ->
+  useCentralMirror(settings.pluginManagement.repositories)
+  useCentralMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+gradle.beforeProject { project ->
+  useCentralMirror(project.buildscript.repositories)
+  useCentralMirror(project.repositories)
+}

@@ -128,6 +128,7 @@ import {
   assistantCitationDraftWithinLimit,
   openAssistantCitationSheet,
 } from "./AssistantCitationSheet.tsx";
+import { openCitedPassage } from "./ForkCitationJump.tsx";
 import { CompactBeforeSendControl, useCompactBeforeSend } from "./CompactBeforeSend.tsx";
 import { composerChips } from "./composerChips.ts";
 import { nextComposerTextSize } from "./composerTextSize.logic.ts";
@@ -1173,6 +1174,7 @@ export function Composer(props: {
       const citation = cited.citation;
       openAssistantCitationSheet({
         citation,
+        onOpenThread: openCitedPassage,
         onRemove: () => {
           const current = draftRef.current;
           const after = current[end] === " " ? end + 1 : end;
@@ -1196,20 +1198,6 @@ export function Composer(props: {
           return assistantCitationDraftWithinLimit(
             current.slice(0, start) + updated + current.slice(end),
           );
-        },
-        onOpenThread: (target) => {
-          if (
-            target.environmentId === props.threadRef.environmentId &&
-            target.threadId === props.threadRef.threadId
-          ) {
-            return;
-          }
-          navigation.push("Thread", {
-            environmentId: target.environmentId,
-            threadId: target.threadId,
-            title: "",
-            subtitle: "",
-          });
         },
       });
       return;

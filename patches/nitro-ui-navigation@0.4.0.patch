@@ -1087,7 +1087,7 @@ index 0000000..5834de5
 +  }
 +}
 diff --git a/android/src/main/java/com/margelo/nitro/navigation/HybridNavigationSplit.kt b/android/src/main/java/com/margelo/nitro/navigation/HybridNavigationSplit.kt
-index 966099e..23f3e42 100644
+index 966099e..0284f99 100644
 --- a/android/src/main/java/com/margelo/nitro/navigation/HybridNavigationSplit.kt
 +++ b/android/src/main/java/com/margelo/nitro/navigation/HybridNavigationSplit.kt
 @@ -24,10 +24,13 @@ private const val COLUMNS_MIN_HEIGHT = 480
@@ -1233,6 +1233,14 @@ index 966099e..23f3e42 100644
      if (changed) {
        val current = collapsedListeners.toList()
        for (listener in current) listener.callOnUI(collapsed)
+@@ -357,6 +426,6 @@ private constructor(
+       return
+     }
+     val fade = if (shown) android.R.anim.fade_in else android.R.anim.fade_out
+-    val animation = AnimationUtils.loadAnimation(column.context, fade)
++    val animation = AnimationUtils.loadAnimation(column.context, fade).apply { duration = 160L }
+     column.startAnimation(animation)
+   }
 @@ -402,6 +471,16 @@ private constructor(
      return ListenerSubscription(remove)
    }

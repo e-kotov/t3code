@@ -40,6 +40,11 @@ import { randomUUID, t3Platform } from "../platform/native.ts";
 import { showAlert } from "../ui/uikit.ts";
 import { assetEnvironment } from "./assets.ts";
 import { environmentPresentations } from "./environments.ts";
+import {
+  isSharedDraftFile,
+  readSharedDraftFiles,
+  writeSharedDraftFiles,
+} from "./forkSharedDraftFiles.ts";
 import { readPreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import {
@@ -257,10 +262,13 @@ const uploadRequestsAtom = Atom.make((get) =>
       ) &&
       Option.isSome(get(environmentSession.preparedConnectionValueAtom(environmentId)));
     const config = get(serverEnvironment.configValueAtom(environmentId));
-    return attachments.map((attachment) => ({
-      startable: connected && canUpload(attachment, config),
-      request: { environmentId, attachment },
-    }));
+    // A native share stays on the device until the user sends its draft.
+    return attachments
+      .filter((attachment) => !isSharedDraftFile(attachment))
+      .map((attachment) => ({
+        startable: connected && canUpload(attachment, config),
+        request: { environmentId, attachment },
+      }));
   }),
 ).pipe(Atom.withLabel("nitro:composer-attachment-upload-requests"));
 
@@ -304,11 +312,34 @@ function setDraft(
   attachments: ReadonlyArray<DraftAttachment>,
 ) {
   uploads();
-  const { [key]: _previous, ...rest } = appAtomRegistry.get(draftsAtom);
-  appAtomRegistry.set(
-    draftsAtom,
-    attachments.length === 0 ? rest : { ...rest, [key]: { environmentId, attachments } },
-  );
+  const { [key]: previous, ...rest } = appAtomRegistry.get(draftsAtom);
+  const drafts =
+    attachments.length === 0 ? rest : { ...rest, [key]: { environmentId, attachments } };
+  appAtomRegistry.set(draftsAtom, drafts);
+  if (previous?.attachments.some(isSharedDraftFile) || attachments.some(isSharedDraftFile)) {
+    void flushSharedDraftFiles().catch(() => undefined);
+  }
+}
+
+let sharedFilesLoading: Promise<void> | undefined;
+
+export function loadSharedDraftFiles(): Promise<void> {
+  sharedFilesLoading ??= readSharedDraftFiles()
+    .then((drafts) => {
+      for (const { key, environmentId, attachments } of drafts) {
+        if (attachments.length > 0) restoreDraftAttachments(key, environmentId, attachments);
+      }
+    })
+    .catch((error) => {
+      sharedFilesLoading = undefined;
+      throw error;
+    });
+  return sharedFilesLoading;
+}
+
+export async function flushSharedDraftFiles(): Promise<void> {
+  await loadSharedDraftFiles();
+  await writeSharedDraftFiles(appAtomRegistry.get(draftsAtom));
 }
 
 export function readDraftAttachments(key: string): ReadonlyArray<DraftAttachment> {
@@ -358,6 +389,20 @@ export function restoreDraftAttachments(
   ]);
 }
 
+/** Removes entries whose cached files are now held by another draft. */
+export function detachDraftAttachments(
+  key: string,
+  environmentId: EnvironmentId,
+  attachments: ReadonlyArray<DraftAttachment>,
+): void {
+  const ids = new Set(attachments.map((attachment) => attachment.id));
+  setDraft(
+    key,
+    environmentId,
+    readDraftAttachments(key).filter((attachment) => !ids.has(attachment.id)),
+  );
+}
+
 /**
  * Takes `attachments` out of the draft for a send, keeping their uploads until `release`, so a
  * failed send puts them back ({@linkcode restoreDraftAttachments}) without uploading again.
@@ -368,12 +413,7 @@ export function takeDraftAttachments(
   attachments: ReadonlyArray<DraftAttachment>,
 ): () => void {
   const releases = attachments.map((attachment) => uploads().hold({ environmentId, attachment }));
-  const ids = new Set(attachments.map((attachment) => attachment.id));
-  setDraft(
-    key,
-    environmentId,
-    readDraftAttachments(key).filter((attachment) => !ids.has(attachment.id)),
-  );
+  detachDraftAttachments(key, environmentId, attachments);
   return () => {
     for (const release of releases) release();
   };
@@ -689,8 +729,16 @@ export async function addSharedAttachmentFiles(input: {
   readonly key: string;
   readonly environmentId: EnvironmentId;
   readonly fileURLs: ReadonlyArray<string>;
+  /** Stable identifier for a single Android share attachment that may be retried. */
+  readonly attachmentId?: string;
 }): Promise<{ readonly addedCount: number; readonly warnings: ReadonlyArray<string> }> {
   if (input.fileURLs.length === 0) return { addedCount: 0, warnings: [] };
+  if (input.attachmentId !== undefined) {
+    if (input.fileURLs.length !== 1) throw new Error("A shared attachment id requires one file");
+    if (readDraftAttachments(input.key).some(({ id }) => id === input.attachmentId)) {
+      return { addedCount: 0, warnings: [] };
+    }
+  }
   const remaining = PROVIDER_SEND_TURN_MAX_ATTACHMENTS - readDraftAttachments(input.key).length;
   if (remaining <= 0) {
     return { addedCount: 0, warnings: [mNow(ATTACHMENT_LIMIT_MESSAGE)] };
@@ -739,7 +787,7 @@ export async function addSharedAttachmentFiles(input: {
                 ? fileAttachmentTooLargeMessage(picked.name, fileLimit, mNow)
                 : null;
     if (problem === null) {
-      accepted.push({ ...picked, kind, id: randomUUID() });
+      accepted.push({ ...picked, kind, id: input.attachmentId ?? randomUUID() });
     } else {
       rejected.push(picked);
       if (!warnings.includes(problem)) warnings.push(problem);
@@ -747,7 +795,12 @@ export async function addSharedAttachmentFiles(input: {
   }
   discardAttachmentFiles(rejected.map((picked) => ({ ...picked, id: "", kind: "file" })));
   if (accepted.length > 0) {
-    setDraft(input.key, input.environmentId, [...readDraftAttachments(input.key), ...accepted]);
+    const existing = readDraftAttachments(input.key);
+    if (input.attachmentId !== undefined && existing.some(({ id }) => id === input.attachmentId)) {
+      discardAttachmentFiles(accepted);
+      return { addedCount: 0, warnings };
+    }
+    setDraft(input.key, input.environmentId, [...existing, ...accepted]);
   }
   return { addedCount: accepted.length, warnings };
 }

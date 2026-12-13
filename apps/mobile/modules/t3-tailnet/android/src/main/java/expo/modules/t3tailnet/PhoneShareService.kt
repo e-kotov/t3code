@@ -247,7 +247,7 @@ open class PhoneShareService : Service() {
     val open = launch?.let { PendingIntent.getActivity(this, ID, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
     val stop = PendingIntent.getService(this, ID, Intent(this, PhoneShareService::class.java).setAction(STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
-    builder.setSmallIcon(R.drawable.phone_share_active).setContentTitle("T3 phone remote access")
+    builder.setSmallIcon(PHONE_SHARE_ICON).setContentTitle("T3 phone remote access")
       .setContentText(text).setContentIntent(open).setOngoing(ongoing).setAutoCancel(!ongoing).setOnlyAlertOnce(true)
     if (ongoing) builder.addAction(Notification.Action.Builder(0, "Stop", stop).build())
     return builder.build()

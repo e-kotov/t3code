@@ -8,7 +8,12 @@ import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { environmentCatalog, environmentPresentations } from "../../state/environments.ts";
-import { type NewChatDraft, newChatDraftAtom, updateNewChat } from "../../state/newChat.ts";
+import {
+  type NewChatDraft,
+  newChatDraftAtom,
+  selectNewChatDestination,
+  updateNewChat,
+} from "../../state/newChat.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { vcsEnvironment } from "../../state/vcs.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -17,6 +22,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
+import { alert } from "../../ui/uikit.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../home/ThreadListRow.tsx";
 import {
@@ -157,7 +163,7 @@ function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
   const { targets, allProjects, environmentId, project, workspaceMode } = useNewChatContext(
     props.draft,
   );
-  const select = (chosen: EnvironmentId) => {
+  const select = async (chosen: EnvironmentId) => {
     if (chosen !== environmentId) {
       // The same project on the other machine, matched by title as apps/mobile falls back to.
       const match = allProjects.find(
@@ -168,12 +174,16 @@ function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
         match !== undefined && match.workspaceRoot !== "" && workspaceMode === "worktree"
           ? props.draft.baseBranch
           : null;
-      updateNewChat({
+      const changed = await selectNewChatDestination({
         environmentId: chosen,
         projectId: match?.id ?? null,
         baseBranch: base,
         repositories: null,
+      }).catch(() => {
+        alert(m(msg("Could not move the shared draft")), m(msg("Please try again.")));
+        return false;
       });
+      if (!changed) return;
       if (match !== undefined && base !== null) {
         void readRefExists(appAtomRegistry, vcsEnvironment.readRefs, {
           environmentId: chosen,
@@ -203,7 +213,7 @@ function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
         title={target.label}
         pinned={target.pinned}
         selected={target.environmentId === environmentId}
-        onPress={() => select(target.environmentId)}
+        onPress={() => void select(target.environmentId)}
       />
     ));
   return (
