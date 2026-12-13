@@ -1,4 +1,3 @@
-import { AppText as Text } from "../../components/ui/AppText";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ComponentProps, ReactNode } from "react";
 import { View } from "react-native";
@@ -23,17 +22,10 @@ function CacheThreadTitle(props: {
   );
 }
 
-export function CacheThreadRowTitle({
-  thread,
-  ...props
-}: ComponentProps<typeof Text> & {
-  readonly thread: ComponentProps<typeof CacheThreadTitle>["thread"];
-}) {
+export function CacheThreadRowTitle({ thread, children }: ComponentProps<typeof CacheThreadTitle>) {
   return (
     <View className="min-w-0 flex-1">
-      <CacheThreadTitle thread={thread}>
-        <Text {...props} />
-      </CacheThreadTitle>
+      <CacheThreadTitle thread={thread}>{children}</CacheThreadTitle>
     </View>
   );
 }
