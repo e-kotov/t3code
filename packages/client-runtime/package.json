@@ -11,6 +11,7 @@
       "types": "./src/state/machineGroupCollapse.ts",
       "default": "./src/state/machineGroupCollapse.ts"
     },
+    "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./welcome-motion": "./src/welcomeMotion.ts",
     "./navigation-entries": {
