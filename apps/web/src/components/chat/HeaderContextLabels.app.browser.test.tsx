@@ -27,10 +27,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 it("shows the active environment without a model chip in the complete client", async () => {
   const thread = threadWithHistory("header-context-app", 1);
