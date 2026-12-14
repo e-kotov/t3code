@@ -1329,6 +1329,7 @@ export const layerWsRpcTestDefaults = Layer.mergeAll(
       restore: unusedMethod,
       restoreLeased: unusedMethod,
       markSetupPending: unusedMethod,
+      hasPendingSetup: unusedMethod,
       pendingSetup: unusedMethod,
       setupDone: unusedMethod,
       runSetupOnce: unusedMethod,

@@ -111,7 +111,7 @@ import { installPdfDocumentNavigation, isPdfAssetUrl } from "./PdfDocumentNaviga
 
 type ServerBrowserContextsLike = Pick<
   ServerBrowserContexts,
-  "contextFor" | "scratchPage" | "connectDesktopPage" | "clearProfile" | "close"
+  "contextFor" | "pageFor" | "scratchPage" | "connectDesktopPage" | "clearProfile" | "close"
 >;
 
 interface ServerBrowserContextsFactory {

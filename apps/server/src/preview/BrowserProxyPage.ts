@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from "playwright-core";
 import type { BrowserProxyContexts } from "./BrowserProxyContexts.ts";
 
 export async function acquireBrowserProxyPage(input: {
-  readonly contexts: BrowserProxyContexts;
+  readonly contexts: Pick<BrowserProxyContexts, "pageFor">;
   readonly snapshot: PreviewSessionSnapshot;
   readonly isolationKey: string | undefined;
   readonly adopted?: Page;

@@ -60,6 +60,17 @@ const fakeContextsLayer = Layer.succeed(ServerBrowser.ServerBrowserContextsProvi
       contexts.push(context);
       return context as unknown as BrowserContext;
     },
+    async pageFor(profileId, isolationKey, _proxyUrl, prepare) {
+      const context = await this.contextFor(profileId, isolationKey);
+      try {
+        await prepare(context);
+        return { context, page: await context.newPage() };
+      } catch (cause) {
+        if (!context.pages().some((page) => !page.isClosed()))
+          await context.close().catch(() => {});
+        throw cause;
+      }
+    },
     async scratchPage() {
       return encoderPageOverride ?? (makeEncoderPage() as unknown as Page);
     },
@@ -2632,9 +2643,21 @@ it.effect("an HTTP Basic challenge asks for credentials and sends them to Chromi
 it.effect("stopping a challenged navigation dismisses its HTTP Basic prompt", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      initialAuthChallenge = basicChallenge;
       const { broker, browser, tabId } = yield* ready;
+      const page = contexts[0]!.page;
       const session = contexts[0]!.sessions[0]!;
+      const stopped = Promise.withResolvers<void>();
+      yield* Effect.addFinalizer(() => Effect.sync(() => stopped.resolve()));
+      page.goto.mockImplementationOnce(async () => {
+        session.emit("Fetch.authRequired", basicChallenge);
+        await stopped.promise;
+      });
+      yield* broker.invoke({
+        scope,
+        tabId,
+        operation: "navigate",
+        input: { url: "http://localhost:18914/" },
+      });
       const viewer = yield* browser.attachViewer(viewerInput(tabId, true));
       yield* viewer.input({ type: "takeControl" });
       expect(
@@ -2646,6 +2669,7 @@ it.effect("stopping a challenged navigation dismisses its HTTP Basic prompt", ()
         })).dialog?.type,
       ).toBe("auth");
       yield* viewer.input({ type: "stopLoading" });
+      stopped.resolve();
       expect(contexts[0]!.sessions.at(-1)!.send).toHaveBeenCalledWith("Page.stopLoading");
       expect(session.send).toHaveBeenCalledWith("Fetch.continueWithAuth", {
         requestId: basicChallenge.requestId,

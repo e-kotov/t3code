@@ -298,6 +298,7 @@ const layerStartupDependencies = (options: {
             restore: () => Effect.void,
             restoreLeased: () => Effect.void,
             markSetupPending: () => Effect.void,
+            hasPendingSetup: () => Effect.succeed(false),
             pendingSetup: () => Effect.undefined,
             setupDone: () => Effect.void,
             runSetupOnce: (_worktreePath, setup) => setup,
