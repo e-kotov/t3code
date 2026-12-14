@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
@@ -11,6 +12,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { collectLimitAccounts } from "@t3tools/shared/usageLimits";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import { makeAntigravityUsageProbe } from "./antigravityUsageLimits.ts";
@@ -53,7 +55,11 @@ const probeQuota = Effect.fnUntraced(function* (
     environment: { PATH: "/usr/bin:/bin" },
     executable: Effect.succeed({ executablePath, version: "1.5.23" }),
   });
-  return yield* usage.probe;
+  const result = yield* usage.probe;
+  if (!("cliEmail" in result)) return result;
+  // AntigravityProvider carries this invocation email in auth, not in the quota payload.
+  const { cliEmail: _cliEmail, ...limits } = result;
+  return limits;
 });
 
 function provider(
@@ -78,7 +84,7 @@ function provider(
 }
 
 describe("Antigravity quota account identity", () => {
-  it.layer(NodeServices.layer)((it) => {
+  it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))((it) => {
     it.effect("pools five reports as two Google accounts using their freshest readings", () =>
       Effect.gen(function* () {
         if (yield* HostProcess.isWindows) return;
