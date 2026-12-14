@@ -4,6 +4,7 @@ import type {
   OrchestrationV2ProviderTurnTokenUsage,
   OrchestrationV2ThreadProjection,
   ProviderDriverKind,
+  ProviderThreadId,
   ServerProvider,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
@@ -108,6 +109,7 @@ export function deriveCacheHud(
   driver: ProviderDriverKind,
   reports: ReadonlyArray<OrchestrationV2ProviderTurnTokenUsage>,
   modelSelection: ModelSelection,
+  compactedAt?: string | null,
 ): OrchestrationV2CacheHud | null {
   const scope = `${modelSelection.instanceId}:${modelSelection.model}`;
   const recent = [...reports]
@@ -125,11 +127,23 @@ export function deriveCacheHud(
       (report.cacheCreationTokens ?? 0) > 0 ||
       (report.inputTokens === undefined && report.usedTokens > 0),
   );
-  const request = meaningful.at(-1);
   // Codex reports the compacted context with zero request counters. Its size is
   // current, but those zeros neither describe a cache miss nor refresh its clock.
-  const context = recent.findLast((report) => report.usedTokens > 0) ?? request;
+  const context = recent.findLast((report) => report.usedTokens > 0) ?? meaningful.at(-1);
   if (!context) return null;
+  const compactedAtMs = compactedAt != null ? Date.parse(compactedAt) : Number.NaN;
+  const contextAtMs = Date.parse(context.updatedAt);
+  // Usage before a completed compaction describes discarded context; same-instant usage is the
+  // provider's own post-compaction report.
+  if (Number.isFinite(compactedAtMs) && compactedAtMs > contextAtMs) return null;
+  const rawRequest = meaningful.at(-1);
+  const request =
+    rawRequest !== undefined &&
+    Number.isFinite(compactedAtMs) &&
+    contextAtMs > compactedAtMs &&
+    Date.parse(rawRequest.updatedAt) < compactedAtMs
+      ? undefined
+      : rawRequest;
   if (!request) {
     return {
       driver,
@@ -185,6 +199,54 @@ export function reportFromContextUsage(
   };
 }
 
+type CacheHudCompactionItem = {
+  readonly type: string;
+  readonly status: string;
+  readonly runId?: string | null | undefined;
+  readonly providerThreadId?: ProviderThreadId | null | undefined;
+  readonly completedAt?: DateTime.Utc | null | undefined;
+  readonly updatedAt?: DateTime.Utc | null | undefined;
+};
+
+export function latestCompletedCompactionAt(
+  projection: {
+    readonly visibleTurnItems?:
+      | ReadonlyArray<{ readonly item: CacheHudCompactionItem }>
+      | undefined;
+    readonly turnItems?: ReadonlyArray<CacheHudCompactionItem> | undefined;
+    readonly runs?: ReadonlyArray<{ readonly id: string; readonly status: string }> | undefined;
+  },
+  providerThreadId: ProviderThreadId,
+): string | null {
+  const items =
+    projection.visibleTurnItems !== undefined
+      ? projection.visibleTurnItems.map((entry) => entry.item)
+      : projection.turnItems;
+  if (items === undefined || items.length === 0) return null;
+  const rolledBackRunIds =
+    projection.visibleTurnItems !== undefined || projection.runs === undefined
+      ? null
+      : new Set(projection.runs.filter((run) => run.status === "rolled_back").map((run) => run.id));
+  let latest: string | null = null;
+  let latestMs = Number.NEGATIVE_INFINITY;
+  for (const item of items) {
+    if (item.type !== "compaction" || item.status !== "completed") continue;
+    if (item.providerThreadId != null && item.providerThreadId !== providerThreadId) continue;
+    if (rolledBackRunIds !== null && item.runId != null && rolledBackRunIds.has(item.runId)) {
+      continue;
+    }
+    const at = item.completedAt ?? item.updatedAt;
+    if (at == null) continue;
+    const iso = DateTime.formatIso(at);
+    const ms = Date.parse(iso);
+    if (Number.isFinite(ms) && ms >= latestMs) {
+      latest = iso;
+      latestMs = ms;
+    }
+  }
+  return latest;
+}
+
 // Focused subagent usage arrives through the detail stream, bypassing shell refreshes.
 export function focusedCacheHud(
   fallback: OrchestrationV2CacheHud | null | undefined,
@@ -206,6 +268,11 @@ export function focusedCacheHud(
             "providerThreadId" | "tokenUsage"
           >
         >;
+        readonly visibleTurnItems?:
+          | ReadonlyArray<{ readonly item: CacheHudCompactionItem }>
+          | undefined;
+        readonly turnItems?: ReadonlyArray<CacheHudCompactionItem> | undefined;
+        readonly runs?: ReadonlyArray<{ readonly id: string; readonly status: string }> | undefined;
       }
     | null
     | undefined,
@@ -224,7 +291,12 @@ export function focusedCacheHud(
       : provider.contextUsage && provider.updatedAt
         ? [reportFromContextUsage(provider.contextUsage, DateTime.formatIso(provider.updatedAt))]
         : [];
-  return deriveCacheHud(provider.driver, reports, projection.thread.modelSelection);
+  return deriveCacheHud(
+    provider.driver,
+    reports,
+    projection.thread.modelSelection,
+    latestCompletedCompactionAt(projection, provider.id),
+  );
 }
 
 function formatHudTokens(value: number) {

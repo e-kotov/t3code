@@ -13,7 +13,9 @@ import {
   ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
+  RunId,
   ThreadId,
+  TurnItemId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -21,6 +23,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import { cacheHudFromProjection } from "./ProjectionCacheHud.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
 const driver = ProviderDriverKind.make("claudeAgent");
@@ -325,5 +328,220 @@ it.effect(
 
       assert.deepEqual(shell?.cacheHud, expectedHud);
       assert.deepEqual(listed?.cacheHud, expectedHud);
+    }).pipe(Effect.provide(layerSql)),
+);
+
+it.effect(
+  "clears shell and projection cache HUD after a newer completed compaction until fresh usage arrives",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const t0 = DateTime.makeUnsafe("2026-12-13T23:39:00.000Z");
+      const t1 = DateTime.makeUnsafe("2026-12-14T00:35:00.000Z");
+      const t2 = DateTime.makeUnsafe("2026-12-14T08:27:35.000Z");
+      const threadId = ThreadId.make("thread:antigravity-compacted-hud");
+      const providerThreadId = ProviderThreadId.make("provider-thread:antigravity-compacted-hud");
+      const nodeId = NodeId.make("node:antigravity-compacted-hud");
+      const antigravityDriver = ProviderDriverKind.make("antigravity");
+      const selection = {
+        instanceId: ProviderInstanceId.make("antigravity"),
+        model: "gemini-4-neon",
+      } satisfies ModelSelection;
+
+      const assertHud = Effect.fnUntraced(function* (expected: OrchestrationV2CacheHud | null) {
+        const listed = (yield* store.getShellSnapshot()).threads.find(
+          (thread) => thread.id === threadId,
+        );
+        assert.deepEqual((yield* store.getThreadShell(threadId))?.cacheHud, expected);
+        assert.deepEqual(listed?.cacheHud, expected);
+        assert.deepEqual(
+          cacheHudFromProjection(yield* store.getThreadProjection(threadId)),
+          expected,
+        );
+      });
+
+      yield* store.apply({
+        id: EventId.make("event:ag-compact-1"),
+        type: "thread.created",
+        threadId,
+        occurredAt: t0,
+        payload: {
+          createdBy: "user",
+          creationSource: "web",
+          id: threadId,
+          projectId: ProjectId.make("project:antigravity-compacted-hud"),
+          title: "Antigravity Compacted HUD",
+          providerInstanceId: selection.instanceId,
+          modelSelection: selection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          activeProviderThreadId: providerThreadId,
+          lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+          forkedFrom: null,
+          createdAt: t0,
+          updatedAt: t0,
+          archivedAt: null,
+          settledOverride: null,
+          settledAt: null,
+          lastVisitedAt: null,
+          deletedAt: null,
+        },
+      });
+
+      yield* store.apply({
+        id: EventId.make("event:ag-compact-2"),
+        type: "provider-thread.updated",
+        threadId,
+        occurredAt: t0,
+        payload: {
+          id: providerThreadId,
+          driver: antigravityDriver,
+          providerInstanceId: selection.instanceId,
+          providerSessionId: null,
+          appThreadId: threadId,
+          ownerNodeId: null,
+          nativeThreadRef: null,
+          nativeConversationHeadRef: null,
+          status: "idle",
+          firstRunOrdinal: 1,
+          lastRunOrdinal: 1,
+          handoffIds: [],
+          forkedFrom: null,
+          createdAt: t0,
+          updatedAt: t0,
+          contextUsage: { usedTokens: 303_482, maxTokens: 1_048_576 },
+          pendingBackgroundTasks: [],
+        },
+      });
+
+      const preCompactionUsage: OrchestrationV2ProviderTurnTokenUsage = {
+        usedTokens: 303_482,
+        maxTokens: 1_048_576,
+        inputTokens: 302_868,
+        cachedInputTokens: 296_836,
+        cacheCreationTokens: 0,
+        cacheScopeKey: "antigravity:gemini-4-neon",
+        updatedAt: DateTime.formatIso(t0),
+      };
+      yield* store.apply({
+        id: EventId.make("event:ag-compact-3"),
+        type: "provider-turn.updated",
+        threadId,
+        nodeId,
+        driver: antigravityDriver,
+        occurredAt: t0,
+        payload: {
+          id: ProviderTurnId.make(`${providerThreadId}:turn:1`),
+          providerThreadId,
+          nodeId,
+          runAttemptId: null,
+          nativeTurnRef: null,
+          ordinal: 1,
+          status: "completed",
+          startedAt: t0,
+          completedAt: t0,
+          tokenUsage: preCompactionUsage,
+        },
+      });
+      yield* assertHud({
+        driver: antigravityDriver,
+        usage: preCompactionUsage,
+        ttlMs: 60 * 60_000,
+        basis: "estimated",
+      });
+
+      // Completed compaction without post-compaction usage clears the stale pre-compaction HUD.
+      yield* store.apply({
+        id: EventId.make("event:ag-compact-4"),
+        type: "turn-item.updated",
+        threadId,
+        runId: RunId.make("run:ag-compact:2"),
+        nodeId,
+        driver: antigravityDriver,
+        occurredAt: t1,
+        payload: {
+          id: TurnItemId.make("item:ag-compact:2"),
+          threadId,
+          runId: RunId.make("run:ag-compact:2"),
+          nodeId,
+          providerThreadId,
+          providerTurnId: ProviderTurnId.make(`${providerThreadId}:turn:2`),
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 2,
+          type: "compaction",
+          driver: antigravityDriver,
+          status: "completed",
+          title: "Context compacted",
+          startedAt: t1,
+          completedAt: t1,
+          updatedAt: t1,
+        },
+      });
+      yield* store.apply({
+        id: EventId.make("event:ag-compact-5"),
+        type: "provider-thread.updated",
+        threadId,
+        occurredAt: t1,
+        payload: {
+          id: providerThreadId,
+          driver: antigravityDriver,
+          providerInstanceId: selection.instanceId,
+          providerSessionId: null,
+          appThreadId: threadId,
+          ownerNodeId: null,
+          nativeThreadRef: null,
+          nativeConversationHeadRef: null,
+          status: "idle",
+          firstRunOrdinal: 1,
+          lastRunOrdinal: 2,
+          handoffIds: [],
+          forkedFrom: null,
+          createdAt: t0,
+          updatedAt: t1,
+          contextUsage: null,
+          pendingBackgroundTasks: [],
+        },
+      });
+      yield* assertHud(null);
+
+      // The next turn's live context update replaces the cleared HUD with post-compaction size only.
+      yield* store.apply({
+        id: EventId.make("event:ag-compact-6"),
+        type: "provider-turn.updated",
+        threadId,
+        nodeId,
+        driver: antigravityDriver,
+        occurredAt: t2,
+        payload: {
+          id: ProviderTurnId.make(`${providerThreadId}:turn:3`),
+          providerThreadId,
+          nodeId,
+          runAttemptId: null,
+          nativeTurnRef: null,
+          ordinal: 3,
+          status: "running",
+          startedAt: t2,
+          completedAt: null,
+          tokenUsage: {
+            usedTokens: 43_650,
+            maxTokens: 1_048_576,
+            inputTokens: 0,
+            cacheScopeKey: "antigravity:gemini-4-neon",
+            updatedAt: DateTime.formatIso(t2),
+          },
+        },
+      });
+      yield* assertHud({
+        driver: antigravityDriver,
+        usage: {
+          usedTokens: 43_650,
+          maxTokens: 1_048_576,
+          updatedAt: DateTime.formatIso(t2),
+        },
+        basis: "unknown",
+      });
     }).pipe(Effect.provide(layerSql)),
 );
