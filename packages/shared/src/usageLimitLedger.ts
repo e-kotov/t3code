@@ -1,3 +1,4 @@
+import { mFallback, msg, type M } from "gt-i18n";
 import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import {
   antigravityWindowGroup,
@@ -210,21 +211,6 @@ function ledgerRow(
 
 export type LedgerRow = ReturnType<typeof ledgerRow>;
 
-export function filterLedgerRows(rows: readonly LedgerRow[], query: string, lowOnly: boolean) {
-  const search = query.trim().toLowerCase();
-  return rows.filter(({ account, low }) => {
-    if (lowOnly && !low) return false;
-    if (!search) return true;
-    return [
-      account.displayName,
-      account.email,
-      account.plan,
-      account.sourceLabel,
-      ...(account.readings ?? account.environments).map((env) => env.label),
-    ].some((word) => word?.toLowerCase().includes(search));
-  });
-}
-
 function ledgerColumn(window: LimitPoolWindow, index: number, rows: readonly LedgerRow[]) {
   const queue: Change[] = [];
   const scoped = isScoped(window.members[0]!.reported);
@@ -305,9 +291,9 @@ function ledgerColumn(window: LimitPoolWindow, index: number, rows: readonly Led
   };
 }
 
-export type LedgerColumn = ReturnType<typeof ledgerColumn>;
+type LedgerColumn = ReturnType<typeof ledgerColumn>;
 
-export function usageLimitRows(pool: LimitPool, now: number) {
+function usageLimitRows(pool: LimitPool, now: number) {
   const windows = displayLimitWindows(pool);
   // Compare like plans only. A monthly-only plan need not have a session or weekly limit.
   const byPlan = new Map<string | undefined, Set<string>>();
@@ -332,4 +318,53 @@ export function usageLimitLedger(pool: LimitPool, now: number) {
     .filter((column) => column.steps.length)
     .sort((a, b) => a.steps[0]!.at - b.steps[0]!.at)[0];
   return { rows, columns, next, ready: rows.filter((row) => row.ready).length };
+}
+
+export function ledgerTotal(
+  column: LedgerColumn,
+  accounts: number,
+  showUsed: boolean,
+  resolve: M = mFallback,
+) {
+  const { current, remaining, used, locked, weighted, scoped, ready, blocked } = column;
+  if (scoped && current) {
+    const access = resolve(msg`${{ ready }} ready · ${{ blocked }} blocked`);
+    const coverage = resolve(msg`${{ current }} of ${{ accounts }} reporting`);
+    return {
+      label: access,
+      detail: showUsed ? `${resolve(msg`${{ used }}% used`)} · ${coverage}` : coverage,
+      compact: resolve(msg`${{ ready }}/${{ accounts }} ready`),
+    };
+  }
+  const coverage =
+    current < accounts ? resolve(msg`${{ current }} of ${{ accounts }} current`) : null;
+  const balance = showUsed ? used : remaining;
+  const label =
+    balance === null
+      ? null
+      : showUsed
+        ? resolve(msg`${{ used: balance }}% used`)
+        : locked
+          ? resolve(msg`${{ percent: balance }}% available`)
+          : resolve(msg`${{ remaining: balance }}% left`);
+  const detail = [
+    coverage ? label : null,
+    !coverage &&
+      !showUsed &&
+      accounts > 1 &&
+      (weighted
+        ? resolve(
+            msg`${{ amount: column.equivalent }} of ${{ capacity: column.capacity }} ${{ plan: column.window.members[0]!.account.driver === "codex" ? "Plus" : "Pro" }} equivalents`,
+          )
+        : resolve(msg`${{ amount: column.equivalent }}× a full account`)),
+    locked ? resolve(msg`${{ percent: locked }}% locked`) : null,
+    weighted && (showUsed || coverage) ? resolve(msg("Weighted by plan")) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return {
+    label: coverage ?? label,
+    detail,
+    compact: coverage ? resolve(msg`${{ current }}/${{ accounts }} current`) : `${balance}%`,
+  };
 }

@@ -570,9 +570,11 @@ it.each([
   await screen.getByRole("button", { name: "Unlock" }).click();
   if (kind === "docx") await expect.element(screen.getByText(content)).toBeVisible();
   else {
-    await vi.waitFor(() => {
-      const frame = screen.container.querySelector("iframe");
-      expect(frame?.getAttribute("srcdoc")).toContain(content);
-    });
+    // After unlock, the lazy preview still has to build and mount its frame.
+    await vi.waitFor(
+      () =>
+        expect(screen.container.querySelector("iframe")?.getAttribute("srcdoc")).toContain(content),
+      { timeout: 10_000 },
+    );
   }
 });
