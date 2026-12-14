@@ -183,6 +183,7 @@ function makeContext(onClose?: (context: BrowserContext) => void, initialUrl = "
   const cssViewport = { width: 1920, height: 1080 };
   let closed = false;
   let contextClosed = false;
+  let pageOpened = false;
   const page = {
     on: (name: string, callback: (...args: unknown[]) => void) => events.on(name, callback),
     once: (name: string, callback: (...args: unknown[]) => void) => events.once(name, callback),
@@ -276,7 +277,11 @@ function makeContext(onClose?: (context: BrowserContext) => void, initialUrl = "
     page,
     sessions,
     cssViewport,
-    newPage: async () => page as unknown as Page,
+    pages: () => (pageOpened && !page.isClosed() ? [page as unknown as Page] : []),
+    newPage: async () => {
+      pageOpened = true;
+      return page as unknown as Page;
+    },
     grantPermissions: vi.fn(async () => {}),
     newCDPSession: async (_target: unknown) => {
       const session = makeSession(cssViewport);
