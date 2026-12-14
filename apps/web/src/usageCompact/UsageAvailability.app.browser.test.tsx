@@ -168,7 +168,7 @@ it("shows read-only resets in the popup and all pace states after opening Usage"
     expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${thread.id}`);
   }
   await userEvent.click(trigger);
-  await expect.element(page.getByRole("heading", { name: "Claude Code" })).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Claude", exact: true })).toBeVisible();
   await expect.element(page.getByText("Weekly · Fable", { exact: true })).toBeVisible();
   if (capture !== "before") {
     for (const label of ["Ahead of pace", "On pace", "Under pace"]) {
