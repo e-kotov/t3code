@@ -363,6 +363,7 @@ describe("IdleCompactionService", () => {
             ...run,
             providerInstanceId: selectedInstance,
             status: "running",
+            completedAt: null,
             modelSelection: { ...run.modelSelection, instanceId: selectedInstance },
           })),
           providerThreads: base.providerThreads.map((thread) => ({
@@ -429,7 +430,7 @@ describe("IdleCompactionService", () => {
                 threadId,
                 runId,
                 occurredAt: at(),
-                payload: { ...data.runs[0]!, status: "completed" },
+                payload: { ...data.runs[0]!, status: "completed", completedAt: at() },
               },
             ],
           });
