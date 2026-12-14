@@ -1,13 +1,13 @@
 import { useMessages } from "gt-react-native";
 import { arrangeWorkingSidebarList } from "./workingSidebarList";
-import { useThreadListV2 } from "./useThreadListV2";
+import { useThreadList } from "./useThreadList";
 import { arrangeMobileConversationList } from "./machineGroupedThreadList";
 import type { ConversationShelfSortInput } from "./conversationListOrder";
 
 import { useMachineGroupCollapse } from "./machineGroupCollapse";
 
 export function useConversationThreadListV2(
-  input: Parameters<typeof useThreadListV2>[0] & {
+  input: Parameters<typeof useThreadList>[0] & {
     readonly conversation: Omit<Parameters<typeof arrangeMobileConversationList>[1], "grouping"> & {
       readonly view: ConversationShelfSortInput;
     };
@@ -17,7 +17,7 @@ export function useConversationThreadListV2(
   const { conversation, ...listInput } = input;
   const { collapsedMachineGroups } = useMachineGroupCollapse();
   const workingOnly = conversation.view.workingOnly === true;
-  const result = useThreadListV2({
+  const result = useThreadList({
     ...listInput,
     pendingTasks: workingOnly ? [] : listInput.pendingTasks,
     workingOnly,

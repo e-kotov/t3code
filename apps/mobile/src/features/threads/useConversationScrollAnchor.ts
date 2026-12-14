@@ -1,16 +1,16 @@
 import { useMemo } from "react";
 import { useThreadListScrollAnchor } from "./thread-list-scroll-anchor";
-import type { ThreadListV2ListItem } from "./threadListV2";
-import type { ThreadListV2ShelfSpacerItem } from "./thread-list-shelf-anchor";
+import type { ThreadListRowItem } from "./threadList";
+import type { ThreadListShelfSpacerItem } from "./thread-list-shelf-anchor";
 
 type Row =
-  | ThreadListV2ListItem
-  | ThreadListV2ShelfSpacerItem
-  | { readonly type: "v2-show-more"; readonly key: string };
+  | ThreadListRowItem
+  | ThreadListShelfSpacerItem
+  | { readonly type: "list-show-more"; readonly key: string };
 
 export function conversationAnchorRows(items: readonly Row[]): readonly Row[] {
   if (!items.some((item) => item.type === "v2-machine-header")) return items;
-  const carrier = items.find((item) => item.type === "v2-thread");
+  const carrier = items.find((item) => item.type === "list-thread");
   if (carrier === undefined) return items;
   // Stable machine headers are neutral boundaries, not parked shelves. Give them
   // a non-insertable pinned row shape for the upstream predicate, retaining keys.

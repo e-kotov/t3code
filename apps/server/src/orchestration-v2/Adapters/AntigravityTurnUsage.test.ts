@@ -100,7 +100,7 @@ const turnEvent = (
   id: string,
   status: OrchestrationV2ProviderTurn["status"],
   completedAt: DateTime.Utc | null = null,
-): ProviderAdapter.ProviderAdapterV2Event => ({
+): ProviderAdapter.ProviderAdapterEvent => ({
   type: "provider_turn.updated",
   driver,
   providerTurn: {
@@ -114,7 +114,7 @@ const turnEvent = (
 const threadEvent = (
   usage: { readonly usedTokens: number; readonly maxTokens: number } | null,
   updatedAt: string,
-): ProviderAdapter.ProviderAdapterV2Event => ({
+): ProviderAdapter.ProviderAdapterEvent => ({
   type: "provider_thread.updated",
   driver,
   providerThread: {
@@ -127,7 +127,7 @@ const threadEvent = (
 const compactionEvent = (
   status: "running" | "completed" | "failed",
   updatedAt: string,
-): ProviderAdapter.ProviderAdapterV2Event => ({
+): ProviderAdapter.ProviderAdapterEvent => ({
   type: "turn_item.updated",
   driver,
   turnItem: {
@@ -140,7 +140,7 @@ const compactionEvent = (
   } as unknown as OrchestrationV2TurnItem,
 });
 
-const tokenUsageOf = (event: ProviderAdapter.ProviderAdapterV2Event | undefined) =>
+const tokenUsageOf = (event: ProviderAdapter.ProviderAdapterEvent | undefined) =>
   event?.type === "provider_turn.updated" ? event.providerTurn.tokenUsage : undefined;
 
 const finalRequest = generation({ uncached: 2_000, output: 300, creation: 500, cached: 117_500 });
@@ -158,7 +158,7 @@ const finalRequestUsage = (updatedAt: string) => ({
 
 const setup = Effect.fn("test.antigravityTurnUsage")(function* (
   initialAccess: "allowed" | "denied" | undefined,
-  subscriptionEvents?: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>,
+  subscriptionEvents?: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const databaseChecks = yield* Ref.make(0);
@@ -178,9 +178,9 @@ const setup = Effect.fn("test.antigravityTurnUsage")(function* (
   const { profile } = yield* resolveAntigravityInstanceDirectories(stateDir, instanceId);
   const conversations = path.join(profile, "antigravity-acp", "conversations");
   yield* fileSystem.makeDirectory(conversations, { recursive: true });
-  const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+  const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
   const subscriptionsClosed = yield* Ref.make(0);
-  const subscribeEvents: ProviderAdapter.ProviderAdapterV2SessionRuntime["subscribeEvents"] =
+  const subscribeEvents: ProviderAdapter.ProviderAdapterSessionRuntime["subscribeEvents"] =
     subscriptionEvents === undefined
       ? undefined
       : (accept) =>
@@ -195,11 +195,11 @@ const setup = Effect.fn("test.antigravityTurnUsage")(function* (
     ...(subscribeEvents === undefined ? {} : { subscribeEvents }),
     startTurn: () => Effect.void,
     compactThread: () => Effect.void,
-  } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+  } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
   const adapter = yield* withAntigravityTurnUsage(
     {
       openSession: () => Effect.succeed(runtime),
-    } as unknown as ProviderAdapter.ProviderAdapterV2["Service"],
+    } as unknown as ProviderAdapter.ProviderAdapter["Service"],
     {
       instanceId,
       digest,
@@ -220,13 +220,11 @@ const setup = Effect.fn("test.antigravityTurnUsage")(function* (
       } as unknown as ProviderHost.ProviderHost["Service"],
     },
   );
-  const session = yield* adapter.openSession(
-    {} as ProviderAdapter.ProviderAdapterV2OpenSessionInput,
-  );
+  const session = yield* adapter.openSession({} as ProviderAdapter.ProviderAdapterOpenSessionInput);
   const input = {
     providerThread,
     modelSelection,
-  } as unknown as ProviderAdapter.ProviderAdapterV2TurnInput;
+  } as unknown as ProviderAdapter.ProviderAdapterTurnInput;
   const startTurn = (message?: {
     readonly text: string;
     readonly attachments: ReadonlyArray<never>;
@@ -237,11 +235,11 @@ const setup = Effect.fn("test.antigravityTurnUsage")(function* (
         : ({
             ...input,
             message,
-          } as unknown as ProviderAdapter.ProviderAdapterV2TurnInput),
+          } as unknown as ProviderAdapter.ProviderAdapterTurnInput),
     );
   const compactThread = () => session.compactThread!(input);
   const emit = (
-    emitted: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>,
+    emitted: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>,
     outputs = emitted.length,
   ) =>
     Effect.gen(function* () {

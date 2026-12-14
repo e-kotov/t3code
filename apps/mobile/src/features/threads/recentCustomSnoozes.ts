@@ -13,7 +13,7 @@ import {
   createRecentCustomSnoozeStore,
   recentCustomSnoozes,
 } from "@t3tools/shared/recentCustomSnoozes";
-import { resolveThreadListV2SnoozeMenuSelection as resolveUpstreamSelection } from "./threadListV2";
+import { resolveThreadListSnoozeMenuSelection as resolveUpstreamSelection } from "./threadList";
 
 const history = createRecentCustomSnoozeStore({
   getItem: SecureStore.getItemAsync,
@@ -54,7 +54,7 @@ export function useSnoozePresets(
   }, [enabled, stored, minute, presets, resolved, m, gt]);
 }
 
-export function resolveThreadListV2SnoozeMenuSelection(input: {
+export function resolveThreadListSnoozeMenuSelection(input: {
   readonly event: string;
   readonly displayedPresets: ReadonlyArray<Choice>;
   readonly now: Date;

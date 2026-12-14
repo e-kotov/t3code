@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { View } from "react-native";
-import { ThreadListV2Row, ThreadListV2WorkingShelfHeader } from "./thread-list-v2-items";
+import { ThreadListRow, ThreadListWorkingShelfHeader } from "./thread-list-items";
 
 function Divider({ pane }: { readonly pane?: "screen" | "sidebar" }) {
   return (
@@ -15,21 +15,21 @@ function Divider({ pane }: { readonly pane?: "screen" | "sidebar" }) {
 export function WorkingSidebarRow({
   workingDivider,
   ...props
-}: ComponentProps<typeof ThreadListV2Row> & { readonly workingDivider: boolean }) {
-  if (!workingDivider) return <ThreadListV2Row {...props} />;
+}: ComponentProps<typeof ThreadListRow> & { readonly workingDivider: boolean }) {
+  if (!workingDivider) return <ThreadListRow {...props} />;
   return (
     <View>
       <Divider pane={props.pane} />
-      <ThreadListV2Row {...props} />
+      <ThreadListRow {...props} />
     </View>
   );
 }
 
-export function WorkingSidebarHeader(props: ComponentProps<typeof ThreadListV2WorkingShelfHeader>) {
+export function WorkingSidebarHeader(props: ComponentProps<typeof ThreadListWorkingShelfHeader>) {
   return (
     <View>
       <Divider pane={props.pane} />
-      <ThreadListV2WorkingShelfHeader {...props} />
+      <ThreadListWorkingShelfHeader {...props} />
     </View>
   );
 }

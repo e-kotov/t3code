@@ -22,13 +22,13 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { resolveAntigravityInstanceDirectories } from "../../provider/antigravityAuthSupport.ts";
 import { metadata, usageCandidates } from "../../provider/Drivers/antigravityUsageReader.ts";
 
-// Fork-owned, mounted by AntigravityAdapterV2.ts. ACP reports context size only, so the
+// Fork-owned, mounted by AntigravityAdapter.ts. ACP reports context size only, so the
 // cache counts come from the session's newest gen_metadata row when a turn settles.
 // Like Claude's, a report describes the last request, not the sum of the turn's requests.
 
-type Adapter = ProviderAdapter.ProviderAdapterV2["Service"];
-type SessionRuntime = ProviderAdapter.ProviderAdapterV2SessionRuntime;
-type AdapterEvent = ProviderAdapter.ProviderAdapterV2Event;
+type Adapter = ProviderAdapter.ProviderAdapter["Service"];
+type SessionRuntime = ProviderAdapter.ProviderAdapterSessionRuntime;
+type AdapterEvent = ProviderAdapter.ProviderAdapterEvent;
 type TurnEvent = Extract<AdapterEvent, { readonly type: "provider_turn.updated" }>;
 type TokenUsage = OrchestrationV2ProviderTurnTokenUsage;
 
@@ -47,7 +47,7 @@ interface ThreadUsage {
 }
 
 function isCompactionMessage(
-  message: ProviderAdapter.ProviderAdapterV2TurnInput["message"] | undefined,
+  message: ProviderAdapter.ProviderAdapterTurnInput["message"] | undefined,
 ): boolean {
   return (
     message !== undefined &&
@@ -346,11 +346,11 @@ export const withAntigravityTurnUsage = Effect.fn("withAntigravityTurnUsage")(fu
     const enrichStream = <E>(events: Stream.Stream<AdapterEvent, E>) =>
       events.pipe(Stream.mapEffect(enrich), Stream.flattenIterable);
     const withTurnUsage = (
-      send: ProviderAdapter.ProviderAdapterV2SessionRuntime["startTurn"],
+      send: ProviderAdapter.ProviderAdapterSessionRuntime["startTurn"],
       explicitCompact: boolean,
     ) =>
       Effect.fn("AntigravityTurnUsage.startTurn")(function* (
-        turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
+        turnInput: ProviderAdapter.ProviderAdapterTurnInput,
       ) {
         const sessionId = turnInput.providerThread.nativeThreadRef?.nativeId ?? undefined;
         const baseline = yield* withHistoryAccess((epoch) =>
@@ -394,7 +394,7 @@ export const withAntigravityTurnUsage = Effect.fn("withAntigravityTurnUsage")(fu
 
   return {
     ...adapter,
-    openSession: (input: ProviderAdapter.ProviderAdapterV2OpenSessionInput) =>
+    openSession: (input: ProviderAdapter.ProviderAdapterOpenSessionInput) =>
       adapter.openSession(input).pipe(Effect.map(wrapRuntime)),
   } satisfies Adapter;
 });

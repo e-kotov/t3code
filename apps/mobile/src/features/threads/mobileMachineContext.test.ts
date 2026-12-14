@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { groupThreadListV2ItemsByMachine } from "./machineGroupedThreadList";
 import { withMobileMachineContext } from "./mobileMachineContext";
-import type { ThreadListV2ListItem } from "./threadListV2";
+import type { ThreadListRowItem } from "./threadList";
 
 const environments = [
   { environmentId: "gwdg", label: "GWDG" },
@@ -16,10 +16,10 @@ const labels = new Map(environments.map(({ environmentId, label }) => [environme
 
 const row = (environmentId: string, key: string) =>
   ({
-    type: "v2-thread",
+    type: "list-thread",
     key,
     item: { thread: { environmentId } },
-  }) as unknown as ThreadListV2ListItem;
+  }) as unknown as ThreadListRowItem;
 
 describe("mobile machine context", () => {
   it.each(["none", "machine"] as const)(
@@ -73,21 +73,21 @@ describe("mobile machine context", () => {
 
   it("includes a machine with only a queued offline task", () => {
     const pending = {
-      type: "v2-pending",
+      type: "list-pending",
       key: "queued",
       pendingTask: { environmentId: "gwdg" },
-    } as unknown as ThreadListV2ListItem;
+    } as unknown as ThreadListRowItem;
     const displayed = withMobileMachineContext([pending], environments, machineKinds, []);
     expect(displayed[0]).toMatchObject({ type: "v2-machine-header", label: "GWDG" });
     expect(displayed[1]).toBe(pending);
   });
 
   it("keeps empty and shelf-only lists empty of machine summaries", () => {
-    const empty: ThreadListV2ListItem[] = [];
-    const shelf: ThreadListV2ListItem[] = [
+    const empty: ThreadListRowItem[] = [];
+    const shelf: ThreadListRowItem[] = [
       {
-        type: "v2-settled-shelf",
-        key: "v2-settled-shelf",
+        type: "list-settled-shelf",
+        key: "list-settled-shelf",
         count: 2,
         expanded: false,
         disabled: false,

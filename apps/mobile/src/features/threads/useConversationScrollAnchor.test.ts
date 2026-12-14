@@ -2,14 +2,14 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 import { makeThreadShellFixture } from "../../test-fixtures";
 import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
-import { buildThreadListV2ListItems } from "./threadListV2";
+import { buildThreadListRowItems } from "./threadList";
 import { conversationAnchorRows } from "./useConversationScrollAnchor";
 import type { ThreadListV2MachineHeaderListItem } from "./conversationListOrder";
 
 it("anchors only ordinary active insertions below retained fork machine headers", () => {
   const environmentId = EnvironmentId.make("office");
   const thread = (id: string) =>
-    buildThreadListV2ListItems({
+    buildThreadListRowItems({
       items: [
         {
           thread: makeThreadShellFixture({ environmentId, id: ThreadId.make(id), title: id }),
@@ -24,7 +24,7 @@ it("anchors only ordinary active insertions below retained fork machine headers"
       settledCount: 0,
       settledShelfExpanded: false,
       settledShelfHeaderIndex: null,
-    }).find((item) => item.type === "v2-thread")!;
+    }).find((item) => item.type === "list-thread")!;
   const header: ThreadListV2MachineHeaderListItem = {
     type: "v2-machine-header",
     key: "v2-machine:0:office",

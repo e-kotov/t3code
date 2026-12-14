@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 import * as SecureStore from "expo-secure-store";
 import { resolveSnoozePresets } from "@t3tools/client-runtime/state/thread-settled";
-import { resolveCustomSnooze, resolveThreadListV2SnoozeMenuSelection } from "./recentCustomSnoozes";
+import { resolveCustomSnooze, resolveThreadListSnoozeMenuSelection } from "./recentCustomSnoozes";
 
 vi.mock("expo-secure-store", () => ({
   getItemAsync: vi.fn(async () => null),
@@ -23,14 +23,14 @@ it("remembers only custom date choices and handles recent versus built-in menu s
 
   const preset = { id: `recent:${date}`, label: "Recent", whenLabel: "15:47", snoozedUntil: date! };
   expect(
-    resolveThreadListV2SnoozeMenuSelection({
+    resolveThreadListSnoozeMenuSelection({
       event: `snooze:${preset.id}`,
       displayedPresets: [preset],
       now,
     }),
   ).toEqual({ _tag: "selected", preset });
   expect(
-    resolveThreadListV2SnoozeMenuSelection({
+    resolveThreadListSnoozeMenuSelection({
       event: `snooze:${preset.id}`,
       displayedPresets: [preset],
       now: new Date(date!),
@@ -38,7 +38,7 @@ it("remembers only custom date choices and handles recent versus built-in menu s
   ).toEqual({ _tag: "expired" });
   const later = new Date(2026, 9, 23, 11, 0);
   const presets = [{ kind: "after", minutes: 180 }] as const;
-  const selected = resolveThreadListV2SnoozeMenuSelection({
+  const selected = resolveThreadListSnoozeMenuSelection({
     event: "snooze:after:180",
     displayedPresets: resolveSnoozePresets(now, { presets }),
     presets,
