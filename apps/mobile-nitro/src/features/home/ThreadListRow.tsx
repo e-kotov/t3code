@@ -499,19 +499,25 @@ function preloadRowIcons(theme: Theme, tone: ThreadRowTone) {
 }
 
 type StatusThread = Parameters<typeof resolveThreadListV2RowStatus>[0] &
-  Pick<EnvironmentThreadShell, "goal" | "runtime">;
+  Pick<EnvironmentThreadShell, "goal" | "runtime" | "titleRegeneration">;
 
 /** What a card shows of its thread's state; the list row and the Thread rows preview share it. */
 function threadCardStatus(
   thread: StatusThread,
   wokeAt: string | null,
-  selected: boolean,
-  syncing = false,
+  { selected, syncing = false, multiSelected }: CardContext,
 ) {
   const status = resolveThreadListV2RowStatus(thread);
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && wokeAt !== null;
   const busy = status === "preparing" || status === "working" || status === "waiting";
+  const recede = shouldRecedeThreadListRow({
+    status,
+    isUnread,
+    isWoke: showsWoke,
+    isActive: false,
+    isSelected: selected,
+  });
   return {
     status,
     showsWoke,
@@ -527,14 +533,13 @@ function threadCardStatus(
         ? (thread.latestRun?.completedAt ?? null)
         : resolveThreadWorkingStartedAt(thread),
     showsTimer: busy,
-    // The title's weight follows the rule the web sidebar uses.
-    recede: shouldRecedeThreadListRow({
-      status,
-      isUnread,
-      isWoke: showsWoke,
-      isActive: false,
-      isSelected: selected,
-    }),
+    recede,
+    muteTitle:
+      status === "ready" &&
+      recede &&
+      !multiSelected &&
+      !syncing &&
+      thread.titleRegeneration == null,
     // The card dims while its thread is busy.
     fade: busy && !selected,
     // Busy rows already fade, and rows that ask for something stay clear.
@@ -651,7 +656,7 @@ type CardContext = Pick<
   | "rowLayout"
   | "selected"
   | "syncing"
->;
+> & { readonly multiSelected?: boolean };
 
 type ThreadPrBadge = NonNullable<ReturnType<typeof threadPrBadge>>;
 
@@ -752,7 +757,7 @@ function threadCardError(
  */
 export function threadCardLines(props: ThreadCardProps, theme: Theme, m: MessageResolver) {
   const { thread, context, live } = props;
-  const card = threadCardStatus(thread, props.wokeAt, context.selected, context.syncing);
+  const card = threadCardStatus(thread, props.wokeAt, context);
   const pr = threadPrBadge(thread);
   const outline = props.outline;
   const provider = threadCardProvider(thread, context);
@@ -771,6 +776,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
         tone,
         environmentId: thread.environmentId,
         title: thread.title,
+        titleColor: card.muteTitle ? tone.muted : tone.foreground,
         titleDimmed: thread.titleRegeneration != null,
         recede: card.recede,
         fade: card.fade,
@@ -956,7 +962,7 @@ function defaultThreadCard(
   m: MessageResolver,
 ) {
   const { thread, context, live } = props;
-  const card = threadCardStatus(thread, props.wokeAt, context.selected, context.syncing);
+  const card = threadCardStatus(thread, props.wokeAt, context);
   const pr = threadPrBadge(thread);
   const provider = threadCardProvider(thread, context);
   const fadeOpacity = card.fade ? FADE_OPACITY : 1;
@@ -987,7 +993,7 @@ function defaultThreadCard(
           fontSize={16}
           lineHeight={TITLE_LINE_HEIGHT}
           fontWeight={card.recede ? "regular" : "medium"}
-          color={tone.foreground}
+          color={card.muteTitle ? tone.muted : tone.foreground}
           numberOfLines={2}
           layout={CARD_TITLE_LAYOUT}
           style={
@@ -1495,9 +1501,7 @@ function ThreadListRowView(props: ThreadRowData) {
       : rowStyles.sidebarTone;
   preloadRowIcons(theme, tone);
   const inFolder = variant === "folder";
-  const folderCard = inFolder
-    ? threadCardStatus(thread, item.item.wokeAt, context.selected, context.syncing)
-    : null;
+  const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
   const syncDimmed =
     context.syncing === true &&
     (folderCard?.syncDimmed ?? resolveThreadListV2RowStatus(thread) === "ready");
@@ -1586,7 +1590,9 @@ function ThreadListRowView(props: ThreadRowData) {
             fontSize={16}
             lineHeight={TITLE_LINE_HEIGHT}
             fontWeight={inFolder && !folderCard?.recede ? "medium" : "regular"}
-            color={tone.status ?? (inFolder ? tone.foreground : tone.muted)}
+            color={
+              tone.status ?? (inFolder && !folderCard?.muteTitle ? tone.foreground : tone.muted)
+            }
             numberOfLines={1}
             iosRenderer="core-text"
             style={regenerating || folderCard?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}

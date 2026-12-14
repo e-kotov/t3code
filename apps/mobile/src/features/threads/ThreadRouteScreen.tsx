@@ -724,6 +724,7 @@ function ThreadRouteContent(
   const onReconnectEnvironment = useRetryEnvironment();
   const {
     selectedThread,
+    selectedThreadListed,
     selectedThreadCreation,
     selectedThreadDetailRef,
     selectedThreadProject,
@@ -1578,6 +1579,7 @@ function ThreadRouteContent(
             <ThreadRouteHeader
               cacheThread={selectedThreadWithDraftSettings ?? selectedThread}
               cacheServerConfig={serverConfig}
+              {...(selectedThreadListed ? { thread: selectedThread } : {})}
               title={selectedThread.title}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}

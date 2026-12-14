@@ -168,7 +168,13 @@ it("shows read-only resets in the popup and all pace states after opening Usage"
     expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${thread.id}`);
   }
   await userEvent.click(trigger);
-  await expect.element(page.getByText("Weekly · Fable", { exact: true })).toBeVisible();
+  await expect
+    .element(
+      page.getByRole("table", { name: "Claude Code" }).getByRole("columnheader", {
+        name: "Weekly · Fable",
+      }),
+    )
+    .toBeVisible();
   if (capture !== "before") {
     for (const label of ["Ahead of pace", "On pace", "Under pace"]) {
       await expect.element(page.getByText(label, { exact: true })).toBeVisible();
@@ -182,7 +188,7 @@ it("shows read-only resets in the popup and all pace states after opening Usage"
     await expect.element(source.getByText("Hour (366/400)", { exact: true })).toBeVisible();
     expect(page.getByText("Day (1517/1600)", { exact: true }).elements()).toHaveLength(1);
   }
-  if (capture) {
+  if (capture === "after") {
     await app.locator.screenshot({
       path: `../../../../.t3/usage-availability-evidence/${capture}-usage.png`,
     });
