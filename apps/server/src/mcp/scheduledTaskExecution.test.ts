@@ -131,6 +131,7 @@ const service = (saved: Ref.Ref<ReadonlyArray<ScheduledTaskUpsertInput>>) =>
               Effect.as({
                 task: {
                   ...taskInput,
+                  sendMode: taskInput.sendMode ?? "queue",
                   ...(gateScript == null ? {} : { gateScript }),
                   id: ScheduledTaskId.make("scheduled-task:model"),
                   threadId: null,
