@@ -7,7 +7,7 @@ import type {
   SidebarConversationSortOrder,
 } from "@t3tools/contracts";
 
-/** Fork conversation sort options accepted by `buildThreadListV2Items`. */
+/** Fork conversation sort options accepted by `buildThreadListItems`. */
 export interface ConversationShelfSortInput {
   /** User-selected sort for the visible Working and Active shelves. */
   readonly conversationSortOrder?: SidebarConversationSortOrder;

@@ -6,7 +6,7 @@ import {
   compareMachineOrder,
   type ThreadListV2MachineHeaderListItem,
 } from "./conversationListOrder";
-import { isThreadListV2ListItem } from "./threadListV2";
+import { isThreadListRowItem } from "./threadList";
 
 /** Keep machine status reachable when grouping is off or has only one machine. */
 export function withMobileMachineContext<T extends { readonly type: string }>(
@@ -30,10 +30,10 @@ export function withMobileMachineContext<T extends { readonly type: string }>(
 
   const ids = new Set<string>();
   for (const item of items) {
-    if (!isThreadListV2ListItem(item)) continue;
-    if (item.type === "v2-thread") ids.add(item.item.thread.environmentId);
-    if (item.type === "v2-pending") ids.add(item.pendingTask.environmentId);
-    if (item.type === "v2-group") for (const id of item.heading.environmentIds) ids.add(id);
+    if (!isThreadListRowItem(item)) continue;
+    if (item.type === "list-thread") ids.add(item.item.thread.environmentId);
+    if (item.type === "list-pending") ids.add(item.pendingTask.environmentId);
+    if (item.type === "list-group") for (const id of item.heading.environmentIds) ids.add(id);
   }
   if (ids.size === 0) return items;
 

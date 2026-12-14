@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import { ProviderInstanceId, type ModelSelection } from "@t3tools/contracts";
-import * as ClaudeAdapterV2 from "./ClaudeAdapterV2.ts";
+import * as ClaudeAdapter from "./ClaudeAdapter.ts";
 
 const CLAUDE_TEST_MODEL_SELECTION: ModelSelection = {
   instanceId: ProviderInstanceId.make("claude-test"),
@@ -10,7 +10,7 @@ const CLAUDE_TEST_MODEL_SELECTION: ModelSelection = {
 
 describe("fork Claude cache usage", () => {
   it("projects assistant usage against the selected context window", () => {
-    const usage = ClaudeAdapterV2.claudeProviderTurnTokenUsage(
+    const usage = ClaudeAdapter.claudeProviderTurnTokenUsage(
       {
         input_tokens: 42_000,
         cache_creation_input_tokens: 2_000,
@@ -39,7 +39,7 @@ describe("fork Claude cache usage", () => {
   });
 
   it("keeps the cache deadline when accounting for only the final main-model sample", () => {
-    const usage = ClaudeAdapterV2.claudeProviderTurnTokenUsage(
+    const usage = ClaudeAdapter.claudeProviderTurnTokenUsage(
       {
         input_tokens: 300,
         cache_read_input_tokens: 90_000,
@@ -94,7 +94,7 @@ describe("fork Claude cache usage", () => {
       ephemeral_1h_input_tokens: number;
       ephemeral_5m_input_tokens: number;
     }) =>
-      ClaudeAdapterV2.claudeProviderTurnTokenUsage(
+      ClaudeAdapter.claudeProviderTurnTokenUsage(
         { input_tokens: 1, output_tokens: 1, cache_creation },
         200_000,
         "2026-08-29T00:00:00.000Z",

@@ -17,7 +17,7 @@ import {
   type ThreadListV2MachineHeaderListItem,
 } from "./conversationListOrder";
 import { withMobileMachineContext } from "./mobileMachineContext";
-import type { ThreadListV2ListItem, ThreadListV2ThreadListItem } from "./threadListV2";
+import type { ThreadListRowItem, ThreadListThreadRow } from "./threadList";
 
 function isMachineHeader(item: {
   readonly type: string;
@@ -27,14 +27,14 @@ function isMachineHeader(item: {
 
 function isThreadRow<T extends { readonly type: string }>(
   item: T,
-): item is T & ThreadListV2ThreadListItem {
-  return item.type === "v2-thread";
+): item is T & ThreadListThreadRow {
+  return item.type === "list-thread";
 }
 
-type GroupRow = Extract<ThreadListV2ListItem, { readonly type: "v2-group" }>;
+type GroupRow = Extract<ThreadListRowItem, { readonly type: "list-group" }>;
 
 function isGroupRow(item: { readonly type: string }): item is GroupRow {
-  return item.type === "v2-group";
+  return item.type === "list-group";
 }
 
 function threadGroupMember(
@@ -97,9 +97,9 @@ export function groupThreadListV2ItemsByMachine<T extends { readonly type: strin
       machine = item.item.thread.environmentId;
       if (item.item.pinned) nextSection = "pinned";
     } else {
-      if (item.type === "v2-working-shelf") shelf = "working";
-      else if (item.type === "v2-snoozed-shelf") shelf = "snoozed";
-      else if (item.type === "v2-settled-shelf") shelf = "settled";
+      if (item.type === "list-working-shelf") shelf = "working";
+      else if (item.type === "list-snoozed-shelf") shelf = "snoozed";
+      else if (item.type === "list-settled-shelf") shelf = "settled";
     }
     if (!machine || nextSection !== section || (isThreadRow(item) && hasWorkingDivider(item)))
       flush();

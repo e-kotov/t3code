@@ -8,22 +8,20 @@ import { useNowAfter, useNowMinuteMs } from "../../lib/clock";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
-import { resolveThreadListV2SnoozeMenuSelection, useSnoozePresets } from "./recentCustomSnoozes";
+import { resolveThreadListSnoozeMenuSelection, useSnoozePresets } from "./recentCustomSnoozes";
 import {
   buildThreadHeaderActionsMenu,
   resolveThreadHeaderPlacement,
 } from "./thread-header-actions-menu";
-import { resolveThreadListV2SnoozeGateExpiryMs } from "./threadListV2";
+import { resolveThreadListSnoozeGateExpiryMs } from "./threadList";
 
 // Runs from a menu press; reading the clock here keeps it out of render.
 function selectSnoozeChoice(
   choiceId: string,
-  displayedPresets: Parameters<
-    typeof resolveThreadListV2SnoozeMenuSelection
-  >[0]["displayedPresets"],
-  presets: Parameters<typeof resolveThreadListV2SnoozeMenuSelection>[0]["presets"],
+  displayedPresets: Parameters<typeof resolveThreadListSnoozeMenuSelection>[0]["displayedPresets"],
+  presets: Parameters<typeof resolveThreadListSnoozeMenuSelection>[0]["presets"],
 ) {
-  return resolveThreadListV2SnoozeMenuSelection({
+  return resolveThreadListSnoozeMenuSelection({
     event: `snooze:${choiceId}`,
     displayedPresets,
     now: new Date(),
@@ -50,7 +48,7 @@ export function useThreadHeaderActionsMenu(thread: EnvironmentThreadShell) {
   });
   // Same gate as the list row: only the queued-turn grace window expires on its own.
   const snoozeGateExpiryMs = snoozeSupported
-    ? resolveThreadListV2SnoozeGateExpiryMs(thread, { now: thread.latestUserMessageAt ?? "" })
+    ? resolveThreadListSnoozeGateExpiryMs(thread, { now: thread.latestUserMessageAt ?? "" })
     : null;
   const snoozeGateNowMs = useNowAfter(snoozeGateExpiryMs === null ? null : snoozeGateExpiryMs + 1);
   const snoozable =

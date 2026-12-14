@@ -39,9 +39,9 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import { ClaudeProviderCapabilitiesV2 } from "./Adapters/ClaudeAdapterV2.ts";
+import { ClaudeProviderCapabilitiesV2 } from "./Adapters/ClaudeAdapter.ts";
 import { backgroundCacheCommandAllowed } from "./ThreadCachePolicyDispatch.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapter.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
@@ -115,9 +115,9 @@ const orchestrationAdapter = {
           hasPendingBackgroundWork: Effect.sync(() =>
             sessionsRunningNativeSubagents.has(input.providerSessionId),
           ),
-        }) as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime,
+        }) as unknown as ProviderAdapter.ProviderAdapterSessionRuntime,
     ),
-} as ProviderAdapter.ProviderAdapterV2["Service"];
+} as ProviderAdapter.ProviderAdapter["Service"];
 const providerInstance = {
   instanceId: modelSelection.instanceId,
   driverKind: driver,

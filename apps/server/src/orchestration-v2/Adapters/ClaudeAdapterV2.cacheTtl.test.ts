@@ -27,16 +27,16 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import * as ClaudeAdapterV2 from "./ClaudeAdapterV2.ts";
+import * as ClaudeAdapter from "./ClaudeAdapter.ts";
 
 const DEFAULT_CLAUDE_SETTINGS = Schema.decodeSync(ClaudeSettings)({});
 const NATIVE_SESSION = "native-thread-claude-cache-ttl";
 const HOUR_MS = 60 * 60_000;
 const MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make(ClaudeAdapterV2.CLAUDE_PROVIDER),
+  instanceId: ProviderInstanceId.make(ClaudeAdapter.CLAUDE_PROVIDER),
   model: "claude-sonnet-4-6",
 } satisfies ModelSelection;
-const RUNTIME_POLICY = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+const RUNTIME_POLICY = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
   runtimeMode: "full-access",
   interactionMode: "default",
   cwd: "/workspace",
@@ -109,8 +109,8 @@ const reportedTtls = (frames: ReadonlyArray<SDKMessage>) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const sdkMessages = yield* Queue.unbounded<SDKMessage>();
-    const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
-      instanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
+    const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
+      instanceId: ClaudeAdapter.CLAUDE_DEFAULT_INSTANCE_ID,
       settings: DEFAULT_CLAUDE_SETTINGS,
       environment: {},
       attachmentsDir: yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-cache-ttl-" }),
@@ -159,7 +159,7 @@ const reportedTtls = (frames: ReadonlyArray<SDKMessage>) =>
       runtimePolicy: RUNTIME_POLICY,
     });
     const ttls = new Map<number, number | undefined>();
-    const terminal = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+    const terminal = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
     yield* runtime.events.pipe(
       Stream.runForEach((event) => {
         if (event.type === "provider_turn.updated" && event.providerTurn.tokenUsage) {
@@ -224,7 +224,7 @@ const adapterLayer = Layer.mergeAll(
   NodeCrypto.layer,
 );
 
-describe("ClaudeAdapterV2 prompt cache TTL", () => {
+describe("ClaudeAdapter prompt cache TTL", () => {
   it.effect("carries a written TTL to later cache reads in the same live query", () =>
     Effect.gen(function* () {
       const ttls = yield* reportedTtls([

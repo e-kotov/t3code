@@ -156,10 +156,10 @@ case "$cmd" in
 apps/desktop src/electron/ElectronShell.test.ts
 apps/mobile src/reactCompilerCoverage.test.ts
 apps/mobile src/features/settings/settings-search.test.ts
-apps/mobile src/features/threads/threadListV2.test.ts
+apps/mobile src/features/threads/threadList.test.ts
 apps/mobile src/features/layout/workspace/workspace-tabs-state.test.ts
 apps/server src/orchestration-v2/IdleCompaction.test.ts
-apps/server src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
+apps/server src/orchestration-v2/Adapters/ClaudeAdapter.test.ts
 apps/server src/process/externalLauncher.test.ts
 apps/server src/ws.test.ts
 apps/web src/components/chat/OpenInPicker.browser.test.tsx

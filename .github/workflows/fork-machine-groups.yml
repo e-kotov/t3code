@@ -142,7 +142,7 @@ jobs:
       - name: Check changed code
         run: vp run check:changed origin/main
       - name: Check surrounding mobile list behavior
-        run: vp test run apps/mobile/src/features/threads/threadListV2.test.ts apps/mobile/src/reactCompilerCoverage.test.ts
+        run: vp test run apps/mobile/src/features/threads/threadList.test.ts apps/mobile/src/reactCompilerCoverage.test.ts
       - name: Capture formatting fixes
         if: failure()
         run: |
