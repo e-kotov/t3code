@@ -1,3 +1,4 @@
+import * as Context from "effect/Context";
 import * as PlatformError from "effect/PlatformError";
 // oxlint-disable effecttsgo/node-builtin-import -- filesystem preflights must not use the server's libuv pool.
 import * as NodeChildProcess from "node:child_process";
@@ -142,6 +143,10 @@ export const access = (path: string, mode: number, cwd?: string): Promise<void> 
       quarantine(entry, error instanceof Error ? error : new Error(String(error)));
     }
   });
+
+export const Access = Context.Reference<typeof access>("t3/process/forkIsolatedAccess/Access", {
+  defaultValue: () => access,
+});
 
 /** Distinguishes helper/transport failures from native access errno results. */
 export const isUnavailable = (error: unknown): boolean =>

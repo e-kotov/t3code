@@ -1,7 +1,6 @@
 import * as IsolatedAccess from "./forkIsolatedAccess.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { vi } from "vite-plus/test";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -14,8 +13,6 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as NonBlockingSpawner from "./NonBlockingSpawner.ts";
-
-vi.mock("./forkIsolatedAccess.ts", { spy: true });
 
 const hostPath = process.env.PATH;
 
@@ -204,18 +201,16 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("NonBlockingSpa
       let releasing = false;
       let running = 0;
       let mostRunning = 0;
-      using _access = vi.spyOn(IsolatedAccess, "access").mockImplementation(
-        () =>
-          new Promise<void>((_resolve, reject) => {
-            mostRunning = Math.max(mostRunning, ++running);
-            const fail = () => {
-              running--;
-              reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
-            };
-            if (releasing) fail();
-            else hung.push(fail);
-          }),
-      );
+      const probe = () =>
+        new Promise<void>((_resolve, reject) => {
+          mostRunning = Math.max(mostRunning, ++running);
+          const fail = () => {
+            running--;
+            reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
+          };
+          if (releasing) fail();
+          else hung.push(fail);
+        });
       const spawns = yield* Effect.forEach(
         ["a", "b", "c"],
         (name) =>
@@ -227,6 +222,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("NonBlockingSpa
         Effect.provide(
           NonBlockingSpawner.layer.pipe(
             Layer.provide(arrivalPath),
+            Layer.provide(Layer.succeed(IsolatedAccess.Access, probe)),
             Layer.provide(NodeServices.layer),
           ),
         ),
