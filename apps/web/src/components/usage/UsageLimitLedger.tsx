@@ -1,5 +1,5 @@
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import { type LimitPool, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
+import { type LimitPool, paceOf, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import type { LedgerCell, LedgerRow } from "@t3tools/shared/usageLimitLedger";
 import { compareStableLimitRows } from "@t3tools/shared/forkStableAccountOrder";
 import {
@@ -22,6 +22,7 @@ import { providerClients } from "../settings/providerDriverMeta";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ForkPoolQuotaSummary } from "./ForkPoolQuotaSummary";
 import { ForkAccountPlanValue } from "./ForkAccountPlanValue";
+import { UsagePaceLabel } from "../../usageCompact/UsagePaceLabel";
 import { ResetCredits, barColor } from "./UsageLimits";
 
 function LimitValue({
@@ -127,6 +128,7 @@ function LimitValue({
           {refill && <span>{refill}</span>}
         </div>
       )}
+      {!muted && timeLeft !== null && <UsagePaceLabel pace={paceOf(window, now)} />}
       {cell.late && <span className="text-muted-foreground">{gt`Reset later than usual`}</span>}
     </div>
   );
