@@ -1,3 +1,4 @@
+import { filterLedgerRows } from "./usageLimitLedger.ts";
 import { collectLimitPools, type LimitAccount, type LimitPool } from "./usageLimits.ts";
 
 // Upstream orders a pool's accounts by whichever resets first, so they swap places as clocks
@@ -11,6 +12,13 @@ function compareAccounts(left: LimitAccount, right: LimitAccount): number {
     // Collation can treat distinct keys as equal; never fall back to reset order.
     (left.key < right.key ? -1 : left.key > right.key ? 1 : 0)
   );
+}
+
+export function compareStableLimitRows(
+  left: { readonly account: LimitAccount },
+  right: { readonly account: LimitAccount },
+) {
+  return compareAccounts(left.account, right.account);
 }
 
 function byAccount<T extends { readonly account: LimitAccount }>(items: readonly T[]): T[] {
@@ -31,4 +39,8 @@ export function collectStableLimitPools(
       columns: byAccount(window.columns),
     })),
   }));
+}
+
+export function filterStableLedgerRows(...args: Parameters<typeof filterLedgerRows>) {
+  return [...filterLedgerRows(...args)].sort(compareStableLimitRows);
 }

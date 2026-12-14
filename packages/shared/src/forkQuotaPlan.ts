@@ -121,6 +121,25 @@ export function resolvePoolMemberWeights<
   return capacities.every((capacity) => capacity !== undefined) ? capacities : members.map(() => 1);
 }
 
+export function resolveForkLimitPlanWeights<
+  Account extends Parameters<typeof resolvePoolMemberWeights>[0][number]["account"],
+>(
+  accounts: readonly Account[],
+  kind: ServerProviderUsageWindow["kind"],
+  defaultCapacity: (
+    account: Account,
+    kind: ServerProviderUsageWindow["kind"],
+  ) => number | undefined,
+): ReadonlyMap<Account, number> | null {
+  const weights = resolvePoolMemberWeights(
+    accounts.map((account) => ({ account })),
+    kind,
+    defaultCapacity,
+  );
+  if (weights.every((weight) => weight === weights[0])) return null;
+  return new Map(accounts.map((account, index) => [account, weights[index]!]));
+}
+
 interface PreferenceCandidate<T> {
   readonly rank: number;
   readonly environmentId: string;

@@ -22,7 +22,7 @@ export function CacheThreadHeader({
   cacheThread,
   cacheServerConfig,
   ...props
-}: Omit<ComponentProps<typeof ThreadHeader>, "children"> & {
+}: Omit<ComponentProps<typeof ThreadHeader>, "children" | "recentSnoozes"> & {
   readonly cacheThread: EnvironmentThreadShell;
   readonly cacheServerConfig: ServerConfig | null;
 }) {
@@ -34,12 +34,23 @@ export function CacheThreadHeader({
   );
   const hud = focusedCacheHud(cacheThread.cacheHud, detail?.projection);
   const threadActions = useThreadHeaderActionsMenu(cacheThread);
+  const snooze = threadActions.menu?.items.find(({ id }) => id === "snooze");
+  const recentSnoozes =
+    snooze && "items" in snooze
+      ? snooze.items.filter(({ id }) => id.startsWith("snooze:recent:"))
+      : undefined;
+  const headerMenu = threadActions.menu && {
+    ...threadActions.menu,
+    items: props.thread
+      ? threadActions.menu.items.filter(({ id }) => id === "rename" || id === "regenerate-title")
+      : threadActions.menu.items,
+  };
   const modelSelection = cacheThread.modelSelection;
   const provider = cacheServerConfig?.providers.find(
     (entry) => entry.instanceId === modelSelection.instanceId,
   );
   return (
-    <ThreadHeader {...props} headerMenu={threadActions.menu}>
+    <ThreadHeader {...props} headerMenu={headerMenu} {...(recentSnoozes ? { recentSnoozes } : {})}>
       {threadActions.sheet}
       <CacheHud
         hud={hud}

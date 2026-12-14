@@ -22,6 +22,8 @@ import {
   type LimitPresentations,
 } from "./usageLimits.ts";
 
+import { usageLimitLedger } from "./usageLimitLedger.ts";
+
 const NOW = Date.parse("2026-12-07T15:00:00Z");
 
 function makeAccount(
@@ -136,6 +138,12 @@ describe("forkQuotaPlan", () => {
     expect(pool?.windows.find((window) => window.id === "gemini-weekly")?.remainingPercent).toBe(
       80,
     );
+    expect(
+      usageLimitLedger(pool!, NOW).columns.map(({ weighted, remaining }) => [weighted, remaining]),
+    ).toEqual([
+      [true, 80],
+      [true, 80],
+    ]);
   });
 
   it("treats an unoverridden peer as 1x when another account has a manual override", () => {
