@@ -2,10 +2,6 @@ import { describeAccountQuotaPlan, formatQuotaWeight } from "@t3tools/shared/for
 import type { LimitAccount } from "@t3tools/shared/usageLimits";
 import { useGT } from "gt-react";
 
-export function hasAccountPlanDisplay(account: LimitAccount): boolean {
-  return describeAccountQuotaPlan(account) !== null;
-}
-
 export function ForkAccountPlanValue({
   account,
   wrapped,
