@@ -7,7 +7,11 @@ import {
   ThreadId,
   ThreadTokenUsageSnapshot,
 } from "@t3tools/contracts";
-import { deriveCacheHud, reportFromContextUsage } from "@t3tools/shared/cacheHud";
+import {
+  deriveCacheHud,
+  latestCompletedCompactionAt,
+  reportFromContextUsage,
+} from "@t3tools/shared/cacheHud";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -41,7 +45,12 @@ export function cacheHudFromProjection(
       : provider.contextUsage
         ? [reportFromContextUsage(provider.contextUsage, DateTime.formatIso(provider.updatedAt))]
         : [];
-  return deriveCacheHud(provider.driver, reports, projection.thread.modelSelection);
+  return deriveCacheHud(
+    provider.driver,
+    reports,
+    projection.thread.modelSelection,
+    latestCompletedCompactionAt(projection, provider.id),
+  );
 }
 
 // Only token metadata from a bounded recent window crosses into the shell.
@@ -58,23 +67,43 @@ export const cacheHudsForThreads = Effect.fn("cacheHudsForThreads")(function* (
     usage_json: string | null;
     context_usage_json: string | null;
     provider_updated_at: string;
+    compacted_at: string | null;
   }>`
-      SELECT t.thread_id, p.driver,
-        json_extract(t.payload_json, '$.modelSelection') AS model_json,
+      WITH active_threads AS (
+        SELECT t.thread_id, p.provider_thread_id, p.driver,
+          json_extract(t.payload_json, '$.modelSelection') AS model_json,
+          json_extract(p.payload_json, '$.contextUsage') AS context_usage_json,
+          p.updated_at AS provider_updated_at,
+          (
+            SELECT COALESCE(json_extract(c.payload_json, '$.completedAt'), c.updated_at)
+            FROM orchestration_v2_projection_turn_items c
+            LEFT JOIN orchestration_v2_projection_runs cr ON cr.run_id = c.run_id
+            WHERE c.thread_id = t.thread_id
+              AND c.type = 'compaction'
+              AND c.status = 'completed'
+              AND (c.provider_thread_id IS NULL OR c.provider_thread_id = p.provider_thread_id)
+              AND COALESCE(cr.status, '') <> 'rolled_back'
+            ORDER BY julianday(COALESCE(json_extract(c.payload_json, '$.completedAt'), c.updated_at)) DESC
+            LIMIT 1
+          ) AS compacted_at
+        FROM orchestration_v2_projection_threads t
+        JOIN orchestration_v2_projection_provider_threads p
+          ON p.provider_thread_id = t.active_provider_thread_id
+        WHERE t.thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))
+      )
+      SELECT a.thread_id, a.driver, a.model_json,
         json_extract(u.payload_json, '$.tokenUsage') AS usage_json,
-        json_extract(p.payload_json, '$.contextUsage') AS context_usage_json,
-        p.updated_at AS provider_updated_at
-      FROM orchestration_v2_projection_threads t
-      JOIN orchestration_v2_projection_provider_threads p
-        ON p.provider_thread_id = t.active_provider_thread_id
+        a.context_usage_json,
+        a.provider_updated_at,
+        a.compacted_at
+      FROM active_threads a
       LEFT JOIN orchestration_v2_projection_provider_turns u ON u.provider_turn_id IN (
         SELECT recent.provider_turn_id
         FROM orchestration_v2_projection_provider_turns recent
-        WHERE recent.provider_thread_id = p.provider_thread_id
+        WHERE recent.provider_thread_id = a.provider_thread_id
           AND json_extract(recent.payload_json, '$.tokenUsage') IS NOT NULL
         ORDER BY recent.ordinal DESC LIMIT 64
       )
-      WHERE t.thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))
     `;
   const groups = new Map<string, (typeof rows)[number][]>();
   for (const row of rows) {
@@ -97,7 +126,7 @@ export const cacheHudsForThreads = Effect.fn("cacheHudsForThreads")(function* (
         : Option.isSome(contextUsage)
           ? [reportFromContextUsage(contextUsage.value, first.provider_updated_at)]
           : [];
-    result.set(ThreadId.make(id), deriveCacheHud(driver, reports, model));
+    result.set(ThreadId.make(id), deriveCacheHud(driver, reports, model, first.compacted_at));
   }
   return result;
 });

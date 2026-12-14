@@ -99,6 +99,7 @@ describe("deriveCacheHud", () => {
         ProviderDriverKind.make("codex"),
         [compacted, request],
         selection,
+        compacted.updatedAt,
       )!;
       expect(after.usage).toEqual({ ...request, usedTokens: compactedTokens });
       const now = start + 40 * 60_000;
@@ -162,6 +163,68 @@ describe("deriveCacheHud", () => {
       "Last request: 83% from cache (10k)",
     );
     expect(presentCacheHud(result, lastReport).description).toContain("assumed one-hour window");
+  });
+
+  it("clears stale pre-compaction context and cache until post-compaction usage arrives", () => {
+    const driver = ProviderDriverKind.make("antigravity");
+    const selection = {
+      instanceId: ProviderInstanceId.make("antigravity"),
+      model: "gemini-4-neon",
+    };
+    const beforeCompaction = {
+      updatedAt: "2026-10-13T08:00:00.000Z",
+      usedTokens: 303_482,
+      maxTokens: 1_048_576,
+      inputTokens: 302_868,
+      cachedInputTokens: 296_836,
+      cacheCreationTokens: 0,
+      cacheScopeKey: "antigravity:gemini-4-neon",
+    };
+    const compactedAt = "2026-10-13T08:05:00.000Z";
+    expect(deriveCacheHud(driver, [beforeCompaction], selection, compactedAt)).toBeNull();
+
+    // A live context-only update on the next turn updates context without reusing pre-compaction cache stats.
+    const nextTurnLive = {
+      updatedAt: "2026-10-13T08:06:00.000Z",
+      usedTokens: 43_650,
+      maxTokens: 1_048_576,
+      inputTokens: 0,
+      cacheScopeKey: "antigravity:gemini-4-neon",
+    };
+    expect(
+      deriveCacheHud(driver, [beforeCompaction, nextTurnLive], selection, compactedAt),
+    ).toEqual({
+      driver,
+      usage: {
+        usedTokens: 43_650,
+        maxTokens: 1_048_576,
+        updatedAt: "2026-10-13T08:06:00.000Z",
+      },
+      basis: "unknown",
+    });
+
+    const nextTurnSettled = {
+      updatedAt: "2026-10-13T08:07:00.000Z",
+      usedTokens: 48_000,
+      maxTokens: 1_048_576,
+      inputTokens: 47_500,
+      cachedInputTokens: 42_000,
+      cacheCreationTokens: 0,
+      cacheScopeKey: "antigravity:gemini-4-neon",
+    };
+    expect(
+      deriveCacheHud(
+        driver,
+        [beforeCompaction, nextTurnLive, nextTurnSettled],
+        selection,
+        compactedAt,
+      ),
+    ).toEqual({
+      driver,
+      usage: nextTurnSettled,
+      ttlMs: 60 * 60_000,
+      basis: "estimated",
+    });
   });
 });
 
@@ -463,6 +526,77 @@ describe("focusedCacheHud", () => {
       providerTurns: [],
     });
     expect(result?.usage).toEqual({ usedTokens: 50_000, updatedAt });
+  });
+
+  it("hides usage before a completed compaction and keeps usage after one", () => {
+    // liveReport is at 11:15:52.165Z; a newer compaction hides it, an older one keeps it.
+    const afterLiveCompaction = DateTime.makeUnsafe("2026-10-13T11:20:00.000Z");
+    const beforeLiveCompaction = DateTime.makeUnsafe("2026-10-13T11:10:00.000Z");
+    const hidden = focusedCacheHud(stale, {
+      ...projection,
+      visibleTurnItems: [
+        {
+          item: {
+            type: "compaction",
+            status: "completed",
+            providerThreadId,
+            completedAt: afterLiveCompaction,
+            updatedAt: afterLiveCompaction,
+          },
+        },
+      ],
+    });
+    expect(hidden).toBeNull();
+
+    const kept = focusedCacheHud(stale, {
+      ...projection,
+      visibleTurnItems: [
+        {
+          item: {
+            type: "compaction",
+            status: "completed",
+            providerThreadId,
+            completedAt: beforeLiveCompaction,
+            updatedAt: beforeLiveCompaction,
+          },
+        },
+      ],
+    });
+    expect(kept?.usage).toEqual(liveReport);
+
+    // A retired provider thread's compaction does not clear the active provider thread's HUD.
+    const retiredCompaction = focusedCacheHud(stale, {
+      ...projection,
+      visibleTurnItems: [
+        {
+          item: {
+            type: "compaction",
+            status: "completed",
+            providerThreadId: otherProviderThreadId,
+            completedAt: afterLiveCompaction,
+            updatedAt: afterLiveCompaction,
+          },
+        },
+      ],
+    });
+    expect(retiredCompaction?.usage).toEqual(liveReport);
+
+    // A rolled-back compaction run does not clear the active provider thread's HUD.
+    const rolledBackCompaction = focusedCacheHud(stale, {
+      ...projection,
+      runs: [{ id: "run:rolled-back", status: "rolled_back" }],
+      turnItems: [
+        {
+          type: "compaction",
+          status: "completed",
+          runId: "run:rolled-back",
+          providerThreadId,
+          completedAt: afterLiveCompaction,
+          updatedAt: afterLiveCompaction,
+        },
+      ],
+    });
+    expect(rolledBackCompaction?.usage).toEqual(liveReport);
   });
 });
 
