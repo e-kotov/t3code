@@ -92,6 +92,7 @@ import {
   type ThreadRowItemContent,
   TITLE_TEXT_LAYOUT,
 } from "./ThreadRowLines.tsx";
+import { renderThreadRowCacheNode } from "./ForkThreadRowCacheItem.tsx";
 
 // apps/mobile's ThreadListV2Row (features/threads/thread-list-v2-items.tsx) and its metrics: body
 // text 16/23, label text 13/17, a 20 pt project icon, 20/10 row padding.
@@ -809,6 +810,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
               }
             : provider,
         subagents: thread.runningSubagentCount ?? 0,
+        cacheHud: thread.cacheHud,
         timeLabel: props.timeLabel,
       }}
       status={
@@ -1062,9 +1064,12 @@ function defaultThreadCard(
             >
               {context.environmentLabel}
             </Text>
+            {renderThreadRowCacheNode(thread.cacheHud, card.fade, true)}
           </View>
         ) : (
-          <View layout={FLEX_ONE_LAYOUT} />
+          <View layout={ENV_ROW_LAYOUT}>
+            {renderThreadRowCacheNode(thread.cacheHud, card.fade)}
+          </View>
         )}
         <Pressable
           isUserInteractionEnabled={pr !== null}
@@ -1610,6 +1615,9 @@ function ThreadListRowView(props: ThreadRowData) {
               theme,
             )
           : null}
+        {context.rowLayout.hidden.some((token) => token.id === "cache")
+          ? null
+          : renderThreadRowCacheNode(thread.cacheHud, folderCard?.fade)}
         {item.hasQueuedMessages ? (
           <Icon name="tray.and.arrow.up" size={12} color={tone.muted} />
         ) : null}

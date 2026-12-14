@@ -6,6 +6,7 @@ import {
   type SidebarRowToken,
 } from "@t3tools/client-runtime/thread-row-layout";
 import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
+import { renderThreadRowCacheNode, type ThreadRowCacheHud } from "./ForkThreadRowCacheItem.tsx";
 import type { ReactNode } from "react";
 import { Platform } from "nitro-ui-core";
 import { Text, View } from "nitro-ui-renderer";
@@ -156,6 +157,7 @@ export interface ThreadRowItemContent {
     readonly nameLabel: string | null;
   } | null;
   readonly subagents: number;
+  readonly cacheHud?: ThreadRowCacheHud;
   readonly timeLabel: string;
 }
 
@@ -163,6 +165,7 @@ function isTextItem(token: SidebarRowToken): boolean {
   return (
     token.id === "title" ||
     token.id === "projectName" ||
+    token.id === "cache" ||
     (token.id === "environment" && token.form !== "compact") ||
     (token.id === "branch" && token.form !== "compact")
   );
@@ -388,6 +391,8 @@ export function renderThreadRowToken(
         </View>
       );
     }
+    case "cache":
+      return renderThreadRowCacheNode(content.cacheHud, fade);
     case "time":
       return (
         <Text

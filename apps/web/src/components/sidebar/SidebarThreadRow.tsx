@@ -1,6 +1,6 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { ThreadCacheHoverDetails } from "../ThreadCacheHoverDetails";
-import { SidebarThreadCacheTitle, sidebarCardCacheSlots } from "./SidebarThreadCache";
+import { sidebarThreadRowCacheNode } from "./SidebarThreadCache";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -1645,6 +1645,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return runningTerminalIds.length > 0 ? terminalStatusIcon : null;
       case "subagents":
         return subagentsBadge;
+      case "cache":
+        return sidebarThreadRowCacheNode(thread, props.preview);
       case "pullRequest":
         return prBadge;
       case "issues":
@@ -1691,13 +1693,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     if (!builtNodes.has(token.key)) builtNodes.set(token.key, itemNode(token));
     return builtNodes.get(token.key) ?? null;
   };
-  const cardCache = sidebarCardCacheSlots(thread, variant, props.layout, props.environmentLabel);
   const renderLine = (
     line: Exclude<SidebarRowLine, "hidden">,
     tokens: ReadonlyArray<SidebarRowToken>,
   ) => {
     return tokens
-      .map((token) => ({ token, node: cardCache.after(token, nodeFor(token)) }))
+      .map((token) => ({ token, node: nodeFor(token) }))
       .filter((item) => item.node !== null)
       .map((item) => <Fragment key={item.token.key}>{item.node}</Fragment>);
   };
@@ -1724,6 +1725,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         token.id !== "time" &&
         !endsOutline(token),
     );
+  const hasRowItemContent = (token: SidebarRowToken) =>
+    token.id === "cache" ? Boolean(thread.cacheHud) : nodeFor(token) !== null;
   const resolvedLines = resolveSidebarRowLines(
     inFolderVariant
       ? {
@@ -1747,13 +1750,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           // The merged line keeps whenever any of the card's lines is kept. Outline rows always keep
           // it, so the provider icon stays under the title.
           keepLines: props.layout.keepLines.length > 0 || variant === "outline" ? ["bottom"] : [],
-          hasContent: (token) => nodeFor(token) !== null,
+          hasContent: hasRowItemContent,
         }
       : {
           lines: props.layout,
           titleLine,
           keepLines: props.layout.keepLines,
-          hasContent: (token) => nodeFor(token) !== null,
+          hasContent: hasRowItemContent,
         },
   );
   const middleFolds = resolvedLines.middle === null;
@@ -1910,9 +1913,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {outline ? projectFavicon : null}
             {draftIndicator}
-            <SidebarThreadCacheTitle variant="slim" thread={thread}>
-              {title}
-            </SidebarThreadCacheTitle>
+            {title}
             {outline ? (
               // The title keeps most of the line: a long machine name truncates first.
               <span className="flex max-w-[40%] min-w-0 items-center gap-1.5">
@@ -1925,6 +1926,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
+            {multiline || !shows("cache") ? null : sidebarThreadRowCacheNode(thread, props.preview)}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>
@@ -2177,7 +2179,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
             </div>
-            {cardCache.top}
             {sortable?.isDragging ? (
               dragDestination
             ) : (

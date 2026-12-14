@@ -1,80 +1,80 @@
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
-import type { SidebarRowToken } from "@t3tools/client-runtime/thread-row-layout";
+import {
+  EnvironmentId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock(import("../chat/CacheHud"), () => ({ CacheHud: () => <i data-cache="readout" /> }));
 vi.mock(import("../ThreadCachePolicyControl"), () => ({
-  ThreadCachePolicyControl: () => <i data-cache="policy" />,
+  ThreadCachePolicyControl: (props: {
+    readonly instanceId?: ProviderInstanceId | undefined;
+    readonly model?: string | undefined;
+    readonly driver?: string | null | undefined;
+  }) => (
+    <i
+      data-cache="policy"
+      data-instance={props.instanceId ?? ""}
+      data-model={props.model ?? ""}
+      data-driver={props.driver ?? ""}
+    />
+  ),
 }));
 
-import { sidebarCardCacheSlots } from "./SidebarThreadCache";
+import { sidebarThreadRowCacheNode } from "./SidebarThreadCache";
 
-const thread = {
-  environmentId: EnvironmentId.make("local"),
-  id: ThreadId.make("thread"),
-  cacheHud: null,
-  modelSelection: { instanceId: ProviderInstanceId.make("claude"), model: "claude" },
-} as Parameters<typeof sidebarCardCacheSlots>[0];
-const token = (id: SidebarRowToken["id"]): SidebarRowToken => ({ id, form: null, key: id });
-const layout = {
-  top: [token("projectIcon"), token("projectName"), token("time")],
-  middle: [token("title")],
-  bottom: [token("environment"), token("agents")],
+const cacheHud = {
+  driver: ProviderDriverKind.make("claudeAgent"),
+  basis: "reported" as const,
+  ttlMs: 3_600_000,
+  usage: {
+    usedTokens: 120_000,
+    maxTokens: 200_000,
+    inputTokens: 100_000,
+    cachedInputTokens: 96_000,
+    updatedAt: "2026-06-02T11:55:00.000Z",
+  },
 };
 
-/** Draws a card the way the row does: each line's items through `after`, then the top slot. */
-function drawCard(slots: ReturnType<typeof sidebarCardCacheSlots>, lines: typeof layout) {
-  const line = (tokens: ReadonlyArray<SidebarRowToken>) =>
-    tokens.map((item) => (
-      <span key={item.key}>{slots.after(item, <b data-item={item.id} />)}</span>
-    ));
-  return renderToStaticMarkup(
-    <div>
-      <p>
-        {line(lines.top)}
-        {slots.top}
-      </p>
-      <p>{line(lines.middle)}</p>
-      <p>{line(lines.bottom)}</p>
-    </div>,
-  );
+function makeThread(withCache: boolean) {
+  return {
+    environmentId: EnvironmentId.make("local"),
+    id: ThreadId.make("thread"),
+    cacheHud: withCache ? cacheHud : null,
+    modelSelection: { instanceId: ProviderInstanceId.make("claude"), model: "claude" },
+  };
 }
 
-const marks = (html: string) => [...html.matchAll(/data-(item|cache)="([^"]+)"/g)].map((m) => m[2]);
+const marks = (html: string) => [...html.matchAll(/data-cache="([^"]+)"/g)].map((m) => m[1]);
 
-describe("sidebarCardCacheSlots", () => {
-  it("draws the cache once, right after the machine name", () => {
-    const html = drawCard(sidebarCardCacheSlots(thread, "card", layout, "This Mac"), layout);
-    expect(marks(html)).toEqual([
-      "projectIcon",
-      "projectName",
-      "time",
-      "title",
-      "environment",
-      "readout",
-      "policy",
-      "agents",
-    ]);
+describe("sidebarThreadRowCacheNode", () => {
+  it("keeps the policy control mounted before cache telemetry arrives", () => {
+    const node = sidebarThreadRowCacheNode(makeThread(false));
+    expect(node).not.toBeNull();
+    const html = renderToStaticMarkup(<>{node}</>);
+    expect(marks(html)).toEqual(["policy"]);
+    expect(html).toContain('data-instance="claude"');
+    expect(html).toContain('data-model="claude"');
+    expect(html).toContain('data-driver=""');
   });
 
-  it("draws the cache once at the end of the top line without a machine name", () => {
-    const html = drawCard(sidebarCardCacheSlots(thread, "card", layout, null), layout);
-    expect(marks(html)).toEqual([
-      "projectIcon",
-      "projectName",
-      "time",
-      "readout",
-      "policy",
-      "title",
-      "environment",
-      "agents",
-    ]);
+  it("returns null for preview rows without cache telemetry", () => {
+    expect(sidebarThreadRowCacheNode(makeThread(false), true)).toBeNull();
   });
 
-  it("leaves slim rows to show the cache beside their title", () => {
-    const slots = sidebarCardCacheSlots(thread, "slim", layout, "This Mac");
-    const node = <b data-item="environment" />;
-    expect(slots.after(token("environment"), node)).toBe(node);
+  it("renders the compact cache readout and policy control for a cached thread", () => {
+    const node = sidebarThreadRowCacheNode(makeThread(true));
+    expect(node).not.toBeNull();
+    const html = renderToStaticMarkup(<>{node}</>);
+    expect(marks(html)).toEqual(["readout", "policy"]);
+    expect(html).toContain('data-driver="claudeAgent"');
+  });
+
+  it("omits the live policy control in layout preview rows", () => {
+    const node = sidebarThreadRowCacheNode(makeThread(true), true);
+    expect(node).not.toBeNull();
+    expect(marks(renderToStaticMarkup(<>{node}</>))).toEqual(["readout"]);
   });
 });

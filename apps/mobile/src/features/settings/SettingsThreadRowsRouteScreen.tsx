@@ -55,6 +55,7 @@ import {
   useThreadRowMetrics,
   type ThreadRowItemContent,
 } from "../threads/thread-list-v2-items";
+import { sampleThreadRowCacheNode } from "../threads/ForkThreadRowCache";
 import { resolveThreadProviderInstance } from "../threads/thread-provider-instance";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -82,10 +83,12 @@ function useSampleChipContent(): ThreadRowItemContent {
   const gt = useGT();
   const m = useMessages();
   const metrics = useThreadRowMetrics();
+  const [sampleNow] = useState(() => Date.now());
   const title = gt({ context: "sample thread title" })`Add dynamic workflows to mobile`;
   return {
     environmentId: SAMPLE_ENVIRONMENT_ID,
     title,
+    cacheNode: sampleThreadRowCacheNode(sampleNow),
     titleClassName: "text-base font-t3-medium text-foreground",
     project: {
       title: "t3code",

@@ -19,6 +19,7 @@ export const SIDEBAR_ROW_ITEMS = [
     label: msg({ context: "the AI provider running a thread, shown as its logo" })`Provider`,
   },
   { id: "subagents", label: msg("Running subagents") },
+  { id: "cache", label: msg("Prompt cache") },
   // A thread's status, such as Working or Done, shows in the time's place.
   {
     id: "time",
@@ -81,6 +82,7 @@ const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   middle: ["title"],
   bottom: [
     "environment:wide",
+    "cache",
     "spacer",
     "terminals",
     "subagents",
@@ -107,7 +109,7 @@ function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
 export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
-  bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
+  bottom: ["environment:wide", "cache", "spacer", "pullRequest", "agents"],
   hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
   keep: ["middle", "bottom"],
 };
@@ -155,7 +157,11 @@ export function resolveSidebarRowLayout(
   for (const line of SIDEBAR_ROW_LINES) {
     for (const value of defaults[line]) {
       const token = parseToken(value);
-      if (token && token.id !== "spacer") place(line, token);
+      if (token && token.id !== "spacer") {
+        const target =
+          token.id === "cache" && hasStored && stored[line]?.length === 0 ? "hidden" : line;
+        place(target, token);
+      }
     }
   }
   return layout;
@@ -318,7 +324,7 @@ export function resolveSidebarRowLines(input: {
   };
   const folded = (["middle", "bottom"] as const).filter(folds);
   const foldedAgents = folded.flatMap((line) =>
-    input.lines[line].filter((token) => token.id === "agents"),
+    input.lines[line].filter((token) => token.id === "agents" || token.id === "cache"),
   );
   const resolve = (line: SidebarRowVisibleLine) =>
     folded.includes(line as SidebarRowCollapsibleLine)

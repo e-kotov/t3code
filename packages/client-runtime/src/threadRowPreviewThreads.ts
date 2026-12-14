@@ -12,6 +12,9 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { mFallback, msg, type M } from "gt-i18n";
+import { previewThreadCacheHud, samplePreviewCacheHud } from "./forkThreadRowPreviewCache.ts";
+
+export { samplePreviewCacheHud };
 
 /** The states a sample thread can be in; each maps to the status the sidebar row derives. */
 export type PreviewStatus =
@@ -270,6 +273,7 @@ function previewThread(
   // Seen after the run ended, except where the status needs the run to be unseen.
   const unseen = spec.status === "done" || spec.status === "failed" || spec.status === "woke";
   const shell: OrchestrationV2ThreadShell = {
+    cacheHud: previewThreadCacheHud(spec.status, now),
     id,
     projectId: project.id,
     title: title,
