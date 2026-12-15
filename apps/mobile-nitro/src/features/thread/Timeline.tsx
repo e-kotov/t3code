@@ -100,6 +100,7 @@ import {
   openQuoteAssistantMessageSheet,
 } from "./AssistantCitationSheet.tsx";
 import { ForkButton } from "./ForkButton.tsx";
+import { ForkInProgressReplyTime } from "./ForkInProgressReplyTime.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
@@ -164,6 +165,7 @@ export interface TimelineRow {
   /** Expanded work rows among this entry's activities, joined, so a toggle redraws the cell. */
   readonly expandedRowIds: ReadonlyArray<string>;
   readonly showAssistantMeta: boolean;
+  readonly showInProgressReplyTimestamp?: boolean;
   readonly compactionActive: boolean;
   readonly foldLoadFailed?: boolean;
   readonly worktreeSetupFold?: WorktreeSetupCardProps | null;
@@ -861,6 +863,7 @@ const noStreamingText = Atom.make<string | null>(null);
 const AssistantMessage = memo(function AssistantMessage(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "message" }>;
   readonly showMeta: boolean;
+  readonly showInProgressTime?: boolean;
 }) {
   const theme = useTheme();
   const { threadRef, canQuote, onQuote } = useActions();
@@ -934,6 +937,9 @@ const AssistantMessage = memo(function AssistantMessage(props: {
             {formatMessageTime(message.updatedAt)}
           </Text>
         </View>
+      ) : null}
+      {props.showInProgressTime ? (
+        <ForkInProgressReplyTime threadRef={threadRef} message={message} />
       ) : null}
     </View>
   );
@@ -1905,7 +1911,13 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
   switch (entry.type) {
     case "message":
       if (entry.message.role !== "user") {
-        return <AssistantMessage entry={entry} showMeta={props.row.showAssistantMeta} />;
+        return (
+          <AssistantMessage
+            entry={entry}
+            showMeta={props.row.showAssistantMeta}
+            showInProgressTime={props.row.showInProgressReplyTimestamp === true}
+          />
+        );
       }
       if (isAutomationMessage(entry.message)) {
         return (
