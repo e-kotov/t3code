@@ -139,7 +139,7 @@ import { settingsTargetsAtom } from "../settings/EnvironmentPicker.tsx";
 import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
-import { Composer, insertComposerCitation } from "./Composer.tsx";
+import { Composer, insertComposerCitation, useComposerQuoteLocked } from "./Composer.tsx";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { forkMayShowInProgressReplyTime } from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
@@ -1525,7 +1525,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     worktreeSetupProps,
   ]);
 
-  const canQuote = hasComposer && canOperate;
+  const quoteLocked = useComposerQuoteLocked(threadRef);
+  const canQuote = hasComposer && canOperate && !quoteLocked;
   useEffect(
     () => navigation.addListener("blur", () => workRowCopyRef.current?.cancel()),
     [navigation],
