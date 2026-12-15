@@ -141,7 +141,7 @@ import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
 import { Composer, insertComposerCitation } from "./Composer.tsx";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
-import { forkInProgressReplyTimeRow } from "./ForkInProgressReplyTime.tsx";
+import { forkInProgressReplyId } from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
 import { useThreadTitleMenu } from "./useThreadTitleMenu.ts";
@@ -1306,6 +1306,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         lastAnswerByRun.set(entry.message.runId, entry.message.id);
     }
     const terminalAnswers = new Set(lastAnswerByRun.values());
+    const inProgressReplyId = forkInProgressReplyId(feed, unsettledRunId);
     const showSetupFoldChip =
       worktreeSetupProps !== null &&
       worktreeSetupHandedOff(worktreeSetupProps) &&
@@ -1342,11 +1343,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           entry,
           expandedRowIds: expandedIdsForEntry(entry, expandedRows),
           showAssistantMeta,
-          showInProgressReplyTimestamp: forkInProgressReplyTimeRow(
-            message,
-            terminalAnswers,
-            unsettledRunId,
-          ),
+          showInProgressReplyTimestamp: message !== null && message.id === inProgressReplyId,
           compactionActive,
           foldLoadFailed: isRunFoldLoadFailed(entry, failedAnchorsByRun),
           dimmed: syncingMessages,

@@ -8,9 +8,10 @@ import * as DateTime from "effect/DateTime";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { ThreadFeedEntry } from "../work-log/threadFeed.ts";
 import {
   createForkLiveReplyUpdatedAtAtoms,
-  forkShowsInProgressReplyTimestamp,
+  forkInProgressReplyId,
 } from "./forkInProgressReplyTimestamp.ts";
 
 type VisibleTurnItems = OrchestrationV2ThreadProjection["visibleTurnItems"];
@@ -25,21 +26,36 @@ const item = (id: string, type: string, updatedAt: string) =>
     item: { id, type, updatedAt: DateTime.makeUnsafe(updatedAt) },
   }) as unknown as VisibleTurnItems[number];
 
-describe("forkShowsInProgressReplyTimestamp", () => {
-  const base = { role: "assistant", isLatestReply: true, runId: "run-1", unsettledRunId: "run-1" };
+const reply = (id: string, runId: string | null, delivery?: "async") =>
+  ({
+    type: "message",
+    message: {
+      id,
+      role: "assistant",
+      runId,
+      projectedItem: { item: { type: "assistant_message", ...(delivery ? { delivery } : {}) } },
+    },
+  }) as unknown as ThreadFeedEntry;
 
-  it("shows the latest reply of the running response only", () => {
-    expect(forkShowsInProgressReplyTimestamp(base)).toBe(true);
-    expect(forkShowsInProgressReplyTimestamp({ ...base, isLatestReply: false })).toBe(false);
-    expect(forkShowsInProgressReplyTimestamp({ ...base, role: "user" })).toBe(false);
+const userMessage = (id: string, runId: string) =>
+  ({ type: "message", message: { id, role: "user", runId } }) as unknown as ThreadFeedEntry;
+
+describe("forkInProgressReplyId", () => {
+  it("picks the latest reply of the running response", () => {
+    const feed = [userMessage("ask", "run-1"), reply("first", "run-1"), reply("second", "run-1")];
+    expect(forkInProgressReplyId(feed, "run-1")).toBe("second");
+  });
+
+  it("keeps the time on the normal reply when an async reply follows it", () => {
+    const feed = [reply("answer", "run-1"), reply("background", "run-1", "async")];
+    expect(forkInProgressReplyId(feed, "run-1")).toBe("answer");
+    expect(forkInProgressReplyId([...feed, reply("next", "run-1")], "run-1")).toBe("next");
   });
 
   it("leaves settled responses and earlier runs to the normal footer", () => {
-    expect(forkShowsInProgressReplyTimestamp({ ...base, unsettledRunId: null })).toBe(false);
-    expect(forkShowsInProgressReplyTimestamp({ ...base, runId: "run-0" })).toBe(false);
-    expect(forkShowsInProgressReplyTimestamp({ ...base, runId: null, unsettledRunId: null })).toBe(
-      false,
-    );
+    const feed = [reply("old", "run-0"), userMessage("ask", "run-1")];
+    expect(forkInProgressReplyId(feed, null)).toBeNull();
+    expect(forkInProgressReplyId(feed, "run-1")).toBeNull();
   });
 });
 

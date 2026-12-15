@@ -938,7 +938,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
           </Text>
         </View>
       ) : null}
-      {props.showInProgressTime && hasText ? (
+      {props.showInProgressTime ? (
         <ForkInProgressReplyTime threadRef={threadRef} message={message} />
       ) : null}
     </View>

@@ -1,8 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  createForkLiveReplyUpdatedAtAtoms,
-  forkShowsInProgressReplyTimestamp,
-} from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
+import { createForkLiveReplyUpdatedAtAtoms } from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
 import { Atom } from "effect/reactivity";
@@ -17,22 +14,6 @@ const liveReplyUpdatedAtAtom = createForkLiveReplyUpdatedAtAtoms(
   environmentThreadDetails.visibleTurnItemsAtom,
 );
 const TIME_LAYOUT = { flexDirection: "row", alignItems: "center" } as const;
-
-export function forkInProgressReplyTimeRow(
-  message: { readonly id: string; readonly role: string; readonly runId: string | null } | null,
-  latestReplyIds: ReadonlySet<string>,
-  unsettledRunId: string | null,
-): boolean {
-  return (
-    message !== null &&
-    forkShowsInProgressReplyTimestamp({
-      role: message.role,
-      isLatestReply: latestReplyIds.has(message.id),
-      runId: message.runId,
-      unsettledRunId,
-    })
-  );
-}
 
 export function ForkInProgressReplyTime(props: {
   readonly threadRef: ScopedThreadRef;

@@ -2,23 +2,30 @@ import type { OrchestrationV2ThreadProjection, ScopedThreadRef } from "@t3tools/
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 
+import type { ThreadFeedEntry } from "../work-log/threadFeed.ts";
 import { parseThreadKey, threadKey } from "./entities.ts";
 
 type VisibleTurnItems = OrchestrationV2ThreadProjection["visibleTurnItems"];
 
-/** The latest reply of a still-running response, whose usual footer waits for the run to end. */
-export function forkShowsInProgressReplyTimestamp(input: {
-  readonly role: string;
-  readonly isLatestReply: boolean;
-  readonly runId: string | null | undefined;
-  readonly unsettledRunId: string | null;
-}): boolean {
-  return (
-    input.role === "assistant" &&
-    input.isLatestReply &&
-    input.unsettledRunId !== null &&
-    input.runId === input.unsettledRunId
-  );
+/**
+ * The latest reply of the still-running response, whose usual footer waits for the run to end.
+ * Async replies, sent apart from the turn's answer, never take it, as on web.
+ */
+export function forkInProgressReplyId(
+  feed: ReadonlyArray<ThreadFeedEntry>,
+  unsettledRunId: string | null,
+): string | null {
+  if (unsettledRunId === null) return null;
+  let replyId: string | null = null;
+  for (const entry of feed) {
+    if (entry.type !== "message") continue;
+    const { message } = entry;
+    const item = message.projectedItem?.item;
+    if (message.role !== "assistant" || message.runId !== unsettledRunId) continue;
+    if (item?.type === "assistant_message" && item.delivery === "async") continue;
+    replyId = message.id;
+  }
+  return replyId;
 }
 
 // Reply times show minutes, so flooring keeps streamed chunks from re-rendering them.
