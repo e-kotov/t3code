@@ -16,6 +16,7 @@ const EMPTY_UPDATED_AT_ATOM = Atom.make<string | null>(null).pipe(
 );
 
 // The timeline row holds a streaming reply's updatedAt, so read the live item like its text.
+// The label shows minutes, so flooring keeps each streamed chunk from re-rendering it.
 const liveReplyUpdatedAtAtomFamily = Atom.family((key: string) => {
   const separator = key.lastIndexOf("\u0000");
   const ref = parseThreadKey(key.slice(0, separator));
@@ -24,7 +25,9 @@ const liveReplyUpdatedAtAtomFamily = Atom.family((key: string) => {
     const item = get(environmentThreadDetails.visibleTurnItemsAtom(ref)).find(
       (visibleItem) => visibleItem.item.id === itemId,
     )?.item;
-    return item === undefined ? null : DateTime.formatIso(item.updatedAt);
+    return item?.type === "assistant_message"
+      ? `${DateTime.formatIso(item.updatedAt).slice(0, 16)}:00.000Z`
+      : null;
   }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`fork-in-progress-reply-updated-at:${key}`));
 });
 

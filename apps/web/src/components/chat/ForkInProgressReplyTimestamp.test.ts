@@ -64,12 +64,14 @@ describe("fork in-progress reply timestamp", () => {
         ],
         true,
       );
-      expect(row(rows, "latest")).toMatchObject({
-        showAssistantMeta: false,
-        showInProgressReplyTimestamp: true,
-      });
-      expect(row(rows, "earlier")).toMatchObject({ showInProgressReplyTimestamp: false });
-      expect(row(rows, "user")).toMatchObject({ showInProgressReplyTimestamp: false });
+      expect(row(rows, "latest")).toMatchObject({ showAssistantMeta: false });
+      expect(
+        rows.flatMap((candidate) =>
+          candidate.kind === "message" && candidate.showInProgressReplyTimestamp
+            ? [candidate.id]
+            : [],
+        ),
+      ).toEqual(["latest-entry"]);
     }
   });
 
