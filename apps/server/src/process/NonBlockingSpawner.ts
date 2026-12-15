@@ -16,6 +16,41 @@ import * as CommandLine from "effect/process/CommandLine";
 // libuv's _PATH_DEFPATH, searched when the child environment has no PATH.
 const DEFAULT_PATH = "/usr/bin:/bin";
 
+// Keep one preflight per directory and two overall. Isolated access has a deadline,
+// so an uninterruptible mount cannot retain these admission slots indefinitely.
+const CHECK_LIMIT = 2;
+const directoryTails = new Map<string, Promise<unknown>>();
+const waiting: Array<() => void> = [];
+let running = 0;
+
+const access = async (path: string, mode: number, cwd: string | undefined) => {
+  if (running < CHECK_LIMIT) running++;
+  else await new Promise<void>((resume) => waiting.push(resume));
+  try {
+    await IsolatedAccess.access(path, mode, cwd);
+    return undefined;
+  } catch (error) {
+    return error as NodeJS.ErrnoException;
+  } finally {
+    // A waiter takes over the slot.
+    const next = waiting.shift();
+    if (next === undefined) running--;
+    else next();
+  }
+};
+
+/** The errno error of `access(path, mode)`, or undefined when it passes. */
+const check = (directory: string, path: string, mode: number, cwd?: string) => {
+  const result = (directoryTails.get(directory) ?? Promise.resolve()).then(() =>
+    access(path, mode, cwd),
+  );
+  directoryTails.set(directory, result);
+  void result.then(() => {
+    if (directoryTails.get(directory) === result) directoryTails.delete(directory);
+  });
+  return Effect.promise(() => result);
+};
+
 // The PATH the child searches, from the environment Effect's Node spawner gives it.
 const childPath = ({ env, extendEnv }: ChildProcess.CommandOptions) => {
   if (env === undefined) return process.env.PATH;
@@ -82,7 +117,6 @@ const cwdFailure = (cwd: string, cause: NodeJS.ErrnoException) =>
  * execvp reports EACCES if any candidate was denied, or the last lookup error otherwise.
  */
 const findExecutable = Effect.fnUntraced(function* (
-  checkAccess: ReturnType<typeof IsolatedAccess.makeAccessCheck>,
   command: ChildProcess.StandardCommand,
   cwd: string | undefined,
 ) {
@@ -96,7 +130,7 @@ const findExecutable = Effect.fnUntraced(function* (
         .map((entry) => `${fromCwd(entry || ".")}/${command.command}`);
   let failure: "ENOENT" | "EACCES" | "ENOTDIR" = "ENOENT";
   for (const candidate of candidates) {
-    const error = yield* checkAccess(
+    const error = yield* check(
       candidate.slice(0, candidate.lastIndexOf("/")) || "/",
       candidate,
       NodeFS.constants.X_OK,
@@ -118,7 +152,6 @@ const make = Effect.gen(function* () {
   if ((yield* HostProcess.Platform) !== "linux") return native;
   if (!(yield* Effect.promise(supportsEnvChdir))) return native;
   const path = yield* Path.Path;
-  const checkAccess = IsolatedAccess.makeAccessCheck(yield* IsolatedAccess.Access);
 
   // Runs inside the NonBlockingSpawner.spawn span.
   const prepareStandard = Effect.fnUntraced(function* (input: ChildProcess.StandardCommand) {
@@ -141,18 +174,14 @@ const make = Effect.gen(function* () {
     const trampoline = envTrampoline(command.command, command.args, cwd);
     if (trampoline === undefined) return input;
     if (givenCwd !== undefined && cwd !== undefined) {
-      const error = yield* checkAccess(cwd, givenCwd, NodeFS.constants.F_OK);
+      const error = yield* check(cwd, givenCwd, NodeFS.constants.F_OK);
       if (error !== undefined) return yield* cwdFailure(givenCwd, error);
       // Resolving `.` fails as the child's chdir would: ENOTDIR on a file, EACCES unsearchable.
-      const chdirError = yield* checkAccess(cwd, `${cwd}/.`, NodeFS.constants.F_OK);
+      const chdirError = yield* check(cwd, `${cwd}/.`, NodeFS.constants.F_OK);
       if (chdirError?.code === "ENOTDIR") return yield* notDirectoryFailure(command);
       if (chdirError?.code === "EACCES") return yield* spawnFailure(command, "EACCES");
     }
-    yield* findExecutable(
-      checkAccess,
-      ChildProcess.make(command.command, command.args, options),
-      cwd,
-    );
+    yield* findExecutable(ChildProcess.make(command.command, command.args, options), cwd);
     return ChildProcess.make(trampoline.command, trampoline.args, options);
   });
 
