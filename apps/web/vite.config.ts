@@ -119,6 +119,8 @@ const browserTestProject = {
   extends: true,
   // Pre-bundle lazy browser and worker dependencies to avoid mid-run reloads.
   optimizeDeps: {
+    // React Native has Flow source and belongs to the separate mobile test project.
+    exclude: ["react-native", "gt-react-native"],
     include: [
       "vite-plus/test/browser",
       "@base-ui/react/autocomplete",
