@@ -1,5 +1,6 @@
 import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import {
   resolveCustomSnooze as resolveUpstreamCustomSnooze,
   type CustomSnoozeInput,
@@ -15,6 +16,7 @@ import {
   resolveSnoozePresets as resolveUpstreamPresets,
   pickSnoozePreset as pickUpstreamPreset,
 } from "./Sidebar.snooze";
+import { getFormattingLocale } from "../i18n/runtime";
 import { formatShortTimestamp } from "../timestampFormat";
 
 export type ForkSnoozePreset = Omit<SnoozePreset, "id"> & { readonly id: string };
@@ -52,18 +54,19 @@ export function recentSnoozePresets(
   timestampFormat: TimestampFormat,
   resolve: MessageResolver = m,
 ): ReadonlyArray<ForkSnoozePreset> {
+  const locale = getFormattingLocale();
   return readHistory(now).map((snoozedUntil) => ({
     id: `recent:${snoozedUntil}`,
     label: resolve(
       msg`Recent: ${{
-        date: new Date(snoozedUntil).toLocaleDateString(undefined, {
+        date: new Date(snoozedUntil).toLocaleDateString(locale, {
           month: "short",
           day: "numeric",
           year: "numeric",
         }),
       }}`,
     ),
-    whenLabel: formatShortTimestamp(snoozedUntil, timestampFormat),
+    whenLabel: formatShortTimestamp(snoozedUntil, timestampFormat, locale),
     snoozedUntil,
   }));
 }
@@ -72,10 +75,11 @@ export function resolveSnoozePresets(
   now: Date,
   timestampFormat: TimestampFormat,
   environmentId: EnvironmentId,
+  resolve: MessageResolver = m,
 ): ReadonlyArray<ForkSnoozePreset> {
   return [
-    ...resolveUpstreamPresets(now, timestampFormat, environmentId),
-    ...recentSnoozePresets(now, timestampFormat),
+    ...resolveUpstreamPresets(now, timestampFormat, environmentId, resolve),
+    ...recentSnoozePresets(now, timestampFormat, resolve),
   ];
 }
 
@@ -95,8 +99,9 @@ export function pickSnoozePreset(
   id: string,
   timestampFormat: TimestampFormat,
   environmentId: EnvironmentId,
+  resolve: MessageResolver = m,
 ) {
   return id.startsWith("recent:")
     ? selectSnoozePreset(shown, `snooze:${id}`)
-    : pickUpstreamPreset(shown, id, timestampFormat, environmentId);
+    : pickUpstreamPreset(shown, id, timestampFormat, environmentId, resolve);
 }
