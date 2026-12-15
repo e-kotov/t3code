@@ -61,7 +61,7 @@ const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
 interface LaunchFixtureOptions {
   readonly workspaceRoot: string;
   readonly runSetup?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]["runForThread"];
-  readonly managedFolders?: Layer.Layer<ManagedProjectFolders.ManagedProjectFolders>;
+  readonly managedFolders?: Partial<ManagedProjectFolders.ManagedProjectFolders["Service"]>;
   readonly taskFolders?: Layer.Layer<TaskFolders.TaskFolders>;
   readonly generateBranchName?: TextGeneration.TextGeneration["Service"]["generateBranchName"];
   readonly serverSettings?: Parameters<typeof ServerSettings.layerTest>[0];
@@ -130,20 +130,20 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
         trackedFolders: [],
         thread: null,
       }).pipe(Layer.orDie),
-    options.managedFolders ??
-      Layer.effect(
-        ManagedProjectFolders.ManagedProjectFolders,
-        Effect.map(ManagedProjectFolders.ManagedProjectFolders, (service) =>
-          ManagedProjectFolders.ManagedProjectFolders.of({
-            ...service,
-            scratchRoot: Effect.succeedNone,
-            settledScratchRoot: Effect.succeedNone,
-            isScratchProject: () => Effect.succeed(false),
-            folderForThread: () => Effect.succeedNone,
-            namedProjectsRoot: "/projects",
-          }),
-        ),
+    Layer.effect(
+      ManagedProjectFolders.ManagedProjectFolders,
+      Effect.map(ManagedProjectFolders.ManagedProjectFolders, (service) =>
+        ManagedProjectFolders.ManagedProjectFolders.of({
+          ...service,
+          scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
+          isScratchProject: () => Effect.succeed(false),
+          folderForThread: () => Effect.succeedNone,
+          namedProjectsRoot: "/projects",
+          ...options.managedFolders,
+        }),
       ),
+    ),
   ).pipe(Layer.provideMerge(base));
   const layerLaunch = Layer.fresh(ThreadLaunch.layer).pipe(Layer.provideMerge(overrides));
   return {
@@ -795,10 +795,9 @@ it.live.each(["user", "agent"] as const)("isolates Scratch launches for %s", (cr
       const claimed: ThreadId[] = [];
       const fixture = makeLaunchFixture({
         workspaceRoot: scratch,
-        managedFolders: Layer.succeed(ManagedProjectFolders.ManagedProjectFolders, {
+        managedFolders: {
           scratchRoot: Effect.succeedSome(scratch),
           settledScratchRoot: Effect.succeedNone,
-          ensureScratchProject: Effect.die("unused"),
           isScratchProject: (id) => Effect.succeed(id === projectId),
           folderForThread: ({ threadId }) =>
             Effect.gen(function* () {
@@ -808,8 +807,7 @@ it.live.each(["user", "agent"] as const)("isolates Scratch launches for %s", (cr
               return Option.some(folder);
             }),
           namedProjectsRoot: tmp,
-          createNamedProject: () => Effect.die("unused"),
-        }),
+        },
       });
       const workspaces: readonly ThreadLaunch.ThreadLaunchInput["workspaceStrategy"][] = [
         { type: "worktree", baseRef: "main", startFromOrigin: true },

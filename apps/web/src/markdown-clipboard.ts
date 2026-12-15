@@ -1143,6 +1143,8 @@ function enclosingWrappers(node: Node): Element[] {
   if (isList(node) || isQuote(node)) {
     const wrappers: Element[] = [node];
     for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      // The fork wraps quotes with copy controls; the wrapper is not part of the selection.
+      if (parent.hasAttribute("data-fork-quote")) continue;
       if (parent.tagName !== "LI" && !isList(parent) && !isQuote(parent)) break;
       if (isQuote(parent)) wrappers.push(parent);
     }

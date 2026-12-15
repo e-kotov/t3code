@@ -7,6 +7,7 @@ import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSour
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../src/config.ts";
 import * as GitManager from "../src/git/GitManager.ts";
@@ -50,6 +51,33 @@ import * as TaskFolderStore from "../src/workspace/TaskFolderStore.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 
 const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+
+const decodeProjectRow = Schema.decodeUnknownSync(ProjectStore.ProjectRow);
+
+export const layerProjectStoreWorkspace = (workspaceRoot: string) =>
+  Layer.mock(ProjectStore.ProjectStoreV2)({
+    get: (projectId) =>
+      Effect.succeedSome(
+        decodeProjectRow({
+          projectId,
+          title: "Test project",
+          hasCustomTitle: false,
+          workspaceRoot,
+          defaultModelSelection: null,
+          defaultThreadEnvMode: null,
+          autoPull: false,
+          faviconPath: null,
+          projectIcon: null,
+          scripts: [],
+          trackedFolders: [],
+          pinnedAt: null,
+          archivedAt: null,
+          createdAt: "2026-06-20T00:00:00.000Z",
+          updatedAt: "2026-06-20T00:00:00.000Z",
+          deletedAt: null,
+        }),
+      ),
+  });
 
 const layerNoScriptRunner = Layer.succeed(
   ProjectSetupScriptRunner.ProjectSetupScriptRunner,

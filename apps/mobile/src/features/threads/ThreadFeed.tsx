@@ -76,7 +76,6 @@ import { KeyboardController } from "react-native-keyboard-controller";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
-import type { ThreadHistoryLoadEarlierResult } from "@t3tools/client-runtime/state/threads";
 import {
   IDLE_COMPACTING_LABELS,
   fileQuotePreview,
@@ -311,9 +310,9 @@ import {
   type ThreadHistoryAutoLoadGap,
   type ThreadHistoryAutoLoadState,
   type ThreadHistoryAutoLoadViewport,
-  type ThreadHistoryGapSeam,
 } from "@t3tools/client-runtime/state/threads";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
+import type { ThreadFeedHistoryControls } from "./threadFeedHistoryControls";
 import {
   resolveThreadFeedReflowAnchor,
   type ThreadFeedReflowAnchor,
@@ -453,19 +452,7 @@ function nowTimestampMs(): number {
   return performance.now();
 }
 
-export interface ThreadFeedHistoryControls {
-  readonly hasMoreHistory: boolean;
-  readonly loading: boolean;
-  readonly error: string | null;
-  readonly cursor?: string | null;
-  readonly onLoadEarlier: (throughEntryId?: string) => Promise<ThreadHistoryLoadEarlierResult>;
-  /** Loads the entry: the history down to it, or the page around it when it is far back. */
-  readonly onLoadThrough: (entryId: string) => void;
-  readonly gaps: ReadonlyArray<ThreadHistoryGapSeam>;
-  readonly onLoadGap: (seamItemId: string) => Promise<unknown>;
-  /** A visible turn item holds a deferred turn fold, which can hide a jump target. */
-  readonly hasDeferredTurnWork: boolean;
-}
+export type { ThreadFeedHistoryControls } from "./threadFeedHistoryControls";
 
 export interface ThreadFeedProps {
   readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];

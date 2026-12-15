@@ -31,7 +31,7 @@ import {
   type ThreadFeedLatestRun,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { AssistantCitationPassageTarget } from "./AssistantCitationPassage";
-import type { ThreadFeedHistoryControls } from "./ThreadFeed";
+import type { ThreadFeedHistoryControls } from "./threadFeedHistoryControls";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 
 export function useAssistantCitationSourceTarget(input: {
