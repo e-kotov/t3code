@@ -113,9 +113,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             copyStreaming={row.assistantCopyStreaming}
           />
         ) : null}
-        {row.showInProgressReplyTimestamp && text.trim() ? (
-          <ForkInProgressReplyTimestamp row={row} />
-        ) : null}
+        {row.showInProgressReplyTimestamp ? <ForkInProgressReplyTimestamp row={row} /> : null}
       </div>
     </>
   );

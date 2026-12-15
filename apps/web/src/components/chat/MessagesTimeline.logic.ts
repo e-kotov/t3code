@@ -2734,9 +2734,7 @@ export function deriveMessagesTimelineRows(
         ? {}
         : { projectedItem: timelineEntry.projectedItem }),
       showAssistantMeta,
-      showInProgressReplyTimestamp:
-        assistantResponseStillInProgress &&
-        terminalAssistantMessageIds.has(timelineEntry.message.id),
+      showInProgressReplyTimestamp: assistantResponseStillInProgress,
       suppressEmptyResponse:
         timelineEntry.message.role === "assistant" &&
         timelineEntry.message.runId != null &&

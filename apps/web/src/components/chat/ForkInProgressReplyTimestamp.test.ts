@@ -54,7 +54,8 @@ const row = (rows: ReturnType<typeof rowsFor>, id: string) =>
   rows.find((candidate) => candidate.id === `${id}-entry`);
 
 describe("fork in-progress reply timestamp", () => {
-  it("marks only the latest reply of a running response, including while it streams", () => {
+  // Every reply of the running response may carry the time; the live items pick which one does.
+  it("marks the replies of a running response, including one that streams", () => {
     for (const streaming of [false, true]) {
       const rows = rowsFor(
         [
@@ -71,7 +72,7 @@ describe("fork in-progress reply timestamp", () => {
             ? [candidate.id]
             : [],
         ),
-      ).toEqual(["latest-entry"]);
+      ).toEqual(["earlier-entry", "latest-entry"]);
     }
   });
 

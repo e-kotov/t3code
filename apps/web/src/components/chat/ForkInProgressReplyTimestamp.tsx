@@ -1,5 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createForkLiveReplyUpdatedAtAtoms } from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
+import {
+  createForkInProgressReplyAtoms,
+  createForkLiveReplyUpdatedAtAtoms,
+} from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useMessages } from "gt-react";
@@ -12,6 +15,10 @@ import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
 const EMPTY_UPDATED_AT_ATOM = Atom.make<string | null>(null).pipe(
   Atom.withLabel("fork-in-progress-reply-updated-at:empty"),
+);
+// Rows of a running response may each carry the time; the live items decide which one does.
+const inProgressReplyAtom = createForkInProgressReplyAtoms(
+  environmentThreadDetails.visibleTurnItemsAtom,
 );
 // The timeline row holds a streaming reply's updatedAt, so read the live item like its text.
 const liveReplyUpdatedAtAtom = createForkLiveReplyUpdatedAtAtoms(
@@ -37,6 +44,13 @@ export function ForkInProgressReplyTimestamp({
     row.message.streaming ? ctx.threadRef : null,
     row.projectedItem?.item.id,
   );
+  const runId = row.message.runId;
+  const shownItemId = useAtomValue(
+    ctx.threadRef === null || !runId
+      ? EMPTY_UPDATED_AT_ATOM
+      : inProgressReplyAtom(ctx.threadRef, runId),
+  );
+  if (row.projectedItem === undefined || shownItemId !== row.projectedItem.item.id) return null;
   const updatedAt = liveUpdatedAt ?? row.message.updatedAt;
 
   return (
