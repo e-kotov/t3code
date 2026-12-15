@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import * as NodeZlib from "node:zlib";
 
 import react from "@vitejs/plugin-react";
@@ -117,6 +118,15 @@ const browserTestApiPort = 20_000 + ((Hash.string(import.meta.dirname) >>> 0) % 
 
 const browserTestProject = {
   extends: true,
+  // The citation parity test imports mobile Markdown helpers, not native UI.
+  resolve: {
+    alias: [
+      {
+        find: /^gt-react-native$/,
+        replacement: fileURLToPath(import.meta.resolve("gt-react")),
+      },
+    ],
+  },
   // Pre-bundle lazy browser and worker dependencies to avoid mid-run reloads.
   optimizeDeps: {
     // React Native has Flow source and belongs to the separate mobile test project.

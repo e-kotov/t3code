@@ -7,6 +7,10 @@ import { useOpenLink } from "./useOpenLink";
 
 const mocks = vi.hoisted(() => ({ open: vi.fn(), external: vi.fn(), toast: vi.fn() }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("gt-react")>();
+  return { ...actual, useMessages: () => actual.mSource };
+});
 vi.mock("./openFileInPreview", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./openFileInPreview")>();
   return { ...actual, openUrlInPreview: mocks.open };
@@ -53,7 +57,8 @@ it("does not open the system browser after a proxy failure", async () => {
     );
     await useOpenLink(threadRef)("https://example.com");
     expect(mocks.external).toHaveBeenCalledTimes(proxy ? 0 : 1);
-    expect(mocks.toast).toHaveBeenCalledTimes(proxy ? 1 : 0);
+    if (proxy) await vi.waitFor(() => expect(mocks.toast).toHaveBeenCalledOnce());
+    else expect(mocks.toast).not.toHaveBeenCalled();
   }
 });
 
