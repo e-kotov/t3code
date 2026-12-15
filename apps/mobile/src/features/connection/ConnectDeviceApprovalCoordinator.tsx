@@ -1,4 +1,4 @@
-import { msg, plural, part } from "gt-react-native";
+import { useMessages, getMessages, msg, plural, part, type M } from "gt-react-native";
 import {
   mergeUnseenConnectDevices,
   unseenConnectDevices,
@@ -12,7 +12,6 @@ import {
 import { Fragment, useEffect, useEffectEvent } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { loadPreferences, updatePreferences } from "../../persistence/imperative";
 import { authEnvironment } from "../../state/auth";
 import { useEnvironments } from "../../state/environments";
@@ -106,6 +105,7 @@ const markConnectDevicesSeen = (
 
 function presentNewDeviceNotice(answer: DialogAnswer) {
   void (async () => {
+    const m = await getMessages();
     const seen = await loadSeenThrough();
     if (seen === null) return answer("done");
     const notice = mergeUnseenConnectDevices(
@@ -122,7 +122,9 @@ function presentNewDeviceNotice(answer: DialogAnswer) {
       ),
     );
     const [firstHost] = notice.hosts;
-    const [firstDevice] = notice.devices.map(({ client: device }) => describeConnectDevice(device));
+    const [firstDevice] = notice.devices.map(({ client: device }) =>
+      describeConnectDevice(device, m),
+    );
     if (!firstHost || firstDevice === undefined) return answer("done");
     if (!Dialog.isDialogSlotIdle()) return answer("later");
     Dialog.alert(
@@ -238,6 +240,7 @@ type ApprovalAnswer = "done" | "failed" | "gone";
 
 interface QueuedApprovalPrompt extends ConnectDeviceApprovalPrompt {
   readonly kind: "approval";
+  readonly resolve: M;
   readonly environmentId: EnvironmentId;
   readonly approve: () => Promise<ApprovalAnswer>;
   readonly deny: () => Promise<ApprovalAnswer>;
@@ -246,6 +249,7 @@ interface QueuedApprovalPrompt extends ConnectDeviceApprovalPrompt {
 const watchedEnvironments = new Set<EnvironmentId>();
 
 function presentApprovalPrompt(prompt: QueuedApprovalPrompt, answer: DialogAnswer) {
+  const m = prompt.resolve;
   const respond = (action: () => Promise<ApprovalAnswer>, failure: string) => () =>
     void action().then((outcome) => {
       // A host that went away or lost access cannot be retried; let the next prompt show.
@@ -300,6 +304,7 @@ function EnvironmentApprovalWatcher(props: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
 }) {
+  const m = useMessages();
   const access = useEnvironmentQuery(
     authEnvironment.accessChanges({ environmentId: props.environmentId, input: null }),
   );
@@ -309,15 +314,19 @@ function EnvironmentApprovalWatcher(props: {
     access.data?.type === "snapshot" ? access.data.payload.pairingLinks : undefined;
 
   const offerPrompts = useEffectEvent((links: ReadonlyArray<AuthPairingLink>) => {
-    const prompts = connectDeviceApprovalPrompts({
-      environmentLabel: props.environmentLabel,
-      pairingLinks: links,
-      shownIds: connectDeviceDialogs.known,
-    });
+    const prompts = connectDeviceApprovalPrompts(
+      {
+        environmentLabel: props.environmentLabel,
+        pairingLinks: links,
+        shownIds: connectDeviceDialogs.known,
+      },
+      m,
+    );
     connectDeviceDialogs.offer(
       prompts.map((prompt) => ({
         ...prompt,
         kind: "approval",
+        resolve: m,
         environmentId: props.environmentId,
         approve: () =>
           approve({

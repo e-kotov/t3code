@@ -1,11 +1,11 @@
 import type { EditorId, EnvironmentId, ResolvedKeybindingsConfig } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import { useEffect } from "react";
 
 import { configuredEditorLabel } from "../../forkEditorLabels";
 import { useConfiguredEditors } from "../../useConfiguredEditors";
 import { isOpenFavoriteEditorShortcut } from "../../keybindings";
-import { m } from "../../i18n/messages";
+
 import { announce } from "../../lib/announce";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { registerCommands } from "../../shortcuts/dispatcher";
@@ -48,6 +48,7 @@ export function useOpenFavoriteEditorShortcut({
   availableEditors: ReadonlyArray<EditorId>;
   openInCwd: string | null;
 }) {
+  const m = useMessages();
   const { preferredEditor, open, remote } = useConfiguredEditors(environmentId, availableEditors);
   const view = useOwnerWindow();
 
@@ -64,12 +65,12 @@ export function useOpenFavoriteEditorShortcut({
       if (!openInCwd || !preferredEditor) return;
 
       event.preventDefault();
-      const label = configuredEditorLabel(preferredEditor, navigator.platform);
+      const label = configuredEditorLabel(preferredEditor, navigator.platform, m);
       void open(openInCwd).then((result) => {
         if (result._tag === "Success") announce(m(msg`Opened in ${{ editor: label }}`));
       });
     };
     view.addEventListener("keydown", handler);
     return () => view.removeEventListener("keydown", handler);
-  }, [view, enabled, keybindings, openInCwd, open, preferredEditor, remote.mode]);
+  }, [m, view, enabled, keybindings, openInCwd, open, preferredEditor, remote.mode]);
 }

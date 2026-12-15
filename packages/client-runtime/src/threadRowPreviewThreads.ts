@@ -11,7 +11,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 import { previewThreadCacheHud, samplePreviewCacheHud } from "./forkThreadRowPreviewCache.ts";
 
 export { samplePreviewCacheHud };
@@ -375,7 +375,7 @@ export function previewThreads(input: {
 }): ReadonlyArray<PreviewThread> {
   const context = {
     ...input,
-    resolve: input.resolve ?? mFallback,
+    resolve: input.resolve ?? mSource,
     projects: previewProjects(input.environmentId),
   };
   const specs = input.random === null ? EXAMPLES : randomSpecs(input.random);

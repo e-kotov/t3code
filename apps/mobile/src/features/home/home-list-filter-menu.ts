@@ -12,11 +12,11 @@ import {
   machineFilterOptionPresentation,
   type MachineFilterDetails,
 } from "./machineFilterPresentation";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 
 export interface HomeListFilterMenuEnvironment extends MachineFilterDetails {
@@ -64,7 +64,7 @@ export function buildHomeListFilterMenuItems(
     readonly workingCount?: number;
     readonly onSelectThreads?: () => void;
   } & Parameters<typeof buildConversationListFilterSubmenus>[0],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): AppBarMenuItem[] {
   const items: AppBarMenuItem[] = [
     ...(props.onSelectThreads

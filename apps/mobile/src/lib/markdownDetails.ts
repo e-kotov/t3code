@@ -1,6 +1,8 @@
 import type { RootContent } from "mdast";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
+import { mSource, msg } from "gt-react-native";
+import type { MessageResolver } from "../i18n/messages";
 
 import { decodeHtmlEntities, markdownHtmlTags, splitLeadingBom } from "./markdownDocument";
 
@@ -31,7 +33,7 @@ const SUMMARY_INNER_TAG = /<(?:[^>"']|"[^"]*"|'[^']*')*>/g;
  */
 export function splitMarkdownDetails(
   markdown: string,
-  fallbackSummary = "Details",
+  fallback: MessageResolver | string = mSource,
 ): ReadonlyArray<MarkdownDetailsSegment> {
   if (!/<details\b/i.test(markdown)) return [{ kind: "markdown", markdown, sourceOffset: 0 }];
 
@@ -97,7 +99,7 @@ export function splitMarkdownDetails(
       : "";
     segments.push({
       kind: "details",
-      summary: label || fallbackSummary,
+      summary: label || (typeof fallback === "string" ? fallback : fallback(msg("Details"))),
       body,
       open: fold.open,
       sourceOffset: fold.start,
