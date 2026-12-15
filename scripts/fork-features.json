@@ -578,6 +578,12 @@
       ]
     },
     {
+      "id": "in-progress-reply-timestamp",
+      "group": "Composer and chat",
+      "summary": "hover time on the latest reply while its response is still running or waiting, updated as text arrives",
+      "tests": ["apps/web/src/components/chat/ForkInProgressReplyTimestamp.test.ts"]
+    },
+    {
       "id": "thread-references",
       "group": "Composer and chat",
       "summary": "Threads tab: the thread tree beside the chat, plus the threads that launched, messaged, linked or read a thread, across linked environments",

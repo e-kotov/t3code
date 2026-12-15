@@ -22,6 +22,7 @@ import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
 import { ForkAssistantCopyButtons } from "./ForkCopyButtonPair";
+import { ForkInProgressReplyTimestamp } from "./ForkInProgressReplyTimestamp";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
@@ -111,6 +112,9 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             showCopyButton={row.showAssistantCopyButton}
             copyStreaming={row.assistantCopyStreaming}
           />
+        ) : null}
+        {row.showInProgressReplyTimestamp && text.trim() ? (
+          <ForkInProgressReplyTimestamp row={row} />
         ) : null}
       </div>
     </>
