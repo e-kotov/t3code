@@ -1,5 +1,6 @@
 import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 /** Compact age for the menu: "now", "5m", "3h", "2d". */
 export function formatRunAge(timestamp: number, now: number, resolve: MessageResolver = m): string {
   const seconds = Math.max(0, Math.round((now - timestamp) / 1000));

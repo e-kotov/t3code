@@ -1,5 +1,4 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { type M, mSource, msg } from "gt-react";
 import {
   showThreadReferenceContextMenu,
   type ReferenceThread,
@@ -31,6 +30,7 @@ async function showCachePolicyMenu<T extends string>(
   items: readonly ContextMenuItem<T>[],
   position?: { x: number; y: number },
   source?: ContextMenuSource,
+  m: M = mSource,
 ): Promise<T | null> {
   const api = readLocalApi();
   if (!api) return null;
@@ -92,6 +92,7 @@ export function showThreadCachePolicyMenu<T extends string>(
   position?: { x: number; y: number },
   start?: StartReferencedThread,
   source?: ContextMenuSource,
+  m: M = mSource,
 ): Promise<T | null> {
   if (start && thread.projectId && thread.title !== undefined) {
     return showThreadReferenceContextMenu(
@@ -105,8 +106,9 @@ export function showThreadCachePolicyMenu<T extends string>(
       items,
       position,
       start,
-      (menu, location) => showCachePolicyMenu(thread, menu, location, source),
+      (menu, location) => showCachePolicyMenu(thread, menu, location, source, m),
+      m,
     );
   }
-  return showCachePolicyMenu(thread, items, position, source);
+  return showCachePolicyMenu(thread, items, position, source, m);
 }

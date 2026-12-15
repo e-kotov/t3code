@@ -1,3 +1,4 @@
+import { type M, mSource } from "gt-react-native";
 import { markdownMathRanges } from "@t3tools/shared/markdownMath";
 import { createAssistantTextSelector } from "@t3tools/shared/assistantCitations";
 import {
@@ -66,10 +67,11 @@ export function mobileCitationSegments(
   markdown: string,
   path = "",
   definitions = markdownReferenceDefinitions(markdown),
+  m: M = mSource,
 ): Array<{ path: string; markdown: string; text: string }> {
-  return splitMarkdownDetails(markdown).flatMap((block, index) => {
+  return splitMarkdownDetails(markdown, m).flatMap((block, index) => {
     if (block.kind === "details")
-      return mobileCitationSegments(block.body, `${path}${index}/`, definitions);
+      return mobileCitationSegments(block.body, `${path}${index}/`, definitions, m);
     return splitCodexArtifactTemplateMarkdown(block.markdown).flatMap((segment, segmentIndex) => {
       if (segment.kind !== "markdown") return [];
       const source = renderCodexInlineDirectivesAsMarkdown(
@@ -93,11 +95,16 @@ function occurrences(text: string, quote: string): number[] {
   return result;
 }
 
-export function collectMobileAssistantTextSelectors(markdown: string, path: string, text: string) {
+export function collectMobileAssistantTextSelectors(
+  markdown: string,
+  path: string,
+  text: string,
+  m: M = mSource,
+) {
   if (!text.trim()) return [];
   const normalize = (value: string) => value.replace(/\s+/g, " ");
   const quote = normalize(text);
-  const segments = mobileCitationSegments(markdown).filter(
+  const segments = mobileCitationSegments(markdown, undefined, undefined, m).filter(
     (segment) => segment.text.trim().length > 0,
   );
   const segmentIndex = segments.findIndex((segment) => segment.path === path);

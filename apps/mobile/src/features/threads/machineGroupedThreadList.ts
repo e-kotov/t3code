@@ -1,5 +1,5 @@
-import { m, type MessageResolver } from "../../i18n/messages";
-import { msg } from "gt-react-native";
+import type { MessageResolver } from "../../i18n/messages";
+import { mSource, msg } from "gt-react-native";
 import { hasWorkingDivider, placeWorkingMainDivider } from "./workingSidebarList";
 import {
   machineGroupKey,
@@ -57,7 +57,7 @@ export function groupThreadListV2ItemsByMachine<T extends { readonly type: strin
   labels: ReadonlyMap<string, string>,
   preferredOrder: readonly string[] = [],
   machineKinds: ReadonlyMap<string, EnvironmentMachineKind> = new Map(),
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): (T | ThreadListV2MachineHeaderListItem)[] {
   const grouped: (T | ThreadListV2MachineHeaderListItem)[] = [];
   let index = 0;
@@ -135,7 +135,7 @@ export function arrangeMobileConversationList<T extends { readonly type: string 
     readonly selectedThreadKey?: string | null;
     readonly searchQuery?: string;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): (T | ThreadListV2MachineHeaderListItem)[] {
   const arranged = isSidebarMachineGrouping(options.grouping)
     ? groupThreadListV2ItemsByMachine(

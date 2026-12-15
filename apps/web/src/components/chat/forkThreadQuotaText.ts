@@ -1,5 +1,6 @@
 import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import type { ForkThreadQuota } from "@t3tools/contracts";
 
 const ZERO_CREDITS = /^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?$/i;

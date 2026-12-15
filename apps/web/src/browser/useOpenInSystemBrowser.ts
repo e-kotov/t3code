@@ -1,10 +1,10 @@
 import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { isWildcardHost } from "@t3tools/shared/hostClassification";
 import { isLoopbackHost } from "@t3tools/shared/preview";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 import { isElectron } from "~/env";
-import { m } from "~/i18n/messages";
+
 import { readLocalApi } from "~/localApi";
 import { readEnvironment, useEnvironment } from "~/state/environments";
 import {
@@ -41,6 +41,7 @@ export function loopbackWebPort(url: string): number | null {
 export function useOpenInSystemBrowser(
   defaultEnvironmentId: EnvironmentId | null,
 ): (url: string, overrideEnvironmentId?: EnvironmentId) => Promise<void> {
+  const m = useMessages();
   const defaultEnvironment = useEnvironment(defaultEnvironmentId);
   const defaultForwardable =
     useEnvironmentScope(defaultEnvironmentId, AuthTerminalOperateScope) &&
@@ -91,7 +92,7 @@ export function useOpenInSystemBrowser(
     }
     if (!forwardable) throw unreachable();
     // Starting a forward runs the probe; only a confirmed local environment opens directly.
-    const forward = await forwardPort(environmentId, port);
+    const forward = await forwardPort(environmentId, port, m);
     await api.shell.openExternal(forwardedUrl(forward, url));
   };
 }

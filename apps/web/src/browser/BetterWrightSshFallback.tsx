@@ -1,5 +1,4 @@
-import { m } from "~/i18n/messages";
-import { T, useGT, msg } from "gt-react";
+import { T, useGT, useMessages, msg, type M } from "gt-react";
 import {
   AuthPreviewOperateScope,
   type BetterWrightViewerFallbackAvailability,
@@ -36,7 +35,7 @@ type SshFallbackNoticeView =
   | { readonly _tag: "Open"; readonly sshHost: string | null }
   | { readonly _tag: "Problem"; readonly message: string };
 
-const remoteMessage = (cause: unknown) =>
+const remoteMessage = (cause: unknown, m: M) =>
   cause instanceof Error
     ? cause.message.replace(/^Error invoking remote method '[^']+': (?:\w+: )?/, "")
     : m(msg("The SSH viewer could not be opened."));
@@ -124,6 +123,7 @@ export function useSshViewerFallback(input: {
   /** The stream was refused or needs host setup: never offer a way around that. */
   readonly refused: boolean;
 }): { readonly stream: StreamHealthReporter; readonly overlay: ReactNode } {
+  const m = useMessages();
   const { environmentId, threadId, tabId, visible, refused } = input;
   const bridge = viewerFallbackBridge();
   // Web and mobile never read the session for this: they have no fallback to offer.
@@ -229,11 +229,11 @@ export function useSshViewerFallback(input: {
         }
         return bridge.open({ environmentId, threadId, tabId, leaseUrl }).then(() => undefined);
       })
-      .catch((cause: unknown) => setProblem(remoteMessage(cause)))
+      .catch((cause: unknown) => setProblem(remoteMessage(cause, m)))
       .then(() => setOpening(false));
   };
   const run = (action: Promise<void>) =>
-    void action.catch((cause: unknown) => setProblem(remoteMessage(cause)));
+    void action.catch((cause: unknown) => setProblem(remoteMessage(cause, m)));
 
   const view: SshFallbackNoticeView | null =
     session?.phase === "connecting"

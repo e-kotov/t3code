@@ -31,7 +31,7 @@ beforeEach(async () => {
   state.gt = await getGT();
   state.select.mockClear();
 });
-afterEach(() => initializeGT());
+afterEach(() => initializeGT({ defaultLocale: "en" }));
 vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
   useSelectWorkspaceDetail: () => state.select,
 }));

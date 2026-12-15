@@ -1,5 +1,5 @@
-import { m, type MessageResolver } from "../../i18n/messages";
-import { msg } from "gt-react-native";
+import type { MessageResolver } from "../../i18n/messages";
+import { mSource, msg } from "gt-react-native";
 import type { MenuAction } from "@react-native-menu/menu";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { countWorkingThreads } from "@t3tools/client-runtime/state/working-sidebar-view";
@@ -94,7 +94,7 @@ export function conversationChoiceActions(
   options: ConversationListOptions,
   offState: "off" | undefined,
   machineSummary?: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): MenuAction[] {
   if (kind === "sort") {
     return [
@@ -154,7 +154,7 @@ export function applyConversationListMenuEvent(
 /** Sort and grouping submenus for `buildHomeListFilterMenuItems`, present only with handlers. */
 export function buildConversationListFilterSubmenus(
   props: Partial<ConversationListControls> & { readonly machineSummary?: string },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): AppBarMenuItem[] {
   const submenus: AppBarMenuItem[] = [];
   const onSortOrderChange = props.onConversationSortOrderChange;
@@ -209,7 +209,7 @@ export function buildConversationListFilterSubmenus(
 function directionLabel(
   criterion: SidebarConversationSortCriterion,
   order: SidebarConversationSortOrder,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const reversed =
     getSidebarConversationSortCriterion(order) === criterion &&
@@ -241,7 +241,7 @@ export function workingOnlyFilterTitle(count: number, resolve: MessageResolver):
 
 export function workingStatusActions(
   controls: WorkingStatusFilterControls,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): MenuAction[] {
   return controls.onWorkingOnlyChange
     ? [

@@ -677,7 +677,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     inFlightThreadIdsRef.current.add(threadKey);
     await inputRef.current?.flushPendingInput();
     const draftAtSend = getComposerDraftSnapshot(composerDraftKey);
-    if (rejectOversizedAssistantCitationPrompt(draftAtSend.text.trim(), Dialog.alert)) {
+    if (rejectOversizedAssistantCitationPrompt(draftAtSend.text.trim(), Dialog.alert, messages)) {
       inFlightThreadIdsRef.current.delete(threadKey);
       return;
     }

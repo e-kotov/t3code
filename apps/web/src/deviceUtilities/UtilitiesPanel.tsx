@@ -1,5 +1,4 @@
-import { select as gtSelect, part as gtPart, msg, T, useGT } from "gt-react";
-import { m } from "~/i18n/messages";
+import { select as gtSelect, part as gtPart, msg, T, useGT, useMessages, type M } from "gt-react";
 import {
   utilityServiceObservation,
   utilityTime,
@@ -53,6 +52,7 @@ async function runAction(
   snapshot: UtilitySnapshot,
   service: UtilityService,
   action: UtilityAction,
+  m: M,
 ) {
   const bridge = getUtilitiesBridge();
   if (!bridge) return;
@@ -86,6 +86,7 @@ function ServiceRow({
   snapshot: UtilitySnapshot;
   now: number;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const observed = utilityServiceObservation(snapshot, service, now);
   const run = snapshot.checks.find((r) => r.serviceId === service.id);
@@ -140,7 +141,7 @@ function ServiceRow({
                 size="sm"
                 variant="outline"
                 disabled={actionRun?.finishedAt === null}
-                onClick={() => void runAction(snapshot, service, action)}
+                onClick={() => void runAction(snapshot, service, action, m)}
               >
                 {action.name}
                 {action.confirm || action.scope === "shared" ? "…" : ""}

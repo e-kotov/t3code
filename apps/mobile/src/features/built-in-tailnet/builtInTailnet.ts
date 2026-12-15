@@ -1,5 +1,4 @@
-import { msg } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { getMessages, msg } from "gt-react-native";
 // The embedded node forwards connections without occupying Android's VPN slot.
 import type { BuiltInTailnet } from "@t3tools/client-runtime/connection";
 import { requireOptionalNativeModule } from "expo";
@@ -56,11 +55,14 @@ const notifications =
 // Well inside the 15 s per route the connection supervisor allows an attempt.
 const READY_TIMEOUT_MS = 10_000;
 
-function parse<T>(json: string): Reply<T> {
+async function parse<T>(json: string): Promise<Reply<T>> {
   try {
     return JSON.parse(json) as Reply<T>;
   } catch {
-    return { ok: false, error: m(msg("Unreadable reply from built-in Tailscale.")) };
+    return {
+      ok: false,
+      error: (await getMessages())(msg("Unreadable reply from built-in Tailscale.")),
+    };
   }
 }
 
@@ -134,7 +136,7 @@ function publishReply(reply: Reply<BuiltInTailnetStatus>, patch: Partial<Snapsho
 
 export async function refreshBuiltInTailnetStatus(): Promise<void> {
   if (!builtInTailnetAvailable()) return;
-  const reply = parse<BuiltInTailnetStatus>(await native!.status());
+  const reply = await parse<BuiltInTailnetStatus>(await native!.status());
   publishReply(reply, { phoneShare: native!.phoneShareStatus() });
 }
 
@@ -146,17 +148,17 @@ export function setPhoneSharing(enabled: boolean): void {
 
 export async function stopBuiltInTailnet(): Promise<void> {
   if (!builtInTailnetAvailable()) return;
-  publishReply(parse<BuiltInTailnetStatus>(await native!.stop()));
+  publishReply(await parse<BuiltInTailnetStatus>(await native!.stop()));
 }
 
 export async function signOutBuiltInTailnet(): Promise<void> {
   if (!builtInTailnetAvailable()) return;
-  publishReply(parse<BuiltInTailnetStatus>(await native!.logout()));
+  publishReply(await parse<BuiltInTailnetStatus>(await native!.logout()));
 }
 
 export async function builtInTailnetLogs(): Promise<ReadonlyArray<string>> {
   if (!builtInTailnetAvailable()) return [];
-  const reply = parse<{ lines: ReadonlyArray<string> }>(await native!.logs());
+  const reply = await parse<{ lines: ReadonlyArray<string> }>(await native!.logs());
   return reply.ok ? reply.result.lines : [];
 }
 
@@ -167,10 +169,10 @@ let signingIn = false;
 /** Starts the node and waits until it runs or needs the user. */
 async function startAndWait(): Promise<BuiltInTailnetStatus | null> {
   const started = publishReply(
-    parse<BuiltInTailnetStatus>(await native!.start(native!.getConfig().idleTimeoutSeconds)),
+    await parse<BuiltInTailnetStatus>(await native!.start(native!.getConfig().idleTimeoutSeconds)),
   );
   if (started === null || started.state === "running") return started;
-  return publishReply(parse<BuiltInTailnetStatus>(await native!.waitReady(READY_TIMEOUT_MS)));
+  return publishReply(await parse<BuiltInTailnetStatus>(await native!.waitReady(READY_TIMEOUT_MS)));
 }
 
 /**
@@ -211,7 +213,7 @@ async function forwardTargets(targets: ReadonlyArray<string>): Promise<Map<strin
     return ports;
   }
   for (const target of targets) {
-    const reply = parse<{ port: number }>(await native!.forward(target));
+    const reply = await parse<{ port: number }>(await native!.forward(target));
     if (reply.ok) ports.set(target, reply.result.port);
     else publish({ error: reply.error });
   }

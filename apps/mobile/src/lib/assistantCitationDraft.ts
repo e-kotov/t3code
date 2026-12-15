@@ -1,10 +1,9 @@
-import { m } from "../i18n/messages";
-import { msg } from "gt-react-native";
+import { mSource, msg, type M } from "gt-react-native";
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import type { ComposerDraftInsertion } from "../state/use-composer-drafts";
 
-export function assistantCitationPromptLengthError(prompt: string): string | null {
+export function assistantCitationPromptLengthError(prompt: string, m: M = mSource): string | null {
   const length = Math.max(prompt.length, expandAssistantCitationsForProvider(prompt).length);
   return length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS
     ? m(
@@ -16,8 +15,9 @@ export function assistantCitationPromptLengthError(prompt: string): string | nul
 export function rejectOversizedAssistantCitationPrompt(
   prompt: string,
   alert: (title: string, message: string) => void,
+  m: M = mSource,
 ): boolean {
-  const error = assistantCitationPromptLengthError(prompt);
+  const error = assistantCitationPromptLengthError(prompt, m);
   if (error === null) return false;
   alert(m(msg("Prompt too long")), error);
   return true;

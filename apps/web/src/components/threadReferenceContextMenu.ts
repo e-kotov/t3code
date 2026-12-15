@@ -1,5 +1,4 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { type M, mSource, msg } from "gt-react";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ContextMenuItem } from "@t3tools/contracts";
@@ -26,6 +25,7 @@ export async function showThreadReferenceContextMenu<T extends string>(
     items: readonly ContextMenuItem<string>[],
     position?: { x: number; y: number },
   ) => Promise<string | null>,
+  m: M = mSource,
 ): Promise<T | null> {
   const referenceItem: ContextMenuItem<string> = {
     id: NEW_THREAD_WITH_REFERENCE,

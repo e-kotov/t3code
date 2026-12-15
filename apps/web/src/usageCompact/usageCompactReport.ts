@@ -1,4 +1,4 @@
-import { mFallback } from "gt-react";
+import { mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { collectLimitNotices } from "@t3tools/shared/usageLimitsCopy";
 import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts";
@@ -62,7 +62,7 @@ function authenticatedPresentations(presentations: LimitPresentations): LimitPre
 
 export function compactUsageReport(
   presentations: LimitPresentations,
-  resolve: MessageResolver = mFallback,
+  resolve: MessageResolver = mSource,
 ) {
   const authenticated = authenticatedPresentations(presentations);
   const drivers = new Set<string>();

@@ -1,3 +1,4 @@
+import { useMessages } from "gt-react";
 import { useGT } from "gt-react";
 import { CheckIcon, CopyIcon, RemoveFormattingIcon } from "lucide-react";
 import { createContext, memo, use, useRef, type ComponentProps } from "react";
@@ -36,15 +37,16 @@ const ForkCopyButtonPair = memo(function ForkCopyButtonPair({
   readonly plainCopyLabel: string;
   readonly size?: "icon-micro" | "icon-xs" | "xs";
 }) {
+  const m = useMessages();
   const richRef = useRef<HTMLButtonElement>(null);
   const plainRef = useRef<HTMLButtonElement>(null);
 
   const richCopy = useCopyToClipboard<void>({
-    onError: (error: Error) => showAnchoredCopyErrorToast(richRef, error),
+    onError: (error: Error) => showAnchoredCopyErrorToast(richRef, error, m),
     timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
   });
   const plainCopy = useCopyToClipboard<void>({
-    onError: (error: Error) => showAnchoredCopyErrorToast(plainRef, error),
+    onError: (error: Error) => showAnchoredCopyErrorToast(plainRef, error, m),
     timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
   });
 
