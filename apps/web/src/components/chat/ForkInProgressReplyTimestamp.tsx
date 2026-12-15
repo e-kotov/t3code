@@ -53,8 +53,7 @@ export function ForkInProgressReplyTimestamp({
   const updatedAt = liveUpdatedAt ?? row.message.updatedAt;
 
   return (
-    <div className="mt-1.5 flex items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100"
-    >
+    <div className="mt-1.5 flex items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100">
       <SharedTooltipTrigger
         render={<p className="text-muted-foreground text-xs tabular-nums" />}
         label={formatChatTimestampTooltip(updatedAt, ctx.timestampFormat, m)}
