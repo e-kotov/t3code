@@ -580,8 +580,11 @@
     {
       "id": "in-progress-reply-timestamp",
       "group": "Composer and chat",
-      "summary": "hover time on the latest reply while its response is still running or waiting, updated as text arrives",
-      "tests": ["apps/web/src/components/chat/ForkInProgressReplyTimestamp.test.ts"]
+      "summary": "the latest reply's time while its response is still running or waiting, updated as text arrives, on web, desktop and both mobile apps",
+      "tests": [
+        "apps/web/src/components/chat/ForkInProgressReplyTimestamp.test.ts",
+        "packages/client-runtime/src/state/forkInProgressReplyTimestamp.test.ts"
+      ]
     },
     {
       "id": "thread-references",

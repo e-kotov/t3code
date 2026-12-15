@@ -418,6 +418,7 @@ import {
   THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
+import { ForkInProgressReplyTime } from "./ForkInProgressReplyTime";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
@@ -3021,6 +3022,12 @@ function renderFeedEntry(
             </Text>
           </View>
         ) : null}
+        <ForkInProgressReplyTime
+          message={message}
+          isLatestReply={props.terminalAssistantMessageIds.has(message.id)}
+          unsettledRunId={props.unsettledTurnId}
+          formatTime={props.formatMessageTime}
+        />
       </Animated.View>
     );
   }
