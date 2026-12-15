@@ -1,5 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { EventId, type ProjectId } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
@@ -7,7 +8,6 @@ import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSour
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../src/config.ts";
 import * as GitManager from "../src/git/GitManager.ts";
@@ -52,32 +52,36 @@ import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 
 const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 
-const decodeProjectRow = Schema.decodeUnknownSync(ProjectStore.ProjectRow);
-
-export const layerProjectStoreWorkspace = (workspaceRoot: string) =>
-  Layer.mock(ProjectStore.ProjectStoreV2)({
-    get: (projectId) =>
-      Effect.succeedSome(
-        decodeProjectRow({
+export const layerProjectStoreWorkspace = (projectId: ProjectId, workspaceRoot: string) =>
+  Layer.effect(
+    ProjectStore.ProjectStoreV2,
+    Effect.gen(function* () {
+      const projects = yield* ProjectStore.ProjectStoreV2;
+      const at = "2026-06-20T00:00:00.000Z";
+      yield* projects.apply({
+        sequence: 1,
+        eventId: EventId.make("event-provider-turn-start-project"),
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: at,
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
           projectId,
           title: "Test project",
-          hasCustomTitle: false,
           workspaceRoot,
           defaultModelSelection: null,
-          defaultThreadEnvMode: null,
-          autoPull: false,
-          faviconPath: null,
-          projectIcon: null,
           scripts: [],
-          trackedFolders: [],
-          pinnedAt: null,
-          archivedAt: null,
-          createdAt: "2026-06-20T00:00:00.000Z",
-          updatedAt: "2026-06-20T00:00:00.000Z",
-          deletedAt: null,
-        }),
-      ),
-  });
+          createdAt: at,
+          updatedAt: at,
+        },
+      });
+      return projects;
+    }),
+  ).pipe(Layer.provide(ProjectStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))));
 
 const layerNoScriptRunner = Layer.succeed(
   ProjectSetupScriptRunner.ProjectSetupScriptRunner,

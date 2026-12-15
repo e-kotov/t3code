@@ -212,7 +212,7 @@ function startWithMissingWorktree(
           },
         }),
         layerWorktreeLocation(),
-        layerProjectStoreWorkspace("/tmp/provider-turn-start-project"),
+        layerProjectStoreWorkspace(projection.thread.projectId, "/tmp/provider-turn-start-project"),
         layerNoTaskFolders,
         Layer.mock(GitWorkflow.GitWorkflowService)({
           pruneWorktrees,
@@ -1615,7 +1615,10 @@ function makeLocalCommandHarness(input: {
           pendingSetup,
         }),
         layerWorktreeLocation(input.worktreesDir),
-        layerProjectStoreWorkspace(input.workspaceRoot ?? "/tmp/native-account-project"),
+        layerProjectStoreWorkspace(
+          projection.thread.projectId,
+          input.workspaceRoot ?? "/tmp/native-account-project",
+        ),
         layerNoTaskFolders,
         input.fileSystem === undefined
           ? FileSystem.layerNoop({ exists: () => Effect.succeed(true) })
