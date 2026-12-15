@@ -689,6 +689,7 @@ type MessagesTimelineRowContent =
       message: ChatMessage;
       projectedItem?: OrchestrationV2ProjectedTurnItem;
       showAssistantMeta: boolean;
+      showInProgressReplyTimestamp?: boolean;
       /** The footer moved to an assistant-meta row below this run's trailing rows. */
       assistantMetaBelow?: boolean;
       suppressEmptyResponse?: boolean;
@@ -2734,6 +2735,7 @@ export function deriveMessagesTimelineRows(
         ? {}
         : { projectedItem: timelineEntry.projectedItem }),
       showAssistantMeta,
+      showInProgressReplyTimestamp: assistantResponseStillInProgress,
       suppressEmptyResponse:
         timelineEntry.message.role === "assistant" &&
         timelineEntry.message.runId != null &&
@@ -3361,6 +3363,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.message === bm.message &&
         a.projectedItem === bm.projectedItem &&
         a.showAssistantMeta === bm.showAssistantMeta &&
+        a.showInProgressReplyTimestamp === bm.showInProgressReplyTimestamp &&
         a.assistantMetaBelow === bm.assistantMetaBelow &&
         a.suppressEmptyResponse === bm.suppressEmptyResponse &&
         a.showAssistantCopyButton === bm.showAssistantCopyButton &&

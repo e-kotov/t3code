@@ -417,6 +417,7 @@ import {
   THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
+import { ForkInProgressReplyTime, forkInProgressReplyId } from "./ForkInProgressReplyTime";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
@@ -2187,6 +2188,7 @@ function renderFeedEntry(
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
     readonly terminalAssistantMessageIds: ReadonlySet<string>;
     readonly unsettledTurnId: RunId | null;
+    readonly inProgressReplyId: string | null;
     readonly compactionLabelsByEntryId: ReadonlyMap<string, { title: string; compacting: string }>;
     readonly locale: string;
     readonly failedRunIds: ReadonlySet<RunId>;
@@ -3018,6 +3020,7 @@ function renderFeedEntry(
             </Text>
           </View>
         ) : null}
+        <ForkInProgressReplyTime message={message} feed={props} />
       </Animated.View>
     );
   }
@@ -4256,6 +4259,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     preparingWorktree: props.preparingWorktree,
     dispatchingMessageId: props.dispatchingMessageId,
     unsettledTurnId,
+    inProgressReplyId: forkInProgressReplyId(props.feed, unsettledTurnId),
     copiedRowId,
     expandedWorkGroups,
     expandedWorkRows,
@@ -5176,6 +5180,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             workGroupScrollPositions,
             terminalAssistantMessageIds,
             unsettledTurnId,
+            inProgressReplyId: listAppearanceData.inProgressReplyId,
             compactionLabelsByEntryId,
             locale,
             failedRunIds,
