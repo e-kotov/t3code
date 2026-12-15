@@ -241,6 +241,7 @@ export function ComposerEditor({
     if (!selected || importInProgress() || selected.generation !== readResetGeneration())
       return null;
     const current = draftKey ? getComposerDraftSnapshot(draftKey).text : props.value;
+    if (selectedCitation && current !== selected.original) return null;
     return resolveComposerChipRange(selected.original, current, selected);
   };
   const removeSelected = draftMutationBlocked
