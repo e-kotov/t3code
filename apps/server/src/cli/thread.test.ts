@@ -266,6 +266,11 @@ it.effect("send answers the question a thread waits on instead of queuing behind
       // Provider values that differ only in whitespace stay distinct.
       { question: fixed, message: " blue ", answer: " blue " },
       { question: { ...fixed, multiSelect: true }, message: "blue", answer: ["blue"] },
+      {
+        question: { ...fixed, multiSelect: true, minSelections: 1, allowCustomAnswer: true },
+        message: "Blue",
+        answer: ["blue"],
+      },
     ]) {
       questions = [question];
       yield* send(message);
@@ -290,6 +295,11 @@ it.effect("send answers the question a thread waits on instead of queuing behind
       },
       { pending: [fixed], message: "red", detail: unanswered },
       {
+        pending: [{ ...fixed, multiSelect: true, minSelections: 1, allowCustomAnswer: true }],
+        message: "red",
+        detail: unanswered,
+      },
+      {
         pending: [{ id: "color", options: [], multiSelect: true }],
         message: "blue",
         detail: unanswered,
@@ -297,6 +307,11 @@ it.effect("send answers the question a thread waits on instead of queuing behind
       { pending: [fixed], message: "blue ", detail: unanswered },
       {
         pending: [{ ...fixed, multiSelect: true, minSelections: 2 }],
+        message: "blue",
+        detail: unanswered,
+      },
+      {
+        pending: [{ ...fixed, multiSelect: true, minSelections: 2, allowCustomAnswer: true }],
         message: "blue",
         detail: unanswered,
       },
