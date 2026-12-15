@@ -1,4 +1,5 @@
 import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
 import * as PlatformError from "effect/PlatformError";
 // oxlint-disable effecttsgo/node-builtin-import -- filesystem preflights must not use the server's libuv pool.
 import * as NodeChildProcess from "node:child_process";
@@ -168,3 +169,45 @@ export function spawnPreflightFailure(candidate: string, error: unknown) {
       })
     : undefined;
 }
+
+// Keep one preflight per directory and two overall. Isolated access has a deadline,
+// so an uninterruptible mount cannot retain these admission slots indefinitely.
+const CHECK_LIMIT = 2;
+const directoryTails = new Map<string, Promise<unknown>>();
+const waiting: Array<() => void> = [];
+let running = 0;
+
+const runProbe = async (
+  probe: typeof access,
+  path: string,
+  mode: number,
+  cwd: string | undefined,
+) => {
+  if (running < CHECK_LIMIT) running++;
+  else await new Promise<void>((resume) => waiting.push(resume));
+  try {
+    await probe(path, mode, cwd);
+    return undefined;
+  } catch (error) {
+    return error as NodeJS.ErrnoException;
+  } finally {
+    // A waiter takes over the slot.
+    const next = waiting.shift();
+    if (next === undefined) running--;
+    else next();
+  }
+};
+
+/** The errno error of `access(path, mode)`, or undefined when it passes. */
+export const makeAccessCheck =
+  (probe: typeof access) =>
+  (directory: string, path: string, mode: number, cwd?: string) => {
+    const result = (directoryTails.get(directory) ?? Promise.resolve()).then(() =>
+      runProbe(probe, path, mode, cwd),
+    );
+    directoryTails.set(directory, result);
+    void result.then(() => {
+      if (directoryTails.get(directory) === result) directoryTails.delete(directory);
+    });
+    return Effect.promise(() => result);
+  };

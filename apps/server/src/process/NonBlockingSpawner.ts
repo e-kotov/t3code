@@ -16,48 +16,6 @@ import * as CommandLine from "effect/process/CommandLine";
 // libuv's _PATH_DEFPATH, searched when the child environment has no PATH.
 const DEFAULT_PATH = "/usr/bin:/bin";
 
-// Keep one preflight per directory and two overall. Isolated access has a deadline,
-// so an uninterruptible mount cannot retain these admission slots indefinitely.
-const CHECK_LIMIT = 2;
-const directoryTails = new Map<string, Promise<unknown>>();
-const waiting: Array<() => void> = [];
-let running = 0;
-
-const access = async (
-  probe: typeof IsolatedAccess.access,
-  path: string,
-  mode: number,
-  cwd: string | undefined,
-) => {
-  if (running < CHECK_LIMIT) running++;
-  else await new Promise<void>((resume) => waiting.push(resume));
-  try {
-    await probe(path, mode, cwd);
-    return undefined;
-  } catch (error) {
-    return error as NodeJS.ErrnoException;
-  } finally {
-    // A waiter takes over the slot.
-    const next = waiting.shift();
-    if (next === undefined) running--;
-    else next();
-  }
-};
-
-/** The errno error of `access(path, mode)`, or undefined when it passes. */
-const check =
-  (probe: typeof IsolatedAccess.access) =>
-  (directory: string, path: string, mode: number, cwd?: string) => {
-    const result = (directoryTails.get(directory) ?? Promise.resolve()).then(() =>
-      access(probe, path, mode, cwd),
-    );
-    directoryTails.set(directory, result);
-    void result.then(() => {
-      if (directoryTails.get(directory) === result) directoryTails.delete(directory);
-    });
-    return Effect.promise(() => result);
-  };
-
 // The PATH the child searches, from the environment Effect's Node spawner gives it.
 const childPath = ({ env, extendEnv }: ChildProcess.CommandOptions) => {
   if (env === undefined) return process.env.PATH;
@@ -124,7 +82,7 @@ const cwdFailure = (cwd: string, cause: NodeJS.ErrnoException) =>
  * execvp reports EACCES if any candidate was denied, or the last lookup error otherwise.
  */
 const findExecutable = Effect.fnUntraced(function* (
-  checkAccess: ReturnType<typeof check>,
+  checkAccess: ReturnType<typeof IsolatedAccess.makeAccessCheck>,
   command: ChildProcess.StandardCommand,
   cwd: string | undefined,
 ) {
@@ -160,7 +118,7 @@ const make = Effect.gen(function* () {
   if ((yield* HostProcess.Platform) !== "linux") return native;
   if (!(yield* Effect.promise(supportsEnvChdir))) return native;
   const path = yield* Path.Path;
-  const checkAccess = check(yield* IsolatedAccess.Access);
+  const checkAccess = IsolatedAccess.makeAccessCheck(yield* IsolatedAccess.Access);
 
   // Runs inside the NonBlockingSpawner.spawn span.
   const prepareStandard = Effect.fnUntraced(function* (input: ChildProcess.StandardCommand) {
