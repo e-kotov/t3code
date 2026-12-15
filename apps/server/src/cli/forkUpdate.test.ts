@@ -13,7 +13,7 @@ it.effect("finds EK releases through authenticated fork pagination", () =>
       assert.equal(url.pathname, "/repos/e-kotov/t3code/releases");
       assert.equal(request.headers.authorization, "Bearer gh-token");
       const page = url.searchParams.get("page") ?? "";
-      pages.push(page);
+      pages.push(`${page}/${url.searchParams.get("per_page")}`);
       const tag_name = page === "1" ? "v1.2.4-nightly.20260101.1" : "v1.2.3-ek.2";
       return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json([{ tag_name }])));
     });
@@ -27,7 +27,7 @@ it.effect("finds EK releases through authenticated fork pagination", () =>
       Effect.provideService(HttpClient.HttpClient, httpClient),
     );
     assert.equal(version, "1.2.3-ek.2");
-    assert.deepStrictEqual(pages, ["1", "2"]);
+    assert.deepStrictEqual(pages, ["1/20", "1/100", "2/100"]);
   }),
 );
 
