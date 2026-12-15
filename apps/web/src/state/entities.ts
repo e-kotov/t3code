@@ -113,12 +113,6 @@ export function useServerConfigs() {
   return useAtomValue(environmentPresentations.serverConfigsAtom);
 }
 
-export function useThreadShells(enabled = true): ReadonlyArray<EnvironmentThreadShell> {
-  return useAtomValue(
-    enabled ? environmentThreadShells.threadShellsAtom : EMPTY_THREAD_SHELLS_ATOM,
-  );
-}
-
 /** Whether any connected environment is hiding tagged threads right now. */
 export function useAnyEnvironmentHiding(): boolean {
   return useAtomValue(environmentThreadShells.anyEnvironmentHidingAtom);
@@ -130,6 +124,11 @@ export function useHiddenThreadKeys(): ReadonlySet<string> {
 }
 
 /** Thread shells minus those the tag filter hides, for lists that show threads to the user. */
+// The fork cache-warming control needs all enabled-machine threads, not just visible sidebar rows.
+export function useThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(environmentThreadShells.threadShellsAtom);
+}
+
 export function useVisibleThreadShells(enabled = true): ReadonlyArray<EnvironmentThreadShell> {
   return useAtomValue(
     enabled ? environmentThreadShells.visibleThreadShellsAtom : EMPTY_THREAD_SHELLS_ATOM,
