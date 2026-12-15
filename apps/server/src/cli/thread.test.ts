@@ -289,7 +289,11 @@ it.effect("send answers the question a thread waits on instead of queuing behind
         detail: `Thread ${threadId} is waiting on 2 questions. Answer them in T3 Code.`,
       },
       { pending: [fixed], message: "red", detail: unanswered },
-      { pending: [{ id: "color", options: [], multiSelect: true }], message: "blue", detail: unanswered },
+      {
+        pending: [{ id: "color", options: [], multiSelect: true }],
+        message: "blue",
+        detail: unanswered,
+      },
       { pending: [fixed], message: "blue ", detail: unanswered },
       {
         pending: [{ ...fixed, multiSelect: true, minSelections: 2 }],
