@@ -1,5 +1,4 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { getMessages, msg } from "gt-react";
 import { BrowserProxyError } from "@t3tools/contracts";
 import { browserProxyTargetError } from "@t3tools/shared/browserProxy";
 import * as Cause from "effect/Cause";
@@ -13,10 +12,13 @@ const isProxyError = Schema.is(BrowserProxyError);
 export function reportBrowserProxyFailure(cause: Cause.Cause<unknown>): boolean {
   const failure = Cause.findErrorOption(cause);
   if (Option.isNone(failure) || !isProxyError(failure.value)) return false;
-  toastManager.add({
-    type: "error",
-    title: m(msg("Browser proxy unavailable")),
-    description: failure.value.message,
+  const description = failure.value.message;
+  void getMessages().then((m) => {
+    toastManager.add({
+      type: "error",
+      title: m(msg("Browser proxy unavailable")),
+      description,
+    });
   });
   return true;
 }

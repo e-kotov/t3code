@@ -3437,6 +3437,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             position,
             handleNewThread,
             source,
+            messages,
           ),
         );
         if (clicked._tag === "Failure" || clicked.value === null) return;

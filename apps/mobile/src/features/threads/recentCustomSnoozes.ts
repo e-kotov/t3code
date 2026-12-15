@@ -1,5 +1,4 @@
-import { useGT } from "gt-react-native";
-import { useMessages } from "gt-react-native";
+import { mSource, useGT, useMessages, type M } from "gt-react-native";
 import { useMemo, useSyncExternalStore } from "react";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import * as SecureStore from "expo-secure-store";
@@ -54,12 +53,15 @@ export function useSnoozePresets(
   }, [enabled, stored, minute, presets, resolved, m, gt]);
 }
 
-export function resolveThreadListSnoozeMenuSelection(input: {
-  readonly event: string;
-  readonly displayedPresets: ReadonlyArray<Choice>;
-  readonly now: Date;
-  readonly presets?: ReadonlyArray<SnoozePresetSetting>;
-}) {
+export function resolveThreadListSnoozeMenuSelection(
+  input: {
+    readonly event: string;
+    readonly displayedPresets: ReadonlyArray<Choice>;
+    readonly now: Date;
+    readonly presets?: ReadonlyArray<SnoozePresetSetting>;
+  },
+  m: M = mSource,
+) {
   if (input.event.startsWith("snooze:recent:")) {
     const preset = input.displayedPresets.find((choice) => input.event === `snooze:${choice.id}`);
     if (!preset || Date.parse(preset.snoozedUntil) <= input.now.getTime())
@@ -67,11 +69,14 @@ export function resolveThreadListSnoozeMenuSelection(input: {
     void history.remember(preset.snoozedUntil, input.now);
     return { _tag: "selected", preset } as const;
   }
-  return resolveUpstreamSelection({
-    ...input,
-    presets: input.presets,
-    displayedPresets: input.displayedPresets.filter(
-      (choice): choice is SnoozePreset => !choice.id.startsWith("recent:"),
-    ),
-  });
+  return resolveUpstreamSelection(
+    {
+      ...input,
+      presets: input.presets,
+      displayedPresets: input.displayedPresets.filter(
+        (choice): choice is SnoozePreset => !choice.id.startsWith("recent:"),
+      ),
+    },
+    m,
+  );
 }

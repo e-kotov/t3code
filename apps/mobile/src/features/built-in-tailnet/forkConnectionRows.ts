@@ -1,5 +1,5 @@
-import { msg } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { mSource, msg } from "gt-react-native";
+import type { MessageResolver } from "../../i18n/messages";
 import type { ComponentProps } from "react";
 import type { SettingsRow } from "../settings/components/SettingsRow";
 import type { BuiltInTailnetPosition } from "./builtInTailnet";
@@ -21,7 +21,7 @@ export function forkConnectionRows(
     readonly signedIn: boolean;
     readonly position: BuiltInTailnetPosition;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): readonly Row[] {
   if (!input.android) return rows;
   return [

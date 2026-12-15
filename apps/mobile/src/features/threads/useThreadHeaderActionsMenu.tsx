@@ -20,13 +20,17 @@ function selectSnoozeChoice(
   choiceId: string,
   displayedPresets: Parameters<typeof resolveThreadListSnoozeMenuSelection>[0]["displayedPresets"],
   presets: Parameters<typeof resolveThreadListSnoozeMenuSelection>[0]["presets"],
+  resolve: ReturnType<typeof useMessages>,
 ) {
-  return resolveThreadListSnoozeMenuSelection({
-    event: `snooze:${choiceId}`,
-    displayedPresets,
-    now: new Date(),
-    presets,
-  });
+  return resolveThreadListSnoozeMenuSelection(
+    {
+      event: `snooze:${choiceId}`,
+      displayedPresets,
+      now: new Date(),
+      presets,
+    },
+    resolve,
+  );
 }
 
 /** Settle, snooze and title actions for the open thread, matching its list row. */
@@ -71,7 +75,7 @@ export function useThreadHeaderActionsMenu(thread: EnvironmentThreadShell) {
       onUnsettle: () => void actions.unsettleThread(thread),
       onWake: () => void actions.unsnoozeThread(thread),
       onSnooze: (choiceId) => {
-        const selection = selectSnoozeChoice(choiceId, snoozeChoices, presets);
+        const selection = selectSnoozeChoice(choiceId, snoozeChoices, presets, m);
         if (selection._tag === "selected") {
           void actions.snoozeThread(thread, selection.preset.snoozedUntil);
         } else if (selection._tag === "expired") {

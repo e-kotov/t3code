@@ -460,7 +460,7 @@ export function useThreadActionMenu(input: {
         return;
       }
       const clicked = await settlePromise(() =>
-        showThreadCachePolicyMenu(menu.thread, menu.items, position, handleNewThread, source),
+        showThreadCachePolicyMenu(menu.thread, menu.items, position, handleNewThread, source, m),
       );
       if (clicked._tag === "Failure" || clicked.value === null) return;
       await menu.run(clicked.value);

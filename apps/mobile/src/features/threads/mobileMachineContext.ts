@@ -1,5 +1,5 @@
-import { m, type MessageResolver } from "../../i18n/messages";
-import { msg } from "gt-react-native";
+import type { MessageResolver } from "../../i18n/messages";
+import { mSource, msg } from "gt-react-native";
 import type { EnvironmentMachineKind } from "@t3tools/contracts";
 
 import {
@@ -14,7 +14,7 @@ export function withMobileMachineContext<T extends { readonly type: string }>(
   environments: ReadonlyArray<{ readonly environmentId: string; readonly label: string }>,
   machineKinds: ReadonlyMap<string, EnvironmentMachineKind>,
   preferredOrder: readonly string[],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): readonly (T | ThreadListV2MachineHeaderListItem)[] {
   const isHeader = (item: T): item is T & ThreadListV2MachineHeaderListItem =>
     item.type === "v2-machine-header";

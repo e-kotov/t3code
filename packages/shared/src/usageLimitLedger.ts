@@ -1,4 +1,4 @@
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import {
   antigravityWindowGroup,
@@ -324,7 +324,7 @@ export function ledgerTotal(
   column: LedgerColumn,
   accounts: number,
   showUsed: boolean,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const { current, remaining, used, locked, weighted, scoped, ready, blocked } = column;
   if (scoped && current) {

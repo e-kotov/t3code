@@ -112,6 +112,7 @@ export const OpenInPicker = memo(function OpenInPicker({
         revealFileManager: fileManagerAction === "reveal",
         isFile: openInCwdIsFile,
       }),
+      messages,
     );
   };
 

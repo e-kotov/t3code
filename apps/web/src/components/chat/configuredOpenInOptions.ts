@@ -1,5 +1,4 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { type M, msg } from "gt-react";
 import * as Cause from "effect/Cause";
 import { SquareTerminalIcon } from "lucide-react";
 import type { Icon } from "../Icons";
@@ -39,6 +38,7 @@ export function configuredOpenInOptions(
 
 export async function reportEditorOpenFailure(
   pending: ReturnType<ReturnType<typeof useConfiguredEditors>["open"]>,
+  m: M,
 ): Promise<boolean> {
   const result = await pending;
   if (result._tag !== "Failure") return result._tag === "Success";

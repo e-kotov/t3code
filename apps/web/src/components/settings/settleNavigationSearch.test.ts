@@ -1,4 +1,4 @@
-import { m } from "../../i18n/messages";
+import { mSource as m } from "gt-react";
 import { expect, it } from "vite-plus/test";
 import { SETTINGS_SEARCH_ITEMS, searchSettings } from "./settingsSearch";
 
