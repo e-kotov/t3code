@@ -20,7 +20,6 @@ vi.mock("./browserLinkTarget", () => ({
   resolveBrowserLinkTargetPreference: async () => "app",
   resolveLinkTarget: () => "app",
 }));
-vi.mock("~/env", () => ({ isElectron: false }));
 vi.mock("~/state/environments", () => ({ useEnvironment: () => null }));
 vi.mock("~/state/portForwards", () => ({ useForwardLocality: () => "unknown" }));
 vi.mock("./browserTargetResolver", () => ({

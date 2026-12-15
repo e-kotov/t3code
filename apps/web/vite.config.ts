@@ -1,4 +1,4 @@
-import { fileURLToPath } from "node:url";
+import * as NodeURL from "node:url";
 import * as NodeZlib from "node:zlib";
 
 import react from "@vitejs/plugin-react";
@@ -123,7 +123,7 @@ const browserTestProject = {
     alias: [
       {
         find: /^gt-react-native$/,
-        replacement: fileURLToPath(import.meta.resolve("gt-react")),
+        replacement: NodeURL.fileURLToPath(import.meta.resolve("gt-react")),
       },
     ],
   },
