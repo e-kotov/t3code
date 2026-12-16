@@ -327,7 +327,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const sink = yield* EventSink.EventSinkV2;
       const now = yield* DateTime.now;
-      const parent = yield* seedLiveParent("settles-mid-result");
+      const parent = yield* seedLiveThread("settles-mid-result");
       yield* orchestrator.dispatch({
         type: "delegated_task.remote.request",
         commandId: CommandId.make("command:remote-delegate:settles-mid-result"),
