@@ -37,7 +37,7 @@
         "apps/server/src/orchestration-v2/ProjectionCacheHud.test.ts",
         "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.cacheUsage.test.ts",
         "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.cacheTtl.test.ts",
-        "packages/provider-pi/src/server/adapter.test.ts",
+        "packages/provider-pi/src/server/forkPiCacheUsage.test.ts",
         "packages/shared/src/cacheHud.test.ts",
         "packages/client-runtime/src/forkThreadRowPreviewCache.test.ts",
         "apps/mobile/src/features/threads/CacheHud.test.tsx",

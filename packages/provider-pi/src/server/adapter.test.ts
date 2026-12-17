@@ -2154,12 +2154,11 @@ describe("PiAdapter", () => {
   );
 
   piTest(
-    "records final-request and cumulative usage with background compaction off",
+    "records turnTokenUsage summed over every assistant message of the turn",
     Effect.gen(function* () {
       const { fake, harness, thread } = yield* openPi();
       yield* thread.startTurn("Hello pi");
       yield* fake.takeRequest("prompt");
-      fake.queueStats({ contextUsage: { tokens: 42_052, contextWindow: 272_000 } });
       const assistantEnd = (usage: Record<string, number>) => ({
         type: "message_end",
         message: {
@@ -2167,18 +2166,15 @@ describe("PiAdapter", () => {
           provider: "anthropic",
           model: "claude-haiku-4-5",
           content: [],
-          usage: {
-            ...usage,
-            totalTokens: Object.values(usage).reduce((sum, count) => sum + count, 0),
-          },
+          usage,
         },
       });
-      // Two requests in one turn, with usage only on the finished messages.
+      // A tool call then the answer: two model requests in one turn.
       yield* fake.emitAll(
         pi.promptAck(),
         pi.agentStart,
         pi.assistantStart,
-        assistantEnd({ input: 10, cacheRead: 1_024, cacheWrite: 40_801, output: 130 }),
+        assistantEnd({ input: 10, cacheRead: 0, cacheWrite: 41_825, output: 130 }),
         pi.assistantStart,
         assistantEnd({ input: 8, cacheRead: 41_825, cacheWrite: 173, output: 46 }),
         pi.agentEnd(),
@@ -2188,18 +2184,12 @@ describe("PiAdapter", () => {
         "provider_turn.updated",
         (e) => e.providerTurn.status === "completed",
       );
-      assert.deepInclude(completed.providerTurn.tokenUsage, {
-        usedTokens: 42_052,
-        inputTokens: 42_006,
-        cachedInputTokens: 41_825,
-        outputTokens: 46,
-      });
       assert.deepInclude(completed.providerTurn.turnTokenUsage, {
         usageScope: "main_agent",
         usageStatus: "complete",
         inputTokens: 83_841,
-        cachedInputTokens: 42_849,
-        cacheCreationTokens: 40_974,
+        cachedInputTokens: 41_825,
+        cacheCreationTokens: 41_998,
         outputTokens: 176,
       });
     }),
