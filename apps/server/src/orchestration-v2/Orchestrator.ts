@@ -8472,7 +8472,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (idleCompactionWindow(
         projection,
         DateTime.toEpochMillis(yield* DateTime.now),
-        (yield* serverSettings.getSettings).machineIdlePolicy,
+        (yield* serverSettings.getSettings.pipe(mapDispatchError(command))).machineIdlePolicy,
       ) === null ||
         projection.runs.some(
           (run) =>
