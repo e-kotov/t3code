@@ -31,12 +31,13 @@ async function showCachePolicyMenu<T extends string>(
   position?: { x: number; y: number },
   source?: ContextMenuSource,
   m: M = mSource,
+  options?: { minWidth: number },
 ): Promise<T | null> {
   const api = readLocalApi();
   if (!api) return null;
   const settings = appAtomRegistry.get(serverEnvironment.settingsValueAtom(thread.environmentId));
   if (!settings || settings.machineIdlePolicy !== undefined)
-    return api.contextMenu.show(items, position, source);
+    return api.contextMenu.show(items, position, source, options);
   const driver = cachePolicyDriver(
     settings,
     thread.modelSelection.instanceId,
@@ -48,7 +49,7 @@ async function showCachePolicyMenu<T extends string>(
       appAtomRegistry.get(serverEnvironment.configValueAtom(thread.environmentId)),
     );
   if (!supportsThreadCachePolicy(driver, thread.modelSelection.model, neonCacheWarming))
-    return api.contextMenu.show(items, position, source);
+    return api.contextMenu.show(items, position, source, options);
   const policy = threadCachePolicy(settings, thread.id);
   const canWrite = readEnvironmentScope(thread.environmentId, AuthSettingsWriteScope);
   const choices = cachePolicyChoices(driver);
@@ -69,6 +70,7 @@ async function showCachePolicyMenu<T extends string>(
     ],
     position,
     source,
+    options,
   );
   if (selected === null) return null;
   const choice = choices.find((entry) => selected === `cache-policy:${entry.value}`);
@@ -93,6 +95,7 @@ export function showThreadCachePolicyMenu<T extends string>(
   start?: StartReferencedThread,
   source?: ContextMenuSource,
   m: M = mSource,
+  options?: { minWidth: number },
 ): Promise<T | null> {
   if (start && thread.projectId && thread.title !== undefined) {
     return showThreadReferenceContextMenu(
@@ -106,9 +109,9 @@ export function showThreadCachePolicyMenu<T extends string>(
       items,
       position,
       start,
-      (menu, location) => showCachePolicyMenu(thread, menu, location, source, m),
+      (menu, location) => showCachePolicyMenu(thread, menu, location, source, m, options),
       m,
     );
   }
-  return showCachePolicyMenu(thread, items, position, source, m);
+  return showCachePolicyMenu(thread, items, position, source, m, options);
 }
