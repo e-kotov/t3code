@@ -28,6 +28,7 @@ const selectShellTitle = (shell: EnvironmentThreadShell | null) =>
   shell === null ? null : shell.title.trim();
 const selectShellProjectId = (shell: EnvironmentThreadShell | null) =>
   shell === null ? null : shell.projectId;
+const selectShellLineage = (shell: EnvironmentThreadShell | null) => shell?.lineage ?? null;
 
 export function ThreadContextChip(props: {
   record: Pick<ThreadContextRecord, "environmentId" | "threadId" | "title">;
@@ -41,6 +42,7 @@ export function ThreadContextChip(props: {
   const shellAtom = environmentThreadShells.quietThreadShellAtom(threadRef);
   const shellTitle = useAtomValue(shellAtom, selectShellTitle);
   const shellProjectId = useAtomValue(shellAtom, selectShellProjectId);
+  const shellLineage = useAtomValue(shellAtom, selectShellLineage);
   const lookup = useEnvironmentQuery(
     shellTitle === null && props.projectId === undefined
       ? orchestrationEnvironment.threadLinkMetadata({
@@ -89,7 +91,10 @@ export function ThreadContextChip(props: {
             data-markdown-copy={props.copyMarkdown}
             className="no-underline"
           >
-            <ThreadMachineLabel environmentId={environmentId} shell={shell} />
+            <ThreadMachineLabel
+              environmentId={environmentId}
+              shell={shellLineage === null ? null : { lineage: shellLineage }}
+            />
             {project ? (
               <ProjectFavicon
                 project={project}
