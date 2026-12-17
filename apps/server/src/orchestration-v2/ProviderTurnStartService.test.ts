@@ -1647,13 +1647,12 @@ function makeLocalCommandHarness(input: {
           getTurnItem: () => Effect.succeed(null),
           getNodeErrorItems: (threadId, runId, nodeId) =>
             Effect.sync(() =>
-              projection.turnItems.filter(
-                (item) =>
-                  item.type === "error" &&
-                  item.threadId === threadId &&
-                  item.runId === runId &&
-                  item.nodeId === nodeId,
-              ),
+              projection.turnItems
+                .filter((item) => item.type === "error")
+                .filter(
+                  (item) =>
+                    item.threadId === threadId && item.runId === runId && item.nodeId === nodeId,
+                ),
             ),
           getInheritedBackgroundTurnItems,
           getThread,
