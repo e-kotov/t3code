@@ -20,7 +20,12 @@ it.effect("keeps the last real Pi cache report with background compaction off", 
     yield* fake.takeRequest("prompt");
     fake.queueStats({ contextUsage: { tokens: 42_052, contextWindow: 272_000 } });
 
-    const assistantEnd = (input: number, cacheRead: number, cacheWrite: number, output: number) => ({
+    const assistantEnd = (
+      input: number,
+      cacheRead: number,
+      cacheWrite: number,
+      output: number,
+    ) => ({
       type: "message_end",
       message: {
         role: "assistant",
