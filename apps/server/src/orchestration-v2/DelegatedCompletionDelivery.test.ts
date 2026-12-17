@@ -41,7 +41,7 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapter.ts";
 import { backgroundCacheCommandAllowed } from "./ThreadCachePolicyDispatch.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";

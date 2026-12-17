@@ -1,3 +1,4 @@
+import { threadErrorText } from "@t3tools/client-runtime/state/threads";
 import { useMessages } from "gt-react-native";
 import * as Option from "effect/Option";
 import { useMemo } from "react";
@@ -15,7 +16,13 @@ export function ThreadFeed(props: ThreadFeedProps) {
   const runtime = useRemoteEnvironmentRuntime(props.environmentId);
   const error = Option.getOrNull(detail.error);
   const synchronization = useMemo(
-    () => assistantCitationSourceReadiness(detail.status, runtime?.connectionState, error, m),
+    () =>
+      assistantCitationSourceReadiness(
+        detail.status,
+        runtime?.connectionState,
+        error === null ? null : threadErrorText(error, m),
+        m,
+      ),
     [detail.status, runtime?.connectionState, error, m],
   );
   return (
