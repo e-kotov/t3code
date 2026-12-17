@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/fork-cache-hud.yml"
+      - "packages/provider-pi/src/server/forkPiCacheUsage.test.ts"
       - "packages/shared/src/cacheHud*"
       - "packages/client-runtime/src/threadRowLayout*"
       - "packages/client-runtime/src/threadRowPreviewThreads*"
@@ -34,6 +35,7 @@ on:
     branches: [main, "sync/subagent-context-*", "feat/*"]
     paths:
       - ".github/workflows/fork-cache-hud.yml"
+      - "packages/provider-pi/src/server/forkPiCacheUsage.test.ts"
       - "packages/shared/src/cacheHud*"
       - "packages/client-runtime/src/threadRowLayout*"
       - "packages/client-runtime/src/threadRowPreviewThreads*"
@@ -114,6 +116,7 @@ jobs:
           if [ "$base" = "$(git rev-parse HEAD)" ]; then base=HEAD^; fi
           vp run check:changed "$base"
           vp test run packages/shared/src/cacheHud.test.ts
+          vp test run packages/provider-pi/src/server/forkPiCacheUsage.test.ts
           vp test run packages/shared/src/usageLimits.test.ts
           vp test run packages/client-runtime/src/threadRowLayout.test.ts
           vp test run packages/client-runtime/src/forkThreadRowPreviewCache.test.ts

@@ -973,6 +973,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         const output = nonNegativeInteger(usage, "output");
         turn.usage.messages += 1;
         if (input === undefined || output === undefined) return;
+        // Final-only usage must survive even when live compaction reporting is disabled.
+        if ((nonNegativeInteger(usage, "totalTokens") ?? 0) > 0) {
+          turn.lastMessageUsage = piMessageTokenUsage(usage);
+        }
         turn.usage.counted += 1;
         turn.usage.input += input;
         turn.usage.cacheRead += nonNegativeInteger(usage, "cacheRead") ?? 0;
