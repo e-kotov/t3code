@@ -108,7 +108,9 @@ export function idleCompactionWindow(
       !modelSelectionsEqual(latestRun.modelSelection, thread.modelSelection)) ||
     providerThread.id !== latestRun.providerThreadId ||
     providerThread.providerInstanceId !== thread.providerInstanceId ||
-    latestRun.providerInstanceId !== thread.providerInstanceId
+    latestRun.providerInstanceId !== thread.providerInstanceId ||
+    // The prompt cache is per model, so compacting on a newly selected model reads cold.
+    latestRun.modelSelection.model !== thread.modelSelection.model
   )
     return null;
   const usages = providerTurns
