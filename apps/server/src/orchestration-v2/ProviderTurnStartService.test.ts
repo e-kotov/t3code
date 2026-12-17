@@ -1645,6 +1645,16 @@ function makeLocalCommandHarness(input: {
           getThreadRecords,
           getTurnStartContext,
           getTurnItem: () => Effect.succeed(null),
+          getNodeErrorItems: (threadId, runId, nodeId) =>
+            Effect.sync(() =>
+              projection.turnItems.filter(
+                (item) =>
+                  item.type === "error" &&
+                  item.threadId === threadId &&
+                  item.runId === runId &&
+                  item.nodeId === nodeId,
+              ),
+            ),
           getInheritedBackgroundTurnItems,
           getThread,
           getRun,
@@ -1751,8 +1761,9 @@ function layerStartEffectWorker(
         Layer.mock(RuntimeRequestService.RuntimeRequestServiceV2)({}),
         Layer.mock(ThreadTitleRegenerationService.ThreadTitleRegenerationService)({}),
         Layer.mock(ThreadManagementService.ThreadManagementService)({}),
-        Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
-        Layer.mock(ProjectionMaintenance.ProjectionMaintenanceV2)({}),
+        Layer.merge(ProjectionStore.layer, ProjectionMaintenance.layer).pipe(
+          Layer.provide(Layer.merge(SqlitePersistence.layerMemory, NodeCrypto.layer)),
+        ),
         ServerSettings.layerTest(),
       ),
     ),
