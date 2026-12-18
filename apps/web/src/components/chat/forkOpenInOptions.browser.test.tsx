@@ -1,5 +1,4 @@
 import { EnvironmentId, type EditorId } from "@t3tools/contracts";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
@@ -24,10 +23,6 @@ vi.mock("../../state/session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/session")>()),
   useEnvironmentScope: () => true,
 }));
-vi.mock("../../state/environments", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../state/environments")>()),
-  useEnvironment: () => ({ label: "Test host" }),
-}));
 
 it.each(["MacIntel", "Win32", "Linux x86_64"])(
   "offers detected fork editors on %s",
@@ -36,7 +31,7 @@ it.each(["MacIntel", "Win32", "Linux x86_64"])(
     await using screen = await render(
       <OpenInPicker
         environmentId={EnvironmentId.make("test-host")}
-        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        openFavoriteEditorShortcutLabel={null}
         availableEditors={["positron", "gram"]}
         openInCwd="/project"
       />,
@@ -54,7 +49,7 @@ it("keeps built-in editor precedence in the displayed menu", async () => {
   await using screen = await render(
     <OpenInPicker
       environmentId={EnvironmentId.make("test-host")}
-      keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+      openFavoriteEditorShortcutLabel={null}
       availableEditors={["vscode", "gram"]}
       openInCwd="/project"
     />,
@@ -69,7 +64,7 @@ it("shows an empty state without offering absent editors", async () => {
   await using screen = await render(
     <OpenInPicker
       environmentId={EnvironmentId.make("test-host")}
-      keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+      openFavoriteEditorShortcutLabel={null}
       availableEditors={[]}
       openInCwd="/project"
     />,

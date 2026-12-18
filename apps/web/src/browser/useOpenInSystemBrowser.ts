@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { isWildcardHost } from "@t3tools/shared/hostClassification";
 import { isLoopbackHost } from "@t3tools/shared/preview";
@@ -6,7 +7,8 @@ import { msg, useMessages } from "gt-react";
 import { isElectron } from "~/env";
 
 import { readLocalApi } from "~/localApi";
-import { readEnvironment, useEnvironment } from "~/state/environments";
+import { readEnvironment } from "~/state/environments";
+import { environmentPresentations } from "~/state/presentation";
 import {
   canForwardPorts,
   forwardedUrl,
@@ -42,11 +44,18 @@ export function useOpenInSystemBrowser(
   defaultEnvironmentId: EnvironmentId | null,
 ): (url: string, overrideEnvironmentId?: EnvironmentId) => Promise<void> {
   const m = useMessages();
-  const defaultEnvironment = useEnvironment(defaultEnvironmentId);
+  // Select flags, not the presentation: its server config changes on every provider or settings push.
+  const connectedForwardable = useAtomValue(environmentPresentations.presentationsAtom, (all) => {
+    const environment = defaultEnvironmentId === null ? undefined : all.get(defaultEnvironmentId);
+    return environment?.connection.phase === "connected" && canForwardPorts(environment);
+  });
+  const defaultTunnelsLoopback = useAtomValue(environmentPresentations.presentationsAtom, (all) =>
+    tunnelsEnvironmentLoopback(
+      defaultEnvironmentId === null ? undefined : all.get(defaultEnvironmentId)?.entry.target,
+    ),
+  );
   const defaultForwardable =
-    useEnvironmentScope(defaultEnvironmentId, AuthTerminalOperateScope) &&
-    defaultEnvironment?.connection.phase === "connected" &&
-    canForwardPorts(defaultEnvironment);
+    useEnvironmentScope(defaultEnvironmentId, AuthTerminalOperateScope) && connectedForwardable;
   const defaultLocality = useForwardLocality(defaultForwardable ? defaultEnvironmentId : null);
   return async (url, overrideEnvironmentId) => {
     const environmentId = overrideEnvironmentId ?? defaultEnvironmentId;
@@ -75,7 +84,7 @@ export function useOpenInSystemBrowser(
       return;
     }
     const sameEnvironment = environmentId === defaultEnvironmentId;
-    const environment = sameEnvironment ? defaultEnvironment : readEnvironment(environmentId);
+    const environment = sameEnvironment ? undefined : readEnvironment(environmentId);
     const forwardable = sameEnvironment
       ? defaultForwardable
       : readEnvironmentScope(environmentId, AuthTerminalOperateScope) &&
@@ -86,7 +95,10 @@ export function useOpenInSystemBrowser(
       : forwardable
         ? readForwardLocality(environmentId)
         : "unknown";
-    if (locality === "local" || !tunnelsEnvironmentLoopback(environment?.entry.target)) {
+    const tunnelsLoopback = sameEnvironment
+      ? defaultTunnelsLoopback
+      : tunnelsEnvironmentLoopback(environment?.entry.target);
+    if (locality === "local" || !tunnelsLoopback) {
       await api.shell.openExternal(url);
       return;
     }
