@@ -4,7 +4,7 @@ import { toHtml } from "hast-util-to-html";
 import {
   serializeCodeBlockToMarkdown,
   serializeRenderedMarkdownFragment,
-} from "../../markdown-clipboard";
+} from "@t3tools/shared/markdownClipboard";
 import { wordsHast, type WordsHastOptions } from "../../markdown/wordsHast";
 
 const COPY_WORDS_OPTIONS: WordsHastOptions = {

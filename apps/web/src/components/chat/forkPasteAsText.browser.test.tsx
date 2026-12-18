@@ -18,7 +18,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
-import { serializeEditorDoc } from "~/composer-rich-text-doc";
+import { serializeEditorDoc } from "@t3tools/client-runtime/composer-editor/rich-text-doc";
 import { composerTargetKey, DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "~/lib/desktopPasteAsText";

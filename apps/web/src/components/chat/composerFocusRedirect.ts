@@ -3,9 +3,9 @@ import {
   handlePendingCitationKey,
   hasBlockingCitationLayer,
   isSideChatInput,
+  routeFocusPasteText,
 } from "./forkCitationInputRouting";
 import { routeFileCommentInput } from "../files/forkFileCommentInput";
-import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { eventDocument, isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { splitTransferredFiles } from "./workspaceFileDrop";
@@ -161,20 +161,13 @@ export function shouldTypeToFocusComposer(
   return true;
 }
 
-export function pasteTextToFocusComposer(
-  event: ClipboardEvent,
-  fileCommentOnly = false,
-): string | null {
-  if (!event.clipboardData || event.clipboardData.files.length > 0) return null;
-  if (event.defaultPrevented) return null;
-  const text = event.clipboardData.getData("text/plain");
-  const { context } = readPastedComposerClipboard(event.clipboardData);
-  const plainText = !context?.records.length && text.length > 0;
-  if (plainText && typeToFileComment(event, text)) return null;
-  if (fileCommentOnly) return null;
-  if (!shouldRedirectInputToComposer(event)) return null;
-  if (plainText && citeSelectionInput(event, text)) return null;
-  return text.length > 0 ? text : null;
+export function pasteTextToFocusComposer(event: ClipboardEvent, fileCommentOnly = false) {
+  return routeFocusPasteText(
+    event,
+    fileCommentOnly,
+    typeToFileComment,
+    shouldRedirectInputToComposer,
+  );
 }
 
 export function shouldPasteToFocusComposer(event: ClipboardEvent, previewFocused = false): boolean {
