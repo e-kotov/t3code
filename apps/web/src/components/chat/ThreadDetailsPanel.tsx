@@ -21,7 +21,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
-import { ForkThreadQuota } from "./ForkThreadQuota";
+import { ForkThreadDetailsUsage } from "./ForkThreadDetailsUsage";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsWithTree } from "./ThreadTree";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
@@ -339,20 +339,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             visible.tasks && props.taskList ? (
               <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
             ) : null,
-          usage: visible.usage ? (
-            <>
-              <ThreadDetailsUsage
-                {...props.usage}
-                environmentId={props.environmentId}
-                cwd={props.gitCwd}
-              />
-              <ForkThreadQuota
-                environmentId={props.environmentId}
-                threadId={props.threadId}
-                isServerThread={props.isServerThread}
-              />
-            </>
-          ) : null,
+          usage: visible.usage ? <ForkThreadDetailsUsage {...props} /> : null,
           context:
             visible.context && props.usage.contextWindow ? (
               <ThreadDetailsContext usage={props.usage.contextWindow} />
