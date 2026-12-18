@@ -4,7 +4,7 @@
 
 import type { ElementContent } from "hast";
 import type { PhrasingContent } from "mdast";
-import type {} from "remark-math"; // Registers inlineMath in mdast for non-math consumers.
+import type {} from "remark-math"; // oxlint-disable-line unicorn/require-module-specifiers -- Register mdast types without a runtime import.
 import { decodeString } from "micromark-util-decode-string";
 import type { mediaKindFromPath } from "./mediaPreview.ts";
 import {
