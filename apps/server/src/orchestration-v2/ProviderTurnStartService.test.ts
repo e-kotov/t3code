@@ -1644,6 +1644,19 @@ function makeLocalCommandHarness(input: {
           getForkSourceRunIds: () => Effect.succeed(parentRecords.runs.map((run) => run.id)),
           getThreadRecords,
           getTurnStartContext,
+          getHandoffItems: (id, runIds) =>
+            Effect.sync(() =>
+              (id === parentThreadId ? parentRecords : projection).turnItems.filter(
+                (item) => runIds === undefined || runIds.includes(item.runId),
+              ),
+            ),
+          sumTurnStartHistory: (id, cost) =>
+            Effect.sync(() =>
+              (id === parentThreadId ? parentRecords : projection).turnItems.reduce(
+                (total, item) => total + cost(item),
+                0,
+              ),
+            ),
           getTurnItem: () => Effect.succeed(null),
           getNodeErrorItems: (threadId, runId, nodeId) =>
             Effect.sync(() =>
