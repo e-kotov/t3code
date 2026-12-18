@@ -51,8 +51,6 @@ import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 
 const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 
-export { layerProjectStoreWorkspace } from "./forkProviderTurnStartWorkspace.ts";
-
 const layerNoScriptRunner = Layer.succeed(
   ProjectSetupScriptRunner.ProjectSetupScriptRunner,
   ProjectSetupScriptRunner.ProjectSetupScriptRunner.of({
