@@ -8,6 +8,7 @@ import { routeFileCommentInput } from "../files/forkFileCommentInput";
 import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { eventDocument, isElementOfAnyWindow } from "~/lib/ownerWindow";
+import { splitTransferredFiles } from "./workspaceFileDrop";
 
 export const TYPE_TO_FOCUS_EDITABLE_SELECTOR = [
   "input",
@@ -154,20 +155,33 @@ export function shouldTypeToFocusComposer(
   if (!shouldRedirectInputToComposer(event)) return false;
   if (handlePendingCitationKey(event)) return false;
   if (isPendingUserInputOptionKey(event)) return false;
-  if (event.key.length !== 1) return false;
+  if (!printable) return false;
   if (citeSelectionInput(event, event.key)) return false;
 
   return true;
 }
 
-export function pasteTextToFocusComposer(event: ClipboardEvent): string | null {
+export function pasteTextToFocusComposer(
+  event: ClipboardEvent,
+  fileCommentOnly = false,
+): string | null {
   if (!event.clipboardData || event.clipboardData.files.length > 0) return null;
   if (event.defaultPrevented) return null;
   const text = event.clipboardData.getData("text/plain");
   const { context } = readPastedComposerClipboard(event.clipboardData);
   const plainText = !context?.records.length && text.length > 0;
   if (plainText && typeToFileComment(event, text)) return null;
+  if (fileCommentOnly) return null;
   if (!shouldRedirectInputToComposer(event)) return null;
   if (plainText && citeSelectionInput(event, text)) return null;
   return text.length > 0 ? text : null;
+}
+
+export function shouldPasteToFocusComposer(event: ClipboardEvent, previewFocused = false): boolean {
+  const clipboardData = event.clipboardData;
+  if (!clipboardData || event.defaultPrevented) return false;
+  const { files, folders, unreadyImages } = splitTransferredFiles(clipboardData);
+  if (files.length === 0 && folders.length === 0 && unreadyImages === 0)
+    return pasteTextToFocusComposer(event, previewFocused) !== null;
+  return !previewFocused && shouldRedirectInputToComposer(event);
 }

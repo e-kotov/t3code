@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { composerFilesHaveSameBytes } from "./forkComposerAttachmentBytes";
+import { composerFilesHaveSameBytes } from "./composerAttachmentFiles";
 
 describe("bounded attachment comparison", () => {
   it("finds a difference beyond the first slice without reading either full file", async () => {

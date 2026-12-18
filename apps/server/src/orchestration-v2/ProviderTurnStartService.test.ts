@@ -53,11 +53,8 @@ import {
   ThreadWorktreeRestore,
 } from "../workspace/restoreMissingWorktree.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import {
-  layerNoTaskFolders,
-  layerProjectStoreWorkspace,
-  layerRealGit,
-} from "../../testkit/ProviderTurnStartFixtures.ts";
+import { layerNoTaskFolders, layerRealGit } from "../../testkit/ProviderTurnStartFixtures.ts";
+import { layerProjectStoreWorkspace } from "../../testkit/forkProviderTurnStartWorkspace.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
@@ -1644,6 +1641,19 @@ function makeLocalCommandHarness(input: {
           getForkSourceRunIds: () => Effect.succeed(parentRecords.runs.map((run) => run.id)),
           getThreadRecords,
           getTurnStartContext,
+          getHandoffItems: (id, runIds) =>
+            Effect.sync(() =>
+              (id === parentThreadId ? parentRecords : projection).turnItems.filter(
+                (item) => runIds === undefined || runIds.includes(item.runId),
+              ),
+            ),
+          sumTurnStartHistory: (id, cost) =>
+            Effect.sync(() =>
+              (id === parentThreadId ? parentRecords : projection).turnItems.reduce(
+                (total, item) => total + cost(item),
+                0,
+              ),
+            ),
           getTurnItem: () => Effect.succeed(null),
           getNodeErrorItems: (threadId, runId, nodeId) =>
             Effect.sync(() =>

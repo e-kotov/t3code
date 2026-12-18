@@ -1,9 +1,5 @@
-import {
-  pasteTextToFocusComposer as pastePlainTextToFocusComposer,
-  shouldRedirectInputToComposer,
-} from "./composerFocusRedirect";
+import { shouldRedirectInputToComposer } from "./composerFocusRedirect";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
-import { splitTransferredFiles } from "./workspaceFileDrop";
 
 const textOnlyPasteEvents = new WeakSet<Event>();
 
@@ -42,23 +38,13 @@ export function listenForDesktopPasteAsText(
   return () => target.removeEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, handler, true);
 }
 
-export function pasteTextToFocusComposer(
-  event: ClipboardEvent,
-  pasteAsTextShortcutUntilRef: { current: number },
-): string | null {
-  const clipboardData = event.clipboardData;
-  if (!clipboardData) return null;
-  const { files, folders } = splitTransferredFiles(clipboardData);
-  const plainText = clipboardData.getData("text/plain");
-  const preferClipboardText = shouldPreferClipboardTextForPaste({
-    event,
-    bypassAutoAttachment: Date.now() <= pasteAsTextShortcutUntilRef.current,
-    plainText,
-    files,
-    folders,
-  });
-  if (preferClipboardText) {
-    return shouldRedirectInputToComposer(event) ? plainText : null;
-  }
-  return pastePlainTextToFocusComposer(event);
+export function markFocusedComposerPasteAsText(
+  event: Event | undefined,
+  bypassAutoAttachment: boolean,
+  plainText: string,
+  files: ReadonlyArray<File>,
+  folders: ReadonlyArray<File>,
+): void {
+  if (event)
+    shouldPreferClipboardTextForPaste({ event, bypassAutoAttachment, plainText, files, folders });
 }
