@@ -11,11 +11,7 @@ export function ForkThreadDetailsUsage(props: {
 }) {
   return (
     <>
-      <ThreadDetailsUsage
-        {...props.usage}
-        environmentId={props.environmentId}
-        cwd={props.gitCwd}
-      />
+      <ThreadDetailsUsage {...props.usage} environmentId={props.environmentId} cwd={props.gitCwd} />
       <ForkThreadQuota
         environmentId={props.environmentId}
         threadId={props.threadId}

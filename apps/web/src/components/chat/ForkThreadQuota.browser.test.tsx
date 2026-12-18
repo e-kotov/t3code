@@ -69,7 +69,6 @@ vi.mock("../../hooks/useSettings", async () => {
     },
   };
 });
-vi.mock("../../connection/runtime", () => ({ connectionAtomRuntime: {} }));
 vi.mock("../../state/server", async () => {
   const { Atom } = await import("effect/reactivity");
   const providers = Atom.make(
