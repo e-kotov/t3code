@@ -4,7 +4,7 @@ import { render } from "../../../test/render";
 import "../../index.css";
 
 import { ensureClientSettingsHydrated } from "../../hooks/useSettings";
-import { chatMarkdownClipboardPayload } from "../../markdown-clipboard";
+import { chatMarkdownClipboardPayload } from "@t3tools/shared/markdownClipboard";
 import ChatMarkdown from "../ChatMarkdown";
 import { ForkAssistantCopyButtons } from "./ForkCopyButtonPair";
 

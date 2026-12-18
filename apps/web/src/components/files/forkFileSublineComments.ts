@@ -6,7 +6,7 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 
-import { mathWrapperOf } from "~/markdown-clipboard";
+import { mathWrapperOf } from "@t3tools/shared/markdownClipboard";
 import {
   buildFileReviewComment,
   inferReviewCommentFenceLanguage,
