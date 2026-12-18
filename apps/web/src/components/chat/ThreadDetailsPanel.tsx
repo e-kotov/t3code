@@ -21,7 +21,6 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
-import { ForkThreadQuota } from "./ForkThreadQuota";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsWithTree } from "./ThreadTree";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
@@ -30,7 +29,7 @@ import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
   type ThreadDetailsUsageInput,
-} from "./ThreadDetailsUsage";
+} from "./ForkThreadDetailsUsage";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
@@ -340,15 +339,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
             ) : null,
           usage: visible.usage ? (
-            <>
-              <ThreadDetailsUsage {...props.usage} environmentId={props.environmentId} />
-              <ForkThreadQuota
-                environmentId={props.environmentId}
-                threadId={props.threadId}
-                usage={props.usage}
-                isServerThread={props.isServerThread}
-              />
-            </>
+            <ThreadDetailsUsage
+              {...props.usage}
+              environmentId={props.environmentId}
+              cwd={props.gitCwd}
+              threadId={props.threadId}
+              isServerThread={props.isServerThread}
+            />
           ) : null,
           context:
             visible.context && props.usage.contextWindow ? (

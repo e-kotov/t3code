@@ -62,8 +62,11 @@ export function SidebarMachineGroupHeader(props: {
     collapsedMachineGroups.includes(machineGroupKey(environmentId, section));
   const machineById = useEnvironmentMachines();
   const label = environmentId ? (props.labelById.get(environmentId) ?? "Machine") : "Machine";
+  const canReorder = useUiStateStore(
+    (s) => !s.sidebarEnvironmentScopeId && s.sidebarExcludedEnvironmentIds.length === 0,
+  );
   const move = (delta: -1 | 1) => {
-    if (!environmentId) return;
+    if (!environmentId || !canReorder) return;
     const order = moveMachineGroup(
       props.threads.map((thread) => thread.environmentId),
       view,
@@ -96,7 +99,7 @@ export function SidebarMachineGroupHeader(props: {
           <button
             type="button"
             aria-label={gt`Move machine group up`}
-            disabled={groupPosition === 0}
+            disabled={!canReorder || groupPosition === 0}
             className="rounded p-1 hover:bg-accent disabled:opacity-30"
             onClick={(event) => {
               event.stopPropagation();
@@ -108,7 +111,7 @@ export function SidebarMachineGroupHeader(props: {
           <button
             type="button"
             aria-label={gt`Move machine group down`}
-            disabled={groupPosition === groupCount - 1}
+            disabled={!canReorder || groupPosition === groupCount - 1}
             className="rounded p-1 hover:bg-accent disabled:opacity-30"
             onClick={(event) => {
               event.stopPropagation();
