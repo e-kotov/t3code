@@ -20,9 +20,14 @@ vi.mock("./browserLinkTarget", () => ({
   resolveBrowserLinkTargetPreference: async () => "app",
   resolveLinkTarget: () => "app",
 }));
-vi.mock("~/state/environments", () => ({ useEnvironment: () => null }));
+vi.mock("@effect/atom-react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@effect/atom-react")>()),
+  useAtomValue: (_atom: unknown, select: (value: Map<unknown, unknown>) => unknown) =>
+    select(new Map()),
+}));
 vi.mock("~/state/portForwards", () => ({ useForwardLocality: () => "unknown" }));
-vi.mock("./browserTargetResolver", () => ({
+vi.mock("./browserTargetResolver", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./browserTargetResolver")>()),
   resolveReachableExternalServerUrl: (environmentId: string, url: string) =>
     url.replace("localhost", environmentId + ".tailnet.test"),
 }));
