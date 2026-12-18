@@ -514,7 +514,7 @@ it("creates subline comments from text selections in editable workspace source f
   const contents = "const retryCount = 3;\nconst timeoutMs = 5000;\n";
   await using screen = await render(
     <>
-      {preview("src/config.ts", contents)}
+      <div data-preview-panel-mode="inline">{preview("src/config.ts", contents)}</div>
       <SidebarKeyboardHarness />
     </>,
   );

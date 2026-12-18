@@ -1,6 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { EventId, type ProjectId } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
@@ -52,36 +51,7 @@ import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 
 const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 
-export const layerProjectStoreWorkspace = (projectId: ProjectId, workspaceRoot: string) =>
-  Layer.effect(
-    ProjectStore.ProjectStoreV2,
-    Effect.gen(function* () {
-      const projects = yield* ProjectStore.ProjectStoreV2;
-      const at = "2026-06-20T00:00:00.000Z";
-      yield* projects.apply({
-        sequence: 1,
-        eventId: EventId.make("event-provider-turn-start-project"),
-        aggregateKind: "project",
-        aggregateId: projectId,
-        occurredAt: at,
-        commandId: null,
-        causationEventId: null,
-        correlationId: null,
-        metadata: {},
-        type: "project.created",
-        payload: {
-          projectId,
-          title: "Test project",
-          workspaceRoot,
-          defaultModelSelection: null,
-          scripts: [],
-          createdAt: at,
-          updatedAt: at,
-        },
-      });
-      return projects;
-    }),
-  ).pipe(Layer.provide(ProjectStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))));
+export { layerProjectStoreWorkspace } from "./forkProviderTurnStartWorkspace.ts";
 
 const layerNoScriptRunner = Layer.succeed(
   ProjectSetupScriptRunner.ProjectSetupScriptRunner,

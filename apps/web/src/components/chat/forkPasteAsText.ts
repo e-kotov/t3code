@@ -42,6 +42,17 @@ export function listenForDesktopPasteAsText(
   return () => target.removeEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, handler, true);
 }
 
+export function markFocusedComposerPasteAsText(
+  event: Event | undefined,
+  bypassAutoAttachment: boolean,
+  plainText: string,
+  files: ReadonlyArray<File>,
+  folders: ReadonlyArray<File>,
+): void {
+  if (event)
+    shouldPreferClipboardTextForPaste({ event, bypassAutoAttachment, plainText, files, folders });
+}
+
 export function pasteTextToFocusComposer(
   event: ClipboardEvent,
   pasteAsTextShortcutUntilRef: { current: number },
