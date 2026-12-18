@@ -165,16 +165,16 @@ const make = Effect.gen(function* () {
     const info = yield* expectedFile(model, file);
     if (!info) return undefined;
     const marker = identity(model, info);
-    if (corrupt.get(file) === marker) return undefined;
     const recorded = yield* fs
       .readFileString(`${file}.verified`)
       .pipe(Effect.orElseSucceed(() => undefined));
-    if (recorded === marker) return file;
+    if (recorded === marker && corrupt.get(file) !== marker) return file;
     onVerificationStart?.();
     const valid = yield* digestMatches(fileVersion(model, Number(info.size))!.sha256, file);
     if (!valid) corrupt.set(file, marker);
     const current = yield* expectedFile(model, file);
     if (!valid || !current || identity(model, current) !== marker) return undefined;
+    corrupt.delete(file);
     yield* fs.writeFileString(`${file}.verified`, marker, { mode: 0o600 }).pipe(Effect.ignore);
     return file;
   });

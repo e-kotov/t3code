@@ -9,7 +9,7 @@ import { connectionAtomRuntime } from "../../connection/runtime";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { quotaAmountText } from "./forkThreadQuotaText";
-import type { ThreadDetailsUsageInput } from "./ThreadDetailsUsage";
+import { serverEnvironment } from "../../state/server";
 import { useQuietThreadProjection } from "../../state/entities";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 
@@ -18,26 +18,22 @@ const readings = createForkThreadQuotaAtoms(connectionAtomRuntime);
 export function ForkThreadQuota({
   environmentId,
   threadId,
-  usage,
   isServerThread,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  usage: ThreadDetailsUsageInput;
   isServerThread: boolean;
 }) {
   if (!isServerThread) return null;
-  return <GrantedCodexTaskQuota environmentId={environmentId} threadId={threadId} usage={usage} />;
+  return <GrantedCodexTaskQuota environmentId={environmentId} threadId={threadId} />;
 }
 
 function GrantedCodexTaskQuota({
   environmentId,
   threadId,
-  usage,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  usage: ThreadDetailsUsageInput;
 }) {
   const projection = useQuietThreadProjection({ environmentId, threadId })?.projection;
   const native = projection?.providerThreads.find(
@@ -53,8 +49,9 @@ function GrantedCodexTaskQuota({
       instance.usageAccess === "allowed"
     );
   });
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   if (native?.driver !== "codex" || !nativeTaskId || !allowed) return null;
-  const provider = usage.providers.find((entry) => entry.instanceId === instanceId);
+  const provider = providers?.find((entry) => entry.instanceId === instanceId);
   const nativeAccountKey = JSON.stringify([
     native.id,
     nativeTaskId,

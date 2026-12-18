@@ -349,7 +349,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <ForkThreadQuota
                 environmentId={props.environmentId}
                 threadId={props.threadId}
-                usage={props.usage}
                 isServerThread={props.isServerThread}
               />
             </>
