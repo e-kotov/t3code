@@ -60,9 +60,9 @@ export const captureLauncherFor = Effect.fn("test.captureLauncher")(function* (
 
 export const captureLauncher = captureLauncherFor({ nodeScriptPath: "/fake/server.ts" });
 
-function holdLock(path: string) {
+function holdLock(path: string, held = true) {
   const db = new NodeSqlite.DatabaseSync(path);
-  db.exec("BEGIN EXCLUSIVE;");
+  if (held) db.exec("BEGIN EXCLUSIVE;");
   return { [Symbol.dispose]: () => db.close() };
 }
 
@@ -86,6 +86,8 @@ export function runLauncher(
     readonly psWithoutPid?: boolean;
     // A boot service between two servers holds the home with no runtime record yet.
     readonly serviceServing?: boolean;
+    // A server holds the home; `machine` is the claim file it left or still holds.
+    readonly serverOwner?: { readonly machine: string; readonly held: boolean };
     readonly allowFailure?: boolean;
     // The desktop publishes runtime and removes the marker right after the first runtime read.
     readonly publishAfterFirstRuntimeRead?: boolean;
@@ -255,6 +257,7 @@ case "$2" in
     else
       exec "$TEST_REAL_NODE" "$HOME/helper.ts" "$2" "$3"
     fi ;;
+  owner-elsewhere) exec "$TEST_REAL_NODE" "$HOME/helper.ts" "$2" "$3" ;;
   runtime-port | pick-port | wait-ready) exec "$HOME/bin/test-node" - "$3" ;;
   *) exit 1 ;;
 esac
@@ -264,6 +267,15 @@ esac
     }
     using _serving = options.serviceServing
       ? holdLock(NodePath.join(runtime, "service-serving.lock"))
+      : undefined;
+    const userdata = NodePath.join(home, ".t3/userdata");
+    const machines = NodePath.join(userdata, "server-owner-machines");
+    if (options.serverOwner) NodeFS.mkdirSync(machines, { recursive: true });
+    using _owner = options.serverOwner
+      ? holdLock(NodePath.join(userdata, "server-owner.sqlite"))
+      : undefined;
+    using _machine = options.serverOwner
+      ? holdLock(NodePath.join(machines, options.serverOwner.machine), options.serverOwner.held)
       : undefined;
     const result = NodeChildProcess.spawnSync("/bin/sh", ["-s", "--", "test-target"], {
       input: `kill() {
