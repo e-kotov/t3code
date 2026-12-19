@@ -34,10 +34,18 @@ export async function showThreadReferenceContextMenu<T extends string>(
       : m(msg("New thread with reference")),
     icon: "message-square-plus",
   };
-  const menu: ContextMenuItem<string>[] = thread.branch
+  // The compact sidebar menu has no upstream branch action to attach these to.
+  const hasBranchAction = thread.branch && items.some((item) => item.id === "new-thread-on-branch");
+  const menu: ContextMenuItem<string>[] = hasBranchAction
     ? items.flatMap((item) => (item.id === "new-thread-on-branch" ? [item, referenceItem] : [item]))
     : [
-        { id: NEW_THREAD_IN_PROJECT, label: m(msg("New thread")), icon: "message-square-plus" },
+        {
+          id: NEW_THREAD_IN_PROJECT,
+          label: thread.branch
+            ? m(msg`New thread on ${{ branch: thread.branch }}`)
+            : m(msg("New thread")),
+          icon: "message-square-plus",
+        },
         referenceItem,
         ...items,
       ];

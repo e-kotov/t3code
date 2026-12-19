@@ -77,6 +77,54 @@ it.each(["main", null])(
   },
 );
 
+it.each(["new-thread-in-project", "new-thread-with-reference"])(
+  "starts the clicked sidebar branch with %s when there is no header branch action",
+  async (action) => {
+    const source = { ...thread, branch: "feature/sidebar", worktreePath: "/clicked-worktree" };
+    const position = { x: 15, y: 30 };
+    const start = vi.fn<StartReferencedThread>(async () => ({
+      draftId: DraftId.make("sidebar-draft"),
+      threadId: ThreadId.make("sidebar-thread"),
+    }));
+    const show = vi.fn(async (_items: readonly ContextMenuItem[]) => action);
+    const sidebarItems = items.filter((item) => item.id === "rename");
+
+    expect(
+      await showThreadReferenceContextMenu(source, sidebarItems, position, start, show),
+    ).toBeNull();
+    expect(show).toHaveBeenCalledExactlyOnceWith(
+      [
+        expect.objectContaining({
+          id: "new-thread-in-project",
+          label: "New thread on feature/sidebar",
+        }),
+        expect.objectContaining({
+          id: "new-thread-with-reference",
+          label: "New thread on feature/sidebar with reference",
+        }),
+        ...sidebarItems,
+      ],
+      position,
+    );
+    expect(start).toHaveBeenCalledExactlyOnceWith(
+      { environmentId: source.environmentId, projectId: source.projectId },
+      {
+        branch: "feature/sidebar",
+        worktreePath: "/clicked-worktree",
+        envMode: "worktree",
+        startFromOrigin: false,
+      },
+    );
+    if (action === "new-thread-with-reference") {
+      expect(state.add).toHaveBeenCalledExactlyOnceWith("sidebar-draft", [
+        expect.objectContaining({ threadId: source.id, environmentId: source.environmentId }),
+      ]);
+    } else {
+      expect(state.add).not.toHaveBeenCalled();
+    }
+  },
+);
+
 it("preserves the selected worktree and branch", async () => {
   const start = vi.fn<StartReferencedThread>(async () => null);
   await showThreadReferenceContextMenu(
