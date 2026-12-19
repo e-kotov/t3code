@@ -12,6 +12,12 @@ bundle = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bundle)
 
 
+def write_npm_lock(packages):
+    def run(args, cwd, **kwargs):
+        (Path(cwd) / "package-lock.json").write_text(json.dumps({"packages": {"": {}, **packages}}))
+    return run
+
+
 class RecipeTests(unittest.TestCase):
     def test_packages_application_dependencies_from_single_or_multi_document_lockfiles(self):
         application = """lockfileVersion: '9.0'
@@ -20,10 +26,15 @@ importers:
     dependencies:
       node-pty:
         version: 1.2.0-beta.15(patch_hash=x)
+      onnxruntime-node:
+        version: 1.31.1
   apps/desktop:
     dependencies:
       ffi-rs:
         version: 1.3.2
+packages:
+  onnxruntime-node@1.31.1:
+    os: [win32, darwin, linux]
 """
         metadata = """---
 lockfileVersion: '9.0'
@@ -46,8 +57,9 @@ importers:
                     (root / "pnpm-workspace.yaml").write_text("{}\n")
                     output = root / "output"
                     # The parser and archive are real; Node selection and npm resolution are external.
-                    with patch.object(bundle.subprocess, "check_output", return_value='["node-pty", "ffi-rs"]'), \
-                            patch.object(bundle.subprocess, "run"):
+                    names = '["node-pty", "ffi-rs", "onnxruntime-node"]'
+                    with patch.object(bundle.subprocess, "check_output", return_value=names), \
+                            patch.object(bundle.subprocess, "run", side_effect=write_npm_lock({})):
                         bundle.build(root, source, output, "0.0.0-ek.1")
                     archive = output / "t3-0.0.0-ek.1-termux-arm64.tar.gz"
                     with tarfile.open(archive) as contents:
@@ -56,6 +68,7 @@ importers:
                         self.assertEqual(package["dependencies"], {
                             "node-pty": "1.2.0-beta.15", "ffi-rs": "1.3.2",
                         })
+                        self.assertEqual(package["optionalDependencies"], {"onnxruntime-node": "1.31.1"})
                         self.assertIn("dist/client/index.html", contents.getnames())
                     self.assertTrue(archive.with_name(archive.name + ".sha256").is_file())
 
@@ -84,6 +97,36 @@ importers:
                               "apps/desktop": {"dependencies": {}}}}
         with self.assertRaises(ValueError):
             bundle.runtime_recipe(lock, {}, ["node-pty"])
+
+    def test_platform_fields_follow_npm_semantics(self):
+        self.assertTrue(bundle.installs_on_termux({}))
+        self.assertTrue(bundle.installs_on_termux({"os": ["linux", "android"], "cpu": ["arm64"]}))
+        self.assertTrue(bundle.installs_on_termux({"os": ["!win32"]}))
+        self.assertFalse(bundle.installs_on_termux({"os": ["win32", "darwin", "linux"]}))
+        self.assertFalse(bundle.installs_on_termux({"os": ["!android"]}))
+        self.assertFalse(bundle.installs_on_termux({"cpu": ["x64"]}))
+
+    def test_build_fails_when_a_required_package_cannot_install_on_android(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "bundle"
+            (source / "client").mkdir(parents=True)
+            (source / "bin.mjs").write_text("// server fixture\n")
+            (source / "client/index.html").write_text("<html></html>\n")
+            (root / "pnpm-lock.yaml").write_text(
+                "importers:\n  apps/server:\n    dependencies:\n      a:\n        version: 1.0.0\n"
+                "  apps/desktop:\n    dependencies:\n      ffi-rs:\n        version: 1.3.2\n")
+            (root / "pnpm-workspace.yaml").write_text("{}\n")
+            # A transitive requirement with a platform list is invisible to the top-level split.
+            lock = write_npm_lock({
+                "node_modules/a": {}, "node_modules/linux-only": {"os": ["linux"]},
+                "node_modules/skipped": {"os": ["darwin"], "optional": True},
+            })
+            with patch.object(bundle.subprocess, "check_output", return_value='["a"]'), \
+                    patch.object(bundle.subprocess, "run", side_effect=lock):
+                with self.assertRaisesRegex(ValueError, "Android arm64: node_modules/linux-only$"):
+                    bundle.build(root, source, root / "output", "0.0.0-ek.1")
+            self.assertFalse((root / "output/t3-0.0.0-ek.1-termux-arm64.tar.gz").exists())
 
 
 if __name__ == "__main__":
