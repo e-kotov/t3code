@@ -45,6 +45,31 @@ def runtime_recipe(lock, workspace, names):
     return dependencies, patches
 
 
+def supports(allowed, value):
+    # npm's os/cpu lists: absent allows all, "!x" excludes x, and plain entries allow only themselves.
+    if not allowed:
+        return True
+    return f"!{value}" not in allowed and (value in allowed or all(item.startswith("!") for item in allowed))
+
+
+def installs_on_termux(entry):
+    return supports(entry.get("os"), "android") and supports(entry.get("cpu"), "arm64")
+
+
+def split_for_termux(lock, dependencies):
+    # npm ci rejects a required package whose os/cpu excludes Android but skips an optional one.
+    packages = lock.get("packages") or {}
+    optional = {name: version for name, version in dependencies.items()
+                if not installs_on_termux(packages.get(f"{name}@{version}") or {})}
+    required = {name: version for name, version in dependencies.items() if name not in optional}
+    return required, optional
+
+
+def unsupported_requirements(npm_lock):
+    return sorted(path for path, entry in npm_lock.get("packages", {}).items()
+                  if path and not entry.get("optional") and not installs_on_termux(entry))
+
+
 def build(repo, bundle, output, version):
     import yaml
 
@@ -63,12 +88,17 @@ def build(repo, bundle, output, version):
     names = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", code,
                                                 json.dumps(candidates)], text=True))
     dependencies, patches = runtime_recipe(lock, workspace, names)
+    dependencies, optional = split_for_termux(lock, dependencies)
+    # The Termux updater patches every listed package, so an uninstalled optional one must not be listed.
+    patches = [patch for patch in patches if patch["package"] in dependencies]
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="t3-termux-") as temporary:
         stage = Path(temporary)
         shutil.copytree(bundle, stage / "dist", ignore=shutil.ignore_patterns("*.map"))
         package = {"name": "t3-termux-runtime", "version": version, "private": True,
                    "type": "module", "dependencies": dependencies}
+        if optional:
+            package["optionalDependencies"] = optional
         (stage / "package.json").write_text(json.dumps(package, indent=2) + "\n")
         for patch in patches:
             destination = stage / patch["path"]
@@ -81,6 +111,10 @@ def build(repo, bundle, output, version):
         subprocess.run(["npm", "install", "--package-lock-only", "--ignore-scripts",
                         "--os=android", "--cpu=arm64", "--no-audit", "--no-fund"],
                        cwd=stage, check=True)
+        # Lock-only resolution ignores platform fields; fail here instead of in npm ci on the phone.
+        blocked = unsupported_requirements(json.loads((stage / "package-lock.json").read_text()))
+        if blocked:
+            raise ValueError("Required packages cannot install on Android arm64: " + ", ".join(blocked))
         archive = output / f"t3-{version}-termux-arm64.tar.gz"
         with tarfile.open(archive, "w:gz") as stream:
             for child in sorted(stage.iterdir()):
