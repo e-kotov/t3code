@@ -91,7 +91,7 @@ runtime = pathlib.Path(os.environ["RUNNER_TEMP"])
 assert (runtime / "pi-installed").exists(), "Pi must install independently"
 assert os.environ.get("AI_GATEWAY_API_KEY") == "fixture-gateway-key"
 assert "--provider" in sys.argv and sys.argv[sys.argv.index("--provider") + 1] == "vercel-ai-gateway"
-assert "--model" in sys.argv and sys.argv[sys.argv.index("--model") + 1] == "meta/muse-spark-1.3-contributor"
+assert "--model" in sys.argv and sys.argv[sys.argv.index("--model") + 1] == "zai/glm-5.3-flash"
 assert "--thinking" in sys.argv and sys.argv[sys.argv.index("--thinking") + 1] == "xhigh"
 assert "--mode" in sys.argv and sys.argv[sys.argv.index("--mode") + 1] == "json"
 (runtime / "pi-ran").touch()
@@ -276,7 +276,7 @@ PYTHON
         self.assertIn("agent=pi", Path(self.env["GITHUB_OUTPUT"]).read_text())
         self.assertIn("verdict=changes", Path(self.env["GITHUB_OUTPUT"]).read_text())
         self.assertEqual((self.runtime / "findings.md").read_text(), "- The mount was dropped.\n")
-        self.assertIn("meta/muse-spark-1.3-contributor, xhigh, $0.04)",
+        self.assertIn("zai/glm-5.3-flash, xhigh, $0.04)",
                       Path(self.env["GITHUB_STEP_SUMMARY"]).read_text())
 
     @unittest.skipIf(LIVE, "The live smoke exercises one bounded Claude repair only")

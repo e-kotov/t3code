@@ -9,7 +9,7 @@ set -euo pipefail
 mode=${1:?usage: claude-sync.sh fix|review|follow-up BUDGET}
 budget=${2:?budget in USD required}
 model=${CLAUDE_MODEL:?}
-pi_model=${PI_MODEL:-meta/muse-spark-1.3-contributor}
+pi_model=${PI_MODEL:-zai/glm-5.3-flash}
 pi_thinking=${PI_THINKING:-xhigh}
 resolver_order=${UPSTREAM_RESOLVER_ORDER:-claude,pi}
 selected_resolver=
