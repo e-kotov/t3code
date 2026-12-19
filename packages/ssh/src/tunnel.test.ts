@@ -1249,6 +1249,7 @@ child.on("exit", (code) => process.exit(code ?? 1));`,
           { alias: "devbox", hostname: "devbox", username: null, port: null },
           { alias: "devbox-tailnet", hostname: "devbox-tailnet", username: null, port: null },
         ];
+
         const launches = yield* Effect.forEach(
           targets,
           (target) =>
@@ -1973,7 +1974,6 @@ describe("SSH launch during desktop update", () => {
           assert.equal(result.now, 3_000);
         }
       }),
-    15_000,
   );
 
   it.effect.skipIf(noMachineId)(
@@ -1995,7 +1995,6 @@ describe("SSH launch during desktop update", () => {
           assert.equal(result.now, 3_000);
         }
       }),
-    15_000,
   );
 
   it.effect("starts immediately without a marker", () =>
