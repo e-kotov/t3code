@@ -1269,6 +1269,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         <ThreadStatusPills
           threadRef={threadRef}
           queuedCount={runControls.queuedCount}
+          hasSubagents={hasSubagents}
           onOpenAgents={canUseInspectorColumn ? toggleAgentsInspector : undefined}
         />
         <PendingReviewComments threadRef={threadRef} onOpenReview={openThreadReview} />
@@ -1290,6 +1291,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       canUseInspectorColumn,
       environmentId,
       guestShare,
+      hasSubagents,
       hideAccessory,
       missingWorkspace,
       openThreadReview,
