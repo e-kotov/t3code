@@ -5,6 +5,7 @@
   "settings": {
     "addProjectBaseDirectory": { "value": "", "locked": true },
     "agentFeedback": { "value": { "mode": "off" }, "locked": true },
+    "agentScheduledTasksUseCurrentThread": { "value": false, "locked": true },
     "autoResumeLimitedThreads": { "value": false, "locked": true },
     "autoUpdateProviders": { "value": false, "locked": true },
     "automaticGitFetchInterval": { "value": 30000, "locked": true },
@@ -17,10 +18,16 @@
     "branchNameInstructions": { "value": "", "locked": true },
     "branchNamePrefix": { "value": "corp", "locked": false },
     "branchNamingMode": { "value": "static", "locked": true },
+    "browserProxy": { "value": { "enabled": false, "url": "" }, "locked": true },
+    "cacheWarmingEnabled": { "value": false, "locked": true },
+    "cacheWarmingInitialized": { "value": false, "locked": true },
+    "cacheWarmingLastWindows": { "value": {}, "locked": true },
+    "cacheWarmingSessions": { "value": {}, "locked": true },
     "cloudSpeechCredentials": {
       "value": { "openai": "", "xai": "", "openrouter": "", "elevenlabs": "" },
       "locked": true
     },
+    "codexCacheWarmAfterMinutes": { "value": 115, "locked": true },
     "codexMcpToolApprovals": { "value": [], "locked": true },
     "continueThreadsAfterServerUpdate": { "value": true, "locked": true },
     "defaultAppearance": { "value": "", "locked": true },
@@ -60,8 +67,18 @@
     "hideTaggedThreads": { "value": false, "locked": true },
     "idleCompaction": { "value": "off", "locked": true },
     "keepAwakeWhileAgentsWork": { "value": true, "locked": true },
+    "machineIdlePolicy": {
+      "value": {
+        "mode": "off",
+        "claudeAgent": { "idleMinutes": 60, "minContextTokens": 32000 },
+        "codex": { "idleMinutes": 60, "minContextTokens": 32000 },
+        "antigravity": { "idleMinutes": 60, "minContextTokens": 32000 }
+      },
+      "locked": true
+    },
     "mcpGatewayEnabled": { "value": false, "locked": true },
     "mcpServers": { "value": {}, "locked": true },
+    "neonCacheWarmAfterMinutes": { "value": 50, "locked": true },
     "newWorktreesStartFromOrigin": { "value": true, "locked": true },
     "offeredSourceControlProviders": { "value": {}, "locked": true },
     "previousWorktreesDirectories": { "value": [], "locked": true },
@@ -132,6 +149,7 @@
       "locked": true
     },
     "textGenerators": { "value": {}, "locked": true },
+    "threadCachePolicies": { "value": {}, "locked": true },
     "threadGroupsEnabled": { "value": false, "locked": true },
     "threadTitleInstructions": { "value": "", "locked": true },
     "usageHistoryRetentionDays": { "value": 92, "locked": true },
