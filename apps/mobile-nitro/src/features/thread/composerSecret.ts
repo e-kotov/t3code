@@ -16,24 +16,41 @@ import { showAlert } from "../../ui/uikit.ts";
 type Paste = NonNullable<ReturnType<typeof pastedSecretsInEdit>>;
 
 /** Web's pasted-key prompt: whether to save the keys one edit inserted instead of sending them. */
-export async function confirmSecurePaste(paste: Paste): Promise<boolean> {
+export async function confirmSecurePaste(
+  paste: Paste,
+  canSave: boolean,
+  tooLarge = false,
+): Promise<"discard" | "ordinary" | "private"> {
   const names = paste.secrets.map((secret) => secret.name).join(", ");
   const single = paste.secrets.length === 1;
   const choice = await showAlert(
     single ? mNow(msg("Save this key privately?")) : mNow(msg("Save these keys privately?")),
-    single
+    tooLarge
       ? mNow(
-          msg`${{ names }} looks like an API key. Save it to a private file and the chat shows only its name. The agent's commands can read it for 24 hours.`,
+          msg(
+            "There is not enough room for private references. Shorten the draft and paste again.",
+          ),
         )
-      : mNow(
-          msg`${{ names }} look like API keys. Save them to private files and the chat shows only their names. The agent's commands can read them for 24 hours.`,
-        ),
+      : !canSave
+        ? mNow(
+            msg(
+              "Private storage is unavailable. Paste as text only if you want the key in your draft.",
+            ),
+          )
+        : single
+          ? mNow(
+              msg`${{ names }} looks like an API key. Save it to a private file and the chat shows only its name. The agent's commands can read it for 24 hours.`,
+            )
+          : mNow(
+              msg`${{ names }} look like API keys. Save them to private files and the chat shows only their names. The agent's commands can read them for 24 hours.`,
+            ),
     [
-      { title: mNow(msg("Paste as text")), style: "cancel" },
-      { title: mNow(msg("Save privately")) },
+      { title: mNow(msg("Cancel")), style: "cancel" },
+      { title: mNow(msg("Paste as text")) },
+      ...(canSave ? [{ title: mNow(msg("Save privately")) }] : []),
     ],
   );
-  return choice === 1;
+  return choice === 1 ? "ordinary" : choice === 2 && canSave ? "private" : "discard";
 }
 
 /** Saves each key out of chat and resolves the references that stand in for the saved ones. */
@@ -43,11 +60,13 @@ export async function storePastedKeys(input: {
   readonly paste: Paste;
   /** The draft once the keys came out, whose reference names must not repeat. */
   readonly draft: string;
+  readonly isCurrent: () => boolean;
 }): Promise<ReadonlyArray<string>> {
   const taken = new Set(pastedSecretReferenceFiles(input.draft).map((ref) => ref.name));
   const references: string[] = [];
   let failed = false;
   for (const secret of input.paste.secrets) {
+    if (!input.isCurrent()) return [];
     const result = await runAtomCommand(
       appAtomRegistry,
       serverEnvironment.storePastedSecret,
@@ -66,7 +85,7 @@ export async function storePastedKeys(input: {
     taken.add(name);
     references.push(pastedSecretReference(name, result.value.file));
   }
-  if (failed) {
+  if (failed && input.isCurrent()) {
     void showAlert(
       mNow(msg("Could not save the secret. Try again.")),
       mNow(msg("The key was taken out of your draft. Paste it again to retry.")),

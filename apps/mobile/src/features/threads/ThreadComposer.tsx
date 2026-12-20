@@ -94,7 +94,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAddSecretSheet } from "./ComposerAddSecretSheet";
-import { useSecurePastedKeys } from "./useSecurePastedKeys";
+import { forkSecurePasteEditorGuards, useSecurePastedKeys } from "./useForkSecurePastedKeys";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
 import {
   ComposerAttachmentStrip,
@@ -481,10 +481,18 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     serverEnvironment.storePastedSecret.permissionAtom(props.environmentId),
   );
   const canAddSecret = props.canOperateThread && mayStorePastedSecret && supportsPastedSecretFiles;
-  const offerToSecurePastedKeys = useSecurePastedKeys({
+  const securePaste = useSecurePastedKeys({
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
     draftKey: composerDraftKey,
+    scope: JSON.stringify([composerOwnerKey, composerDraftKey, queuedEdit?.edit.runId]),
+    hidden: props.hidden,
+    readResetGeneration,
+    onQuarantine: () => nativePasteSubmit.cancelHeldSend(),
+    ownsActiveDraft,
+    restoreFocus: () => {
+      if (isFocused) inputRef.current?.focus();
+    },
     canStore: canAddSecret,
     canFill: props.canOperateThread,
   });
@@ -579,13 +587,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     readSelection: () => captureComposerDraftInsertion(composerDraftKey),
     hidden: props.hidden,
     onChangeDraftMessage: (text, selection) => {
+      if (securePaste.isPending()) return;
       setComposerDraftText(composerDraftKey, text);
       rememberComposerDraftSelection(composerDraftKey, text, selection);
     },
     onChangeSelection: composerMenu.onSelectionChange,
   });
   const startVoiceInput = () => {
-    if (showingAudioHint.current) return;
+    if (showingAudioHint.current || securePaste.isPending()) return;
     if (!acceptsAudio || rawAudioEnabled !== undefined) return voiceInput.start();
     showingAudioHint.current = true;
     const dismiss = () => {
@@ -617,8 +626,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       { onDismiss: dismiss },
     );
   };
-  const isEditorLocked = composerLocked || voiceInput.freezesEditor;
-  const isSubmissionLocked = composerLocked || voiceInput.blocksSubmission;
+  const isEditorLocked = composerLocked || voiceInput.freezesEditor || securePaste.awaitingDecision;
+  const isSubmissionLocked =
+    composerLocked || voiceInput.blocksSubmission || securePaste.awaitingDecision;
   const voicePresentation = resolveVoiceComposerPresentation(
     voiceInput.state,
     messages,
@@ -757,7 +767,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onEditorFocusChange?.(false);
   };
   const handleSend = async (followUp?: ActiveTurnComposerAction) => {
-    if (isSubmissionLocked || sendBlockedReason !== null) return;
+    if (isSubmissionLocked || sendBlockedReason !== null || securePaste.isPending()) return;
     // Native can accept a paste before the render that disables Send.
     if (nativePasteSubmit.deferSend(followUp)) return;
     if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {
@@ -768,9 +778,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     if (inFlightThreadIdsRef.current.has(threadKey)) return;
     inFlightThreadIdsRef.current.add(threadKey);
     const stillOnSourcePage = watchShownPage();
+    const pasteRevision = securePaste.readRevision();
     const flushed = await inputRef.current?.flushPendingInput();
     if (
       !flushed ||
+      !securePaste.canContinue(pasteRevision) ||
       !ownsActiveDraft() ||
       nativePasteSubmit.deferSend(followUp) ||
       appAtomRegistry.get(composerContextImportsAtom)[composerDraftKey]
@@ -799,6 +811,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         const draft = getComposerDraftSnapshot(composerDraftKey);
         if (
           !ownsActiveDraft() ||
+          !securePaste.canContinue(pasteRevision) ||
           nativePasteSubmit.isPending() ||
           appAtomRegistry.get(composerContextImportsAtom)[composerDraftKey] ||
           draft.text !== draftAtSend.text ||
@@ -814,6 +827,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     const stillSendable = () => {
       const draft = getComposerDraftSnapshot(composerDraftKey);
       return (
+        securePaste.canContinue(pasteRevision) &&
         !nativePasteSubmit.isPending() &&
         draft.text === draftAtSend.text &&
         draft.attachments.length === draftAtSend.attachments.length &&
@@ -849,7 +863,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   const handleDictationSend = (followUp?: ActiveTurnComposerAction) => {
     // Native paste events can precede the render that disables Send.
-    if (!canTapSend || nativePasteSubmit.isPending()) return;
+    if (!canTapSend || securePaste.isPending() || nativePasteSubmit.isPending()) return;
     voiceInput.queueSend(nativePasteSubmit.afterDictation(followUp));
   };
   const submitDraft = isRecordingDictation ? handleDictationSend : handleSend;
@@ -1030,9 +1044,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     }
                     const generation = readResetGeneration();
                     const stillOnSourcePage = watchShownPage();
+                    const pasteRevision = securePaste.readRevision();
                     const flushed = await inputRef.current?.flushPendingInput();
                     if (
                       !flushed ||
+                      !securePaste.canContinue(pasteRevision) ||
                       !stillOnSourcePage() ||
                       !inputRef.current ||
                       !ownsActiveDraft() ||
@@ -1165,6 +1181,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               {/* TalkBack orders siblings by position; outside this row the editor reads after Send. */}
               <Animated.View style={compactEditor.editorStyle}>
                 <ComposerEditor
+                  key={securePaste.generation}
                   hidden={props.hidden}
                   draftKey={composerDraftKey}
                   environmentId={props.environmentId}
@@ -1197,10 +1214,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   skills={composerMenu.skills}
                   selection={composerMenu.selection}
                   dictationEdit={voiceInput.dictationEdit}
+                  {...forkSecurePasteEditorGuards(
+                    securePaste,
+                    composerDraftKey,
+                    () => !composerLocked && ownsActiveDraft(),
+                    props.onChangeDraftMessage,
+                    composerMenu.onSelectionChange,
+                    () => perfProbe?.key(),
+                  )}
                   onChangeText={(text) => {
-                    perfProbe?.key();
-                    // Native readOnly blocks new input. Events already accepted before a queued send still belong to this draft.
-                    if (composerLocked || !ownsActiveDraft()) return;
                     // Mobile has no Tab key; a leading space has no other use in an empty draft.
                     if (offeredPromptSuggestion !== null && text === " ") {
                       const end = offeredPromptSuggestion.length;
@@ -1213,11 +1235,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       );
                       return;
                     }
-                    const previous = getComposerDraftSnapshot(composerDraftKey).text;
                     props.onChangeDraftMessage(text);
-                    offerToSecurePastedKeys(previous, text);
                   }}
                   onSelectionChange={(selection) => {
+                    if (!securePaste.acceptsEditorEvent()) return;
                     const accepted = acceptedSuggestionRef.current;
                     acceptedSuggestionRef.current = null;
                     if (accepted === null) {
@@ -1229,12 +1250,20 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     composerMenu.onSelectionChange(caret);
                   }}
                   onPasteImages={(uris) => {
-                    if (isEditorLocked) return;
+                    if (isEditorLocked || !securePaste.acceptsEditorEvent()) return;
                     void nativePasteSubmit.pasteImages(uris);
                   }}
                   onPasteImagesPending={nativePasteSubmit.imagesPending}
-                  onPasteText={(paste) => {
-                    if (composerLocked || !ownsActiveDraft()) return;
+                  onPasteText={function pasteText(paste, approved = false) {
+                    if (
+                      !approved &&
+                      securePaste.deferNativePaste(
+                        paste,
+                        () => !composerLocked && ownsActiveDraft(),
+                        () => pasteText(paste, true),
+                      )
+                    )
+                      return;
                     const insertPaste = () => {
                       const insertion = replaceTextSelection({
                         value: paste.value,
@@ -1296,15 +1325,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   }}
                   placeholder={editorPlaceholder}
                   placeholderHint={editorPlaceholderHint}
-                  onFocus={handleFocus}
-                  onBlur={handleBlur}
-                  onSubmit={(alternate) =>
+                  onFocus={securePaste.guardFocus(handleFocus)}
+                  onBlur={securePaste.guardFocus(handleBlur)}
+                  onSubmit={(alternate) => {
+                    if (!securePaste.acceptsEditorEvent()) return;
                     void submitDraft(
                       alternate && sendPresentation.alternate !== null
                         ? sendPresentation.alternate
                         : undefined,
-                    )
-                  }
+                    );
+                  }}
                   submitTitle={sendPresentation.label}
                   alternateSubmitTitle={
                     sendPresentation.alternate === null

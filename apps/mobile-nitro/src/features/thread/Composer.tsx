@@ -163,10 +163,10 @@ import { useTheme } from "../../ui/theme.ts";
 import { showAlert } from "../../ui/uikit.ts";
 import { openAttachment } from "../files/openAttachment.ts";
 import { AttachButton, AttachmentStrip, CompactAttachments } from "./AttachmentStrip.tsx";
-import { confirmSecurePaste, storePastedKeys } from "./composerSecret.ts";
+import { useForkPrivatePaste } from "./useForkPrivatePaste.ts";
 import { openComposerSecretSheet } from "./ComposerSecretSheet.tsx";
-import { fillPendingSecretRequest } from "./AgentRequestCards.tsx";
 import {
+  detectPastedSecrets,
   pastedSecretReferenceFiles,
   pastedSecretsInEdit,
   secretRequestPrivacyNote,
@@ -530,7 +530,7 @@ const draftLoaders = new Map<
   {
     readonly replace: (text: string, start?: number, end?: number) => void;
     readonly selection: RefObject<Selection | null>;
-    readonly editor: RefObject<ComposerEditorHandle | null>;
+    readonly snapshot: () => { text: string; selection: Selection };
   }
 >();
 const citationInserters = new Map<string, (citation: AssistantCitation) => void>();
@@ -836,11 +836,16 @@ export const Composer = memo(function Composer(props: {
     connected && isModelSelectionUnavailable(picks.config, picks.selection, picks.projectId);
   const attachments = useDraftAttachments(draftKey);
   const [loadingPaste, setLoadingPaste] = useState(false);
-  const loadingPasteRef = useRef(false);
+  const imagePasteOwner = useRef<ComposerEditorHandle | null>(null);
+  const clearImagePaste = (owner = imagePasteOwner.current) => {
+    if (owner === null || imagePasteOwner.current !== owner) return;
+    imagePasteOwner.current = null;
+    setLoadingPaste(false);
+  };
   const importsPending = useDraftImportsPending(draftKey) || loadingPaste;
   // A keyboard submit can arrive before React sees an import start or the new attachments.
   const attachmentsCurrent = () =>
-    !loadingPasteRef.current &&
+    imagePasteOwner.current === null &&
     !draftImportsPending(draftKey) &&
     readDraftAttachments(draftKey) === attachments;
   const uploadStatuses = useAttachmentUploadStatuses();
@@ -890,59 +895,25 @@ export const Composer = memo(function Composer(props: {
     };
   });
   const [addSecret] = useState(() => () => latestAddSecret.current());
-  const securingPaste = useRef(false);
-  // While pasted keys save, the draft holds neither the key nor its reference; sending waits.
-  const [savingPaste, setSavingPaste] = useState(false);
-  const offerToSecurePastedKeys = (previous: string, next: string) => {
-    if ((!canAddSecret && !canOperate) || securingPaste.current) return;
-    const paste = pastedSecretsInEdit(previous, next);
-    if (paste === null) return;
-    const key = draftKey;
-    const [only] = paste.secrets;
-    // A lone key answers the agent's pending request, as on web, and leaves the draft as it was.
-    if (
-      canOperate &&
-      only !== undefined &&
-      paste.secrets.length === 1 &&
-      paste.text === "" &&
-      fillPendingSecretRequest(environmentId, props.threadRef.threadId, only.value, () => {
-        // Taken only once the request is confirmed; a cancelled one leaves the paste as typed.
-        if (latestDraftKey.current !== key || draftRef.current !== next) return;
-        latestReplaceDraft.current(next.slice(0, paste.start) + next.slice(paste.end), paste.start);
-      })
-    ) {
-      return;
-    }
-    if (!canAddSecret) return;
-    securingPaste.current = true;
-    void confirmSecurePaste(paste)
-      .then(async (confirmed) => {
-        // An edit made while the alert was up leaves the paste as typed.
-        if (!confirmed || latestDraftKey.current !== key || draftRef.current !== next) return;
-        const removed = next.slice(0, paste.start) + paste.text + next.slice(paste.end);
-        const caret = paste.start + paste.text.length;
-        latestReplaceDraft.current(removed, caret);
-        setSavingPaste(true);
-        const references = await storePastedKeys({
-          environmentId,
-          threadId: props.threadRef.threadId,
-          paste,
-          draft: removed,
-        }).finally(() => setSavingPaste(false));
-        if (references.length === 0 || latestDraftKey.current !== key) return;
-        const current = draftRef.current;
-        const position = current === removed ? caret : current.length;
-        const before = current[position - 1];
-        const text = `${before !== undefined && !/\s/u.test(before) ? " " : ""}${references.join(" ")} `;
-        latestReplaceDraft.current(
-          current.slice(0, position) + text + current.slice(position),
-          position + text.length,
-        );
-      })
-      .finally(() => {
-        securingPaste.current = false;
-      });
-  };
+  const {
+    pendingPaste,
+    savingPaste,
+    editorEpoch,
+    editorIsCurrent,
+    offerToSecurePastedKeys,
+    resetEditor,
+  } = useForkPrivatePaste({
+    draftKey,
+    draftRef,
+    latestDraftKey,
+    navigation,
+    environmentId,
+    threadId: props.threadRef.threadId,
+    canAddSecret,
+    canOperate,
+    imagePasteOwner,
+    setLoadingPaste,
+  });
 
   const keptAttachments = queuedEdit === null ? [] : keptQueuedEditAttachments(queuedEdit, draft);
   const maxAudioBytes = picks.config?.environment.capabilities.fileAttachments?.maxUploadBytes;
@@ -975,17 +946,15 @@ export const Composer = memo(function Composer(props: {
     label: props.run !== undefined ? m(msg("Thread")) : m(msg("New thread")),
     readDraft: () => {
       const loader = draftLoaders.get(composerKey);
-      const live = loader?.editor.current?.readDocument();
-      const text = live?.text ?? readComposerDraft(composerDraftKey(props.threadRef)).text;
+      const snapshot = loader?.snapshot();
+      const text = snapshot?.text ?? readComposerDraft(composerDraftKey(props.threadRef)).text;
       return {
         ownerKey: composerKey,
         text,
-        selection: live
-          ? { start: live.selectionStart, end: live.selectionEnd }
-          : (loader?.selection.current ?? {
-              start: text.length,
-              end: text.length,
-            }),
+        selection: snapshot?.selection ?? {
+          start: text.length,
+          end: text.length,
+        },
       };
     },
     commitDraft: (text, nextSelection) => {
@@ -1416,7 +1385,13 @@ export const Composer = memo(function Composer(props: {
     settle(failure, failure !== null ? reviewComments.restore : undefined);
   };
   const send = async (followUp?: ActiveTurnComposerAction) => {
-    if (!canSend || sendInFlightRef.current || !attachmentsCurrent()) return;
+    if (
+      pendingPaste.current !== null ||
+      !canSend ||
+      sendInFlightRef.current ||
+      !attachmentsCurrent()
+    )
+      return;
     const sending = attachments;
     const typed = draftRef.current;
     const text = trimMessageText(typed);
@@ -1454,7 +1429,12 @@ export const Composer = memo(function Composer(props: {
     readonly followUp: ActiveTurnComposerAction | undefined;
   } | null>(null);
   const sendDictation = (followUp?: ActiveTurnComposerAction) => {
-    if (canSendDictation && attachmentsCurrent() && dictation.queueSend()) {
+    if (
+      pendingPaste.current === null &&
+      canSendDictation &&
+      attachmentsCurrent() &&
+      dictation.queueSend()
+    ) {
       queuedFollowUp.current = { draftKey, followUp };
     }
   };
@@ -1526,13 +1506,27 @@ export const Composer = memo(function Composer(props: {
   const editorScrolls = textSize.height + 2 * TEXT_INSET > MAX_INPUT_HEIGHT;
 
   // apps/mobile's onPasteText: a paste too long for the draft becomes a text attachment.
-  const pasteText = async (text: string, state: ComposerEditorState) => {
-    if (!editable) return;
+  const pasteText = async (text: string, state: ComposerEditorState, allowOrdinary = false) => {
+    if (!editorIsCurrent() || (!editable && !allowOrdinary) || state.text !== draftRef.current)
+      return;
     const range = { start: state.selectionStart, end: state.selectionEnd };
     const insert = () => {
       const insertion = replaceTextSelection({ value: state.text, selection: range, text });
       replaceDraft(insertion.value, insertion.cursor);
     };
+    const detected = allowOrdinary ? null : detectPastedSecrets(text);
+    const paste = detected === null ? null : { start: 0, end: text.length, ...detected };
+    if (paste !== null) {
+      offerToSecurePastedKeys(
+        paste,
+        () => {
+          void pasteText(text, state, true);
+        },
+        { before: state.text.slice(0, range.start), after: state.text.slice(range.end) },
+        (privateText, cursor) => latestReplaceDraft.current(privateText, cursor),
+      );
+      return;
+    }
     const wouldExceedInputLimit = wouldTextPasteExceedLimit({
       valueLength: state.text.length,
       selection: range,
@@ -1553,6 +1547,7 @@ export const Composer = memo(function Composer(props: {
       })
     )
       return;
+    if (!editorIsCurrent() || state.text !== draftRef.current) return;
     if (!wouldExceedInputLimit) insert();
     else {
       void showAlert(
@@ -1789,7 +1784,27 @@ export const Composer = memo(function Composer(props: {
     <View
       ref={(view) => {
         if (view === null) return;
-        draftLoaders.set(composerKey, { replace: replaceDraft, selection, editor });
+        draftLoaders.set(composerKey, {
+          replace: replaceDraft,
+          selection,
+          snapshot: () => {
+            const text = draftRef.current;
+            const live =
+              editorIsCurrent() && pendingPaste.current === null
+                ? editor.current?.readDocument()
+                : undefined;
+            if (live && pastedSecretsInEdit(text, live.text) === null) {
+              return {
+                text: live.text,
+                selection: { start: live.selectionStart, end: live.selectionEnd },
+              };
+            }
+            return {
+              text,
+              selection: selection.current ?? { start: text.length, end: text.length },
+            };
+          },
+        });
         citationInserters.set(composerKey, (citation) => latestInsertCitation.current(citation));
         return () => {
           draftLoaders.delete(composerKey);
@@ -1952,6 +1967,7 @@ export const Composer = memo(function Composer(props: {
             {expanded ? null : attachButton}
             <View layout={textLayout}>
               <ComposerEditor
+                key={`${draftKey}:${editorEpoch}`}
                 placeholder={offeredPromptSuggestion ?? placeholder}
                 placeholderHint={
                   offeredPromptSuggestion === null ? undefined : m(msg("Space to use"))
@@ -1988,11 +2004,35 @@ export const Composer = memo(function Composer(props: {
                     chipsFor(text),
                   );
                   return () => {
+                    clearImagePaste(handle);
                     if (editor.current === handle) editor.current = null;
                     props.onFocusChange?.(false);
                   };
                 }}
                 onChange={(state) => {
+                  if (!editorIsCurrent() || pendingPaste.current !== null) return;
+                  // Short native pastes arrive as edits. Drop the native editor and its undo
+                  // history before showing a choice, without committing this text to the draft.
+                  const privatePaste = pastedSecretsInEdit(draftRef.current, state.text);
+                  if (privatePaste !== null) {
+                    clearImagePaste();
+                    resetEditor();
+                    offerToSecurePastedKeys(
+                      privatePaste,
+                      () =>
+                        latestReplaceDraft.current(
+                          state.text,
+                          state.selectionStart,
+                          state.selectionEnd,
+                        ),
+                      {
+                        before: state.text.slice(0, privatePaste.start),
+                        after: state.text.slice(privatePaste.end),
+                      },
+                      (text, cursor) => latestReplaceDraft.current(text, cursor),
+                    );
+                    return;
+                  }
                   // Mobile has no Tab key; a leading space has no other use in an empty draft.
                   if (offeredPromptSuggestion !== null && state.text === " ") {
                     const end = offeredPromptSuggestion.length;
@@ -2001,18 +2041,20 @@ export const Composer = memo(function Composer(props: {
                     requestAnimationFrame(() => editor.current?.setSelection(end, end));
                     return;
                   }
-                  const previous = draftRef.current;
                   draftRef.current = state.text;
                   setDraft(state.text);
                   setComposerDraftText(draftKey, state.text);
                   track(state.text, { start: state.selectionStart, end: state.selectionEnd });
                   editor.current?.setChips(state.text, chipsFor(state.text));
-                  offerToSecurePastedKeys(previous, state.text);
                 }}
                 onSelectionChange={(state) =>
+                  editorIsCurrent() &&
+                  pendingPaste.current === null &&
+                  state.text === draftRef.current &&
                   track(state.text, { start: state.selectionStart, end: state.selectionEnd })
                 }
                 onSubmit={(alternate) =>
+                  editorIsCurrent() &&
                   void (dictating ? sendDictation : send)(
                     alternate && presentation.alternate !== null
                       ? presentation.alternate
@@ -2020,10 +2062,15 @@ export const Composer = memo(function Composer(props: {
                   )
                 }
                 onPasteImages={(fileURLs, loading, providerFailed) => {
-                  if (
-                    (editable || dictation.sendQueued) &&
-                    (fileURLs.length > 0 || providerFailed)
-                  ) {
+                  const owner = editor.current;
+                  if (!editorIsCurrent() || owner === null) return;
+                  // A secret prompt blocks new imports, but an import this editor already
+                  // owns must still deliver its attachments and clear its loading state.
+                  const continuing = imagePasteOwner.current === owner;
+                  const canStart =
+                    pendingPaste.current === null && (editable || dictation.sendQueued);
+                  if (!continuing && !canStart) return;
+                  if (fileURLs.length > 0 || providerFailed) {
                     void addPastedImages({
                       key: draftKey,
                       environmentId,
@@ -2033,11 +2080,18 @@ export const Composer = memo(function Composer(props: {
                       onFailure: () => globalVoiceSession.cancelPendingSend(composerKey),
                     });
                   }
-                  loadingPasteRef.current = loading;
-                  setLoadingPaste(loading);
+                  if (loading) {
+                    imagePasteOwner.current = owner;
+                    setLoadingPaste(true);
+                  } else {
+                    clearImagePaste(owner);
+                  }
                 }}
                 onPasteText={(text, state) => void pasteText(text, state)}
-                onChipPress={openChip}
+                onChipPress={(source, start, end) => {
+                  if (editorIsCurrent() && pendingPaste.current === null)
+                    openChip(source, start, end);
+                }}
                 onContentSizeChange={(width, height, viewWidth) => {
                   setTextSize((size) =>
                     nextComposerTextSize(

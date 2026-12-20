@@ -57,6 +57,10 @@ import {
 } from "../lib/composerContext";
 
 export type ComposerEditorProps = NativeComposerEditorProps & {
+  readonly acceptEditorTextEdit?: (text: string) => boolean;
+  readonly acceptContextPaste?: (
+    clipboard: Parameters<NonNullable<NativeComposerEditorProps["onPasteContext"]>>[0],
+  ) => boolean;
   readonly acceptPendingContextPaste?: boolean;
   readonly onContextPasteStart?: () => (success: boolean) => void;
   readonly draftKey?: string | null;
@@ -69,6 +73,8 @@ export type ComposerEditorProps = NativeComposerEditorProps & {
 };
 
 export function ComposerEditor({
+  acceptEditorTextEdit,
+  acceptContextPaste,
   acceptPendingContextPaste,
   onContextPasteStart,
   draftKey,
@@ -92,6 +98,7 @@ export function ComposerEditor({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the attachment file leases held for native text undo when the history is replaced or unmounts
   useEffect(() => () => contextHistory.dispose(), [contextHistory]);
   const changeText = (text: string) => {
+    if (acceptEditorTextEdit?.(text) === false) return;
     const restored = contextHistory.restore(
       text,
       draftKey ? getComposerDraftSnapshot(draftKey) : draft,
@@ -133,6 +140,7 @@ export function ComposerEditor({
       props.editable === false
     )
       return;
+    if (acceptContextPaste?.(clipboard) === false) return;
     const insertion = { text: clipboard.value, ...clipboard.selection };
     const operation = startComposerDraftOperation(draftKey);
     const { signal } = operation;

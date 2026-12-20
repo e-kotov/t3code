@@ -624,6 +624,16 @@
       "summary": "paired remote servers reached over loopback tunnels route provider sign-in as remote",
       "readme": false,
       "tests": ["apps/web/src/components/settings/forkProviderSignInRouting.test.ts"]
+    },
+    {
+      "id": "mobile-private-paste",
+      "group": "Mobile",
+      "summary": "mobile composers ask before recognized pasted keys enter a draft or an attachment",
+      "readme": false,
+      "tests": [
+        "apps/mobile/src/features/threads/useForkSecurePastedKeys.test.ts",
+        "apps/mobile-nitro/src/features/thread/forkPrivatePasteText.test.ts"
+      ]
     }
   ]
 }

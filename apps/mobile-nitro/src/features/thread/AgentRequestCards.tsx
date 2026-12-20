@@ -138,7 +138,7 @@ const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
 const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
 const answerOptions = { reportFailure: false, reportDefect: false } as const;
 
-type FillSecret = (value: string, consume: () => void) => boolean;
+type FillSecret = (value: string, isCurrent: () => boolean, finish: () => void) => boolean;
 const pendingRequests = new Map<string, Set<FillSecret>>();
 
 /** apps/mobile's paste fill: the newest pending one-value request in the thread takes the key. */
@@ -146,11 +146,11 @@ export function fillPendingSecretRequest(
   environmentId: EnvironmentId,
   threadId: string,
   value: string,
-  /** Takes the key out of the draft; called only once the user confirms. */
-  consume: () => void,
+  isCurrent: () => boolean,
+  finish: () => void,
 ) {
   const requests = pendingRequests.get(`${environmentId}\u0000${threadId}`);
-  return requests ? [...requests].reverse().some((fill) => fill(value, consume)) : false;
+  return requests ? [...requests].reverse().some((fill) => fill(value, isCurrent, finish)) : false;
 }
 
 function SecretRequestCard(props: {
@@ -248,7 +248,7 @@ function PendingSecretRequest(props: {
     }
   };
   // With no inline field to fill, a pasted key is confirmed in an alert, then answers the request.
-  const fill = useEffectEvent((value: string, consume: () => void) => {
+  const fill = useEffectEvent((value: string, isCurrent: () => boolean, finish: () => void) => {
     const [input] = inputs;
     if (inFlight.current || source !== null || multiple || input === undefined) return false;
     void guarded(async () => {
@@ -257,17 +257,21 @@ function PendingSecretRequest(props: {
         message: privacyNote,
         confirmTitle: mNow(msg("Save securely")),
       });
-      if (!confirmed) return;
-      consume();
+      if (!confirmed || !isCurrent()) return;
       await send({ type: "save", values: { [input.key]: value } });
-    });
+    })
+      .catch(() => {
+        // Do not log errors containing the supplied key.
+      })
+      .finally(finish);
     return true;
   });
   const requestKey = `${props.environmentId}\u0000${item.threadId}`;
   // Registers the mounted request as a paste target for this thread.
   useEffect(() => {
     const requests = pendingRequests.get(requestKey) ?? new Set<FillSecret>();
-    const take: FillSecret = (value, consume) => fill(value, consume);
+    const take: FillSecret = (value, isCurrent, finish) =>
+      fill(value, () => requests.has(take) && isCurrent(), finish);
     pendingRequests.set(requestKey, requests.add(take));
     return () => {
       requests.delete(take);
