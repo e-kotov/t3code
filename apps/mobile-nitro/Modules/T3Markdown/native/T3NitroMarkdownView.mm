@@ -1,4 +1,5 @@
 #import "T3NitroMarkdownView.h"
+#import "T3NitroCitationText.h"
 
 #import "ENRMAccessibilityLabels.h"
 #import "ENRMBlockSlotRevealController.h"
@@ -1390,7 +1391,7 @@ static void T3AppendCitationText(NSArray<UIView *> *views, NSMutableString *text
     NSString *part = nil;
     if (leaf) {
       if (leaf == selected) *selection = leaf.selectedRange;
-      part = ENRMAttributedStringByExpandingLinkPills(leaf.attributedText, leaf == selected ? selection : NULL).string;
+      part = T3NitroCitationText(leaf.attributedText, leaf == selected ? selection : NULL);
     } else if ([view conformsToProtocol:@protocol(ENRMRenderedTextProviding)]) {
       part = ((id<ENRMRenderedTextProviding>)view).renderedText;
     }
