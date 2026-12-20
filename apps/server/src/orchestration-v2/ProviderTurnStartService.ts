@@ -963,12 +963,13 @@ export const layer: Layer.Layer<
         readonly threadId: ThreadId;
         readonly runId: RunId;
         readonly willRetry?: boolean;
+        readonly checkoutAttemptId: OrchestrationV2Run["activeAttemptId"] | undefined;
       },
       captureStartingRun: (run: OrchestrationV2Run) => void,
       admissionValid: Effect.Effect<boolean> | undefined,
       sharedPaths: ReadonlySet<string> | undefined,
     ) {
-      const { runId, threadId } = input;
+      const { runId, threadId, checkoutAttemptId } = input;
       const projection = yield* projectionStore.getTurnStartContext(input.threadId, runId);
       const run = projection.runs.find((candidate) => candidate.id === runId);
       if (run === undefined) {
@@ -977,6 +978,7 @@ export const layer: Layer.Layer<
       if (projection.thread.deletedAt != null || run.status !== "starting") {
         return;
       }
+      if (checkoutAttemptId !== undefined && run.activeAttemptId !== checkoutAttemptId) return;
       const resolvePolicy = runtimePolicy
         .resolve({ thread: projection.thread, modelSelection: run.modelSelection })
         .pipe(Effect.result);
@@ -988,11 +990,7 @@ export const layer: Layer.Layer<
         const policyPaths = workspace?.folders.map((folder) => folder.path) ?? [];
         if (cwd !== null) policyPaths.push(cwd);
         if (policyPaths.some((folder) => !sharedPaths.has(folder))) {
-          const current = yield* projectionStore.getRun(threadId, runId);
-          if (current?.status !== "starting" || current.activeAttemptId !== run.activeAttemptId) {
-            return;
-          }
-          return { retryCheckout: { thread: projection.thread, policyPaths } };
+          return { retryCheckout: { thread: projection.thread, policyPaths, run } };
         }
       }
       captureStartingRun(run);
@@ -3765,6 +3763,7 @@ export const layer: Layer.Layer<
           }
           const admissionValid = admission?.valid;
           let policyPaths: ReadonlyArray<string> = [];
+          let checkoutAttemptId: OrchestrationV2Run["activeAttemptId"] | undefined;
           const withLease = Effect.gen(function* () {
             const project =
               thread.worktreePath === null
@@ -3776,7 +3775,8 @@ export const layer: Layer.Layer<
             const shared = project ? yield* sharedCheckoutRoots(project, policyPaths) : undefined;
             // Settling a turn a restart cut off, or moving to a compacted session, changes what a
             // start reads, so it starts again; each can happen once.
-            const startAttempt = start(input, captureStartingRun, admissionValid, shared?.paths);
+            const checked = { ...input, checkoutAttemptId };
+            const startAttempt = start(checked, captureStartingRun, admissionValid, shared?.paths);
             const startSettled = startAttempt.pipe(
               Effect.filterOrElse(
                 (started) => started !== CUT_TURN_SETTLED,
@@ -3811,6 +3811,7 @@ export const layer: Layer.Layer<
               // A policy override can name a cwd outside the project. Lease it on retry, but
               // resolve grants again under the new leases in case a folder was removed.
               policyPaths = providerTurn.retryCheckout.policyPaths;
+              checkoutAttemptId = providerTurn.retryCheckout.run.activeAttemptId;
             } else if (!(yield* providerTurn.worktreeSetup)) return;
             providerTurn = yield* withLease;
           }
