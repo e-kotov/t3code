@@ -1378,6 +1378,30 @@ static void T3VisitQuoteText(NSArray<UIView *> *views, id<UITextViewDelegate> de
   return _linkMenus;
 }
 
+// Desktop citation sources omit inline images. Drop only actual image attachments, not literal
+// U+FFFC text, and remap both UTF-16 boundaries after the link-pill expansion has remapped them.
+static NSString *T3CitationLeafText(NSAttributedString *attributedText, NSRange *selection)
+{
+  NSAttributedString *expanded = ENRMAttributedStringByExpandingLinkPills(attributedText, selection);
+  __block NSMutableString *text = nil;
+  [expanded enumerateAttribute:NSAttachmentAttributeName
+                       inRange:NSMakeRange(0, expanded.length)
+                       options:NSAttributedStringEnumerationReverse
+                    usingBlock:^(id value, NSRange image, __unused BOOL *stop) {
+                      if (![value isKindOfClass:ENRMImageAttachment.class]) return;
+                      if (selection) {
+                        NSUInteger start = selection->location;
+                        NSUInteger end = NSMaxRange(*selection);
+                        start -= MIN(start - MIN(start, image.location), image.length);
+                        end -= MIN(end - MIN(end, image.location), image.length);
+                        *selection = NSMakeRange(start, end - start);
+                      }
+                      if (!text) text = [expanded.string mutableCopy];
+                      [text deleteCharactersInRange:image];
+                    }];
+  return text ?: expanded.string;
+}
+
 static void T3AppendCitationText(NSArray<UIView *> *views, NSMutableString *text, UITextView *selected, NSRange *selection)
 {
   for (UIView *view in views) {
@@ -1390,7 +1414,7 @@ static void T3AppendCitationText(NSArray<UIView *> *views, NSMutableString *text
     NSString *part = nil;
     if (leaf) {
       if (leaf == selected) *selection = leaf.selectedRange;
-      part = ENRMAttributedStringByExpandingLinkPills(leaf.attributedText, leaf == selected ? selection : NULL).string;
+      part = T3CitationLeafText(leaf.attributedText, leaf == selected ? selection : NULL);
     } else if ([view conformsToProtocol:@protocol(ENRMRenderedTextProviding)]) {
       part = ((id<ENRMRenderedTextProviding>)view).renderedText;
     }
