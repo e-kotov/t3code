@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { act, fakeTimers, render } from "../../test/render";
 
 const state = vi.hoisted(() => ({
-  threads: [] as EnvironmentThreadShell[],
+  threadsAtom: null as unknown as Atom.Writable<ReadonlyArray<EnvironmentThreadShell>>,
   configAtom: null as unknown as Atom.Writable<ServerConfig | null>,
   cacheWarmingSessions: {} as Record<string, boolean>,
   update: vi.fn(),
@@ -48,10 +48,18 @@ vi.mock(import("../state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScope: (() => true) as never,
 }));
-vi.mock(import("../state/entities"), async (original) => ({
-  ...(await original()),
-  useThreadShells: (() => state.threads) as never,
-}));
+vi.mock(import("../state/threads"), async (original) => {
+  const actual = await original();
+  const { Atom } = await import("effect/reactivity");
+  state.threadsAtom = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]).pipe(Atom.keepAlive);
+  return {
+    ...actual,
+    environmentThreadShells: {
+      ...actual.environmentThreadShells,
+      threadShellsAtom: state.threadsAtom,
+    },
+  };
+});
 vi.mock(import("../hooks/useThreadRouteTarget"), async (original) => ({
   ...(await original()),
   useThreadRouteTarget: (() => null) as never,
@@ -101,12 +109,12 @@ describe("CacheWarmingToggle", () => {
     state.environmentId = EnvironmentId.make("gwdg");
     const updatedAt = "2026-10-23T10:00:00Z";
     using _timers = fakeTimers({ now: Date.parse("2026-10-23T11:30:00Z") });
-    state.threads = [codexThread("codex-90m", updatedAt)];
     state.cacheWarmingSessions = {};
     state.update.mockReset();
 
     const registry = AtomRegistry.make();
     using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    registry.set(state.threadsAtom, [codexThread("codex-90m", updatedAt)]);
     registry.set(state.configAtom, makeServerConfig({ codexCacheWarmAfterMinutes: 115 }));
 
     await using screen = await render(
@@ -131,12 +139,12 @@ describe("CacheWarmingToggle", () => {
     state.environmentId = EnvironmentId.make("gwdg");
     const updatedAt = "2026-10-23T14:00:00Z";
     using _timers = fakeTimers({ now: Date.parse(updatedAt) });
-    state.threads = [codexThread("codex-open", updatedAt)];
     state.cacheWarmingSessions = {};
     state.update.mockReset();
 
     const registry = AtomRegistry.make();
     using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    registry.set(state.threadsAtom, [codexThread("codex-open", updatedAt)]);
     registry.set(
       state.configAtom,
       makeServerConfig({ codexCacheWarmAfter: true, codexCacheWarmAfterMinutes: 115 }),

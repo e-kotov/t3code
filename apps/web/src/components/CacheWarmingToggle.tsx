@@ -15,10 +15,10 @@ import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/us
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useDeadlinePassed } from "../hooks/useDeadline";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
-import { useThreadShells } from "../state/entities";
 import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { serverEnvironment } from "../state/server";
 import { useEnvironmentScope } from "../state/session";
+import { environmentThreadShells } from "../state/threads";
 import { resolveActiveThreadRouteRef } from "../threadRoutes";
 import { Button } from "./ui/button";
 
@@ -109,7 +109,7 @@ export function SidebarCacheWarmingToggle() {
     routeTarget?.kind === "draft" ? store.getDraftSession(routeTarget.draftId) : null,
   );
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const threads = useThreadShells();
+  const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
   const environmentId =
     resolveActiveThreadRouteRef(routeTarget, routeDraftThread)?.environmentId ??
     primaryEnvironmentId;
