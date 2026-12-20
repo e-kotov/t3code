@@ -1033,7 +1033,7 @@ export function PreviewView({
           tabId && (isServerTab || desktopGuestVisible) ? handlePictureInPicture : undefined
         }
         pictureInPictureDisabled={
-          isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents)
+          showEmptyState || isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents)
         }
         onPickElement={desktopGuestVisible && tabId && !isServerTab ? handlePickElement : undefined}
         pickActive={pickActive}
