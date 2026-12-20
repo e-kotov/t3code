@@ -69,7 +69,7 @@ it("folds pinned, unpinned and Working machine sections through their own button
   );
   await router.load();
   // AppRoot owns the production router.
-  await using app = await render(<AppRoot router={router} />, { router: false });
+  await using _app = await render(<AppRoot router={router} />, { router: false });
   const row = (title: string) => page.getByTestId("sidebar-row-card").filter({ hasText: title });
   for (const thread of [pin, main, working, open])
     await expect.element(row(thread.title)).toBeVisible();
@@ -86,7 +86,7 @@ it("folds pinned, unpinned and Working machine sections through their own button
           ),
       ).toHaveLength(0),
     );
-    await app.locator.screenshot({
+    await page.getByRole("navigation", { name: "Threads" }).screenshot({
       path: `../../../../../.t3/machine-fold-evidence/${name}.png`,
     });
   };

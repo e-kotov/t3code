@@ -87,6 +87,26 @@ import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 
 const isDomainEvent = Schema.is(OrchestrationV2DomainEvent);
 
+function turnStartProjection(projection: OrchestrationV2ThreadProjection) {
+  return {
+    ...projection,
+    omittedCompletedRuns: false,
+    routableSubagents: (projection.subagents ?? [])
+      .filter(
+        (subagent) => subagent.origin === "provider_native" && subagent.status === "completed",
+      )
+      .map(({ childThreadId, providerThreadId }) => ({
+        childThreadId,
+        providerThreadId,
+      })),
+    hasConversation: projection.messages.some(
+      (m) =>
+        m.role === "user" &&
+        (m.text.trim().toLowerCase() !== "/compact" || m.attachments.length > 0),
+    ),
+  };
+}
+
 const managedWorktreesDir = "/tmp/provider-turn-start-worktrees";
 // fs.realpath applies `..` and `.` before following symlinks.
 const normalize = (target: string) => {
@@ -230,23 +250,7 @@ function startWithMissingWorktree(
           },
           getTurnStartContext: () => {
             projectionReadCount += 1;
-            return Effect.succeed({
-              ...projection,
-              routableSubagents: (projection.subagents ?? [])
-                .filter(
-                  (subagent) =>
-                    subagent.origin === "provider_native" && subagent.status === "completed",
-                )
-                .map(({ childThreadId, providerThreadId }) => ({
-                  childThreadId,
-                  providerThreadId,
-                })),
-              hasConversation: projection.messages.some(
-                (m) =>
-                  m.role === "user" &&
-                  (m.text.trim().toLowerCase() !== "/compact" || m.attachments.length > 0),
-              ),
-            });
+            return Effect.succeed(turnStartProjection(projection));
           },
           getInheritedBackgroundTurnItems: () => {
             projectionReadCount += 1;
@@ -1513,24 +1517,7 @@ function makeLocalCommandHarness(input: {
           updatedAt: handoff.createdAt,
         }),
   );
-  const getTurnStartContext = vi.fn(() =>
-    Effect.succeed({
-      ...projection,
-      routableSubagents: (projection.subagents ?? [])
-        .filter(
-          (subagent) => subagent.origin === "provider_native" && subagent.status === "completed",
-        )
-        .map(({ childThreadId, providerThreadId }) => ({
-          childThreadId,
-          providerThreadId,
-        })),
-      hasConversation: projection.messages.some(
-        (m) =>
-          m.role === "user" &&
-          (m.text.trim().toLowerCase() !== "/compact" || m.attachments.length > 0),
-      ),
-    }),
-  );
+  const getTurnStartContext = vi.fn(() => Effect.succeed(turnStartProjection(projection)));
   const getInheritedBackgroundTurnItems = vi.fn<
     ProjectionStore.ProjectionStoreV2Shape["getInheritedBackgroundTurnItems"]
   >((params) =>

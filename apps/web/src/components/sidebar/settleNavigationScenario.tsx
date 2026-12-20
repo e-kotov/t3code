@@ -105,16 +105,17 @@ export async function runSettleNavigationScenario(
     ).toEqual(["thread.settle"]);
   }
 
+  app.container.setAttribute("data-testid", "settle-navigation-evidence");
   const capture = import.meta.env.VITE_SETTLE_CAPTURE as string | undefined;
   if (capture) {
-    await app.locator.screenshot({
+    await page.getByTestId("settle-navigation-evidence").screenshot({
       path: `../../../../../.t3/settle-evidence/${destination}.png`,
     });
     if (destination === "settled") {
       await router.navigate({ to: "/settings/general" });
       const row = page.getByText("After settling the open thread");
       await expect.element(row, ELEMENT_WAIT).toBeVisible();
-      await app.locator.screenshot({
+      await page.getByTestId("settle-navigation-evidence").screenshot({
         path: "../../../../../.t3/settle-evidence/settings.png",
       });
     }
