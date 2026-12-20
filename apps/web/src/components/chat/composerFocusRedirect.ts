@@ -161,6 +161,17 @@ export function shouldTypeToFocusComposer(
   return true;
 }
 
+export function wslImagePasteReader(data: DataTransfer, trusted: boolean) {
+  const read = window.desktopBridge?.takeWslImagePaste;
+  return read &&
+    trusted &&
+    data.files.length === 0 &&
+    data.types.every((type) => type === "text/plain") &&
+    data.getData("text/plain") === ""
+    ? read
+    : undefined;
+}
+
 export function pasteTextToFocusComposer(event: ClipboardEvent, fileCommentOnly = false) {
   return routeFocusPasteText(
     event,
@@ -173,6 +184,12 @@ export function pasteTextToFocusComposer(event: ClipboardEvent, fileCommentOnly 
 export function shouldPasteToFocusComposer(event: ClipboardEvent, previewFocused = false): boolean {
   const clipboardData = event.clipboardData;
   if (!clipboardData || event.defaultPrevented) return false;
+  if (
+    !previewFocused &&
+    shouldRedirectInputToComposer(event) &&
+    wslImagePasteReader(clipboardData, event.isTrusted)
+  )
+    return true;
   const { files, folders, unreadyImages } = splitTransferredFiles(clipboardData);
   if (files.length === 0 && folders.length === 0 && unreadyImages === 0)
     return pasteTextToFocusComposer(event, previewFocused) !== null;
