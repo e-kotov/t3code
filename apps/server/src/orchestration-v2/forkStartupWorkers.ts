@@ -9,6 +9,6 @@ export const layerCacheWarmingWorker = Layer.effectDiscard(
   CacheWarmingService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(ProjectionStoreV2.layer));
 
-export const layerThreadReferenceIndexWorker = Layer.effectDiscard(ThreadReferenceIndex.start()).pipe(
-  Layer.provide(RuntimeLayer.layerEventSink),
-);
+export const layerThreadReferenceIndexWorker = Layer.effectDiscard(
+  ThreadReferenceIndex.start(),
+).pipe(Layer.provide(RuntimeLayer.layerEventSink));
