@@ -219,11 +219,11 @@ it.each([{ legacy: false, encoded: false }])(
       </RegistryContext>,
     );
     await expect
-      .element(screen.getByRole("link", { name: "Thread, Thread", exact: true }))
+      .element(screen.getByRole("link", { name: "Thread, Thread, on Here", exact: true }))
       .toBeVisible();
     await act(() => registry.set(reply, AsyncResult.failure(Cause.fail("offline"))));
     await expect
-      .element(screen.getByRole("link", { name: "Thread, Thread", exact: true }))
+      .element(screen.getByRole("link", { name: "Thread, Thread, on Here", exact: true }))
       .toBeVisible();
     await act(() =>
       registry.set(
@@ -425,7 +425,9 @@ it("skips re-renders on unrelated environment changes while tracking its target 
       ]),
     );
   });
-  await expect.element(screen.getByRole("link", { name: "Thread, Saved thread" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Thread, Saved thread, on Saved VM", exact: true }))
+    .toBeVisible();
   expect(renders).toBeGreaterThan(0);
 });
 
@@ -444,7 +446,9 @@ it("becomes unreachable when its target environment is removed", async () => {
   );
 
   // Saved in catalog (no peer links, metadata lookup still pending): stays a thread link.
-  await expect.element(screen.getByRole("link", { name: "Thread, Thread" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Thread, Thread, on Saved VM", exact: true }))
+    .toBeVisible();
 
   // Removed from catalog: becomes unreachable and renders the unresolved chip.
   await act(() => {
@@ -457,7 +461,7 @@ it("becomes unreachable when its target environment is removed", async () => {
     });
   });
   await expect
-    .element(screen.getByRole("link", { name: "Thread, Thread" }))
+    .element(screen.getByRole("link", { name: "Thread, Thread, on Saved VM", exact: true }))
     .not.toBeInTheDocument();
   await expect
     .element(screen.getByText("Thread on another machine", { exact: true }))
