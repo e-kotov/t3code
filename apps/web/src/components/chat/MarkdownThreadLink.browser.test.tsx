@@ -219,11 +219,11 @@ it.each([{ legacy: false, encoded: false }])(
       </RegistryContext>,
     );
     await expect
-      .element(screen.getByRole("link", { name: "Thread, Thread, on Here", exact: true }))
+      .element(screen.getByRole("link", { name: /^Thread, Thread, on Here$/ }))
       .toBeVisible();
     await act(() => registry.set(reply, AsyncResult.failure(Cause.fail("offline"))));
     await expect
-      .element(screen.getByRole("link", { name: "Thread, Thread, on Here", exact: true }))
+      .element(screen.getByRole("link", { name: /^Thread, Thread, on Here$/ }))
       .toBeVisible();
     await act(() =>
       registry.set(
@@ -241,7 +241,7 @@ it.each([{ legacy: false, encoded: false }])(
         }),
       ),
     );
-    const link = screen.getByRole("link", { name: "Thread, Older essay, on Here", exact: true });
+    const link = screen.getByRole("link", { name: /^Thread, Older essay, on Here$/ });
     await expect.element(link).toBeVisible();
     await expect.element(screen.getByRole("img", { name: "Essays project icon" })).toBeVisible();
     await link.click();
@@ -259,10 +259,7 @@ it.each([{ legacy: false, encoded: false }])(
           }),
         ),
       );
-      const decoded = screen.getByRole("link", {
-        name: "Thread, Decoded essay, on Here",
-        exact: true,
-      });
+      const decoded = screen.getByRole("link", { name: /^Thread, Decoded essay, on Here$/ });
       await expect.element(decoded).toBeVisible();
       await decoded.click();
       await vi.waitFor(() =>
@@ -271,10 +268,7 @@ it.each([{ legacy: false, encoded: false }])(
     }
     await act(() => registry.set(reply, AsyncResult.success({})));
     if (legacy) {
-      const remote = screen.getByRole("link", {
-        name: "Thread, Remote thread, on Remote",
-        exact: true,
-      });
+      const remote = screen.getByRole("link", { name: /^Thread, Remote thread, on Remote$/ });
       await expect.element(remote).toBeVisible();
       await remote.click();
       await vi.waitFor(() =>
@@ -432,7 +426,7 @@ it("skips re-renders on unrelated environment changes while tracking its target 
     );
   });
   await expect
-    .element(screen.getByRole("link", { name: "Thread, Saved thread, on Saved VM", exact: true }))
+    .element(screen.getByRole("link", { name: /^Thread, Saved thread, on Saved VM$/ }))
     .toBeVisible();
   expect(renders).toBeGreaterThan(0);
 });
@@ -453,7 +447,7 @@ it("becomes unreachable when its target environment is removed", async () => {
 
   // Saved in catalog (no peer links, metadata lookup still pending): stays a thread link.
   await expect
-    .element(screen.getByRole("link", { name: "Thread, Thread, on Saved VM", exact: true }))
+    .element(screen.getByRole("link", { name: /^Thread, Thread, on Saved VM$/ }))
     .toBeVisible();
 
   // Removed from catalog: becomes unreachable and renders the unresolved chip.
@@ -467,7 +461,7 @@ it("becomes unreachable when its target environment is removed", async () => {
     });
   });
   await expect
-    .element(screen.getByRole("link", { name: "Thread, Thread, on Saved VM", exact: true }))
+    .element(screen.getByRole("link", { name: /^Thread, Thread, on Saved VM$/ }))
     .not.toBeInTheDocument();
   await expect
     .element(screen.getByText("Thread on another machine", { exact: true }))
