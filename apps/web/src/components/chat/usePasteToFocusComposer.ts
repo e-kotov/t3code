@@ -48,7 +48,12 @@ export function usePasteToFocusComposer(
         !shouldPasteToFocusComposer(event, isPreviewFocused(view.document))
       )
         return;
-      if (composerRef.current?.pasteTextAtEnd(clipboardData, { bypassAutoAttachment })) {
+      if (
+        composerRef.current?.pasteTextAtEnd(clipboardData, {
+          bypassAutoAttachment,
+          trusted: event.isTrusted,
+        })
+      ) {
         event.preventDefault();
         event.stopPropagation();
       }

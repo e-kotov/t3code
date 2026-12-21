@@ -2,6 +2,10 @@ import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@t3t
 import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
 import { withAssistantCitationPassage } from "./AssistantCitationPassage";
 import { useAtomValue } from "@effect/atom-react";
+import {
+  linkPastedSecretReferences,
+  secretRequestPrivacyNote,
+} from "@t3tools/client-runtime/secret-request";
 import { Atom } from "effect/reactivity";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, part, plural, T, useGT, useLocale, useMessages } from "gt-react-native";
@@ -3204,16 +3208,24 @@ function UserMessageContent(props: UserMessageContentProps) {
       : label;
   };
   const body = splitUserMessageFileQuotes(liveText, props.context?.records);
-  const text = replaceComposerContextReferences(body.text, (ref) => {
-    const available = props.context?.records.some((record) => record.contextId === ref.contextId);
-    const label = available
-      ? displayLabel(ref.label, ref.contextId)
-      : gt`${{ label: ref.label }} (unavailable)`;
-    return `[${label}](t3-context://v1/${ref.kind}/${ref.contextId})`;
-  });
+  const { text, secrets } = linkPastedSecretReferences(
+    replaceComposerContextReferences(body.text, (ref) => {
+      const available = props.context?.records.some((record) => record.contextId === ref.contextId);
+      const label = available
+        ? displayLabel(ref.label, ref.contextId)
+        : gt`${{ label: ref.label }} (unavailable)`;
+      return `[${label}](t3-context://v1/${ref.kind}/${ref.contextId})`;
+    }),
+  );
   const onLinkPress = (href: string) => {
     const reference = parseComposerContextHref(href);
     if (!reference) return props.linkHandlers.onLinkPress?.(href);
+    if (reference.kind === "secret") {
+      const secret = secrets[Number(reference.contextId)];
+      if (secret)
+        Dialog.alert(secret.name, secretRequestPrivacyNote({ delivery: "file" }, messages));
+      return;
+    }
     const record = props.context?.records.find(
       (record) => record.contextId === reference.contextId,
     );
@@ -3253,6 +3265,8 @@ function UserMessageContent(props: UserMessageContentProps) {
           fileContextMenu: (href) => {
             const reference = parseComposerContextHref(href);
             if (!reference) return props.linkHandlers.fileContextMenu(href);
+            // A saved key has nothing to open or copy beyond its name.
+            if (reference.kind === "secret") return undefined;
             const record = props.context?.records.find(
               (item) => item.contextId === reference.contextId,
             );

@@ -47,6 +47,12 @@ function createPasteQueue() {
     },
     snapshot: () => snapshot,
     isPending: () => pending > 0,
+    cancelHeldSend: () => {
+      // Also invalidate a send scheduled by dictation but not handed to this queue yet.
+      failures++;
+      held = null;
+      update();
+    },
     beginContextPaste: () => {
       begin(1);
       return (success: boolean) => finish(1, success);

@@ -152,22 +152,31 @@ export function ComposerEditor(props: ComposerEditorProps) {
     if (view === null) return;
     // Native edits queued before a transcript was applied are already in its snapshot.
     let documentId = 0;
+    let attached = true;
     view.setOnChange((state) => {
-      if (state.documentId === documentId) handlers.current.onChange(state);
+      if (attached && state.documentId === documentId) handlers.current.onChange(state);
     });
     view.setOnSelectionChange((state) => {
-      if (state.documentId === documentId) handlers.current.onSelectionChange(state);
+      if (attached && state.documentId === documentId) handlers.current.onSelectionChange(state);
     });
-    view.setOnFocusChange((focused) => handlers.current.onFocusChange?.(focused));
-    view.setOnSubmit((alternate) => handlers.current.onSubmit?.(alternate));
-    view.setOnPasteImages((urls, loading, providerFailed) =>
-      handlers.current.onPasteImages?.(urls, loading, providerFailed),
-    );
-    view.setOnPasteText((text, state) => handlers.current.onPasteText?.(text, state));
-    view.setOnChipPress((source, start, end) => handlers.current.onChipPress?.(source, start, end));
-    view.setOnContentSizeChange((width, height, viewWidth) =>
-      handlers.current.onContentSizeChange?.(width, height, viewWidth),
-    );
+    view.setOnFocusChange((focused) => {
+      if (attached) handlers.current.onFocusChange?.(focused);
+    });
+    view.setOnSubmit((alternate) => {
+      if (attached) handlers.current.onSubmit?.(alternate);
+    });
+    view.setOnPasteImages((urls, loading, providerFailed) => {
+      if (attached) handlers.current.onPasteImages?.(urls, loading, providerFailed);
+    });
+    view.setOnPasteText((text, state) => {
+      if (attached && state.documentId === documentId) handlers.current.onPasteText?.(text, state);
+    });
+    view.setOnChipPress((source, start, end) => {
+      if (attached) handlers.current.onChipPress?.(source, start, end);
+    });
+    view.setOnContentSizeChange((width, height, viewWidth) => {
+      if (attached) handlers.current.onContentSizeChange?.(width, height, viewWidth);
+    });
     const detach = handlers.current.onAttach?.({
       readDocument: () => view.readDocument(),
       setDocument: (state, chips) => {
@@ -180,7 +189,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       blur: () => view.blurEditor(),
     });
     return () => {
-      documentId += 1;
+      attached = false;
       detach?.();
       view.setOnChange(undefined);
       view.setOnSelectionChange(undefined);
