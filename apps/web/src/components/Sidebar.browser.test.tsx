@@ -13,7 +13,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
-import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
+import { sortSettledThreads } from "../../../../packages/client-runtime/src/state/threadSort";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -72,10 +72,7 @@ vi.mock(import("../state/olderSettledShelf"), async (original) => {
   return { ...actual, useOlderSettledShelf: vi.fn(actual.useOlderSettledShelf) };
 });
 vi.mock("../state/assets", { spy: true });
-vi.mock(import("@t3tools/client-runtime/state/thread-sort"), async (original) => {
-  const actual = await original();
-  return { ...actual, sortSettledThreads: vi.fn(actual.sortSettledThreads) };
-});
+vi.mock("../../../../packages/client-runtime/src/state/threadSort", { spy: true });
 vi.mock("../state/entities", { spy: true });
 vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
