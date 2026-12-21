@@ -241,7 +241,7 @@ it.each([{ legacy: false, encoded: false }])(
         }),
       ),
     );
-    const link = screen.getByRole("link", { name: "Thread, Older essay" });
+    const link = screen.getByRole("link", { name: "Thread, Older essay, on Here", exact: true });
     await expect.element(link).toBeVisible();
     await expect.element(screen.getByRole("img", { name: "Essays project icon" })).toBeVisible();
     await link.click();
@@ -259,7 +259,10 @@ it.each([{ legacy: false, encoded: false }])(
           }),
         ),
       );
-      const decoded = screen.getByRole("link", { name: "Thread, Decoded essay" });
+      const decoded = screen.getByRole("link", {
+        name: "Thread, Decoded essay, on Here",
+        exact: true,
+      });
       await expect.element(decoded).toBeVisible();
       await decoded.click();
       await vi.waitFor(() =>
@@ -268,7 +271,10 @@ it.each([{ legacy: false, encoded: false }])(
     }
     await act(() => registry.set(reply, AsyncResult.success({})));
     if (legacy) {
-      const remote = screen.getByRole("link", { name: "Thread, Remote thread" });
+      const remote = screen.getByRole("link", {
+        name: "Thread, Remote thread, on Remote",
+        exact: true,
+      });
       await expect.element(remote).toBeVisible();
       await remote.click();
       await vi.waitFor(() =>
