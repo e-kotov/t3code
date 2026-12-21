@@ -162,6 +162,7 @@ import {
   ForkQuotedCommentAnnotation,
   useForkEditableFileComments,
 } from "./ForkEditableFileComments";
+import { useLongLineNotes } from "../diffs/StyledDiffCodeView";
 import { projectFileCacheKey } from "./fileContentRevision";
 import {
   filePreviewReadErrorMessage,
@@ -1337,7 +1338,9 @@ function EditableFileSurface({
     }
   };
 
+  const noteLongLines = useLongLineNotes();
   const handlePostRender: FilePostRender = (fileContainer, instance, phase) => {
+    noteLongLines(fileContainer);
     onPostRender(fileContainer, instance, phase);
     onEditablePostRender(instance.file, phase);
     forkComments.onPostRender(fileContainer, phase, lineAnnotations);
