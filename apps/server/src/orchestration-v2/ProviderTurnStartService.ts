@@ -1621,15 +1621,18 @@ export const layer: Layer.Layer<
             .getThreadRecords(threadId, ["checkpoints"], { checkpointIds: [checkpointId] })
             .pipe(Effect.orElseSucceed(() => ({ checkpoints: [] }))),
       );
-      // Opening a session does not prompt the provider, so the workspace is still unchanged.
+      // A restarted run may already have edited the checkout. Even if its initial capture
+      // timed out, keep the previous checkpoint as the fallback instead of snapshotting those edits.
       const baseline = backgroundIdle
         ? undefined
-        : yield* runExecution.forkBaseline({
-            appThread: projection.thread,
-            run,
-            checkpointScope,
-            sourceOrdinalWithinScope,
-          });
+        : run.startedAt !== null
+          ? Effect.void
+          : yield* runExecution.forkBaseline({
+              appThread: projection.thread,
+              run,
+              checkpointScope,
+              sourceOrdinalWithinScope,
+            });
       const brokenNativeThread = providerThread.status === "error";
       // Opened without the broken native id, a session that was not live starts fresh.
       const opensFreshSession =

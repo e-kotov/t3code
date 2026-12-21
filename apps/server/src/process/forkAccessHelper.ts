@@ -3,7 +3,7 @@ import * as NodeFS from "node:fs";
 
 // Keep the kernel's interpreter path as bytes. Do not follow a potentially blocking
 // FIFO read if the executable is replaced between stat and open.
-function scriptInterpreter(path: string): Buffer | undefined {
+function scriptInterpreter(path: string | Buffer): Buffer | undefined {
   let fd: number | undefined;
   try {
     fd = NodeFS.openSync(path, NodeFS.constants.O_RDONLY | NodeFS.constants.O_NONBLOCK);
@@ -16,6 +16,7 @@ function scriptInterpreter(path: string): Buffer | undefined {
     while (start < length && blank(buffer[start])) start++;
     let end = start;
     while (end < length && !blank(buffer[end]) && buffer[end] !== 0x0a) end++;
+    if (end === buffer.length) return undefined;
     return end > start ? buffer.subarray(start, end) : undefined;
   } catch {
     return undefined;
@@ -41,17 +42,22 @@ export function runAccessHelper(): void {
   process.on("message", (message: { path: string; mode: number; cwd?: string }) => {
     let error = null;
     try {
-      NodeFS.accessSync(message.path, message.mode);
-      if (message.mode === NodeFS.constants.X_OK && executableStats(message.path).isFile()) {
-        const interpreter = scriptInterpreter(message.path);
-        if (interpreter !== undefined) {
-          const target =
-            message.cwd === undefined || interpreter[0] === 0x2f
-              ? interpreter
-              : Buffer.concat([Buffer.from(`${message.cwd}/`), interpreter]);
-          NodeFS.accessSync(target, message.mode);
-          executableStats(target);
+      for (let depth = 0, target: string | Buffer = message.path; ; depth++) {
+        NodeFS.accessSync(target, message.mode);
+        if (message.mode !== NodeFS.constants.X_OK || !executableStats(target).isFile()) break;
+        if (depth > 5) {
+          throw Object.assign(new Error(`access '${String(target)}'`), {
+            code: "ELOOP",
+            syscall: "access",
+            path: String(target),
+          });
         }
+        const interpreter = scriptInterpreter(target);
+        if (interpreter === undefined) break;
+        target =
+          message.cwd === undefined || interpreter[0] === 0x2f
+            ? interpreter
+            : Buffer.concat([Buffer.from(`${message.cwd}/`), interpreter]);
       }
     } catch (cause) {
       const failure = cause as NodeJS.ErrnoException;
