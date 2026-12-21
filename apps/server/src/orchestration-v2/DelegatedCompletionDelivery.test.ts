@@ -647,7 +647,7 @@ it.layer(layerTest)("idle compaction and delegated completion", (it) => {
       const deferredTaskId = testCase.inlineFirst ? secondTaskId : firstTaskId;
       assert.include(
         message.text,
-        `Delegated task ${deferredTaskId} (Inspect regression) in child thread thread:inline-budget-child:${deferredTaskId} [${testCase.inlineFirst ? "cancelled" : "failed"}]`,
+        `Delegated task "Inspect regression" [${testCase.inlineFirst ? "cancelled" : "failed"}] in child thread thread:inline-budget-child:${deferredTaskId} (…${deferredTaskId.slice(-4)})`,
       );
       assert.include(message.text, `Use task_status with taskId ${deferredTaskId}`);
       assert.deepEqual(message.delegatedCompletion?.taskIds, [firstTaskId, secondTaskId]);
