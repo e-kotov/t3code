@@ -14691,5 +14691,15 @@
   "de16fd676666f667": [["amount"], "× ett helt kontos kvot"],
   "8d5e528dbc9f8bd6": [["percent"], " % låst"],
   "306dd5e42c1a131d": "Viktat efter abonnemang",
-  "3072c40642c7d8b0": [["current"], "/", ["accounts"], " aktuella"]
+  "3072c40642c7d8b0": [["current"], "/", ["accounts"], " aktuella"],
+  "c79e0bb888aa5e9f": "Det finns inte plats för privata referenser. Korta ned utkastet och klistra in igen.",
+  "523c9473fa6eb173": "Privat lagring är inte tillgänglig. Klistra bara in nyckeln som text om du vill ha den i utkastet.",
+  "c0056030a47b106d": "Privata referenser har lagts till",
+  "533ad42db5fea834": "Resten av den inklistrade texten var för lång. Det ursprungliga utkastet behölls. Klistra in resten av texten separat.",
+  "b4e8115f26e13588": "De privata referenserna fick inte plats",
+  "5f5c79b9136e7bcc": "Det ursprungliga utkastet behölls. Kopiera de sparade referenserna och klistra in dem i ett kortare meddelande. Urklipp kommer inte att innehålla nycklarna.",
+  "784bb2af48d76209": "Kopiera referenser",
+  "8cb73e2c3113228d": "API-nyckel upptäckt",
+  "5cb1c3f1327cd433": "Spara nycklar utanför chatten. Din agent kan läsa sparade nycklar i 24 timmar.",
+  "7aa0429c1d4bd773": "Privat lagring är inte tillgänglig. Klistra bara in nyckeln som text om du vill ha den i utkastet."
 }

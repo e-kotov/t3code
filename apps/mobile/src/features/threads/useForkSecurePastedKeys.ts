@@ -7,7 +7,7 @@ import {
 } from "@t3tools/client-runtime/secret-request";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { ComposerEditorProps } from "../../components/ComposerEditor";
 import * as Dialog from "../../components/ui/Dialog";
@@ -19,6 +19,11 @@ import {
   rememberComposerDraftSelection,
 } from "../../state/use-composer-drafts";
 import { useAtomCommand } from "../../state/use-atom-command";
+import {
+  approveOrdinaryPaste,
+  safePrivatePasteAlias,
+  securePasteStillCurrent,
+} from "./forkSecurePasteLogic";
 import { fillPendingSecretRequest } from "./SecretRequestCard";
 import { watchShownPage } from "./threadForkNavigation";
 
@@ -43,20 +48,25 @@ export function useSecurePastedKeys(input: {
     reportFailure: false,
     reportDefect: false,
   });
-  const [awaitingDecision, setAwaitingDecision] = useState(false);
+  const [awaitingOwner, setAwaitingOwner] = useState<object | null>(null);
   const [generation, setGeneration] = useState(0);
   const currentGeneration = useRef(0);
   const revision = useRef(0);
   const pending = useRef<(() => void) | null>(null);
   const scope = useRef<object | null>(null);
+  const { scope: ownerKey, hidden, canStore, canFill } = input;
+  const ownerToken = useMemo(
+    () => ({ ownerKey, hidden, canStore, canFill }),
+    [ownerKey, hidden, canStore, canFill],
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retires the native dialog transaction when the owning draft or its permissions change
   useLayoutEffect(() => {
-    scope.current = {};
-    setAwaitingDecision(false);
+    scope.current = ownerToken;
     return () => {
       scope.current = null;
       pending.current?.();
     };
-  }, [input.scope, input.hidden, input.canStore, input.canFill]);
+  }, [ownerToken]);
 
   // React Native has already accepted an inline paste before emitting onChangeText.
   // Replace that native editor, including its undo buffer, rather than only changing its value.
@@ -84,7 +94,7 @@ export function useSecurePastedKeys(input: {
       if (pending.current !== done) return;
       pending.current = null;
       unsubscribe?.();
-      if (scope.current !== null) setAwaitingDecision(false);
+      if (scope.current !== null) setAwaitingOwner(null);
       if (!retiresEditor) return;
       const settledRevision = revision.current;
       requestAnimationFrame(() => {
@@ -100,14 +110,18 @@ export function useSecurePastedKeys(input: {
       });
     };
     const valid = () =>
-      pending.current === done &&
-      input.ownsActiveDraft() &&
-      scope.current === owner &&
-      onPage() &&
-      input.readResetGeneration() === resetGeneration &&
-      getComposerDraftSnapshot(input.draftKey).text === previous;
+      securePasteStillCurrent({
+        pending: pending.current === done,
+        ownsDraft: input.ownsActiveDraft(),
+        sameOwner: scope.current === owner,
+        samePage: onPage(),
+        capturedReset: resetGeneration,
+        currentReset: input.readResetGeneration(),
+        previous,
+        current: getComposerDraftSnapshot(input.draftKey).text,
+      });
     pending.current = done;
-    setAwaitingDecision(true);
+    setAwaitingOwner(owner);
     unsubscribe = rootNavigationRef.addListener("state", () => {
       if (!onPage()) done();
     });
@@ -138,11 +152,14 @@ export function useSecurePastedKeys(input: {
           });
           if (result._tag === "Success") {
             // An assignment label can itself be another credential. Never put it in a reference.
-            const alias = secret.name.toLowerCase();
-            const credentialAlias =
-              pastedSecretNameProblem(secret.name, []) !== null ||
-              paste.secrets.some((entry) => alias.includes(entry.value.toLowerCase()));
-            const name = uniquePastedSecretName(credentialAlias ? "API_KEY" : secret.name, taken);
+            const name = uniquePastedSecretName(
+              safePrivatePasteAlias(
+                secret.name,
+                paste.secrets.map((entry) => entry.value),
+                (name) => pastedSecretNameProblem(name, []) === null,
+              ),
+              taken,
+            );
             taken.add(name);
             references.push(pastedSecretReference(name, result.value.file));
           } else {
@@ -169,11 +186,7 @@ export function useSecurePastedKeys(input: {
       { text: gt`Cancel`, style: "cancel", onPress: done },
       {
         text: gt`Paste as text`,
-        onPress: () => {
-          const canPaste = valid();
-          done();
-          if (canPaste) asText();
-        },
+        onPress: () => approveOrdinaryPaste(valid, done, asText),
       },
     ];
     if (input.canStore) {
@@ -189,6 +202,27 @@ export function useSecurePastedKeys(input: {
     );
   };
 
+  const acceptsEditorEvent = () =>
+    !input.hidden && generation === currentGeneration.current && pending.current === null;
+  const interceptExplicitPaste = (
+    previous: string,
+    start: number,
+    end: number,
+    text: string,
+    asText: () => void,
+  ) => {
+    const paste = pastedSecretsInEdit("", text);
+    if (!paste) return false;
+    offer(
+      { ...paste, start, text: text.slice(0, paste.start) + paste.text + text.slice(paste.end) },
+      previous,
+      end,
+      asText,
+      false,
+    );
+    return true;
+  };
+
   return {
     generation,
     readRevision: () => revision.current,
@@ -196,10 +230,9 @@ export function useSecurePastedKeys(input: {
     guardFocus: (callback: () => void) => () => {
       if (!input.hidden && generation === currentGeneration.current) callback();
     },
-    awaitingDecision,
+    awaitingDecision: awaitingOwner === ownerToken,
     // Any callbacks queued by a retired native editor are inert, even after the dialog closes.
-    acceptsEditorEvent: () =>
-      !input.hidden && generation === currentGeneration.current && pending.current === null,
+    acceptsEditorEvent,
     isPending: () => pending.current !== null,
     interceptEdit(previous: string, next: string, asText: (caret: number) => void) {
       const paste = pastedSecretsInEdit(previous, next);
@@ -213,41 +246,24 @@ export function useSecurePastedKeys(input: {
       );
       return true;
     },
-    interceptExplicitPaste(
-      previous: string,
-      start: number,
-      end: number,
-      text: string,
-      asText: () => void,
-    ) {
-      const paste = pastedSecretsInEdit("", text);
-      if (!paste) return false;
-      offer(
-        { ...paste, start, text: text.slice(0, paste.start) + paste.text + text.slice(paste.end) },
-        previous,
-        end,
-        asText,
-        false,
-      );
-      return true;
-    },
-    deferNativePaste(
-      paste: EditorPaste,
-      acceptsDraft: () => boolean,
-      acceptPaste: () => void,
-    ): boolean {
-      return (
-        !acceptsDraft() ||
-        !this.acceptsEditorEvent() ||
-        this.interceptExplicitPaste(
-          paste.value,
-          paste.selection.start,
-          paste.selection.end,
-          paste.text,
-          acceptPaste,
-        )
-      );
-    },
+    interceptExplicitPaste,
+    guardNativePaste:
+      (acceptsDraft: () => boolean) =>
+      (acceptPaste: (paste: EditorPaste) => void) =>
+      (paste: EditorPaste) => {
+        if (!acceptsDraft() || !acceptsEditorEvent()) return;
+        if (
+          !interceptExplicitPaste(
+            paste.value,
+            paste.selection.start,
+            paste.selection.end,
+            paste.text,
+            () => acceptPaste(paste),
+          )
+        ) {
+          acceptPaste(paste);
+        }
+      },
   };
 }
 

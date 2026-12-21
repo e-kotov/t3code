@@ -60,6 +60,7 @@ export function useForkPrivatePaste(input: {
     };
     discard();
     const unsubscribe = navigation.addListener("blur", () => {
+      if (latestDraftKey.current !== draftKey) return;
       discard();
       imagePasteOwner.current = null;
       setLoadingPaste(false);
@@ -69,7 +70,7 @@ export function useForkPrivatePaste(input: {
       pendingPaste.current = null;
       unsubscribe();
     };
-  }, [draftKey, navigation]);
+  }, [draftKey, imagePasteOwner, latestDraftKey, navigation, setLoadingPaste]);
   const editorIsCurrent = () =>
     editorEpochRef.current === editorEpoch &&
     latestDraftKey.current === draftKey &&

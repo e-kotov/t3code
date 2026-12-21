@@ -15958,5 +15958,15 @@
   "de16fd676666f667": [["amount"], "× limit jednego konta"],
   "8d5e528dbc9f8bd6": ["Zablokowano ", ["percent"], "%"],
   "306dd5e42c1a131d": "Ważone według planu",
-  "3072c40642c7d8b0": ["Aktualne ", ["current"], "/", ["accounts"]]
+  "3072c40642c7d8b0": ["Aktualne ", ["current"], "/", ["accounts"]],
+  "c79e0bb888aa5e9f": "Brakuje miejsca na prywatne odwołania. Skróć wersję roboczą i wklej ponownie.",
+  "523c9473fa6eb173": "Prywatny magazyn jest niedostępny. Wklej klucz jako tekst tylko wtedy, gdy chcesz umieścić go w wersji roboczej.",
+  "c0056030a47b106d": "Dodano prywatne odwołania",
+  "533ad42db5fea834": "Pozostała część wklejanego tekstu była za długa. Zachowano pierwotną wersję roboczą. Wklej resztę tekstu osobno.",
+  "b4e8115f26e13588": "Prywatne odwołania się nie zmieściły",
+  "5f5c79b9136e7bcc": "Zachowano pierwotną wersję roboczą. Skopiuj zapisane odwołania i wklej je do krótszej wiadomości. W schowku nie będzie kluczy.",
+  "784bb2af48d76209": "Kopiuj odwołania",
+  "8cb73e2c3113228d": "Wykryto klucz API",
+  "5cb1c3f1327cd433": "Zapisz klucze poza czatem. Twój agent może odczytywać zapisane klucze przez 24 godziny.",
+  "7aa0429c1d4bd773": "Prywatny magazyn jest niedostępny. Wklej klucz jako tekst tylko wtedy, gdy chcesz umieścić go w wersji roboczej."
 }

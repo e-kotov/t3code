@@ -626,6 +626,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       { onDismiss: dismiss },
     );
   };
+  const gatePaste = securePaste.guardNativePaste(() => !composerLocked && ownsActiveDraft());
   const isEditorLocked = composerLocked || voiceInput.freezesEditor || securePaste.awaitingDecision;
   const isSubmissionLocked =
     composerLocked || voiceInput.blocksSubmission || securePaste.awaitingDecision;
@@ -1254,16 +1255,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     void nativePasteSubmit.pasteImages(uris);
                   }}
                   onPasteImagesPending={nativePasteSubmit.imagesPending}
-                  onPasteText={function pasteText(paste, approved = false) {
-                    if (
-                      !approved &&
-                      securePaste.deferNativePaste(
-                        paste,
-                        () => !composerLocked && ownsActiveDraft(),
-                        () => pasteText(paste, true),
-                      )
-                    )
-                      return;
+                  onPasteText={gatePaste((paste) => {
                     const insertPaste = () => {
                       const insertion = replaceTextSelection({
                         value: paste.value,
@@ -1322,7 +1314,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       return;
                     }
                     insertPaste();
-                  }}
+                  })}
                   placeholder={editorPlaceholder}
                   placeholderHint={editorPlaceholderHint}
                   onFocus={securePaste.guardFocus(handleFocus)}

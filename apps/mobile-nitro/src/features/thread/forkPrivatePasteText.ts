@@ -53,7 +53,7 @@ export function privatePasteResult(
 export function safePrivatePasteAliases<T extends { name: string; value: string }>(
   secrets: ReadonlyArray<T>,
   isCredential: (name: string) => boolean,
-): ReadonlyArray<T> {
+): T[] {
   const values = secrets.map(({ value }) => value);
   return secrets.map((secret) =>
     /^[A-Za-z_][A-Za-z0-9_]{0,63}$/u.test(secret.name) &&
