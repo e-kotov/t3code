@@ -189,7 +189,7 @@ export const make = Effect.gen(function* () {
     const timers = yield* FiberMap.make<ThreadId>();
     yield* watchThreadCachePolicies(timers, (threadId, id) => compactWhenDue(threadId, { id }));
     yield* forkParked(
-      Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
+      Stream.runForEach(orchestrator.streamReactorEvents("lifecycle"), (event) =>
         event.type === "run.updated" && event.payload.status === "completed"
           ? FiberMap.run(timers, event.threadId, compactWhenDue(event.threadId, event.payload))
           : Effect.void,

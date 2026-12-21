@@ -68,21 +68,19 @@ function retryDelayMs(failures: number, random: number): number {
   return Math.round(ceiling / 2 + (ceiling / 2) * random);
 }
 
-const telemetryEnvConfig = (enabled: Config.Config<Option.Option<boolean>>) =>
-  Config.all({
-    ingestKey: Config.String("T3CODE_TELEMETRY_KEY").pipe(
-      Config.withDefault("phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m"),
-    ),
-    ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(
-      Config.withDefault("https://ingest.t3.codes"),
-    ),
-    enabled,
-    flushBatchSize: Config.Number("T3CODE_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
-    maxBufferedEvents: Config.Number("T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
-      Config.withDefault(1_000),
-    ),
-    wslDistroName: Config.String("WSL_DISTRO_NAME").pipe(Config.option),
-  });
+const TelemetryEnvConfig = Config.all({
+  ingestKey: Config.String("T3CODE_TELEMETRY_KEY").pipe(
+    Config.withDefault("phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m"),
+  ),
+  ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(
+    Config.withDefault("https://ingest.t3.codes"),
+  ),
+  flushBatchSize: Config.Number("T3CODE_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
+  maxBufferedEvents: Config.Number("T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
+    Config.withDefault(1_000),
+  ),
+  wslDistroName: Config.String("WSL_DISTRO_NAME").pipe(Config.option),
+});
 
 // Users name or import their own distros, so only well-known families are reported.
 const WSL_DISTRO_FAMILIES = [
@@ -148,20 +146,19 @@ function serverOsFromNodePlatform(platform: string): ClientOs {
   }
 }
 
-function* analyticsGenerator(enabled: Config.Config<Option.Option<boolean>>) {
-  const telemetryConfig = yield* telemetryEnvConfig(enabled);
+function* analyticsGenerator(enabled: Config.Config<Option.Option<boolean>>, forkDisabled = false) {
+  const telemetryConfig = yield* TelemetryEnvConfig;
   const hostEnvironment = yield* HostProcess.Environment;
   const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
   const enabledByDefault = !isCiEnvironment(hostEnvironment);
-  const enabledAtStartup = Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);
+  const enabledAtStartup = Option.getOrElse(yield* enabled, () => enabledByDefault);
   // A managed policy can switch analytics off over the environment, never on.
   const policyAllows =
     ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry") === undefined;
-  // A cached PATH does not establish consent from the current login shell.
+  // The desktop's startup preference can come from the previous login shell's cache.
   const telemetryEnabled = Effect.suspend(() => {
-    if (!enabledAtStartup || !policyAllows || isDoNotTrackSet(hostEnvironment))
-      return Effect.succeed(false);
-    if (!awaitingShellConsent) return Effect.succeed(true);
+    if (forkDisabled || !policyAllows || isDoNotTrackSet(hostEnvironment)) return Effect.succeed(false);
+    if (!awaitingShellConsent) return Effect.succeed(enabledAtStartup);
     if (hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1")
       return Effect.succeed(false);
     const preference = hostEnvironment.T3CODE_TELEMETRY_ENABLED;
@@ -178,9 +175,10 @@ function* analyticsGenerator(enabled: Config.Config<Option.Option<boolean>>) {
   });
   const httpClient = yield* HttpClient.HttpClient;
   const serverConfig = yield* ServerConfig.ServerConfig;
-  const { distinctId, installId } = enabledAtStartup
-    ? yield* getTelemetryIdentity
-    : { distinctId: null, installId: null };
+  const { distinctId, installId } =
+    !forkDisabled && (enabledAtStartup || awaitingShellConsent)
+      ? yield* getTelemetryIdentity
+      : { distinctId: null, installId: null };
   const crypto = yield* SecureRandom.SecureRandom;
   const bufferRef = yield* Ref.make<ReadonlyArray<BufferedAnalyticsEvent>>([]);
   const deliveryRef = yield* Ref.make<DeliveryState>({
@@ -424,6 +422,7 @@ export const makeWithTelemetryConfig = Effect.fn("AnalyticsService.make")(analyt
 /** @public */
 export const make = makeWithTelemetryConfig(
   ForkTelemetryPolicy.enabled.pipe(Config.map(Option.some)),
+  true,
 );
 
 export const layer = Layer.effect(AnalyticsService, make);

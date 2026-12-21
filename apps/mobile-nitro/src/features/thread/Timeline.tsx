@@ -117,7 +117,7 @@ import { ThreadGuestPendingMessage } from "./ThreadGuestShareBar.tsx";
 import {
   ContextDividerLabel,
   ThreadHandoffRow,
-  ThreadModelSwitchDivider,
+  ThreadModelSwitchNote,
   ThreadMovedDivider,
 } from "./ThreadHandoffRow.tsx";
 import { ViewedImages } from "./ViewedImages.tsx";
@@ -306,6 +306,7 @@ const USER_OUTER_LAYOUT = {
   alignItems: "flex-end",
   gap: 6,
 } as const;
+const MOVED_NOTE_LAYOUT = { alignItems: "flex-end", paddingRight: 16 } as const;
 const USER_ATTRIBUTION_LAYOUT = { marginRight: 4 } as const;
 const USER_BUBBLE_LAYOUT = {
   gap: 8,
@@ -624,12 +625,6 @@ const AutomationMessage = memo(function AutomationMessage(props: {
 
   return (
     <View>
-      {modelSwitch ? (
-        <ThreadModelSwitchDivider
-          environmentId={threadRef.environmentId}
-          modelSwitch={modelSwitch}
-        />
-      ) : null}
       <View layout={USER_OUTER_LAYOUT}>
         <View
           layout={
@@ -681,6 +676,12 @@ const AutomationMessage = memo(function AutomationMessage(props: {
             </View>
           ) : null}
         </View>
+        {modelSwitch ? (
+          <ThreadModelSwitchNote
+            environmentId={threadRef.environmentId}
+            modelSwitch={modelSwitch}
+          />
+        ) : null}
         {props.expanded ? (
           <View layout={AUTOMATION_META_LAYOUT}>
             {scheduledTaskId !== undefined ? (
@@ -716,18 +717,28 @@ const UserMessage = memo(function UserMessage(props: {
   // The column right of USER_OUTER_LAYOUT's 56 pt inset.
   const mediaWidth = Math.max(0, useTimelineEmbedWidth() - 40);
   const bubbleViews = useState(() => new Map<string, NativeView>())[0];
-  if (isThreadMoveMessage(message)) {
-    return (
-      <ThreadMovedDivider
-        fromEnvironmentId={message.linkedSender?.environmentId}
-        toEnvironmentId={threadRef.environmentId}
-      />
-    );
-  }
   const modelSwitch =
     message.projectedItem?.item.type === "user_message"
       ? message.projectedItem.item.modelSwitch
       : undefined;
+  if (isThreadMoveMessage(message)) {
+    return (
+      <View>
+        <ThreadMovedDivider
+          fromEnvironmentId={message.linkedSender?.environmentId}
+          toEnvironmentId={threadRef.environmentId}
+        />
+        {modelSwitch ? (
+          <View layout={MOVED_NOTE_LAYOUT}>
+            <ThreadModelSwitchNote
+              environmentId={threadRef.environmentId}
+              modelSwitch={modelSwitch}
+            />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
   const presentation = resolveUserMessagePresentation(message);
   const body = splitUserMessageFileQuotes(
     withSecretNames(
@@ -774,12 +785,6 @@ const UserMessage = memo(function UserMessage(props: {
     bubbleAttachments.every((attachment) => voiceMessageDuration(attachment) !== null);
   return (
     <View>
-      {modelSwitch ? (
-        <ThreadModelSwitchDivider
-          environmentId={threadRef.environmentId}
-          modelSwitch={modelSwitch}
-        />
-      ) : null}
       <View layout={USER_OUTER_LAYOUT}>
         {presentation.attribution === "t3code" ? (
           <Text
@@ -860,6 +865,12 @@ const UserMessage = memo(function UserMessage(props: {
               quotes={body.quotes}
             />
           </View>
+        ) : null}
+        {modelSwitch ? (
+          <ThreadModelSwitchNote
+            environmentId={threadRef.environmentId}
+            modelSwitch={modelSwitch}
+          />
         ) : null}
         <View layout={USER_META_LAYOUT}>
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
