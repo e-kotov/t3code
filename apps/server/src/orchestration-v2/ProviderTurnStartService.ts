@@ -1623,17 +1623,16 @@ export const layer: Layer.Layer<
       );
       // A restarted run may already have edited the checkout. Even if its initial capture
       // timed out, keep the previous checkpoint as the fallback instead of snapshotting those edits.
-      const baseline =
-        backgroundIdle
-          ? undefined
-          : run.startedAt !== null
-            ? Effect.void
-            : yield* runExecution.forkBaseline({
-                appThread: projection.thread,
-                run,
-                checkpointScope,
-                sourceOrdinalWithinScope,
-              });
+      const baseline = backgroundIdle
+        ? undefined
+        : run.startedAt !== null
+          ? Effect.void
+          : yield* runExecution.forkBaseline({
+              appThread: projection.thread,
+              run,
+              checkpointScope,
+              sourceOrdinalWithinScope,
+            });
       const brokenNativeThread = providerThread.status === "error";
       // Opened without the broken native id, a session that was not live starts fresh.
       const opensFreshSession =

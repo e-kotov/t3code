@@ -157,7 +157,8 @@ function* analyticsGenerator(enabled: Config.Config<Option.Option<boolean>>, for
     ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry") === undefined;
   // The desktop's startup preference can come from the previous login shell's cache.
   const telemetryEnabled = Effect.suspend(() => {
-    if (forkDisabled || !policyAllows || isDoNotTrackSet(hostEnvironment)) return Effect.succeed(false);
+    if (forkDisabled || !policyAllows || isDoNotTrackSet(hostEnvironment))
+      return Effect.succeed(false);
     if (!awaitingShellConsent) return Effect.succeed(enabledAtStartup);
     if (hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1")
       return Effect.succeed(false);

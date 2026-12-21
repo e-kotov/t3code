@@ -72,7 +72,10 @@ vi.mock(import("../state/olderSettledShelf"), async (original) => {
   return { ...actual, useOlderSettledShelf: vi.fn(actual.useOlderSettledShelf) };
 });
 vi.mock("../state/assets", { spy: true });
-vi.mock("@t3tools/client-runtime/state/thread-sort", { spy: true });
+vi.mock(import("@t3tools/client-runtime/state/thread-sort"), async (original) => {
+  const actual = await original();
+  return { ...actual, sortSettledThreads: vi.fn(actual.sortSettledThreads) };
+});
 vi.mock("../state/entities", { spy: true });
 vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
