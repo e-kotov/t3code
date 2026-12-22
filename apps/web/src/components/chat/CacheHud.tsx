@@ -54,6 +54,7 @@ export function CacheHud(props: {
     <span className={`truncate font-mono text-xs tabular-nums ${color}`}>
       {view.cacheText}
       {props.compact ? null : ` · ${view.contextText}`}
+      {props.compact || view.contextNote === null ? null : ` · ${view.contextNote}`}
     </span>
   );
   if (props.compact)
