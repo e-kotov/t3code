@@ -8,6 +8,7 @@ import {
   ThreadTokenUsageSnapshot,
 } from "@t3tools/contracts";
 import {
+  cacheHudTurnReports,
   deriveCacheHud,
   latestCompletedCompactionAt,
   reportFromContextUsage,
@@ -36,9 +37,7 @@ export function cacheHudFromProjection(
     (entry) => entry.id === projection.thread.activeProviderThreadId,
   );
   if (!provider) return null;
-  const turnReports = projection.providerTurns
-    .filter((turn) => turn.providerThreadId === provider.id)
-    .flatMap((turn) => (turn.tokenUsage ? [turn.tokenUsage] : []));
+  const turnReports = cacheHudTurnReports(projection.providerTurns, provider.id);
   const reports =
     turnReports.length > 0
       ? turnReports
@@ -65,6 +64,7 @@ export const cacheHudsForThreads = Effect.fn("cacheHudsForThreads")(function* (
     driver: string;
     model_json: string;
     usage_json: string | null;
+    served_model: string | null;
     context_usage_json: string | null;
     provider_updated_at: string;
     compacted_at: string | null;
@@ -93,6 +93,7 @@ export const cacheHudsForThreads = Effect.fn("cacheHudsForThreads")(function* (
       )
       SELECT a.thread_id, a.driver, a.model_json,
         json_extract(u.payload_json, '$.tokenUsage') AS usage_json,
+        json_extract(u.payload_json, '$.model') AS served_model,
         a.context_usage_json,
         a.provider_updated_at,
         a.compacted_at
@@ -115,14 +116,18 @@ export const cacheHudsForThreads = Effect.fn("cacheHudsForThreads")(function* (
     const first = group[0]!;
     const driver = yield* decodeDriver(first.driver);
     const model = yield* decodeModel(first.model_json);
-    const usageJson = group.flatMap((row) => (row.usage_json === null ? [] : [row.usage_json]));
+    const usageRows = group.flatMap(({ usage_json, served_model }) =>
+      usage_json === null ? [] : [{ usage_json, servedModel: served_model ?? undefined }],
+    );
     const contextUsage =
       first.context_usage_json === null
         ? Option.none()
         : decodeContextUsage(first.context_usage_json);
     const reports =
-      usageJson.length > 0
-        ? yield* Effect.forEach(usageJson, (json) => decodeUsage(json))
+      usageRows.length > 0
+        ? yield* Effect.forEach(usageRows, ({ usage_json, servedModel }) =>
+            decodeUsage(usage_json).pipe(Effect.map((usage) => ({ ...usage, servedModel }))),
+          )
         : Option.isSome(contextUsage)
           ? [reportFromContextUsage(contextUsage.value, first.provider_updated_at)]
           : [];

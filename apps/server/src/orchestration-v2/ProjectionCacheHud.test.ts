@@ -331,9 +331,12 @@ it.effect(
     }).pipe(Effect.provide(layerSql)),
 );
 
-it.effect(
-  "clears shell and projection cache HUD after a newer completed compaction until fresh usage arrives",
-  () =>
+it.effect.each([
+  { model: "gemini-4-neon", servedModel: "gemini-4-neon-high" },
+  { model: "gemini-pro-orchestrator-neon", servedModel: "gemini-pro-orchestrator-neon" },
+])(
+  "marks shell and projection cache HUD compacted until fresh usage arrives ($model)",
+  ({ model, servedModel }) =>
     Effect.gen(function* () {
       const store = yield* ProjectionStore.ProjectionStoreV2;
       const t0 = DateTime.makeUnsafe("2026-12-13T23:39:00.000Z");
@@ -345,7 +348,7 @@ it.effect(
       const antigravityDriver = ProviderDriverKind.make("antigravity");
       const selection = {
         instanceId: ProviderInstanceId.make("antigravity"),
-        model: "gemini-4-neon",
+        model,
       } satisfies ModelSelection;
 
       const assertHud = Effect.fnUntraced(function* (expected: OrchestrationV2CacheHud | null) {
@@ -422,7 +425,7 @@ it.effect(
         inputTokens: 302_868,
         cachedInputTokens: 296_836,
         cacheCreationTokens: 0,
-        cacheScopeKey: "antigravity:gemini-4-neon",
+        cacheScopeKey: scopeOf(selection),
         updatedAt: DateTime.formatIso(t0),
       };
       yield* store.apply({
@@ -443,6 +446,7 @@ it.effect(
           startedAt: t0,
           completedAt: t0,
           tokenUsage: preCompactionUsage,
+          model: servedModel,
         },
       });
       yield* assertHud({
@@ -452,7 +456,7 @@ it.effect(
         basis: "estimated",
       });
 
-      // Completed compaction without post-compaction usage clears the stale pre-compaction HUD.
+      // Completed compaction without post-compaction usage outdates the pre-compaction HUD.
       yield* store.apply({
         id: EventId.make("event:ag-compact-4"),
         type: "turn-item.updated",
@@ -505,9 +509,14 @@ it.effect(
           pendingBackgroundTasks: [],
         },
       });
-      yield* assertHud(null);
+      yield* assertHud({
+        driver: antigravityDriver,
+        usage: { usedTokens: 303_482, maxTokens: 1_048_576, updatedAt: DateTime.formatIso(t0) },
+        basis: "unknown",
+        compactedAt: DateTime.formatIso(t1),
+      });
 
-      // The next turn's live context update replaces the cleared HUD with post-compaction size only.
+      // The next turn's live context update replaces the compacted HUD with post-compaction size only.
       yield* store.apply({
         id: EventId.make("event:ag-compact-6"),
         type: "provider-turn.updated",
@@ -529,7 +538,7 @@ it.effect(
             usedTokens: 43_650,
             maxTokens: 1_048_576,
             inputTokens: 0,
-            cacheScopeKey: "antigravity:gemini-4-neon",
+            cacheScopeKey: scopeOf(selection),
             updatedAt: DateTime.formatIso(t2),
           },
         },

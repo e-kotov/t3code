@@ -21,6 +21,8 @@ import { formatResetsIn } from "./usageLimitsCopy.ts";
 const CODEX_BASELINE_MS = 60 * 60_000;
 export const CODEX_WARM_MARGIN_MS = 5 * 60_000;
 const NEON_CACHE_ESTIMATE_MS = 60 * 60_000;
+// Antigravity can serve this selection from another model whose cache lifetime is unknown.
+const NEON_ORCHESTRATOR_MODEL = "gemini-pro-orchestrator-neon";
 export const NEON_WARM_MARGIN_MS = 5 * 60_000;
 export const LEGACY_CODEX_CACHE_WARM_AFTER_MINUTES = 55;
 
@@ -82,7 +84,10 @@ export function cacheHudSupportsWarming(hud: OrchestrationV2CacheHud | null | un
   return (
     hud?.driver === "codex" ||
     hud?.driver === "claudeAgent" ||
-    (hud?.driver === "antigravity" && hud.basis === "estimated")
+    (hud?.driver === "antigravity" &&
+      hud.basis === "estimated" &&
+      // The orchestrator shows an estimate, but only plain Neon sessions can be kept warm.
+      isNeonCacheModel(hud.usage.cacheScopeKey?.split(":").at(-1)))
   );
 }
 
@@ -104,10 +109,38 @@ export function cacheWarmWindowMs(
   return hud.ttlMs;
 }
 
+/** A turn's usage with the model that served it, which can differ from the selected one. */
+export type CacheHudReport = OrchestrationV2ProviderTurnTokenUsage & {
+  readonly servedModel?: string | undefined;
+};
+
+export function cacheHudTurnReports(
+  turns: ReadonlyArray<
+    Pick<
+      OrchestrationV2ThreadProjection["providerTurns"][number],
+      "providerThreadId" | "tokenUsage" | "model"
+    >
+  >,
+  providerThreadId: ProviderThreadId,
+): CacheHudReport[] {
+  return turns.flatMap((turn) =>
+    turn.providerThreadId === providerThreadId && turn.tokenUsage
+      ? [{ ...turn.tokenUsage, servedModel: turn.model }]
+      : [],
+  );
+}
+
+function servedFromNeonCache(selected: string, served: string | undefined): boolean {
+  return (
+    isNeonCacheModel(selected) ||
+    (selected === NEON_ORCHESTRATOR_MODEL && served === NEON_ORCHESTRATOR_MODEL)
+  );
+}
+
 /** Derive one compact server-owned summary, not transcript data, for every client. */
 export function deriveCacheHud(
   driver: ProviderDriverKind,
-  reports: ReadonlyArray<OrchestrationV2ProviderTurnTokenUsage>,
+  reports: ReadonlyArray<CacheHudReport>,
   modelSelection: ModelSelection,
   compactedAt?: string | null,
 ): OrchestrationV2CacheHud | null {
@@ -133,36 +166,27 @@ export function deriveCacheHud(
   if (!context) return null;
   const compactedAtMs = compactedAt != null ? Date.parse(compactedAt) : Number.NaN;
   const contextAtMs = Date.parse(context.updatedAt);
+  const contextOnlyUsage = {
+    usedTokens: context.usedTokens,
+    ...(context.maxTokens === undefined ? {} : { maxTokens: context.maxTokens }),
+    updatedAt: context.updatedAt,
+  };
   // Usage before a completed compaction describes discarded context; same-instant usage is the
-  // provider's own post-compaction report.
-  if (Number.isFinite(compactedAtMs) && compactedAtMs > contextAtMs) return null;
+  // provider's own post-compaction report. Its cache counts are dropped with the old prefix.
+  if (compactedAt != null && compactedAtMs > contextAtMs) {
+    return { driver, usage: contextOnlyUsage, basis: "unknown", compactedAt };
+  }
   const rawRequest = meaningful.at(-1);
-  const request =
+  const servedRequest =
     rawRequest !== undefined &&
     Number.isFinite(compactedAtMs) &&
     contextAtMs > compactedAtMs &&
     Date.parse(rawRequest.updatedAt) < compactedAtMs
       ? undefined
       : rawRequest;
-  if (!request) {
-    return {
-      driver,
-      usage: {
-        usedTokens: context.usedTokens,
-        ...(context.maxTokens === undefined ? {} : { maxTokens: context.maxTokens }),
-        updatedAt: context.updatedAt,
-      },
-      basis: "unknown",
-    };
-  }
-  const usage =
-    context === request
-      ? request
-      : {
-          ...request,
-          usedTokens: context.usedTokens,
-          ...(context.maxTokens === undefined ? {} : { maxTokens: context.maxTokens }),
-        };
+  if (!servedRequest) return { driver, usage: contextOnlyUsage, basis: "unknown" };
+  const { servedModel, ...request } = servedRequest;
+  const usage = { ...request, ...contextOnlyUsage, updatedAt: request.updatedAt };
   if (driver === "claudeAgent") {
     // A cache-only read refreshes the lifetime previously written by this
     // provider thread. Persisted reports retain it across process restarts.
@@ -176,7 +200,7 @@ export function deriveCacheHud(
   if (driver === "codex") return { driver, usage, ttlMs: CODEX_BASELINE_MS, basis: "estimated" };
   if (
     driver === "antigravity" &&
-    isNeonCacheModel(modelSelection.model) &&
+    servedFromNeonCache(modelSelection.model, servedModel) &&
     request.cacheScopeKey === scope
   ) {
     return { driver, usage, ttlMs: NEON_CACHE_ESTIMATE_MS, basis: "estimated" };
@@ -265,7 +289,7 @@ export function focusedCacheHud(
         readonly providerTurns: ReadonlyArray<
           Pick<
             OrchestrationV2ThreadProjection["providerTurns"][number],
-            "providerThreadId" | "tokenUsage"
+            "providerThreadId" | "tokenUsage" | "model"
           >
         >;
         readonly visibleTurnItems?:
@@ -282,9 +306,7 @@ export function focusedCacheHud(
     (entry) => entry.id === projection.thread.activeProviderThreadId,
   );
   if (!provider) return null;
-  const turnReports = projection.providerTurns
-    .filter((turn) => turn.providerThreadId === provider.id)
-    .flatMap((turn) => (turn.tokenUsage ? [turn.tokenUsage] : []));
+  const turnReports = cacheHudTurnReports(projection.providerTurns, provider.id);
   const reports =
     turnReports.length > 0
       ? turnReports
@@ -305,8 +327,21 @@ function formatHudTokens(value: number) {
   return `${Math.round(value / 1_000_000)}m`;
 }
 
+const AFTER_COMPACTION_NOTE = "updates after next reply";
+
 export function presentCacheHud(hud: OrchestrationV2CacheHud, nowMs: number) {
   const { usage } = hud;
+  if (hud.compactedAt !== undefined) {
+    return {
+      state: "cold" as const,
+      cacheText: "❄ compacted",
+      contextText: `was ${formatHudTokens(usage.usedTokens)}`,
+      contextNote: AFTER_COMPACTION_NOTE,
+      contextPercentage: null,
+      description: `Context compacted. Context tokens before compaction: ${usage.usedTokens}. The new size and cache use appear after the next reply.`,
+      remainingMs: null,
+    };
+  }
   const cached = usage.cachedInputTokens;
   const remainingMs =
     hud.ttlMs === undefined ? null : Math.max(0, Date.parse(usage.updatedAt) + hud.ttlMs - nowMs);
@@ -341,7 +376,15 @@ export function presentCacheHud(hud: OrchestrationV2CacheHud, nowMs: number) {
   const contextText = `${formatHudTokens(usage.usedTokens)}/${max ? formatHudTokens(max) : "?"}`;
   const contextPercentage = max ? Math.min(100, Math.round((usage.usedTokens / max) * 100)) : null;
   const description = `Context tokens: ${usage.usedTokens}/${max ?? "unknown"}${contextPercentage === null ? "" : ` (${contextPercentage}%)`}. Last-request cached tokens: ${cached ?? "unknown"}${percentage === null ? "" : ` (${percentage}%)`}.${usage.cacheCreationTokens === undefined ? "" : ` Cache-write tokens: ${usage.cacheCreationTokens}.`} Cache expiry${remainingMs === null ? "" : ` at ${clock} (device local time)`} is an estimate${hud.basis === "reported" ? " based on Claude's reported lifetime" : hud.basis === "estimated" ? " using an assumed one-hour window" : "; lifetime is unknown"}. Prefix changes and eviction can make it cold earlier.`;
-  return { state, cacheText, contextText, contextPercentage, description, remainingMs };
+  return {
+    state,
+    cacheText,
+    contextText,
+    contextNote: null,
+    contextPercentage,
+    description,
+    remainingMs,
+  };
 }
 
 function formatRemaining(ms: number) {
@@ -356,6 +399,14 @@ function formatRemaining(ms: number) {
 export function describeCacheHud(hud: OrchestrationV2CacheHud, nowMs: number) {
   const view = presentCacheHud(hud, nowMs);
   const { usage } = hud;
+  if (hud.compactedAt !== undefined) {
+    return {
+      state: view.state,
+      cache: "Compacted · most of the old cache no longer applies",
+      lastRequest: null,
+      context: `Context ${view.contextText} · ${view.contextNote}`,
+    };
+  }
   // oxlint-disable-next-line effecttsgo/global-date -- Format the hover card in the device local timezone.
   const expiry = new Date(Date.parse(usage.updatedAt) + (hud.ttlMs ?? 0));
   const clock = `${String(expiry.getHours()).padStart(2, "0")}:${String(expiry.getMinutes()).padStart(2, "0")}`;

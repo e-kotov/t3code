@@ -1529,6 +1529,8 @@ export const OrchestrationV2CacheHud = Schema.Struct({
   usage: OrchestrationV2ProviderTurnTokenUsage,
   ttlMs: Schema.optional(PositiveInt),
   basis: Schema.Literals(["reported", "estimated", "unknown"]),
+  /** Set when a compaction finished after `usage` was reported, so its context size is outdated. */
+  compactedAt: Schema.optional(Schema.String),
 });
 export type OrchestrationV2CacheHud = typeof OrchestrationV2CacheHud.Type;
 

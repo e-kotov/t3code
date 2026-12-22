@@ -512,7 +512,10 @@ it.effect(
         updatedAt: "2026-10-27T15:00:59.999Z",
       });
       assert.isTrue(Date.parse(settledUsage!.updatedAt) < Date.parse(compactedAt));
-      assert.isNull(deriveCacheHud(driver, [settledUsage!], modelSelection, compactedAt));
+      assert.strictEqual(
+        deriveCacheHud(driver, [settledUsage!], modelSelection, compactedAt)?.compactedAt,
+        compactedAt,
+      );
 
       // A subsequent turn with a new generation after compaction reports the fresh post-compaction size.
       yield* startTurn();
