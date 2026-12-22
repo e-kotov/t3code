@@ -1,4 +1,5 @@
 import { readPiNativeAttachment } from "./forkNativeAttachment.ts";
+import { withPiCacheUsage } from "./forkPiCacheUsage.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeUtil from "node:util";
 import {
@@ -1006,7 +1007,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         if (input === undefined || output === undefined) return;
         // Final-only usage must survive even when live compaction reporting is disabled.
         if ((nonNegativeInteger(usage, "totalTokens") ?? 0) > 0) {
-          turn.lastMessageUsage = piMessageTokenUsage(usage);
+          turn.lastMessageUsage = withPiCacheUsage(piMessageTokenUsage(usage), usage, turn);
         }
         turn.usage.counted += 1;
         turn.usage.input += input;
@@ -1163,7 +1164,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         Effect.fnUntraced(function* (turn: ActivePiTurn, usage: unknown) {
           const usedTokens = nonNegativeInteger(usage, "totalTokens");
           if (usedTokens !== undefined && usedTokens > 0) {
-            turn.lastMessageUsage = piMessageTokenUsage(usage);
+            turn.lastMessageUsage = withPiCacheUsage(piMessageTokenUsage(usage), usage, turn);
           }
           if (
             usedTokens === undefined ||

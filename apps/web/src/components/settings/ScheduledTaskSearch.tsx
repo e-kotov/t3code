@@ -126,7 +126,9 @@ export function RowDescription({
   return (
     <>
       {projectTitle ? <span className="block truncate">{projectTitle}</span> : null}
-      <span dir="auto" className="line-clamp-2">{task.prompt}</span>
+      <span dir="auto" className="line-clamp-2">
+        {task.prompt}
+      </span>
     </>
   );
 }

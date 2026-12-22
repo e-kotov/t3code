@@ -23,6 +23,10 @@ export const CODEX_WARM_MARGIN_MS = 5 * 60_000;
 const NEON_CACHE_ESTIMATE_MS = 60 * 60_000;
 // Antigravity can serve this selection from another model whose cache lifetime is unknown.
 const NEON_ORCHESTRATOR_MODEL = "gemini-pro-orchestrator-neon";
+// Pi's direct routes. Other providers can report the same usage fields with other lifetimes.
+const PI_ANTHROPIC_MODEL = /^anthropic\//;
+const PI_OPENAI_MODEL = /^openai(?:-api)?\//;
+const PI_DEFAULT_MODEL = "default";
 export const NEON_WARM_MARGIN_MS = 5 * 60_000;
 export const LEGACY_CODEX_CACHE_WARM_AFTER_MINUTES = 55;
 
@@ -137,6 +141,34 @@ function servedFromNeonCache(selected: string, served: string | undefined): bool
   );
 }
 
+/** The model behind a Pi report. "default" names no model, so only a finished turn tells. */
+function piReportModel(report: CacheHudReport, selected: string): string | undefined {
+  return report.servedModel ?? (selected === PI_DEFAULT_MODEL ? undefined : selected);
+}
+
+/** Pi reports stored before they carried a scope key still name the model that served them. */
+function isPiReportFromAnotherModel(report: CacheHudReport, selected: string): boolean {
+  return (
+    report.cacheScopeKey === undefined &&
+    selected !== PI_DEFAULT_MODEL &&
+    piReportModel(report, selected) !== selected
+  );
+}
+
+function piCacheTtlMs(
+  request: CacheHudReport,
+  reports: ReadonlyArray<CacheHudReport>,
+  selected: string,
+): number | undefined {
+  const model = piReportModel(request, selected);
+  if (model === undefined) return undefined;
+  if (PI_OPENAI_MODEL.test(model)) return CODEX_BASELINE_MS;
+  if (!PI_ANTHROPIC_MODEL.test(model)) return undefined;
+  return reports.findLast(
+    (report) => report.promptCacheTtlMs !== undefined && piReportModel(report, selected) === model,
+  )?.promptCacheTtlMs;
+}
+
 /** Derive one compact server-owned summary, not transcript data, for every client. */
 export function deriveCacheHud(
   driver: ProviderDriverKind,
@@ -151,7 +183,8 @@ export function deriveCacheHud(
     .filter(
       (report) =>
         Number.isFinite(Date.parse(report.updatedAt)) &&
-        (report.cacheScopeKey === undefined || report.cacheScopeKey === scope),
+        (report.cacheScopeKey === undefined || report.cacheScopeKey === scope) &&
+        !(driver === "pi" && isPiReportFromAnotherModel(report, modelSelection.model)),
     );
   const meaningful = recent.filter(
     (report) =>
@@ -204,6 +237,11 @@ export function deriveCacheHud(
     request.cacheScopeKey === scope
   ) {
     return { driver, usage, ttlMs: NEON_CACHE_ESTIMATE_MS, basis: "estimated" };
+  }
+  if (driver === "pi" && request.cacheScopeKey === scope) {
+    // Pi can refresh an idle cache without telling T3, so even a reported lifetime is an estimate.
+    const ttlMs = piCacheTtlMs(servedRequest, meaningful, modelSelection.model);
+    if (ttlMs !== undefined) return { driver, usage, ttlMs, basis: "estimated" };
   }
   return { driver, usage, basis: "unknown" };
 }
@@ -375,7 +413,7 @@ export function presentCacheHud(hud: OrchestrationV2CacheHud, nowMs: number) {
   const max = usage.maxTokens;
   const contextText = `${formatHudTokens(usage.usedTokens)}/${max ? formatHudTokens(max) : "?"}`;
   const contextPercentage = max ? Math.min(100, Math.round((usage.usedTokens / max) * 100)) : null;
-  const description = `Context tokens: ${usage.usedTokens}/${max ?? "unknown"}${contextPercentage === null ? "" : ` (${contextPercentage}%)`}. Last-request cached tokens: ${cached ?? "unknown"}${percentage === null ? "" : ` (${percentage}%)`}.${usage.cacheCreationTokens === undefined ? "" : ` Cache-write tokens: ${usage.cacheCreationTokens}.`} Cache expiry${remainingMs === null ? "" : ` at ${clock} (device local time)`} is an estimate${hud.basis === "reported" ? " based on Claude's reported lifetime" : hud.basis === "estimated" ? " using an assumed one-hour window" : "; lifetime is unknown"}. Prefix changes and eviction can make it cold earlier.`;
+  const description = `Context tokens: ${usage.usedTokens}/${max ?? "unknown"}${contextPercentage === null ? "" : ` (${contextPercentage}%)`}. Last-request cached tokens: ${cached ?? "unknown"}${percentage === null ? "" : ` (${percentage}%)`}.${usage.cacheCreationTokens === undefined ? "" : ` Cache-write tokens: ${usage.cacheCreationTokens}.`} Cache expiry${remainingMs === null ? "" : ` at ${clock} (device local time)`} is an estimate${hud.basis === "reported" ? " based on Claude's reported lifetime" : hud.basis === "estimated" ? ` using an assumed ${hud.ttlMs === 60 * 60_000 ? "one-hour" : `${Math.round((hud.ttlMs ?? 0) / 60_000)}-minute`} window` : "; lifetime is unknown"}. Prefix changes and eviction can make it cold earlier.`;
   return {
     state,
     cacheText,
