@@ -1,9 +1,10 @@
 import { assert, it } from "@effect/vitest";
-import { ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import { ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import * as Effect from "effect/Effect";
 
 import { makeFakePi, makeFakePiAdapter, pi } from "./fakePi.testkit.ts";
+import { withPiCacheUsage } from "./forkPiCacheUsage.ts";
 
 it.effect("keeps the last real Pi cache report with background compaction off", () =>
   Effect.gen(function* () {
@@ -33,6 +34,7 @@ it.effect("keeps the last real Pi cache report with background compaction off", 
           input,
           cacheRead,
           cacheWrite,
+          cacheWrite1h: 0,
           output,
           totalTokens: input + cacheRead + cacheWrite + output,
         },
@@ -58,6 +60,8 @@ it.effect("keeps the last real Pi cache report with background compaction off", 
       usedTokens: 42_052,
       inputTokens: 42_006,
       cachedInputTokens: 41_825,
+      cacheCreationTokens: 173,
+      promptCacheTtlMs: 5 * 60_000,
       outputTokens: 46,
     });
     assert.deepInclude(completed.providerTurn.turnTokenUsage, {
@@ -70,3 +74,30 @@ it.effect("keeps the last real Pi cache report with background compaction off", 
     });
   }).pipe(Effect.scoped, Effect.provide(AdapterHarness.testLayer())),
 );
+
+it("reads the cache lifetime from writes that split out one-hour tokens and keeps it across reads", () => {
+  const modelSelection = {
+    instanceId: ProviderInstanceId.make("pi"),
+    model: "anthropic/claude-opus-5-6",
+  };
+  const report = (usage: Record<string, number>, promptCacheTtlMs?: number) =>
+    withPiCacheUsage({}, usage, {
+      turnInput: { modelSelection },
+      lastMessageUsage: promptCacheTtlMs === undefined ? undefined : { promptCacheTtlMs },
+    });
+  const cacheScopeKey = "pi:anthropic/claude-opus-5-6";
+  const hour = 60 * 60_000;
+
+  assert.deepEqual(report({ cacheWrite: 900, cacheWrite1h: 900 }), {
+    cacheScopeKey,
+    cacheCreationTokens: 900,
+    promptCacheTtlMs: hour,
+  });
+  assert.strictEqual(
+    report({ cacheWrite: 900, cacheWrite1h: 400 }, hour).promptCacheTtlMs,
+    5 * 60_000,
+  );
+  assert.strictEqual(report({ cacheWrite: 0, cacheWrite1h: 0 }, hour).promptCacheTtlMs, hour);
+  // Without the one-hour split, a write says nothing about its lifetime.
+  assert.deepEqual(report({ cacheWrite: 5_488 }), { cacheScopeKey, cacheCreationTokens: 5_488 });
+});
