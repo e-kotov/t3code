@@ -21,6 +21,7 @@ import { environmentProjects, environmentThreadShells } from "./threads.ts";
 
 /** Where a new thread opens when the user named `project` but not a machine. */
 export function readNewThreadProject(project: EnvironmentProject): EnvironmentProject {
+  if (readPreferences().threadListFilters.environmentId === project.environmentId) return project;
   const configs = appAtomRegistry.get(environmentServerConfigsAtom);
   const connectedIds = appAtomRegistry.get(connectedEnvironmentIdsAtom);
   const operateScopes = appAtomRegistry.get(environmentOperateScopesAtom);

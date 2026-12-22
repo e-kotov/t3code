@@ -1545,7 +1545,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }),
     });
     const target = entry?.targetProject ?? (environmentScopeIds.length === 0 ? group : undefined);
-    if (target) void handleNewThread(readNewThreadProjectRef(scopeProjectRef(target.environmentId, target.id)));
+    if (target)
+      void handleNewThread(readNewThreadProjectRef(scopeProjectRef(target.environmentId, target.id)));
   });
   const handleProjectFolderContextMenu = useStableCallback(
     (
