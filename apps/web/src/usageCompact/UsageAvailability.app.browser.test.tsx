@@ -184,7 +184,8 @@ it("shows read-only resets in the popup and all pace states after opening Usage"
     expect(page.getByText("Day (1517/1600)", { exact: true }).elements()).toHaveLength(1);
   }
   if (capture === "after") {
-    await app.locator.screenshot({
+    app.container.dataset.testid = "usage-availability-app";
+    await page.getByTestId("usage-availability-app").screenshot({
       path: `../../../../.t3/usage-availability-evidence/${capture}-usage.png`,
     });
   }

@@ -405,6 +405,10 @@ export interface LimitAccount {
   readonly key: string;
   readonly driver: ServerProvider["driver"];
   readonly displayName: string | null;
+  /** The instance `displayName` came from; merged reports can span several. Absent for hub names. */
+  readonly namedBy?:
+    | { readonly environmentId: EnvironmentId; readonly instanceId: ProviderInstanceId }
+    | undefined;
   readonly email: string | undefined;
   readonly plan: string | undefined;
   readonly quotaPlan?: ProviderQuotaPlanOverride | undefined;
@@ -523,14 +527,15 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
     );
     const isDriverName = (name: string | null) =>
       name?.toLowerCase() === PROVIDER_DISPLAY_NAMES[previous.driver]?.toLowerCase();
-    const displayName =
-      [previous.displayName, next.displayName].find((name) => name && !isDriverName(name)) ??
-      previous.displayName ??
-      next.displayName;
+    const { displayName, namedBy } =
+      [previous, next].find(
+        (account) => account.displayName && !isDriverName(account.displayName),
+      ) ?? (previous.displayName === null ? next : previous);
     accounts.set(key, {
       ...previous,
       email: previous.email ?? next.email,
       displayName: hubEmail && isDriverName(displayName) ? null : displayName,
+      namedBy,
       plan: planSources.get(key)?.plan ?? previous.plan ?? next.plan,
       quotaPlan: preferences.quotaPlan(key),
       accentColor: preferences.accent(key) ?? previous.accentColor ?? next.accentColor,
@@ -563,23 +568,21 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           provider.checkedAt,
           provider.usageLimits.checkedAt,
         ]);
-      merge(
-        keys.row,
-        {
-          key: keys.instance,
-          driver: provider.driver,
-          displayName: provider.displayName?.trim() || null,
-          email: ForkIdentity.forkVerifiedEmail(nativeReport(provider)),
-          plan: provider.auth.label,
-          quotaPlan: preferences.quotaPlan(keys.row),
-          accentColor: preferences.accent(keys.row),
-          environments: [{ environmentId, label }],
-          sourceLabel: null,
-          redeem: { environmentId, label, identity, input: { instanceId: provider.instanceId } },
-          limits: provider.usageLimits,
-        },
-        environmentId,
-      );
+      const next: LimitAccount = {
+        key: keys.instance,
+        driver: provider.driver,
+        displayName: provider.displayName?.trim() || null,
+        namedBy: { environmentId, instanceId: provider.instanceId },
+        email: ForkIdentity.forkVerifiedEmail(nativeReport(provider)),
+        plan: provider.auth.label,
+        quotaPlan: preferences.quotaPlan(keys.row),
+        accentColor: preferences.accent(keys.row),
+        environments: [{ environmentId, label }],
+        sourceLabel: null,
+        redeem: { environmentId, label, identity, input: { instanceId: provider.instanceId } },
+        limits: provider.usageLimits,
+      };
+      merge(keys.row, next, environmentId);
     }
   }
   const labelEnvironment = presentations.size > 1;
