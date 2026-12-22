@@ -106,5 +106,9 @@ a cache cold earlier. `⏰` marks the final five minutes and `❄` marks a miss 
 elapsed estimate. Other providers show token counts when reported and `?` for
 unknown lifetime. Context is the latest provider report, not a sum of all turns.
 
+After a compaction, `❄ compacted · was 318k` shows the size before it until the next
+reply reports the new one. Orchestrator (Neon) shows the one-hour estimate only
+when Neon served the last turn; Antigravity sometimes uses another model for it.
+
 Install the fork server as well as the client to receive this HUD on remote
 connections. Upstream servers continue to connect but do not send the summary.

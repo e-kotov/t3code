@@ -11,6 +11,7 @@ import "./testing/i18n.ts";
 
 import {
   cacheHudQuotaForModel,
+  cacheHudSupportsWarming,
   cacheHudUsageWindows,
   cacheWarmingState,
   deriveCacheHud,
@@ -71,6 +72,24 @@ describe("deriveCacheHud", () => {
         model: "gemini-4-hydrogen",
       }),
     ).toMatchObject({ basis: "unknown" });
+  });
+
+  it("estimates the Neon orchestrator only when Neon served it, and never warms it", () => {
+    const driver = ProviderDriverKind.make("antigravity");
+    const model = "gemini-pro-orchestrator-neon";
+    const selection = { instanceId: ProviderInstanceId.make("antigravity"), model };
+    const request = { ...hud().usage, cacheScopeKey: `antigravity:${model}` };
+    const served = (servedModel?: string) =>
+      deriveCacheHud(driver, [{ ...request, servedModel }], selection)!;
+
+    const onNeon = served(model);
+    expect(onNeon).toEqual({ driver, usage: request, ttlMs: 60 * 60_000, basis: "estimated" });
+    expect(served("gemini-flash-worker-agy")).toEqual({ driver, usage: request, basis: "unknown" });
+    expect(served()).toEqual({ driver, usage: request, basis: "unknown" });
+
+    expect(cacheHudSupportsWarming(onNeon)).toBe(false);
+    const candidate = { id: ThreadId.make("orchestrator"), cacheHud: onNeon, archivedAt: null };
+    expect(hotCacheThreadIds([candidate], start, 115, 50)).toEqual([]);
   });
 
   it.each([
@@ -166,7 +185,7 @@ describe("deriveCacheHud", () => {
     expect(presentCacheHud(result, lastReport).description).toContain("assumed one-hour window");
   });
 
-  it("clears stale pre-compaction context and cache until post-compaction usage arrives", () => {
+  it("marks pre-compaction context as compacted until post-compaction usage arrives", () => {
     const driver = ProviderDriverKind.make("antigravity");
     const selection = {
       instanceId: ProviderInstanceId.make("antigravity"),
@@ -182,7 +201,23 @@ describe("deriveCacheHud", () => {
       cacheScopeKey: "antigravity:gemini-4-neon",
     };
     const compactedAt = "2026-10-13T08:05:00.000Z";
-    expect(deriveCacheHud(driver, [beforeCompaction], selection, compactedAt)).toBeNull();
+    const compacted = deriveCacheHud(driver, [beforeCompaction], selection, compactedAt)!;
+    expect(compacted).toEqual({
+      driver,
+      usage: { usedTokens: 303_482, maxTokens: 1_048_576, updatedAt: beforeCompaction.updatedAt },
+      basis: "unknown",
+      compactedAt,
+    });
+    expect(presentCacheHud(compacted, Date.parse(compactedAt))).toMatchObject({
+      state: "cold",
+      cacheText: "❄ compacted",
+      contextText: "was 303k",
+      contextNote: "updates after next reply",
+      contextPercentage: null,
+    });
+    expect(describeCacheHud(compacted, Date.parse(compactedAt)).context).toBe(
+      "Context was 303k · updates after next reply",
+    );
 
     // A live context-only update on the next turn updates context without reusing pre-compaction cache stats.
     const nextTurnLive = {
@@ -529,11 +564,11 @@ describe("focusedCacheHud", () => {
     expect(result?.usage).toEqual({ usedTokens: 50_000, updatedAt });
   });
 
-  it("hides usage before a completed compaction and keeps usage after one", () => {
-    // liveReport is at 11:15:52.165Z; a newer compaction hides it, an older one keeps it.
+  it("marks usage before a completed compaction and keeps usage after one", () => {
+    // liveReport is at 11:15:52.165Z; a newer compaction outdates it, an older one keeps it.
     const afterLiveCompaction = DateTime.makeUnsafe("2026-10-13T11:20:00.000Z");
     const beforeLiveCompaction = DateTime.makeUnsafe("2026-10-13T11:10:00.000Z");
-    const hidden = focusedCacheHud(stale, {
+    const outdated = focusedCacheHud(stale, {
       ...projection,
       visibleTurnItems: [
         {
@@ -547,7 +582,8 @@ describe("focusedCacheHud", () => {
         },
       ],
     });
-    expect(hidden).toBeNull();
+    expect(outdated?.compactedAt).toBe("2026-10-13T11:20:00.000Z");
+    expect(outdated?.usage.cachedInputTokens).toBeUndefined();
 
     const kept = focusedCacheHud(stale, {
       ...projection,
@@ -564,6 +600,7 @@ describe("focusedCacheHud", () => {
       ],
     });
     expect(kept?.usage).toEqual(liveReport);
+    expect(kept?.compactedAt).toBeUndefined();
 
     // A retired provider thread's compaction does not clear the active provider thread's HUD.
     const retiredCompaction = focusedCacheHud(stale, {

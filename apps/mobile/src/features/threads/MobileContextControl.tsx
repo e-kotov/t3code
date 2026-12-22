@@ -28,7 +28,10 @@ export function MobileContextControl({
   const percent = view.contextPercentage;
   const radius = 6;
   const circumference = 2 * Math.PI * radius;
-  const count = `${hud.usage.usedTokens.toLocaleString()} / ${hud.usage.maxTokens?.toLocaleString() ?? "unknown"} tokens${percent === null ? "" : ` · ${percent}% used`}`;
+  const count =
+    view.contextNote !== null
+      ? `${view.contextText} · ${view.contextNote}`
+      : `${hud.usage.usedTokens.toLocaleString()} / ${hud.usage.maxTokens?.toLocaleString() ?? "unknown"} tokens${percent === null ? "" : ` · ${percent}% used`}`;
   const compact = async () => {
     if (!readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)) return;
     const metadata = makeQueuedMessageMetadata();

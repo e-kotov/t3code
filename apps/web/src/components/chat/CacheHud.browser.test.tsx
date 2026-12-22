@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind, type OrchestrationV2CacheHud } from "@t3tools/contracts";
 import { cacheHudQuotaForModel } from "@t3tools/shared/cacheHud";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -45,13 +45,16 @@ const provider = {
   },
 } as const;
 
-function fixture(quota: ReturnType<typeof cacheHudQuotaForModel>) {
+function fixture(
+  quota: ReturnType<typeof cacheHudQuotaForModel>,
+  hud: OrchestrationV2CacheHud | null = null,
+) {
   return (
     <div
       data-testid="quota-strip"
       className="w-full bg-background p-3 [--chat-composer-drawer-inset:0px]"
     >
-      <CacheHud hud={null} quota={quota} />
+      <CacheHud hud={hud} quota={quota} />
       <div className="relative rounded-2xl border border-border bg-card px-3 py-2 text-sm">
         Ask anything…
       </div>
@@ -93,5 +96,30 @@ it("shows one named quota pool and keeps its limits inside a narrow composer", a
     await strip.screenshot({
       path: "../../../../../.t3/active-model-quota-evidence/claude-gpt.png",
     });
+  }
+});
+
+it("says the conversation was compacted instead of leaving the strip empty", async () => {
+  await page.viewport(760, 400);
+  using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse(provider.usageLimits.checkedAt));
+  await using screen = await render(
+    fixture(cacheHudQuotaForModel(provider, "gemini-pro-orchestrator-neon"), {
+      driver: provider.driver,
+      basis: "unknown",
+      compactedAt: "2026-12-03T10:59:00.000Z",
+      usage: {
+        usedTokens: 317_607,
+        maxTokens: 1_048_576,
+        updatedAt: "2026-12-03T10:45:00.000Z",
+      },
+    }),
+  );
+  await expect
+    .element(screen.getByText("❄ compacted · was 318k · updates after next reply"))
+    .toBeVisible();
+  if (import.meta.env.VITE_ACTIVE_MODEL_QUOTA_CAPTURE === "1") {
+    await page
+      .getByTestId("quota-strip")
+      .screenshot({ path: "../../../../../.t3/active-model-quota-evidence/compacted.png" });
   }
 });

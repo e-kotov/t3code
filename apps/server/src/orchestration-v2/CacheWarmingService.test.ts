@@ -235,9 +235,9 @@ describe("cacheWarmingWindow", () => {
     expect(window?.marginMs).toBe(5 * 60_000);
     expect(cacheWarmingWindow({ ...settings, thread: idleFor(49) })).toBeNull();
     expect(cacheWarmingWindow({ ...settings, thread: idleFor(55) })).toBeNull();
-    expect(
-      cacheWarmingWindow({ ...settings, thread: idleFor(50, "gemini-4-hydrogen") }),
-    ).toBeNull();
+    for (const model of ["gemini-4-hydrogen", "gemini-pro-orchestrator-neon"]) {
+      expect(cacheWarmingWindow({ ...settings, thread: idleFor(50, model) })).toBeNull();
+    }
 
     expect(
       cacheWarmingWindow({
