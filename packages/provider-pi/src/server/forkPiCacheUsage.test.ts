@@ -75,7 +75,7 @@ it.effect("keeps the last real Pi cache report with background compaction off", 
   }).pipe(Effect.scoped, Effect.provide(AdapterHarness.testLayer())),
 );
 
-it("reads the cache lifetime only from Anthropic writes and keeps it across reads", () => {
+it("reads the cache lifetime from writes that split out one-hour tokens and keeps it across reads", () => {
   const modelSelection = {
     instanceId: ProviderInstanceId.make("pi"),
     model: "anthropic/claude-opus-5-6",
@@ -98,6 +98,6 @@ it("reads the cache lifetime only from Anthropic writes and keeps it across read
     5 * 60_000,
   );
   assert.strictEqual(report({ cacheWrite: 0, cacheWrite1h: 0 }, hour).promptCacheTtlMs, hour);
-  // Providers without Anthropic caching report writes but no lifetime.
+  // Without the one-hour split, a write says nothing about its lifetime.
   assert.deepEqual(report({ cacheWrite: 5_488 }), { cacheScopeKey, cacheCreationTokens: 5_488 });
 });

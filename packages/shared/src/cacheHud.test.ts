@@ -213,8 +213,43 @@ describe("deriveCacheHud", () => {
     for (const model of ["saia/glm-5.3", "kiconnect/gpt-6-mitarbeitende"]) {
       expect(derive(model)?.basis).toBe("unknown");
     }
+    // Another provider can report the same write fields without Anthropic's lifetimes.
+    expect(derive("kiconnect/claude-custom", 5 * 60_000)?.basis).toBe("unknown");
     // A Claude lifetime does not carry over to the model selected next.
     expect(derive("openai/gpt-6.3-astra", 5 * 60_000, "anthropic/claude-opus-5-6")).toBeNull();
+  });
+
+  it("identifies Pi's default and older reports by the model that served them", () => {
+    const driver = ProviderDriverKind.make("pi");
+    const instanceId = ProviderInstanceId.make("pi");
+    const claude = "anthropic/claude-opus-5-6";
+    const astra = "openai/gpt-6.3-astra";
+    const report = (
+      servedModel: string | undefined,
+      minute: number,
+      promptCacheTtlMs?: number,
+    ) => ({
+      ...hud().usage,
+      updatedAt: `2026-10-13T08:0${minute}:00.000Z`,
+      cacheScopeKey: "pi:default",
+      servedModel,
+      ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }),
+    });
+    const onDefault = (...reports: ReturnType<typeof report>[]) =>
+      deriveCacheHud(driver, reports, { instanceId, model: "default" });
+    const claudeWrite = report(claude, 1, 5 * 60_000);
+
+    expect(onDefault(claudeWrite, report(claude, 2))?.ttlMs).toBe(5 * 60_000);
+    expect(onDefault(claudeWrite, report(astra, 2))?.ttlMs).toBe(60 * 60_000);
+    // A running turn has not named its model yet.
+    expect(onDefault(claudeWrite, report(undefined, 2))?.basis).toBe("unknown");
+
+    const older = { ...report(claude, 1), cacheScopeKey: undefined };
+    expect(deriveCacheHud(driver, [older], { instanceId, model: astra })).toBeNull();
+    expect(deriveCacheHud(driver, [older], { instanceId, model: claude })).toMatchObject({
+      usage: { cachedInputTokens: 123_000 },
+      basis: "unknown",
+    });
   });
 
   it("marks pre-compaction context as compacted until post-compaction usage arrives", () => {

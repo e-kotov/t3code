@@ -8,8 +8,9 @@ const ONE_HOUR_MS = 60 * 60_000;
 type TokenUsage = Partial<OrchestrationV2ProviderTurnTokenUsage>;
 
 /**
- * Adds what the cache HUD needs to a Pi message report. Pi sets `cacheWrite1h` only for Anthropic
- * caching, where it counts the one-hour share of the write; the rest expires after five minutes.
+ * Adds what the cache HUD needs to a Pi message report. `cacheWrite1h` is the one-hour share of a
+ * write; the rest lasts five minutes on Anthropic. Bedrock and custom Anthropic-format providers
+ * set it too, so the HUD checks which model served the turn before it uses the lifetime.
  */
 export function withPiCacheUsage<Usage extends TokenUsage>(
   report: Usage,

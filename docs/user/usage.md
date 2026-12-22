@@ -110,9 +110,10 @@ After a compaction, `❄ compacted · was 318k` shows the size before it until t
 reply reports the new one. Orchestrator (Neon) shows the one-hour estimate only
 when Neon served the last turn; Antigravity sometimes uses another model for it.
 
-Through Pi, Claude shows the lifetime of its cache writes, normally five minutes, and
-OpenAI models use the one-hour estimate. Pi can refresh a Claude cache on its own, so an
-elapsed time becomes `?` instead of `❄`. Other Pi models show no expiry.
+Through Pi, `anthropic/` models show the lifetime of their cache writes, normally five
+minutes, and `openai/` and `openai-api/` models use the one-hour estimate. With Pi's
+default model, the time appears once the reply finishes. Pi can refresh a Claude cache on
+its own, so an elapsed time becomes `?` instead of `❄`. Other Pi models show no expiry.
 
 Install the fork server as well as the client to receive this HUD on remote
 connections. Upstream servers continue to connect but do not send the summary.
