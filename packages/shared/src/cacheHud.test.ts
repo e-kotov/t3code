@@ -185,6 +185,38 @@ describe("deriveCacheHud", () => {
     expect(presentCacheHud(result, lastReport).description).toContain("assumed one-hour window");
   });
 
+  it("estimates Pi caches from the reported write or the OpenAI route, and never warms them", () => {
+    const driver = ProviderDriverKind.make("pi");
+    const derive = (model: string, promptCacheTtlMs?: number, scopedModel = model) =>
+      deriveCacheHud(
+        driver,
+        [
+          {
+            ...hud().usage,
+            cacheScopeKey: `pi:${scopedModel}`,
+            ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }),
+          },
+        ],
+        { instanceId: ProviderInstanceId.make("pi"), model },
+      );
+
+    const claude = derive("anthropic/claude-opus-5-6", 5 * 60_000)!;
+    expect(claude).toMatchObject({ basis: "estimated", ttlMs: 5 * 60_000 });
+    expect(presentCacheHud(claude, start).description).toContain("assumed 5-minute window");
+    // Pi may have refreshed the cache itself, so an elapsed estimate is unknown, not cold.
+    expect(presentCacheHud(claude, start + 5 * 60_000).state).toBe("unknown");
+    expect(cacheHudSupportsWarming(claude)).toBe(false);
+
+    for (const model of ["openai/gpt-6.3-astra", "openai-api/openai-api/gpt-6.1-sol"]) {
+      expect(derive(model)).toMatchObject({ basis: "estimated", ttlMs: 60 * 60_000 });
+    }
+    for (const model of ["saia/glm-5.3", "kiconnect/gpt-6-mitarbeitende"]) {
+      expect(derive(model)?.basis).toBe("unknown");
+    }
+    // A Claude lifetime does not carry over to the model selected next.
+    expect(derive("openai/gpt-6.3-astra", 5 * 60_000, "anthropic/claude-opus-5-6")).toBeNull();
+  });
+
   it("marks pre-compaction context as compacted until post-compaction usage arrives", () => {
     const driver = ProviderDriverKind.make("antigravity");
     const selection = {

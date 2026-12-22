@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/fork-cache-hud.yml"
-      - "packages/provider-pi/src/server/forkPiCacheUsage.test.ts"
+      - "packages/provider-pi/src/server/forkPiCacheUsage*"
       - "packages/shared/src/cacheHud*"
       - "packages/client-runtime/src/threadRowLayout*"
       - "packages/client-runtime/src/threadRowPreviewThreads*"
@@ -35,7 +35,7 @@ on:
     branches: [main, "sync/subagent-context-*", "feat/*"]
     paths:
       - ".github/workflows/fork-cache-hud.yml"
-      - "packages/provider-pi/src/server/forkPiCacheUsage.test.ts"
+      - "packages/provider-pi/src/server/forkPiCacheUsage*"
       - "packages/shared/src/cacheHud*"
       - "packages/client-runtime/src/threadRowLayout*"
       - "packages/client-runtime/src/threadRowPreviewThreads*"
