@@ -18,7 +18,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import * as ManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
 import * as ServerConfig from "../config.ts";
@@ -26,9 +26,6 @@ import * as DirectEndpoints from "./DirectEndpoints.ts";
 import * as PrivateNetworkListener from "./PrivateNetworkListener.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 import { resolveBoundEndpoints } from "./DirectEndpoints.ts";
-import { simulateNoCloudMetadata } from "./forkDirectEndpointsTestSupport.ts";
-
-vi.mock("node:net", async (importOriginal) => ({ ...(await importOriginal<typeof NodeNet>()) }));
 
 const INTERFACES: ReturnType<typeof NodeOS.networkInterfaces> = {
   lo0: [
@@ -427,10 +424,12 @@ describe("DirectEndpoints Tailscale Serve", () => {
 describe("DirectEndpoints over T3 Connect", () => {
   effectIt.effect("opens a loopback server to private networks only while T3 Connect is on", () =>
     Effect.gen(function* () {
-      const probe = yield* simulateNoCloudMetadata();
+      const probeCount = yield* Ref.make(0);
       const tunnelWanted = yield* Queue.unbounded<boolean>();
       const listened = yield* Queue.unbounded<ReadonlyArray<string>>();
-      const service = yield* DirectEndpoints.make.pipe(
+      const service = yield* DirectEndpoints.makeWithCloudProbe(
+        Ref.update(probeCount, (count) => count + 1).pipe(Effect.as(false)),
+      ).pipe(
         Effect.provide(
           Layer.mergeAll(
             Layer.effect(
@@ -477,7 +476,7 @@ describe("DirectEndpoints over T3 Connect", () => {
       yield* Queue.offer(tunnelWanted, false);
       expect(yield* Queue.take(listened)).toEqual([]);
       expect(yield* service.resolve()).toEqual([]);
-      expect(probe).toHaveBeenCalledTimes(1);
+      expect(yield* Ref.get(probeCount)).toBe(1);
     }),
   );
 });

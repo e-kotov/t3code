@@ -181,7 +181,7 @@ export const probeCloudMetadata = (host = CLOUD_METADATA_ADDRESS, port = 80) =>
   });
 
 /** @public */
-export const make = Effect.gen(function* () {
+export const makeWithCloudProbe = Effect.fnUntraced(function* (probe: Effect.Effect<boolean>) {
   const config = yield* ServerConfig.ServerConfig;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const httpClient = yield* HttpClient.HttpClient;
@@ -194,7 +194,7 @@ export const make = Effect.gen(function* () {
   // Only a listener nobody asked for checks once whether it runs in a cloud.
   const onCloudVm =
     config.privateNetworkOnly || config.loopbackByDefault
-      ? yield* Effect.cached(probeCloudMetadata())
+      ? yield* Effect.cached(probe)
       : Effect.succeed(false);
   // Starts now so the first client does not wait for its timeout.
   if (config.privateNetworkOnly) yield* Effect.forkDetach(onCloudVm);
@@ -295,6 +295,8 @@ export const make = Effect.gen(function* () {
     }),
   });
 });
+
+export const make = makeWithCloudProbe(probeCloudMetadata());
 
 export const layer = Layer.effect(DirectEndpoints, make);
 
