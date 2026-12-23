@@ -29,6 +29,7 @@ const machine = (
 function view(
   target: IdleThreadMachineTarget,
   others: ReadonlyArray<IdleThreadMachineTarget> = [],
+  unsaved = false,
 ) {
   const onSave = vi.fn<(patch: ServerSettingsPatch) => void>();
   const onSaveElsewhere = vi.fn(async (other: IdleThreadMachineTarget) => other.label !== "Phone");
@@ -43,6 +44,7 @@ function view(
           serverScoped={false}
           canWrite
           machine={target}
+          unsaved={unsaved}
           others={others}
           onSave={onSave}
           onSaveElsewhere={onSaveElsewhere}
@@ -102,6 +104,9 @@ it("copies the mode and numbers to every machine that differs and names the ones
   const { element, onSaveElsewhere, onFailed } = view(mac, [server, upstream, phone, same]);
   await using screen = await render(element);
   await expect.element(screen.getByText("Different on Server, upstream, Phone.")).toBeVisible();
+  await expect
+    .element(screen.getByText("On upstream, this only covers Claude and your numbers do not apply."))
+    .toBeVisible();
   await screen.getByRole("button", { name: "Use on all machines" }).click();
   await vi.waitFor(() => expect(onFailed).toHaveBeenCalledExactlyOnceWith(["Phone"]));
   const policy = { machineIdlePolicy: mac.settings.machineIdlePolicy };
@@ -110,4 +115,11 @@ it("copies the mode and numbers to every machine that differs and names the ones
     [upstream, { idleCompaction: "beforeCacheExpires" }],
     [phone, policy],
   ]);
+});
+
+it("does not copy a change the machine itself has not saved yet", async () => {
+  const mac = machine("Mac", { machineIdlePolicy: { mode: "compact" } });
+  const { element } = view(mac, [machine("Server")], true);
+  await using screen = await render(element);
+  await expect.element(screen.getByRole("button", { name: "Use on all machines" })).toBeDisabled();
 });

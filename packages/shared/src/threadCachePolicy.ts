@@ -2,6 +2,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   globalIdleCompaction,
   idleCompactionPatch,
+  readsIdleCompactionModes,
   resolveIdleCompaction,
   withIdleCompaction,
   type IdleCompactionMode,
@@ -96,7 +97,11 @@ export function idleThreadModePatch(
   { settings, capabilities }: IdleThreadMachine,
   mode: IdleCompactionMode,
 ): ServerSettingsPatch | null {
-  if (capabilities?.machineIdlePolicy !== true) return idleCompactionPatch(settings, mode);
+  if (capabilities?.machineIdlePolicy !== true)
+    // A server from before modes reads "off" as "onReturn".
+    return mode === "off" && !readsIdleCompactionModes(settings)
+      ? null
+      : idleCompactionPatch(settings, mode);
   if (mode !== "onReturn")
     return { machineIdlePolicy: { mode: mode === "off" ? "off" : "compact" } };
   if (settings.machineIdlePolicy === undefined) return idleCompactionPatch(settings, mode);

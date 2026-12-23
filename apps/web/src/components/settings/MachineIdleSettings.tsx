@@ -84,6 +84,12 @@ function ScopedMachineIdleSettings() {
     <IdleThreadSettings
       serverScoped
       machine={{ environmentId, label, settings, capabilities }}
+      unsaved={
+        !sameIdleThreadSettings(
+          { settings, capabilities },
+          { settings: environment.serverConfig?.settings ?? settings, capabilities },
+        )
+      }
       others={others}
       canWrite={canWrite}
       onSave={update}
@@ -108,6 +114,8 @@ function ScopedMachineIdleSettings() {
 export function IdleThreadSettings(props: {
   readonly serverScoped: boolean;
   readonly machine: IdleThreadMachineTarget;
+  /** `machine` shows a change its server has not confirmed, which may still be refused. */
+  readonly unsaved: boolean;
   readonly others: ReadonlyArray<IdleThreadMachineTarget>;
   readonly canWrite: boolean;
   readonly onSave: (patch: ServerSettingsPatch) => void;
@@ -203,6 +211,7 @@ export function IdleThreadSettings(props: {
 /** The Providers page edits one machine; this copies its mode and numbers to the rest. */
 function OtherMachinesRow({
   machine,
+  unsaved,
   others,
   onSaveElsewhere,
   onFailed,
@@ -210,6 +219,8 @@ function OtherMachinesRow({
   const gt = useGT();
   const [saving, setSaving] = useState(false);
   const different = others.filter((other) => !sameIdleThreadSettings(machine, other));
+  // Upstream servers take the mode, for Claude only and without the numbers.
+  const claudeOnly = others.filter((other) => other.capabilities?.machineIdlePolicy !== true);
   const applyEverywhere = async () => {
     setSaving(true);
     const failed = await Promise.all(
@@ -228,11 +239,16 @@ function OtherMachinesRow({
           ? gt`All of them use these settings.`
           : gt`Different on ${{ machines: different.map((other) => other.label).join(", ") }}.`
       }
+      status={
+        claudeOnly.length > 0 && idleThreadState(machine) === "beforeCacheExpires"
+          ? gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`
+          : undefined
+      }
       control={
         <Button
           size="sm"
           variant="outline"
-          disabled={saving || different.length === 0}
+          disabled={saving || unsaved || different.length === 0}
           onClick={() => void applyEverywhere()}
         >
           {gt`Use on all machines`}

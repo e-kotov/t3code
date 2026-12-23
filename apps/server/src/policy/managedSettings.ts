@@ -470,6 +470,12 @@ export function makeManagedSettings(
   };
 
   const vetWrite: ManagedSettings["vetWrite"] = (current, next, patch) => {
+    // Removing it saves nothing to outrank the policy's default, which the next read brings back.
+    if (
+      next.machineIdlePolicy === undefined &&
+      defaults.some((entry) => entry.segments[0] === "machineIdlePolicy")
+    )
+      return { _tag: "Locked", path: "machineIdlePolicy" };
     if (locks.length === 0) return { _tag: "Allowed", settings: next };
     const before = encodeSettings(current);
     const after = encodeSettings(next);

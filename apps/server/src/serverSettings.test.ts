@@ -1969,6 +1969,23 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
       },
     };
 
+    it.effect("refuses to remove an idle policy that the managed default would bring back", () =>
+      Effect.gen(function* () {
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        yield* service.updateSettings({ machineIdlePolicy: { mode: "off" } });
+        const refused = yield* Effect.flip(service.updateSettings({ machineIdlePolicy: null }));
+        assert.equal(refused.managedSetting, "machineIdlePolicy");
+        assert.equal((yield* service.getSettings).machineIdlePolicy?.mode, "off");
+      }).pipe(
+        Effect.provide(
+          layerServerSettings({
+            ...policy,
+            settings: { machineIdlePolicy: { value: { mode: "compact" }, locked: false } },
+          }),
+        ),
+      ),
+    );
+
     it.effect("uses policy defaults until the user picks something else", () =>
       Effect.gen(function* () {
         const service = yield* ServerSettingsModule.ServerSettingsService;

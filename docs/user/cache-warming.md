@@ -21,7 +21,8 @@ provider:
 
 - **Idle time**: how long a thread waits after its last turn. The defaults are 55
   minutes for Claude and Antigravity and 115 minutes for Codex. Claude reports
-  when its cache expires, so T3 compacts at the latest two minutes before that.
+  when its cache expires, so an up-to-date server compacts at the latest two
+  minutes before that.
   The times for Codex and Antigravity are estimates, and a provider can drop its
   cache sooner.
 - **Minimum context**: smaller threads are left alone. Enter `200` for 200,000

@@ -49,15 +49,21 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
   const [advanced, setAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<ReadonlyArray<string>>([]);
-  if (!serverConfig.environment.capabilities?.machineIdlePolicy) return null;
   const machine = idleMachine(environment);
   const state = idleThreadState(machine);
+  // Upstream servers have one mode, for Claude only and without numbers.
+  const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
   const policy = machineIdlePolicy(machine.settings);
   const saveOn = async (target: EnvironmentId, patch: ServerSettingsPatch) => {
     const outcome = await update({ environmentId: target, input: { patch } });
     return outcome._tag === "Success";
   };
-  const save = async (patch: ServerSettingsPatch) => canWrite && saveOn(environmentId, patch);
+  // Copying waits for this, so a change this machine refuses never reaches the others.
+  const save = async (patch: ServerSettingsPatch) => {
+    if (!canWrite) return false;
+    setSaving(true);
+    return saveOn(environmentId, patch).finally(() => setSaving(false));
+  };
   const others = environments.filter(
     (entry): entry is SettingsTarget =>
       entry.environmentId !== environmentId &&
@@ -65,6 +71,9 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
       entry.serverConfig !== null,
   );
   const different = others.filter((other) => !sameIdleThreadSettings(machine, idleMachine(other)));
+  const claudeOnly = others.filter(
+    (other) => other.serverConfig.environment.capabilities?.machineIdlePolicy !== true,
+  );
   const applyEverywhere = async () => {
     setSaving(true);
     const outcomes = await Promise.all(
@@ -76,7 +85,9 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
     setFailed(outcomes.flat());
   };
   const description = {
-    beforeCacheExpires: gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`,
+    beforeCacheExpires: hasPolicy
+      ? gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
+      : gt`Compact a large idle Claude thread once, shortly before its prompt cache should expire.`,
     onReturn: gt`Offer to compact a large idle Claude thread when you come back to it.`,
     off: gt`Never compact an idle thread automatically.`,
     claudeOnly: gt`An older setting that only compacts Claude threads. Choose again to include Codex and Antigravity.`,
@@ -101,7 +112,7 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
             separated
             label={idleCompactionModeLabel(mode, messages)}
             selected={state === mode}
-            disabled={!canWrite || (mode === "onReturn" && !canReturn)}
+            disabled={!canWrite || idleThreadModePatch(machine, mode) === null}
             onPress={() => {
               const patch = idleThreadModePatch(machine, mode);
               if (patch !== null && state !== mode) void save(patch);
@@ -118,6 +129,11 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
                 ? gt`Your other connected machines use these settings too.`
                 : gt`Different on ${{ machines: different.map((other) => other.label).join(", ") }}.`}
           </Text>
+          {hasPolicy && state === "beforeCacheExpires" && claudeOnly.length > 0 ? (
+            <Text className="text-sm text-foreground-muted">
+              {gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`}
+            </Text>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: saving || different.length === 0 }}
@@ -131,7 +147,7 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
           </Pressable>
         </View>
       ) : null}
-      {state === "beforeCacheExpires" ? (
+      {hasPolicy && state === "beforeCacheExpires" ? (
         <View className="border-t border-border">
           <Pressable
             accessibilityRole="button"

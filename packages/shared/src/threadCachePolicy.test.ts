@@ -167,11 +167,16 @@ it("sets every idle mode on current, older and upstream servers", () => {
   for (const capabilities of [current, older, undefined]) {
     for (const mode of ["beforeCacheExpires", "off", "onReturn"] as const) {
       const machine = { settings: DEFAULT_SERVER_SETTINGS, capabilities };
-      const patch = decodePatch(idleThreadModePatch(machine, mode));
+      const change = idleThreadModePatch(machine, mode);
+      // The oldest upstream servers have only an on/off switch, so "off" would save and not apply.
+      if (capabilities === undefined && mode === "off") {
+        expect(change).toBeNull();
+        continue;
+      }
+      const patch = decodePatch(change);
       // Upstream servers have no machine policy to set.
       if (capabilities === undefined) expect(patch.machineIdlePolicy).toBeUndefined();
       const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch);
-      if (capabilities === undefined && mode === "off") continue; // Only an on/off switch there.
       expect(idleThreadState({ settings, capabilities })).toBe(mode);
     }
   }
