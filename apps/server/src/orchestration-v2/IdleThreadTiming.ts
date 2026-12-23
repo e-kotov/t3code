@@ -21,13 +21,15 @@ export function machineIdleWindow(
   return { startMs, endMs: Math.min(startMs + IDLE_GRACE_MS, cacheExpiresAtMs) };
 }
 
-/** Any real turn may be compacted. A warm turn is upkeep, so it never leads to a compaction. */
+/** Any real turn may be compacted, whoever started it. A compaction or a warm turn is upkeep. */
 export function blocksMachineCompaction(
   message: OrchestrationV2ConversationMessage,
-  policy: MachineIdlePolicy | undefined,
+  policy: MachineIdlePolicy,
 ) {
   return (
-    policy !== undefined && (policy.mode !== "compact" || isIdleMaintenanceMessageId(message.id))
+    policy.mode !== "compact" ||
+    isCompactionCommandMessage(message) ||
+    isIdleMaintenanceMessageId(message.id)
   );
 }
 

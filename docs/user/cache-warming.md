@@ -17,10 +17,10 @@ In **Compact**, set each provider’s **Minimum context (k tokens)**. Enter
 `200` for 200,000 tokens, the starting value. T3 checks both the idle time
 and the current context. Manual compaction and provider context limits still apply.
 
-**Compact** acts after any turn, including one started by an agent, a scheduled
-task or a finished background command. **Keep warm** acts only after your own
-turns. T3 acts at most once after each turn. It skips working, settled, and snoozed
-threads. The server must be running during the idle window.
+**Compact** can act after any completed turn, including one started by an agent, a
+scheduled task or a finished background command. **Keep warm** acts only after your
+own turns. T3 acts at most once after each turn. It skips working, settled, and
+snoozed threads, and Claude threads whose cache expiry is unknown. The server must be running during the idle window.
 
 Choosing a mode replaces the machine’s previous idle rules and per-thread
 warming choices. Until you choose a mode, the server continues to use its

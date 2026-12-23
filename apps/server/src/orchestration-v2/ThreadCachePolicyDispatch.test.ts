@@ -2,7 +2,9 @@ import { expect, it } from "@effect/vitest";
 import {
   CommandId,
   DEFAULT_SERVER_SETTINGS,
+  EventId,
   type OrchestrationV2Command,
+  type OrchestrationV2ThreadProjection,
   MessageId,
   NodeId,
   ProjectId,
@@ -11,10 +13,16 @@ import {
   ProviderThreadId,
   ProviderTurnId,
   RunId,
+  type ScheduledTask,
   ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import {
   ProviderAdapterTurnStartError,
   ProviderCompactionUnsupportedError,
@@ -25,6 +33,13 @@ import { idleCompactionStartOutcome } from "./IdleCompactionOutcome.ts";
 import { type IdleCompactionRecords } from "./IdleCompaction.ts";
 
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { machineIdlePolicy } from "@t3tools/shared/threadCachePolicy";
+import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import { BackgroundCompactions } from "./BackgroundCompactionService.ts";
+import * as IdleCompactionService from "./IdleCompactionService.ts";
+import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
 import {
   backgroundCacheCommandAllowed,
   isBackgroundCacheCommand,
@@ -306,7 +321,84 @@ it("compacts on the machine timer whoever started the last turn, while warming n
       backgroundCacheCommandAllowed(settings("compact"), compacted, compactCommand(), due),
     ).toBe(false);
   }
+  // With an attachment the same text is an ordinary prompt.
+  const prompt = {
+    ...user,
+    messages: [{ ...user.messages[0]!, text: "/compact", attachments: [{} as never] }],
+  };
+  expect(backgroundCacheCommandAllowed(settings("compact"), prompt, compactCommand(), due)).toBe(
+    true,
+  );
 });
+
+it.effect("waits for the idle time when a scheduled run's next run misses the cache", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(NOW_MS);
+    const taskId = ScheduledTaskId.make("task-1");
+    const base = records({ cacheExpiresInMs: 60 * MINUTE_MS });
+    const message = { ...base.messages[0]!, scheduledTaskId: taskId };
+    const projection = {
+      ...base,
+      messages: [message],
+    } as unknown as OrchestrationV2ThreadProjection;
+    const armed = yield* Deferred.make<void>();
+    const dispatchedAt = yield* Deferred.make<number>();
+    const layer = Layer.mergeAll(
+      ServerSettings.layerTest({
+        machineIdlePolicy: { ...machineIdlePolicy(DEFAULT_SERVER_SETTINGS), mode: "compact" },
+      }),
+      Layer.mock(ProjectionStore.ProjectionStoreV2)({
+        getShellSnapshot: () =>
+          Effect.succeed({
+            schemaVersion: 1,
+            snapshotSequence: 0,
+            threads: [],
+            archivedThreads: [],
+          }),
+        getThread: () => Effect.succeed(projection.thread),
+        getThreadRecords: () => Deferred.succeed(armed, undefined).pipe(Effect.as(projection)),
+        getMessagesById: () => Effect.succeed(new Map([[message.id, message]])),
+      }),
+      Layer.mock(ScheduledTaskService.ScheduledTaskService)({
+        findSettled: () =>
+          Effect.succeed({
+            id: taskId,
+            enabled: true,
+            threadId,
+            threadMode: "continue",
+            nextRunAt: DateTime.formatIso(at(120 * MINUTE_MS)),
+          } as ScheduledTask),
+      }),
+      Layer.mock(BackgroundCompactions)({ settled: () => Effect.succeed(false) }),
+      Layer.mock(Orchestrator.OrchestratorV2)({
+        hasUnsettledCheckpointCapture: () => Effect.succeed(false),
+        streamReactorEvents: () =>
+          Stream.make({
+            id: EventId.make("scheduled-completed"),
+            type: "run.updated",
+            threadId,
+            runId,
+            occurredAt: at(),
+            payload: projection.runs[0]!,
+          }),
+        dispatch: () =>
+          DateTime.now.pipe(
+            Effect.flatMap((now) =>
+              Deferred.succeed(dispatchedAt, DateTime.toEpochMillis(now) - NOW_MS),
+            ),
+            Effect.as({ sequence: 1, storedEvents: [] }),
+          ),
+      }),
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* IdleCompactionService.make;
+      yield* service.start();
+      yield* Deferred.await(armed);
+      yield* TestClock.adjust("55 minutes");
+      expect(yield* Deferred.await(dispatchedAt)).toBe(55 * MINUTE_MS);
+    }).pipe(Effect.provide(layer));
+  }),
+);
 
 it("blocks stale machine warm commands and compaction after a synthetic warm turn", () => {
   const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {

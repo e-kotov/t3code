@@ -67,8 +67,9 @@ export function idleCompactionWindow(
   // Never compact a compaction, so one idle spell compacts at most once.
   if (
     message === undefined ||
-    message.text.trim().toLowerCase() === "/compact" ||
-    blocksMachineCompaction(message, policy)
+    (policy === undefined
+      ? message.text.trim().toLowerCase() === "/compact"
+      : blocksMachineCompaction(message, policy))
   )
     return null;
   if (
