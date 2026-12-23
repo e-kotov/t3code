@@ -251,6 +251,8 @@ import {
 } from "./chat/ChatMarkdownMedia";
 import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
+import { parseMachineFileReference } from "@t3tools/shared/forkMachineFileReference";
+import { ForkMachineFileReference } from "./chat/ForkMachineFileReference";
 import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
 import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
@@ -471,10 +473,10 @@ function safeUrl(value: string): string {
 const parseChatThreadLinkHref = (href: string, environmentId: EnvironmentId | null) =>
   parseThreadLinkHref(href, threadLinkOrigins(environmentId));
 
-function markdownUrlTransform(href: string) {
+function markdownUrlTransform(href: string, key?: string) {
   if (parseAssistantCitationHref(href)) return href;
   if (parseComposerContextHref(href)) return href;
-  if (parseThreadLinkHref(href)) return href;
+  if (parseThreadLinkHref(href) || (key === "href" && parseMachineFileReference(href))) return href;
   if (isWindowsDrivePathHref(href)) return href;
   if (isLocalEditorFileHref(href)) return href;
   if (parseMarkdownSandboxFileLink(href)) return href;
@@ -1443,8 +1445,11 @@ function MarkdownCode({
     fileLinkChip,
     windowsDrivePaths,
   } = use(ChatMarkdownRendererContext);
+  const insideLink = use(MarkdownLinkContext);
   if (node?.properties?.dataInlineCode != null) {
     const codeText = nodeToPlainText(children);
+    const reference = parseMachineFileReference(codeText.trim());
+    if (reference && !insideLink) return <ForkMachineFileReference reference={reference} />;
     const fileLinkMeta =
       inlineCodeFileLinkMetaByText.get(codeText.trim()) ??
       resolveInlineCodeFileLinkMeta(codeText, cwd, imageBaseDir ?? cwd, homeDirectory);
@@ -1623,6 +1628,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
     if (citation) {
       return <AssistantCitationEmbed citation={citation} leading={leading} trailing={trailing} />;
     }
+    const machineFile = href ? parseMachineFileReference(href) : null;
+    if (machineFile) return <ForkMachineFileReference reference={machineFile} />;
     const threadLink = href ? parseChatThreadLinkHref(href, environmentId) : null;
     if (threadLink) {
       const written = hastPlainTextDeep(node);
@@ -2440,6 +2447,7 @@ function markdownIslandOptions(state: ChatMarkdownComponentState): MarkdownIslan
         case "code": {
           if (node.properties.dataInlineCode == null) return false;
           const codeText = hastPlainTextDeep(node);
+          if (parseMachineFileReference(codeText.trim())) return true;
           return (
             (inlineCodeFileLinkMetaByText.get(codeText.trim()) ??
               resolveInlineCodeFileLinkMeta(codeText, cwd, imageBaseDir ?? cwd, homeDirectory)) !=
