@@ -12,7 +12,7 @@ import {
   agentDelegateWorktrees,
   agentWorkingDirectories,
 } from "@t3tools/client-runtime/workspace-basename-lookup";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
@@ -25,11 +25,13 @@ import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
 import { ForkAssistantCopyButtons } from "./ForkCopyButtonPair";
-import { ForkInProgressReplyTimestamp } from "./ForkInProgressReplyTimestamp";
+import {
+  ForkInProgressReplyTimestamp,
+  ForkSettledReplyTimestamp,
+} from "./ForkInProgressReplyTimestamp";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
-import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { readEnvironmentThreadsWithFamily, readThreadTurnItems } from "../../state/entities";
 import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
@@ -274,8 +276,6 @@ function AssistantMessageMeta({
   alwaysVisible?: boolean;
 }) {
   const ctx = use(TimelineRowCtx);
-  const m = useMessages();
-
   return (
     <div
       className={cn(
@@ -309,12 +309,7 @@ function AssistantMessageMeta({
         />
       )}
       {!message.streaming && (
-        <SharedTooltipTrigger
-          render={<p className="text-muted-foreground text-xs tabular-nums" />}
-          label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
-        >
-          {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
-        </SharedTooltipTrigger>
+        <ForkSettledReplyTimestamp updatedAt={message.updatedAt} projectedItem={projectedItem} />
       )}
     </div>
   );

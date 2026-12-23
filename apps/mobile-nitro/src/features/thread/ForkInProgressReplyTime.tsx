@@ -2,12 +2,15 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   createForkInProgressReplyAtoms,
   createForkLiveReplyUpdatedAtAtoms,
+  createForkReplyTimingAtoms,
+  formatForkReplyTiming,
 } from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { OrchestrationV2ProjectedTurnItem, ScopedThreadRef } from "@t3tools/contracts";
 import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
 import { Atom } from "effect/reactivity";
 import { Text, View } from "nitro-ui-renderer";
 
+import { useMessages } from "../../i18n/messages.ts";
 import { environmentThreadDetails } from "../../state/threads.ts";
 import { useTheme } from "../../ui/theme.ts";
 
@@ -49,5 +52,26 @@ export function ForkInProgressReplyTime(props: {
         {formatMessageTimestamp(liveUpdatedAt ?? props.message.updatedAt)}
       </Text>
     </View>
+  );
+}
+
+const replyTimingAtom = createForkReplyTimingAtoms(
+  environmentThreadDetails.quietThreadAtom,
+  environmentThreadDetails.historyAtom,
+);
+
+export function ForkSettledReplyTime(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly updatedAt: string;
+  readonly projectedItem: OrchestrationV2ProjectedTurnItem | undefined;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const timing = useAtomValue(replyTimingAtom(props.threadRef, props.projectedItem));
+  return (
+    <Text fontSize={12} fontWeight="medium" color={theme.secondary} layout={{ flexShrink: 1 }}>
+      {formatMessageTimestamp(props.updatedAt)}
+      {formatForkReplyTiming(timing, m)}
+    </Text>
   );
 }

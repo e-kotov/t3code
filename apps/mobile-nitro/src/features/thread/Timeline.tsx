@@ -95,7 +95,7 @@ import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCar
 import { VoiceMessage } from "./AttachmentStrip.tsx";
 import { FileQuoteCard, citeSelection } from "./AssistantCitationSheet.tsx";
 import { ForkButton } from "./ForkButton.tsx";
-import { ForkInProgressReplyTime } from "./ForkInProgressReplyTime.tsx";
+import { ForkInProgressReplyTime, ForkSettledReplyTime } from "./ForkInProgressReplyTime.tsx";
 import { openCitationChip, useCitedMessage } from "./ForkCitationJump.tsx";
 import { openQuoteAssistantMessageSheet } from "./ForkQuotePicker.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
@@ -983,9 +983,11 @@ const AssistantMessage = memo(function AssistantMessage(props: {
           {message.projectedItem ? (
             <ForkButton threadRef={threadRef} projectedItem={message.projectedItem} />
           ) : null}
-          <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
-            {formatMessageTime(message.updatedAt)}
-          </Text>
+          <ForkSettledReplyTime
+            threadRef={threadRef}
+            updatedAt={message.updatedAt}
+            projectedItem={message.projectedItem}
+          />
         </View>
       ) : null}
       {props.showInProgressTime ? (
