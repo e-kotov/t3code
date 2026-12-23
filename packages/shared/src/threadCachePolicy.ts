@@ -74,41 +74,90 @@ export interface IdleThreadMachine {
   readonly capabilities:
     | {
         readonly machineIdlePolicy?: boolean | undefined;
-        readonly machineIdlePolicyReset?: boolean | undefined;
+        readonly machineIdlePolicyRemoval?: boolean | undefined;
       }
     | undefined;
 }
 
 /**
- * What a machine does with idle threads. "claudeOnly" is `idleCompaction` on a server that could
- * also cover the other providers; "warm" is a mode the settings no longer offer.
+ * What a machine does with idle threads. "legacy" is a server without a machine policy where other
+ * settings make some threads differ from the mode, or cover Claude alone; "warm" is a mode the
+ * settings no longer offer.
  */
-export type IdleThreadState = IdleCompactionMode | "claudeOnly" | "warm";
+export type IdleThreadState = IdleCompactionMode | "legacy" | "warm";
+
+/**
+ * Clears threads that still warm or compact by their own choice, on fork servers of any age, or
+ * null when there are none. Upstream servers have no such choices.
+ */
+function clearThreadIdleActionsPatch(settings: ServerSettings): ServerSettingsPatch | null {
+  const acts = (id: string) =>
+    ["warm", "compact"].includes(threadCachePolicy(settings, id as ThreadId));
+  const policies = Object.keys(settings.threadCachePolicies).filter(acts);
+  const warming = Object.keys(settings.cacheWarmingSessions).filter(
+    (id) => acts(id) && !policies.includes(id),
+  );
+  if (policies.length === 0 && warming.length === 0) return null;
+  return {
+    ...(policies.length > 0
+      ? { threadCachePolicies: Object.fromEntries(policies.map((id) => [id, null])) }
+      : {}),
+    // The oldest fork servers have only this switch.
+    ...(warming.length > 0
+      ? { cacheWarmingSessions: Object.fromEntries(warming.map((id) => [id, false])) }
+      : {}),
+  };
+}
+
+/** Whether a Claude account's own setting would still act with the global mode off. */
+function hasClaudeAccountWithIdleAction(settings: ServerSettings): boolean {
+  const off = withIdleCompaction(settings, "off");
+  return Object.entries(settings.providerInstances).some(
+    ([id, { driver }]) =>
+      driver === "claudeAgent" && resolveIdleCompaction(off, ProviderInstanceId.make(id)) !== "off",
+  );
+}
+
+/** Only a machine policy overrides Claude accounts, so other servers cannot offer "Never" then. */
+export function claudeAccountPreventsNever({ settings, capabilities }: IdleThreadMachine): boolean {
+  return (
+    capabilities?.machineIdlePolicy !== true &&
+    readsIdleCompactionModes(settings) &&
+    hasClaudeAccountWithIdleAction(settings)
+  );
+}
 
 export function idleThreadState({ settings, capabilities }: IdleThreadMachine): IdleThreadState {
   const policy = settings.machineIdlePolicy;
   if (policy !== undefined) return policy.mode === "compact" ? "beforeCacheExpires" : policy.mode;
   const mode = globalIdleCompaction(settings);
+  if (clearThreadIdleActionsPatch(settings) !== null) return "legacy";
+  // "When you return" is upstream's mode, where a Claude account may have its own setting.
+  if (mode === "off" && hasClaudeAccountWithIdleAction(settings)) return "legacy";
   return mode === "beforeCacheExpires" && capabilities?.machineIdlePolicy === true
-    ? "claudeOnly"
+    ? "legacy"
     : mode;
 }
 
-/** The patch that gives a machine this mode, or null when its server is too old to take it. */
+/** The patch that gives a machine this mode, or null when its server cannot apply it. */
 export function idleThreadModePatch(
   { settings, capabilities }: IdleThreadMachine,
   mode: IdleCompactionMode,
 ): ServerSettingsPatch | null {
   if (capabilities?.machineIdlePolicy !== true)
     // A server from before modes reads "off" as "onReturn".
-    return mode === "off" && !readsIdleCompactionModes(settings)
+    return mode === "off" &&
+      (!readsIdleCompactionModes(settings) ||
+        claudeAccountPreventsNever({ settings, capabilities }))
       ? null
-      : idleCompactionPatch(settings, mode);
+      : { ...idleCompactionPatch(settings, mode), ...clearThreadIdleActionsPatch(settings) };
   if (mode !== "onReturn")
     return { machineIdlePolicy: { mode: mode === "off" ? "off" : "compact" } };
-  if (settings.machineIdlePolicy === undefined) return idleCompactionPatch(settings, mode);
-  return capabilities.machineIdlePolicyReset === true
-    ? { ...idleCompactionPatch(settings, mode), machineIdlePolicy: null }
+  // The server clears by value, so it also finds choices the policy hides from this client.
+  if (capabilities.machineIdlePolicyRemoval === true)
+    return { ...idleCompactionPatch(settings, mode), machineIdlePolicy: null };
+  return settings.machineIdlePolicy === undefined
+    ? { ...idleCompactionPatch(settings, mode), ...clearThreadIdleActionsPatch(settings) }
     : null;
 }
 
@@ -118,7 +167,7 @@ export function copyIdleThreadSettingsPatch(
   target: IdleThreadMachine,
 ): ServerSettingsPatch | null {
   const state = idleThreadState(source);
-  if (state === "claudeOnly" || state === "warm") return null;
+  if (state === "legacy" || state === "warm") return null;
   const policy = source.settings.machineIdlePolicy;
   return state === "beforeCacheExpires" &&
     policy !== undefined &&
@@ -263,11 +312,15 @@ export function resolveThreadIdleCompaction(
   }
 }
 
-/** Drops the "Keep warm" choices a machine policy kept quiet, which would send billable turns. */
-function withoutWarming({ threadCachePolicies, cacheWarmingSessions }: PolicySettings) {
+/**
+ * Removing a machine policy returns the machine to upstream's mode, so the "Keep warm" and "Compact
+ * before expiry" choices it kept quiet must not resume. A thread set to "Off" stays off, and a
+ * Claude account keeps its own setting, which upstream has too.
+ */
+function withoutThreadIdleActions({ threadCachePolicies, cacheWarmingSessions }: PolicySettings) {
   return {
     threadCachePolicies: Object.fromEntries(
-      Object.entries(threadCachePolicies).filter(([, policy]) => policy !== "warm"),
+      Object.entries(threadCachePolicies).filter(([, policy]) => policy === "off"),
     ),
     cacheWarmingSessions: Object.fromEntries(
       Object.entries(cacheWarmingSessions).filter(([, enabled]) => !enabled),
@@ -301,7 +354,7 @@ export function threadCachePolicySettingsPatch(
             machineIdleCutoffs: undefined,
           };
   const { threadCachePolicies, cacheWarmingSessions } =
-    idlePatch === null ? withoutWarming(current) : current;
+    idlePatch === null ? withoutThreadIdleActions(current) : current;
   if (patch.cacheWarmingSessions === undefined && patch.threadCachePolicies === undefined)
     return { ...machinePatch, threadCachePolicies, cacheWarmingSessions };
   const policies: Record<string, ThreadCachePolicy> = { ...threadCachePolicies };

@@ -241,7 +241,7 @@ export const make = Effect.gen(function* () {
       codexCacheWarmAfter: true,
       neonCacheWarming: true,
       machineIdlePolicy: true,
-      machineIdlePolicyReset: true,
+      machineIdlePolicyRemoval: true,
       issueLinkedThreads: true,
       gitLabIssueSummaries: true,
       reviewFileGroups: true,

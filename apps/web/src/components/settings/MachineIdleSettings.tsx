@@ -1,6 +1,7 @@
 import type { EnvironmentId, IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
+  claudeAccountPreventsNever,
   copyIdleThreadSettingsPatch,
   IDLE_THREAD_DEFAULTS,
   IDLE_THREAD_PROVIDERS,
@@ -58,11 +59,13 @@ function ScopedMachineIdleSettings() {
   const environment = connectedEnvironments[0];
   const settings = targets[0]?.settings;
   const capabilities = environment?.serverConfig?.environment.capabilities;
-  // Upstream servers have one mode for Claude, which upstream's own row edits.
+  if (environment === undefined || settings === undefined) return <CompactIdleThreadsRow />;
+  // Upstream servers have one mode for Claude, which upstream's own row edits. It does not see the
+  // thread choices that older fork servers still act on, or the accounts that rule out "Never".
   if (
-    environment === undefined ||
-    settings === undefined ||
-    capabilities?.machineIdlePolicy !== true
+    capabilities?.machineIdlePolicy !== true &&
+    idleThreadState({ settings, capabilities }) !== "legacy" &&
+    !claudeAccountPreventsNever({ settings, capabilities })
   )
     return <CompactIdleThreadsRow />;
   const { environmentId, label } = environment;
@@ -130,12 +133,19 @@ export function IdleThreadSettings(props: {
   const setting = useSearchableSetting();
   const { machine, canWrite } = props;
   const state = idleThreadState(machine);
+  // Servers without machine policies have one mode, for Claude only and without numbers.
+  const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
   const canReturn = idleThreadModePatch(machine, "onReturn") !== null;
+  const upstream = gt`When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.`;
   const description = {
-    beforeCacheExpires: gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`,
-    onReturn: gt`Offer to compact a large idle Claude thread when you come back to it.`,
+    beforeCacheExpires: hasPolicy
+      ? gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
+      : upstream,
+    onReturn: hasPolicy
+      ? gt`Offer to compact a large idle Claude thread when you come back to it.`
+      : upstream,
     off: gt`Never compact an idle thread automatically.`,
-    claudeOnly: gt`An older setting that only compacts Claude threads. Choose again to include Codex and Antigravity.`,
+    legacy: gt`Older settings still apply on this machine, for some threads or only for Claude. Choose again to replace them. If “Never” is unavailable, change the Claude account’s own setting first.`,
     warm: gt`“Keep warm” is being removed. Choose another setting.`,
   }[state];
   const label = (value: string | null) =>
@@ -143,13 +153,13 @@ export function IdleThreadSettings(props: {
       ? idleCompactionModeLabel(value as IdleCompactionMode, messages)
       : state === "warm"
         ? gt`Keep warm`
-        : gt`Claude only`;
+        : gt`Older settings`;
   return (
     <>
       <SettingsRow
         {...setting("compact-idle-threads")}
         serverScoped={props.serverScoped}
-        settingKeys={["machineIdlePolicy"]}
+        settingKeys={hasPolicy ? ["machineIdlePolicy"] : ["idleCompaction", "compactIdleThreads"]}
         description={description}
         status={
           canReturn ? undefined : gt`Update T3 Code on this machine to use “When you return”.`
@@ -157,7 +167,7 @@ export function IdleThreadSettings(props: {
         control={
           <Select
             disabled={!canWrite}
-            value={state === "claudeOnly" || state === "warm" ? null : state}
+            value={state === "legacy" || state === "warm" ? null : state}
             onValueChange={(value) => {
               const mode = MODES.find((candidate) => candidate === value);
               const patch = mode === undefined ? null : idleThreadModePatch(machine, mode);
@@ -177,7 +187,7 @@ export function IdleThreadSettings(props: {
                   hideIndicator
                   key={mode}
                   value={mode}
-                  disabled={mode === "onReturn" && !canReturn}
+                  disabled={idleThreadModePatch(machine, mode) === null}
                 >
                   {idleCompactionModeLabel(mode, messages)}
                 </SelectItem>
@@ -186,10 +196,10 @@ export function IdleThreadSettings(props: {
           </Select>
         }
       />
-      {props.others.length > 0 && state !== "claudeOnly" && state !== "warm" ? (
+      {hasPolicy && props.others.length > 0 && state !== "legacy" && state !== "warm" ? (
         <OtherMachinesRow {...props} />
       ) : null}
-      {state === "beforeCacheExpires" ? (
+      {hasPolicy && state === "beforeCacheExpires" ? (
         <AdvancedSettings targetIds={[]}>
           {IDLE_THREAD_PROVIDERS.map(({ driver, label: provider }) => (
             <IdleProviderRow

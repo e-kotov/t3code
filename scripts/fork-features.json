@@ -27,7 +27,9 @@
         "apps/mobile/src/features/home/ThreadListToolbar.cacheWarming.test.tsx",
         "apps/web/src/components/CacheWarmingToggle.browser.test.tsx",
         "apps/web/src/components/settings/MachineIdleSettings.browser.test.tsx",
-        "apps/mobile/src/features/settings/usePendingSaves.test.tsx"
+        "apps/mobile/src/features/settings/usePendingSaves.test.tsx",
+        "apps/mobile/src/features/settings/IdleThreadSettings.test.tsx",
+        "apps/web/src/components/settings/MachineIdleSettings.app.browser.test.tsx"
       ]
     },
     {
