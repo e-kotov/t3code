@@ -129,6 +129,7 @@ const reportedTtls = (frames: ReadonlyArray<SDKMessage>) =>
             setPermissionMode: () => Effect.void,
             renameSession: () => Effect.void,
             backgroundTasks: () => Effect.succeed(false),
+            hasListeningServer: Effect.succeed(false),
             mcpServerStatus: Effect.succeed([]),
             mcpAuthenticate: () => Effect.die("unexpected MCP authentication"),
             mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP authentication"),

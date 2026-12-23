@@ -63,3 +63,19 @@ export function resolveSidebarProjectScopeForMachines(
     ),
   };
 }
+
+/** Provider fallback must not escape the user's selected or hidden-machine scope. */
+export function scopedProviderFallbackProjects<T extends { environmentId: EnvironmentId }>(
+  projects: readonly T[],
+  origin: EnvironmentId,
+  scope: SidebarMachineScope,
+  excluded: readonly EnvironmentId[],
+): readonly T[] {
+  const ids = sidebarMachineScopeIds(scope);
+  if (!sidebarMachineScopeIncludes(ids, origin) || excluded.includes(origin)) return [];
+  return projects.filter(
+    (project) =>
+      sidebarMachineScopeIncludes(ids, project.environmentId) &&
+      !excluded.includes(project.environmentId),
+  );
+}
