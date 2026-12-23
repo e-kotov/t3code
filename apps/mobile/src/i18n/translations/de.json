@@ -12251,6 +12251,7 @@
   "3d4be11b053efa4a": ["Route ", ["position"], " von ", ["count"]],
   "ebecc712208e02ad": [["address"], " · automatisch gefunden"],
   "369d06ab8037283f": "Gilt für die als „In Verwendung“ markierte Route. Andere Routen können andere Berechtigungen haben und wurden nicht geprüft.",
+  "9638dd0f61882fb3": "Ein Claude-Konto auf diesem Rechner hat eine eigene Einstellung für inaktive Threads und behält sie. Um „Nie“ zu verwenden, ändere zuerst die Einstellung dieses Kontos.",
   "a7d5ffa158c87f14": "Komprimiert einen großen inaktiven Thread einmal, kurz bevor sein Prompt-Cache voraussichtlich abläuft. Funktioniert mit Claude, Codex und Antigravity.",
   "c40ae73d5319d57c": "Komprimiert einen großen inaktiven Claude-Thread einmal, kurz bevor sein Prompt-Cache voraussichtlich abläuft.",
   "4469c25d6afc4480": "Bietet an, einen großen inaktiven Claude-Thread zu komprimieren, wenn du zu ihm zurückkommst.",

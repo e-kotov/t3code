@@ -12228,6 +12228,7 @@
   "3d4be11b053efa4a": ["Ruta ", ["position"], " de ", ["count"]],
   "ebecc712208e02ad": [["address"], " · encontrada automáticamente"],
   "369d06ab8037283f": "Se aplica a la ruta marcada como En uso. Otras rutas pueden tener permisos distintos y no se han comprobado.",
+  "9638dd0f61882fb3": "Una cuenta de Claude en esta máquina tiene su propio ajuste para hilos inactivos y lo conserva. Para usar «Nunca», cambia primero el ajuste de esa cuenta.",
   "a7d5ffa158c87f14": "Compacta una vez un hilo inactivo grande, poco antes de que previsiblemente caduque su caché de prompts. Funciona con Claude, Codex y Antigravity.",
   "c40ae73d5319d57c": "Compacta una vez un hilo inactivo grande de Claude, poco antes de que previsiblemente caduque su caché de prompts.",
   "4469c25d6afc4480": "Ofrece compactar un hilo inactivo grande de Claude cuando vuelves a él.",

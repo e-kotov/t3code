@@ -147,7 +147,8 @@ export function idleThreadModePatch(
   if (capabilities?.machineIdlePolicy !== true)
     // A server from before modes reads "off" as "onReturn".
     return mode === "off" &&
-      (!readsIdleCompactionModes(settings) || claudeAccountPreventsNever({ settings, capabilities }))
+      (!readsIdleCompactionModes(settings) ||
+        claudeAccountPreventsNever({ settings, capabilities }))
       ? null
       : { ...idleCompactionPatch(settings, mode), ...clearThreadIdleActionsPatch(settings) };
   if (mode !== "onReturn")

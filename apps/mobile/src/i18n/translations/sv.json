@@ -12112,6 +12112,7 @@
   "3d4be11b053efa4a": ["Rutt ", ["position"], " av ", ["count"]],
   "ebecc712208e02ad": [["address"], " · hittad automatiskt"],
   "369d06ab8037283f": "Gäller rutten som är markerad Används. Andra rutter kan ha andra behörigheter och har inte kontrollerats.",
+  "9638dd0f61882fb3": "Ett Claude-konto på den här datorn har en egen inställning för inaktiva trådar och behåller den. Ändra först kontots inställning för att använda ”Aldrig”.",
   "a7d5ffa158c87f14": "Komprimerar en stor inaktiv tråd en gång, strax innan dess promptcache väntas gå ut. Fungerar med Claude, Codex och Antigravity.",
   "c40ae73d5319d57c": "Komprimerar en stor inaktiv Claude-tråd en gång, strax innan dess promptcache väntas gå ut.",
   "4469c25d6afc4480": "Erbjuder att komprimera en stor inaktiv Claude-tråd när du kommer tillbaka till den.",

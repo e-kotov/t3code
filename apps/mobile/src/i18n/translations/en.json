@@ -12022,6 +12022,7 @@
   "3d4be11b053efa4a": ["Route ", ["position"], " of ", ["count"]],
   "ebecc712208e02ad": [["address"], " · found automatically"],
   "369d06ab8037283f": "Applies to the route marked In use. Other routes may have different permissions and have not been checked.",
+  "9638dd0f61882fb3": "A Claude account on this machine has its own idle setting and keeps it. To use “Never”, change that account’s setting first.",
   "a7d5ffa158c87f14": "Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.",
   "c40ae73d5319d57c": "Compact a large idle Claude thread once, shortly before its prompt cache should expire.",
   "4469c25d6afc4480": "Offer to compact a large idle Claude thread when you come back to it.",
