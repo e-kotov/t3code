@@ -1,0 +1,156 @@
+name: Fork Nitro Android
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/fork-nitro-android.yml"
+      - "apps/mobile-nitro/**"
+      - "apps/mobile/modules/t3-agent-notifications/**"
+      - "apps/mobile/modules/t3-tailnet/**"
+      - "apps/mobile/modules/t3-termux-command/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalogs:
+    concurrency:
+      group: fork-nitro-catalogs-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile...
+      - name: Format the changed files
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "${BASE_SHA:-main}"
+          mapfile -d '' changed < <(git diff --name-only -z --diff-filter=ACM FETCH_HEAD HEAD)
+          if (( ${#changed[@]} )); then
+            vp fmt --no-error-on-unmatched-pattern "${changed[@]}"
+          fi
+      - name: Generate the catalogs shared by React Native and Nitro
+        working-directory: apps/mobile
+        run: |
+          if ! node node_modules/gt/bin/main.js generate --check; then
+            vp run i18n:generate
+          fi
+      - name: Check for required formatting and catalog updates
+        id: generated-diff
+        run: |
+          git diff --binary > "$RUNNER_TEMP/nitro-generated.patch"
+          test ! -s "$RUNNER_TEMP/nitro-generated.patch"
+      - name: Upload the generated updates
+        if: failure() && steps.generated-diff.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nitro-generated-updates
+          path: ${{ runner.temp }}/nitro-generated.patch
+          retention-days: 7
+  apk:
+    concurrency:
+      group: fork-nitro-android-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile-nitro... --filter=@t3tools/monorepo
+      - name: Test Nitro client behavior
+        working-directory: apps/mobile-nitro
+        run: vp test run
+      - name: Type-check Nitro
+        working-directory: apps/mobile-nitro
+        run: vp exec effect-tsgo tsrs --noEmit --pretty false
+      - uses: ./.github/actions/build-fork-tailnet
+      - name: Prepare native Android project
+        run: vp run --filter @t3tools/mobile-nitro prepare:native
+      - name: Build ARM64 APK
+        working-directory: apps/mobile-nitro/android
+        run: >-
+          ./gradlew :app:assembleRelease --no-daemon -PnitroUIAbis=arm64-v8a
+          --init-script ../../../scripts/fork-maven-central-mirror.gradle
+      - name: Verify the APK can update the installed Nitro trial
+        id: apk
+        working-directory: apps/mobile-nitro/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find app/build/outputs -name '*.apk' -type f | sort)
+          printf 'APK outputs (%d):\n' "${#apks[@]}"
+          printf '  %s\n' "${apks[@]}"
+          if [[ ${#apks[@]} -ne 1 ]]; then
+            echo "::error::Expected one ARM64 Nitro trial APK"
+            exit 1
+          fi
+          apk="${apks[0]}"
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          signing=$("$build_tools/apksigner" verify --verbose --print-certs "$apk")
+          printf '%s\n' "$signing"
+          # Build Tools can prefix the certificate with either a signer number or its signature scheme.
+          certificate=$(sed -En 's/^(Signer #[0-9]+ |V[0-9.]+ Signer( #[0-9]+)?: )certificate SHA-256 digest: ([[:xdigit:]]+)$/\3/p' <<< "$signing" | sort -u)
+          if [[ "$certificate" != fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c ]] ||
+             ! grep -Fxq 'Number of signers: 1' <<< "$signing"; then
+            echo '::error::The APK must use the original Nitro trial signing certificate'
+            exit 1
+          fi
+          badging=$("$build_tools/aapt" dump badging "$apk")
+          package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")
+          version_code=$(sed -n "s/^package: .* versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$badging")
+          label=$(sed -n "s/^application-label:'\([^']*\)'$/\1/p" <<< "$badging")
+          entries=$(unzip -Z1 "$apk")
+          abis=$(awk -F/ '$1 == "lib" && NF == 3 && $3 ~ /\.so$/ { print $2 }' <<< "$entries" | sort -u)
+          printf 'Package: %s\nVersion code: %s\nLauncher label: %s\nPackaged ABIs:\n%s\n' "$package" "$version_code" "$label" "$abis"
+          if [[ "$package" != com.t3tools.nitrotrial || "$label" != 'T3C Nitro' ]]; then
+            echo '::error::Expected T3C Nitro (com.t3tools.nitrotrial)'
+            exit 1
+          fi
+          if [[ -z "$version_code" || "$version_code" -le 1 ]]; then
+            echo '::error::Expected a version code higher than the original Nitro trial (1)'
+            exit 1
+          fi
+          if ! grep -Fq "launchable-activity: name='com.t3tools.nitrotrial.MainActivity'" <<< "$badging"; then
+            echo "::error::The Nitro launcher activity is missing"
+            exit 1
+          fi
+          if [[ "$abis" != arm64-v8a ]]; then
+            echo "::error::Expected ARM64 native libraries only"
+            exit 1
+          fi
+          if ! grep -Fxq 'lib/arm64-v8a/libt3tailnet.so' <<< "$entries"; then
+            echo "::error::The ARM64 APK is missing libt3tailnet.so"
+            exit 1
+          fi
+          echo "path=apps/mobile-nitro/android/$apk" >> "$GITHUB_OUTPUT"
+      - name: Upload the side-by-side APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: t3-code-nitro-android-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.apk.outputs.path }}
+          retention-days: 14
+          if-no-files-found: error

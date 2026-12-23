@@ -1,6 +1,8 @@
 export const FORK_REACT_TESTS = [
   "src/components/forkComposerCitationSafety.test.tsx",
   "src/features/device-commands/DeviceCommandsScreen.test.tsx",
+  "src/features/settings/IdleThreadSettings.test.tsx",
+  "src/features/settings/usePendingSaves.test.tsx",
   "src/features/home/useMachineFilterEnvironments.test.tsx",
   "src/features/threads/ReferencedNewTaskDraftScreen.test.tsx",
   "src/features/threads/CacheHud.test.tsx",

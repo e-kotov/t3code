@@ -87,14 +87,24 @@ export function backgroundCacheCommandAllowed(
     return window !== null && nowMs >= window.startMs && nowMs < window.endMs;
   }
   const window = idleCompactionWindow(projection, nowMs, settings.machineIdlePolicy);
+  const mode = resolveThreadIdleCompaction(
+    settings,
+    command.threadId,
+    projection.thread.providerInstanceId,
+  );
+  // Without a machine policy, the service compacts right after a scheduled run whose next run would
+  // miss the cache, whatever the mode is unless it is off.
+  const run = projection.runs.find((entry) => entry.id === window?.runId);
+  const afterScheduledRun =
+    settings.machineIdlePolicy === undefined &&
+    projection.messages.some(
+      (message) => message.id === run?.userMessageId && message.scheduledTaskId !== undefined,
+    );
   return (
-    resolveThreadIdleCompaction(
-      settings,
-      command.threadId,
-      projection.thread.providerInstanceId,
-    ) === "beforeCacheExpires" &&
     window !== null &&
-    nowMs >= window.startMs &&
+    (afterScheduledRun
+      ? mode !== "off"
+      : mode === "beforeCacheExpires" && nowMs >= window.startMs) &&
     !projection.runs.some((run) => run.status === "queued" || isActiveRun(run)) &&
     command.commandId === `server:idle-compact:${command.threadId}:${window.runId}`
   );

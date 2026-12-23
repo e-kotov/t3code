@@ -1,3 +1,4 @@
+import type { AssistantTextSelector } from "@t3tools/shared/assistantCitations";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   AssetResource,
@@ -77,7 +78,7 @@ import { openLocalPreview } from "../browser/openLocalPreview.ts";
 import { openImagePreview } from "../files/openImagePreview.ts";
 import { VideoFilePreview } from "../files/VideoFilePreview.tsx";
 import { forgeMediaUri } from "../forge/forgeMediaSource.ts";
-import { Markdown, type MarkdownImage } from "../markdown/Markdown.tsx";
+import { Markdown, type MarkdownImage, type TableCiteHandler } from "../markdown/Markdown.tsx";
 import type { MarkdownStyleVariant } from "../markdown/markdownStyle.ts";
 import { settingsTargetsAtom } from "../settings/EnvironmentPicker.tsx";
 import {
@@ -793,6 +794,8 @@ interface InlineAssetEntry {
  * Resolves signed server URLs and rewrites those destinations before handing the markdown to native.
  */
 function InlineResolvedMarkdown(props: {
+  readonly citation?: AssistantTextSelector | undefined;
+  readonly onTableCite?: TableCiteHandler | undefined;
   readonly text: string;
   readonly streaming?: boolean | undefined;
   readonly environmentId: EnvironmentId;
@@ -842,6 +845,8 @@ function InlineResolvedMarkdown(props: {
       ))}
       <Markdown
         text={rewrittenText}
+        citation={props.citation}
+        onTableCite={props.onTableCite}
         streaming={props.streaming}
         onLinkPress={props.onLinkPress}
         linkMenusJson={props.linkMenusJson}
@@ -858,6 +863,8 @@ function InlineResolvedMarkdown(props: {
 }
 
 interface MessageMarkdownProps {
+  readonly citation?: AssistantTextSelector | undefined;
+  readonly onTableCite?: TableCiteHandler | undefined;
   readonly onCite?: ((text: string, start: number, end: number) => void) | undefined;
   readonly threadRef: ScopedThreadRef;
   readonly text: string;
@@ -1130,6 +1137,8 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
     return (
       <InlineResolvedMarkdown
         text={videoLinks?.text ?? text}
+        citation={props.citation}
+        onTableCite={props.onTableCite}
         streaming={props.streaming}
         environmentId={threadRef.environmentId}
         inlineAssets={inlineAssets}
@@ -1149,6 +1158,8 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
   return (
     <Markdown
       text={videoLinks?.text ?? text}
+      citation={props.citation}
+      onTableCite={props.onTableCite}
       streaming={props.streaming}
       onLinkPress={openInlineLink}
       linkMenusJson={linkMenusJson}

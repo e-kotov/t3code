@@ -20,12 +20,12 @@ const IdleProviderPatch = Schema.Struct({
   idleMinutes: Schema.optionalKey(idleProviderFields.idleMinutes),
   minContextTokens: Schema.optionalKey(idleProviderFields.minContextTokens),
 });
-const MachineIdlePolicy = Schema.Struct({
-  mode: IdleThreadMode,
+const idleProviders = {
   claudeAgent: IdleProviderSettings,
   codex: IdleProviderSettings,
   antigravity: IdleProviderSettings,
-});
+};
+const MachineIdlePolicy = Schema.Struct({ mode: IdleThreadMode, ...idleProviders });
 const MachineIdlePolicyPatch = Schema.Struct({
   mode: Schema.optionalKey(IdleThreadMode),
   claudeAgent: Schema.optionalKey(IdleProviderPatch),
@@ -35,6 +35,8 @@ const MachineIdlePolicyPatch = Schema.Struct({
 
 export const threadCachePolicySettings = {
   machineIdlePolicy: ForwardCompatibleOptional(MachineIdlePolicy),
+  /** The numbers of a removed `machineIdlePolicy`, which the next one starts with. */
+  machineIdleCutoffs: ForwardCompatibleOptional(Schema.Struct(idleProviders)),
   threadCachePolicies: Schema.Record(ThreadId, ThreadCachePolicy).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
@@ -47,7 +49,8 @@ export const threadCachePolicySettings = {
 };
 
 export const threadCachePolicyPatch = {
-  machineIdlePolicy: Schema.optionalKey(MachineIdlePolicyPatch),
+  /** `null` removes the policy, so the machine follows `idleCompaction` again. */
+  machineIdlePolicy: Schema.optionalKey(Schema.NullOr(MachineIdlePolicyPatch)),
   threadCachePolicies: Schema.optionalKey(
     Schema.Record(ThreadId, Schema.NullOr(ThreadCachePolicy)),
   ),

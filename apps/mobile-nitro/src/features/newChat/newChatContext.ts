@@ -1,3 +1,4 @@
+import { readSharedNewChat } from "../../state/forkSharedNewChat.ts";
 import { useAtomValue } from "@effect/atom-react";
 import { buildHomeProjectScopes } from "@t3tools/client-runtime/state/home-project-scopes";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -96,12 +97,19 @@ export function useNewChatContext(draft: NewChatDraft) {
     const entry = targetById.get(id);
     return entry !== undefined ? [entry] : [];
   });
-  const target =
-    (draft.environmentId !== null ? targetById.get(draft.environmentId) : undefined) ??
-    defaultTargets.find((entry) => entry.connected) ??
-    defaultTargets[0] ??
-    null;
-  const environmentId = target?.environmentId ?? null;
+  const shared =
+    draft.environmentId !== null &&
+    readSharedNewChat({
+      environmentId: draft.environmentId,
+      threadId: draft.threadId,
+    }) !== null;
+  const target = shared
+    ? (targetById.get(draft.environmentId!) ?? null)
+    : ((draft.environmentId !== null ? targetById.get(draft.environmentId) : undefined) ??
+      defaultTargets.find((entry) => entry.connected) ??
+      defaultTargets[0] ??
+      null);
+  const environmentId = shared ? draft.environmentId : (target?.environmentId ?? null);
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const environmentAllProjects = allProjects.filter(
     (project) => project.environmentId === environmentId,

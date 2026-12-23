@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import expo.modules.t3agentnotifications.DirectAgentAlert
 import java.security.MessageDigest
 
 class T3AgentActivityDismissReceiver : BroadcastReceiver() {
@@ -179,17 +180,34 @@ object T3AgentNotifications {
     return false
   }
 
+  @Synchronized
+  internal fun postDirectAlert(context: Context, scheme: String, environmentId: String, alert: DirectAgentAlert) {
+    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+    val path = "/threads/${Uri.encode(environmentId)}/${Uri.encode(alert.threadId)}"
+    val resumed = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+    if (resumed && threadOnScreen == path) return
+    channels(context)
+    postAlert(context, scheme, mapOf(
+      "alert_title" to alert.title,
+      "alert_body" to alert.body,
+      "alert_path" to path,
+      "alert_group" to "direct:$environmentId/${alert.threadId}",
+    ), "direct:$environmentId:${alert.key}", replaceThreadAlert = false)
+  }
+
   private fun postAlert(
     context: Context,
     scheme: String,
     data: Map<String, String>,
     alertId: String,
+    replaceThreadAlert: Boolean = true,
   ) {
     val title = data["alert_title"].orEmpty().take(120)
     val body = data["alert_body"].orEmpty().take(608)
     val threadGroup = data["alert_group"]?.takeIf { it.isNotBlank() }
-    val tag = threadGroup?.let { "$ALERT_THREAD_TAG$it" } ?: ALERT_TAG
-    val id = if (threadGroup != null) 0 else alertId.hashCode()
+    val threadKey = threadGroup?.takeIf { replaceThreadAlert }
+    val tag = threadKey?.let { "$ALERT_THREAD_TAG$it" } ?: ALERT_TAG
+    val id = if (threadKey != null) 0 else alertId.hashCode()
     val group = threadGroup ?: ALERT_TAG
     val notification = base(context, ALERT_CHANNEL)
       .setContentTitle(title)
@@ -198,7 +216,7 @@ object T3AgentNotifications {
       .setAutoCancel(true)
       .setGroup(group)
       .setContentIntent(
-        contentIntent(context, scheme, data["alert_path"], (threadGroup ?: alertId).hashCode()),
+        contentIntent(context, scheme, data["alert_path"], (threadKey ?: alertId).hashCode()),
       )
       .build()
     manager(context).notify(tag, id, notification)

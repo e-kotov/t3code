@@ -16,6 +16,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentProjects } from "../../state/threads.ts";
 import { chooseOption, showAlert } from "../../ui/uikit.ts";
 import { queueComposerDraft } from "../thread/Composer.tsx";
+import { forkOfferIncomingShare, restoreAndroidSharedDraftFiles } from "./ForkShareChooser.tsx";
 import { globalVoiceSession } from "../voice/voiceSession.ts";
 import {
   incomingShareFingerprint,
@@ -121,6 +122,7 @@ async function ingestOnce(): Promise<void> {
   }
 
   const parsed = parseIncomingSharePayloads(payloads);
+  if (parsed !== null && (await forkOfferIncomingShare(parsed))) return;
   if (parsed !== null && parsed.fingerprint !== pendingClearFingerprint) {
     const applied = await presentShare(parsed);
     if (!applied && resolveNewChatEnvironmentId() === null) {
@@ -169,6 +171,7 @@ function triggerIngest(): void {
 export function installIncomingShareRuntime(): () => void {
   if (installed) return () => {};
   installed = true;
+  restoreAndroidSharedDraftFiles();
 
   const platform = t3Platform();
   try {

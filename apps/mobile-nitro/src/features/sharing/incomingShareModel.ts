@@ -26,6 +26,7 @@ export function sharedTextFromPayloads(payloads: ReadonlyArray<IncomingSharePayl
 export function incomingShareFingerprint(payloads: ReadonlyArray<IncomingSharePayload>): string {
   return JSON.stringify(
     payloads.map((payload) => ({
+      batchId: payload.batchId,
       shareType: payload.shareType,
       mimeType: payload.mimeType,
       value: payload.value,

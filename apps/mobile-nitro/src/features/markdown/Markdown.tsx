@@ -1,13 +1,16 @@
+import type { AssistantTextSelector } from "@t3tools/shared/assistantCitations";
+import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
+import { T3MarkdownView, type MarkdownTableSelection } from "app-t3markdown";
 import { msg } from "gt-i18n";
-import { T3MarkdownView } from "app-t3markdown";
-import { memo, type ReactNode, useCallback, useLayoutEffect, useState } from "react";
 import { Platform } from "nitro-ui-core";
+import { memo, type ReactNode, useCallback, useLayoutEffect, useState } from "react";
 import { registerView, type SharedViewProps, View, viewPropsSetters } from "nitro-ui-renderer";
 
 import { type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { appearanceTypographyAtom, useAppearanceTypography } from "../../ui/fonts.ts";
 import { type Theme, useTheme } from "../../ui/theme.ts";
+import { citationSelectorsByPart, tableSelectionInMessage } from "../thread/forkCitationText.ts";
 import {
   joinLinksJson,
   type MarkdownImage,
@@ -105,8 +108,11 @@ export function prewarmMarkdown(
 }
 
 export type { MarkdownImage };
+export type TableCiteHandler = (selection: MarkdownTableSelection | null) => void;
 
 export interface MarkdownProps {
+  readonly citation?: AssistantTextSelector | undefined;
+  readonly onTableCite?: TableCiteHandler | undefined;
   readonly text: string;
   readonly streaming?: boolean;
   /** A link tapped, or opened from the default menu; without it, web links open in Safari. */
@@ -167,6 +173,12 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
     ) : (
       <MarkdownText
         text={props.text}
+        citation={
+          props.citation === undefined
+            ? undefined
+            : (citationSelectorsByPart([props.text], props.citation)[0] ?? undefined)
+        }
+        onTableCite={props.onTableCite}
         streaming={props.streaming}
         onLinkPress={props.onLinkPress}
         linkMenusJson={props.linkMenusJson}
@@ -182,6 +194,13 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
       />
     );
   }
+  const citations =
+    props.citation === undefined
+      ? null
+      : citationSelectorsByPart(
+          parts.map((part) => (part.kind === "markdown" ? part.text : null)),
+          props.citation,
+        );
   const citationGroup = props.onCite ? group : undefined;
   let imageIndex = 0;
   return (
@@ -195,6 +214,10 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
           <MarkdownText
             key={`md:${part.line}`}
             text={part.text}
+            citation={citations?.[index] ?? undefined}
+            onTableCite={props.onTableCite}
+            tableSource={props.text}
+            tablePartLine={part.line}
             streaming={props.streaming === true && index === parts.length - 1}
             onLinkPress={props.onLinkPress}
             linkMenusJson={props.linkMenusJson}
@@ -216,6 +239,10 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
 });
 
 const MarkdownText = memo(function MarkdownText(props: {
+  readonly citation?: AssistantTextSelector | undefined;
+  readonly onTableCite?: TableCiteHandler | undefined;
+  readonly tableSource?: string | undefined;
+  readonly tablePartLine?: number | undefined;
   readonly text: string;
   readonly streaming?: boolean | undefined;
   readonly onLinkPress?: ((url: string) => void) | undefined;
@@ -238,7 +265,25 @@ const MarkdownText = memo(function MarkdownText(props: {
   const theme = useTheme();
   const typography = useAppearanceTypography();
   const m = useMessages();
-  const styleJson = markdownStyleJson(theme, m, typography, props.variant, props.windowsDrivePaths);
+  const baseStyleJson = markdownStyleJson(
+    theme,
+    m,
+    typography,
+    props.variant,
+    props.windowsDrivePaths,
+  );
+  const styleJson =
+    props.citation === undefined || Platform.OS !== "android"
+      ? baseStyleJson
+      : JSON.stringify({
+          ...JSON.parse(baseStyleJson),
+          citation: {
+            text: props.citation.text,
+            prefix: props.citation.prefix,
+            suffix: props.citation.suffix,
+            color: flattenThemeColor(themeColorWithAlpha(theme.primary, 0.45), theme.screen),
+          },
+        });
   const preparedText = preparedForRenderer(props.text, props.windowsDrivePaths);
   const linksJson = joinLinksJson(
     props.linksJson ?? "",
@@ -254,6 +299,12 @@ const MarkdownText = memo(function MarkdownText(props: {
     onTaskListItemPress,
     onBlockSlotsLayout,
   } = props;
+  const onTableCite = Platform.OS === "android" && !props.streaming ? props.onTableCite : undefined;
+  const tableSource = onTableCite === undefined ? undefined : props.tableSource;
+  const tablePartLine = tableSource === undefined ? 0 : (props.tablePartLine ?? 0);
+  const tablePart = tableSource === undefined ? "" : props.text;
+  const citeLabel =
+    onTableCite === undefined ? "" : m(msg({ context: "verb, quote selected text" })`Cite`);
   const imagePress = onImagePress ?? onLinkPress;
   const bind = useCallback(
     (view: T3MarkdownView | null) => {
@@ -279,6 +330,15 @@ const MarkdownText = memo(function MarkdownText(props: {
       if (onLinkMenuAction !== undefined) {
         view.setOnLinkMenuAction(onLinkMenuAction);
       }
+      if (onTableCite !== undefined) {
+        view.setOnTableCite(citeLabel, (selection) =>
+          onTableCite(
+            tableSource === undefined
+              ? selection
+              : tableSelectionInMessage(tableSource, tablePart, tablePartLine, selection),
+          ),
+        );
+      }
       if (imagePress !== undefined) {
         view.setOnImagePress(imagePress);
       }
@@ -293,6 +353,7 @@ const MarkdownText = memo(function MarkdownText(props: {
         if (cite) view.setOnCite("", undefined);
         view.setOnLinkPress(undefined);
         view.setOnLinkMenuAction(undefined);
+        if (onTableCite !== undefined) view.setOnTableCite("", undefined);
         view.setOnImagePress(undefined);
         view.setOnTaskListItemPress(undefined);
         view.setOnBlockSlotsLayout(undefined);
@@ -305,6 +366,11 @@ const MarkdownText = memo(function MarkdownText(props: {
       onCite,
       onLinkPress,
       onLinkMenuAction,
+      onTableCite,
+      citeLabel,
+      tableSource,
+      tablePartLine,
+      tablePart,
       imagePress,
       onTaskListItemPress,
       onBlockSlotsLayout,

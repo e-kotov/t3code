@@ -1,0 +1,25 @@
+// Compiles apps/mobile's Expo-free Kotlin for built-in Tailscale, phone sharing and Termux into
+// the Nitro runtime. Each module's Expo `Module` class stays out; this module binds the rest.
+def forkDeviceModules = rootProject.file("../../mobile/modules")
+def forkDeviceSourceDir = layout.buildDirectory.dir("generated/forkDevice")
+def forkDeviceSources = tasks.register("syncForkDeviceSources", Sync) {
+  from(new File(forkDeviceModules, "t3-tailnet/android/src/main/java")) {
+    include "**/TailnetEngine.kt", "**/PhoneShareService.kt", "**/PhoneShareSession.kt"
+  }
+  from(new File(forkDeviceModules, "t3-termux-command/android/src/main/java")) {
+    include "**/TermuxCommands.kt", "**/DeviceUtilities.kt"
+  }
+  into(forkDeviceSourceDir)
+}
+// A task provider is not a source-directory notation here, so register the directory.
+android.sourceSets.main.java.srcDir(forkDeviceSourceDir.get().asFile)
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(forkDeviceSources) }
+android.sourceSets.main.res.srcDir(new File(forkDeviceModules, "t3-tailnet/android/src/main/res"))
+// libt3tailnet.so, built by scripts/build-tailnet-android.sh. Without it the app reports that
+// built-in Tailscale is not part of this build.
+android.sourceSets.main.jniLibs.srcDir(new File(forkDeviceModules, "t3-tailnet/android/src/main/jniLibs"))
+android.defaultConfig.consumerProguardFiles(new File(forkDeviceModules, "t3-tailnet/android/proguard-rules.pro"))
+
+dependencies {
+  implementation("androidx.lifecycle:lifecycle-process:2.9.3")
+}

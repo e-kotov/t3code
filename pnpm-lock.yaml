@@ -334,6 +334,7 @@ catalogs:
 overrides:
   blume@2.2.7>astro: 7.3.5
   blume@2.2.7>@astrojs/node: 11.1.15
+  blume@2.2.7>@astrojs/react: 7.1.9
   '@alchemy.run/cloudflare-runtime@2.0.0-beta.85>unenv': 2.0.0-rc.24
   react-native-image-viewing: 0.2.2
   '@react-native/normalize-colors': 0.88.1
@@ -990,6 +991,9 @@ importers:
       app-t3clerk:
         specifier: workspace:*
         version: link:Modules/T3Clerk
+      app-t3device:
+        specifier: workspace:*
+        version: link:Modules/T3Device
       app-t3highlights:
         specifier: workspace:*
         version: link:Modules/T3Highlights
@@ -1066,6 +1070,12 @@ importers:
       nitro-ui-renderer:
         specifier: 0.6.1
         version: 0.6.1(patch_hash=9d51da276f4d81ec9882bf3c8f43de0bb23dd0676a0c1b3d2125507cd20d5e68)(@types/react@19.3.0)
+
+  apps/mobile-nitro/Modules/T3Device:
+    dependencies:
+      nitro-core:
+        specifier: 1.0.0-alpha.nightly.137.gd4793c40b8b8
+        version: 1.0.0-alpha.nightly.137.gd4793c40b8b8
 
   apps/mobile-nitro/Modules/T3Highlights:
     dependencies:

@@ -143,7 +143,8 @@ enum T3AppGroupStore {
         value: value,
         mimeType: mimeType,
         originalName: originalName,
-        sizeBytes: sizeBytes
+        sizeBytes: sizeBytes,
+        batchId: nil
       )
     }
   }

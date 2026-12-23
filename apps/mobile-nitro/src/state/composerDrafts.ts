@@ -40,6 +40,9 @@ const NewChat = Schema.Struct({
   startFromOrigin: Schema.NullOr(Schema.Boolean),
   repositories: Schema.NullOr(Schema.Array(Schema.String)),
   pullRequestReference: Schema.optionalKey(Schema.String),
+  referenceWorktree: Schema.optionalKey(
+    Schema.Struct({ path: Schema.String, branch: Schema.NullOr(Schema.String) }),
+  ),
 });
 
 // What a new chat's composer holds only in memory: its model and permission picks and its files,
@@ -150,7 +153,7 @@ function load() {
 
 function save() {
   // After the read, so a save never drops drafts the file holds.
-  writes = writes
+  const write = writes
     .then(load)
     .then(() => {
       const current = { ...appAtomRegistry.get(state).drafts };
@@ -183,27 +186,31 @@ function save() {
               ],
         ),
       );
-      return t3Platform().writeCacheFile(DRAFTS_FILE, encodeDocument({ version: 1, drafts }));
+      return encodeDocument({ version: 1, drafts });
     })
-    // A failed write leaves the draft in memory; the next edit writes again.
-    .catch(() => undefined);
+    .then((document) => t3Platform().writeCacheFile(DRAFTS_FILE, document));
+  // Retain original write result for durable share acknowledgment.
+  writes = write.catch(() => undefined);
+  return write;
 }
 
 function scheduleSave() {
   clearTimeout(timer);
   timer = setTimeout(() => {
     timer = undefined;
-    save();
+    void save().catch(() => undefined);
   }, SAVE_DELAY_MS);
 }
 
 /** Writes a pending save now, before the OS can suspend the app ahead of its timer. */
-export function flushComposerDrafts(): Promise<void> {
-  if (timer !== undefined) {
+export function flushComposerDrafts(requireDurable = false): Promise<void> {
+  const pending = timer !== undefined;
+  if (pending) {
     clearTimeout(timer);
     timer = undefined;
-    save();
   }
+  if (requireDurable) return save();
+  if (pending) void save().catch(() => undefined);
   return writes;
 }
 

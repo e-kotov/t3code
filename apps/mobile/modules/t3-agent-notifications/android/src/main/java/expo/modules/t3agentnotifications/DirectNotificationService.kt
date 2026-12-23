@@ -22,7 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-/** Owns a native read-only shell subscription while the React Native UI is suspended. */
+/** Owns a native read-only shell subscription while the app UI is suspended. */
 class DirectNotificationService : Service() {
   companion object {
     private const val STORE = "t3-direct-notifications"
@@ -31,6 +31,7 @@ class DirectNotificationService : Service() {
     private const val STOP = "t3.direct.STOP"
     @Volatile private var desired = emptyList<DirectConnection>()
     @Volatile private var scheme = "t3code"
+    @Volatile private var publishAlert: ((Context, String, String, DirectAgentAlert) -> Unit)? = null
     @Volatile private var summary = "Not running"
     @Volatile private var instance: DirectNotificationService? = null
     @Volatile var onStatusChanged: (() -> Unit)? = null
@@ -55,7 +56,12 @@ class DirectNotificationService : Service() {
       }
     }
 
-    fun updateConnections(context: Context, json: String, appScheme: String) {
+    internal fun updateConnections(
+      context: Context,
+      json: String,
+      appScheme: String,
+      alertPublisher: (Context, String, String, DirectAgentAlert) -> Unit,
+    ) {
       val rows = JSONArray(json)
       val next = mutableListOf<DirectConnection>()
       for (index in 0 until rows.length()) {
@@ -68,6 +74,7 @@ class DirectNotificationService : Service() {
       }
       desired = next
       scheme = appScheme
+      publishAlert = alertPublisher
       if (!isEnabled(context)) return
       if (next.isEmpty()) {
         context.stopService(Intent(context, DirectNotificationService::class.java))
@@ -244,7 +251,9 @@ class DirectNotificationService : Service() {
           val values = frame.getJSONArray("values")
           for (index in 0 until values.length()) {
             for (alert in events.accept(values.getJSONObject(index))) {
-              if (seen.add(alert.key)) AgentNotifications.postDirectAlert(this@DirectNotificationService, scheme, connection.environmentId, alert)
+              if (seen.add(alert.key)) {
+                publishAlert?.invoke(this@DirectNotificationService, scheme, connection.environmentId, alert)
+              }
               while (seen.size > 128) seen.remove(seen.first())
             }
           }

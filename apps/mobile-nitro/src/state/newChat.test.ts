@@ -3,11 +3,22 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
-const { enqueueNewChat, restoreDraftAttachments } = vi.hoisted(() => ({
+const {
+  enqueueNewChat,
+  restoreDraftAttachments,
+  deviceCache,
+  beforeCacheWrite,
+  draftFiles,
+  loadSharedDraftFiles,
+} = vi.hoisted(() => ({
+  deviceCache: new Map<string, string>(),
+  draftFiles: new Map<string, ReadonlyArray<import("./composerAttachments.ts").DraftAttachment>>(),
+  beforeCacheWrite: { current: undefined as ((path: string) => Promise<void>) | undefined },
   enqueueNewChat: vi.fn<typeof import("./threadOutbox.ts").enqueueNewChat>(async () => ({
     queued: true,
   })),
   restoreDraftAttachments: vi.fn(),
+  loadSharedDraftFiles: vi.fn(async () => {}),
 }));
 
 const photo = {
@@ -21,11 +32,15 @@ const photo = {
   height: 1,
   thumbnailPath: "",
 };
+const sentShare = { ...photo, kind: "image" as const, id: `share_${"3".repeat(64)}_0` };
+const laterShare = { ...photo, kind: "image" as const, id: `share_${"4".repeat(64)}_0` };
 
 vi.mock("../platform/native.ts", () => ({
   randomUUID: () => "thread",
   t3Platform: () => ({
-    readCacheFile: async () => {
+    readCacheFileSync: (path: string) => deviceCache.get(path),
+    readCacheFile: async (path: string) => {
+      if (deviceCache.has(path) || path !== "composer-drafts.json") return deviceCache.get(path);
       const draft = appAtomRegistry.get(newChatDraftAtom);
       const newChat = { ...draft, threadId: "unsent", baseBranch: "release" };
       return JSON.stringify({
@@ -37,7 +52,11 @@ vi.mock("../platform/native.ts", () => ({
             newChat: { ...newChat, threadId: "queued" },
             newChatPicks: { attachments: [photo] },
           },
-          "env:sent": { text: "Sent", newChat: { ...newChat, threadId: "sent" } },
+          "env:sent": {
+            text: "Sent",
+            newChat: { ...newChat, threadId: "sent" },
+            newChatPicks: { attachments: [sentShare] },
+          },
           "env:unsent": {
             text: "Check the build",
             newChat,
@@ -50,12 +69,28 @@ vi.mock("../platform/native.ts", () => ({
         },
       });
     },
-    writeCacheFile: async () => {},
+    writeCacheFile: async (path: string, value: string) => {
+      await beforeCacheWrite.current?.(path);
+      deviceCache.set(path, value);
+    },
   }),
 }));
+const emptyAttachments: readonly never[] = [];
 vi.mock("./composerAttachments.ts", () => ({
   draftAttachmentsAtom: () => Atom.make([]),
-  readDraftAttachments: () => [],
+  readDraftAttachments: (key: string) => draftFiles.get(key) ?? emptyAttachments,
+  flushSharedDraftFiles: async () => {},
+  loadSharedDraftFiles,
+  detachDraftAttachments: (
+    key: string,
+    _environment: EnvironmentId,
+    files: ReadonlyArray<{ id: string }>,
+  ) =>
+    draftFiles.set(
+      key,
+      (draftFiles.get(key) ?? []).filter(({ id }) => !files.some((file) => file.id === id)),
+    ),
+  suspendDraftAttachmentUploads: () => () => {},
   restoreDraftAttachments,
 }));
 vi.mock("../features/modelPicker/modelOptions.ts", () => ({}));
@@ -72,6 +107,7 @@ vi.mock("./server.ts", () => ({ serverEnvironment: { configValueAtom: () => Atom
 vi.mock("./threadOutbox.ts", () => ({
   enqueueNewChat,
   pendingTasksAtom: Atom.make([]),
+  threadOutboxAtom: Atom.make([]),
   startThreadOutbox: vi.fn(async () => true).mockImplementationOnce(() => outboxReady.promise),
   threadPendingMessageAtom: (key: string) => (key === "env:queued" ? queued : Atom.make(null)),
 }));
@@ -92,6 +128,7 @@ vi.mock("./threads.ts", () => ({
 
 import * as drafts from "./composerDrafts.ts";
 import {
+  beginNewChat,
   beginNewChatFromPullRequest,
   newChatDraftAtom,
   newChatSent,
@@ -100,10 +137,18 @@ import {
   selectNewChatProject,
   restoreUnsentNewChats,
   sendNewChat,
+  selectNewChatDestination,
   startNewChat,
   updateNewChat,
 } from "./newChat.ts";
 import { appAtomRegistry } from "./registry.ts";
+import { readComposerDraft, setComposerDraftText } from "./composerDrafts.ts";
+import {
+  chooseNewChatDraft,
+  readSharedNewChat,
+  readSharedNewChats,
+  rememberSharedNewChat,
+} from "./forkSharedNewChat.ts";
 import { addPullRequestContext } from "./reviewComments.ts";
 
 const unsentSettings = Atom.make<object>({}).pipe(Atom.keepAlive);
@@ -114,6 +159,17 @@ const pullRequestReference = "https://github.com/acme/repo/pull/123";
 
 beforeEach(() => {
   enqueueNewChat.mockClear();
+  deviceCache.clear();
+  draftFiles.clear();
+  loadSharedDraftFiles.mockClear();
+  restoreDraftAttachments.mockClear().mockImplementation((key, _environment, files) => {
+    const ids = new Set(files.map(({ id }: { id: string }) => id));
+    draftFiles.set(key, [
+      ...files,
+      ...(draftFiles.get(key) ?? []).filter(({ id }) => !ids.has(id)),
+    ]);
+  });
+  beforeCacheWrite.current = undefined;
   beginNewChatFromPullRequest({
     environmentId: EnvironmentId.make("env"),
     projectId: ProjectId.make("project"),
@@ -136,6 +192,12 @@ const send = (overrides: { readonly isGitRepo?: boolean } = {}) => {
 
 it("reopens only the unsent draft and leaves its content on its environment when switching", async () => {
   const pending = () => appAtomRegistry.get(pendingTasksAtom(undefined));
+  const shared = { ...photo, kind: "image" as const, id: `share_${"0".repeat(64)}_0` };
+  draftFiles.set("env:unsent", [shared]);
+  draftFiles.set("env:sent", [sentShare, laterShare]);
+  const sentRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("sent") };
+  await rememberSharedNewChat(sentRef, ProjectId.make("project"));
+
   const restoring = restoreUnsentNewChats();
   await drafts.waitForComposerDraftsLoaded();
   expect(pending()).toEqual([]);
@@ -148,6 +210,7 @@ it("reopens only the unsent draft and leaves its content on its environment when
   drafts.setComposerDraftText("env:fresh", "Typed offline");
   drafts.setNewChatTarget(fresh, { runtimeMode: "approval-required", attachments: [] });
   expect(pending()).toMatchObject([{ title: "Typed offline", draft: fresh }]);
+  loadSharedDraftFiles.mockRejectedValueOnce(new Error("share cache unavailable"));
   await restoreUnsentNewChats();
   expect(appAtomRegistry.get(unsentSettings)).toEqual({
     modelSelection: { instanceId: "claude", model: "haiku" },
@@ -155,9 +218,15 @@ it("reopens only the unsent draft and leaves its content on its environment when
   });
   expect(restoreDraftAttachments).toHaveBeenCalledWith("env:unsent", "env", [photo]);
   expect(restoreDraftAttachments).toHaveBeenCalledTimes(1);
+  expect(draftFiles.get("env:unsent")).toEqual([photo, shared]);
+  expect(readSharedNewChat(sentRef)).not.toBeNull();
+  // Normal restoration has already succeeded. Only the unresolved share cleanup retries.
+  await restoreUnsentNewChats();
   appAtomRegistry.set(queued, null);
   expect(appAtomRegistry.get(pendingTasksAtom("env:unsent"))).toMatchObject([{ draft: fresh }]);
   expect(drafts.readComposerDraft("env:sent")).toEqual({ text: "Sent", records: [] });
+  expect(readSharedNewChat(sentRef)).toBeNull();
+  expect(draftFiles.get("env:sent")).toEqual([laterShare]);
   drafts.forgetNewChatTarget("env:fresh");
   expect(saved.baseBranch).toBe("release");
   expect(pending()).toMatchObject([{ title: "Check the build", draft: saved }]);
@@ -173,6 +242,25 @@ it("reopens only the unsent draft and leaves its content on its environment when
   ]);
   drafts.setComposerDraftText("env:unsent", " ");
   expect(pending()).toEqual([]);
+});
+
+it("offers the existing share and a fresh conversation when Compose has one saved draft", async () => {
+  const ref = {
+    environmentId: EnvironmentId.make("env"),
+    threadId: ThreadId.make("shared"),
+  };
+  const projectId = ProjectId.make("project");
+  const choose = vi.fn(async () => 1);
+  await expect(chooseNewChatDraft(choose)).resolves.toEqual({ kind: "new" });
+  expect(choose).not.toHaveBeenCalled();
+
+  await rememberSharedNewChat(ref, projectId);
+  const draft = { ...ref, projectId };
+  await expect(chooseNewChatDraft(choose)).resolves.toEqual({ kind: "new" });
+  expect(choose).toHaveBeenCalledWith([draft]);
+  await expect(chooseNewChatDraft(async () => 0)).resolves.toEqual({ kind: "resume", draft });
+  await expect(chooseNewChatDraft(async () => -1)).resolves.toEqual({ kind: "cancel" });
+  expect(readSharedNewChats()).toEqual([draft]);
 });
 
 it("starts a pull request chat switched to the current checkout without the pull request", async () => {
@@ -196,6 +284,126 @@ it("drops the pull request when the project cannot take a worktree", async () =>
   await send({ isGitRepo: false });
   expect(enqueueNewChat.mock.calls[0]?.[0]).toMatchObject({ workspaceMode: "local" });
   expect(enqueueNewChat.mock.calls[0]?.[0].pullRequestReference).toBeUndefined();
+});
+
+it("sends a referenced worktree without preparing another one and forgets it on checkout change", async () => {
+  beginNewChat();
+  updateNewChat({
+    environmentId: EnvironmentId.make("env"),
+    projectId: ProjectId.make("project"),
+    workspaceMode: "local",
+    referenceWorktree: { path: "/work/parser", branch: "parser" },
+  });
+  await send();
+  expect(enqueueNewChat.mock.calls[0]?.[0]).toMatchObject({
+    workspaceMode: "local",
+    worktreePath: "/work/parser",
+    branch: "parser",
+  });
+  updateNewChat({ workspaceMode: "local" });
+  await send();
+  expect(enqueueNewChat.mock.calls[1]?.[0]).toMatchObject({
+    workspaceMode: "local",
+    branch: "main",
+  });
+  expect(enqueueNewChat.mock.calls[1]?.[0]).not.toHaveProperty("worktreePath");
+});
+
+it("opens a durably imported share under its original draft ID after launch", async () => {
+  const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("imported") };
+  const projectId = ProjectId.make("project");
+  await rememberSharedNewChat(ref, projectId);
+  appAtomRegistry.set(newChatDraftAtom, null);
+  beginNewChat({ restoreShared: true });
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  expect(draft).toMatchObject({ ...ref, projectId });
+  if (draft === null) throw new Error("no recovered draft");
+  await startNewChat({
+    draft,
+    text: "Shared note",
+    attachments: [],
+    currentBranch: "main",
+    isGitRepo: true,
+    tracksGitRepositories: false,
+  });
+  expect(readSharedNewChat()).toBeNull();
+});
+
+it("keeps the import in the composer after choosing another server and restarting", async () => {
+  const threadId = ThreadId.make("shared");
+  const environmentId = EnvironmentId.make("first");
+  const other = EnvironmentId.make("second");
+  await rememberSharedNewChat({ environmentId, threadId }, null);
+  beginNewChat({ restoreShared: true });
+  setComposerDraftText(`${environmentId}:${threadId}`, "Shared note");
+  expect(await selectNewChatDestination({ environmentId: other, projectId: null })).toBe(true);
+  expect(readComposerDraft(`${other}:${threadId}`).text).toBe("Shared note");
+  expect(readComposerDraft(`${environmentId}:${threadId}`).text).toBe("");
+  appAtomRegistry.set(newChatDraftAtom, null);
+  beginNewChat({ restoreShared: true });
+  expect(appAtomRegistry.get(newChatDraftAtom)).toMatchObject({ environmentId: other, threadId });
+});
+
+it("keeps both completed shares available and clears only the one that is sent", async () => {
+  const first = { environmentId: EnvironmentId.make("alpha"), threadId: ThreadId.make("one") };
+  const second = { environmentId: EnvironmentId.make("beta"), threadId: ThreadId.make("two") };
+  const projectId = ProjectId.make("project");
+  await rememberSharedNewChat(first, projectId);
+  await rememberSharedNewChat(second, projectId);
+  expect(readSharedNewChats()).toEqual([
+    { ...second, projectId },
+    { ...first, projectId },
+  ]);
+  beginNewChat({ restoreShared: true });
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  if (draft === null) throw new Error("no recovered draft");
+  await startNewChat({
+    draft,
+    text: "Second share",
+    attachments: [],
+    currentBranch: null,
+    isGitRepo: null,
+    tracksGitRepositories: false,
+  });
+  expect(readSharedNewChats()).toEqual([{ ...first, projectId }]);
+});
+
+it("keeps the original share when the composer changes during a server move", async () => {
+  const ref = { environmentId: EnvironmentId.make("old"), threadId: ThreadId.make("shared") };
+  await rememberSharedNewChat(ref, null);
+  beginNewChat({ restoreShared: true });
+  const sourceKey = `${ref.environmentId}:${ref.threadId}`;
+  setComposerDraftText(sourceKey, "Keep this draft");
+  const ordinary = { ...photo, kind: "image" as const };
+  const shared = { ...ordinary, id: `share_${"1".repeat(64)}_0` };
+  draftFiles.set(sourceKey, [ordinary, shared]);
+  const started = Promise.withResolvers<void>();
+  const pause = Promise.withResolvers<void>();
+  beforeCacheWrite.current = async (path) => {
+    if (path === "composer-drafts.json") {
+      started.resolve();
+      await pause.promise;
+    }
+  };
+  const move = selectNewChatDestination({
+    environmentId: EnvironmentId.make("new"),
+    projectId: ProjectId.make("project"),
+  });
+  await started.promise;
+  beginNewChat();
+  pause.resolve();
+  expect(await move).toBe(false);
+  expect(readComposerDraft(sourceKey).text).toBe("Keep this draft");
+  expect(readComposerDraft(`new:${ref.threadId}`).text).toBe("");
+  expect(draftFiles.get(sourceKey)).toEqual([ordinary, shared]);
+  expect(draftFiles.get(`new:${ref.threadId}`)).toEqual([]);
+  expect(restoreDraftAttachments).toHaveBeenCalledWith(`new:${ref.threadId}`, "new", [shared]);
+  expect(restoreDraftAttachments).not.toHaveBeenCalledWith(`new:${ref.threadId}`, "new", [
+    ordinary,
+    shared,
+  ]);
+  expect(readSharedNewChat()).toMatchObject(ref);
+  expect(appAtomRegistry.get(newChatDraftAtom)?.threadId).toBe(ThreadId.make("thread"));
 });
 
 it("keeps the pull request chip for retry when the outbox could not be read", async () => {

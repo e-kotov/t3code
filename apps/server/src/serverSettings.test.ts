@@ -17,6 +17,7 @@ import {
   type SimlockDeviceHostConfig,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
+import { IDLE_THREAD_DEFAULTS } from "@t3tools/shared/threadCachePolicy";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -1968,6 +1969,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         enableAgentDeviceAccess: { value: false, locked: true },
       },
     };
+
+    it.effect("refuses to remove an idle policy that the managed default would bring back", () =>
+      Effect.gen(function* () {
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        yield* service.updateSettings({ machineIdlePolicy: { mode: "off" } });
+        const refused = yield* Effect.flip(service.updateSettings({ machineIdlePolicy: null }));
+        assert.equal(refused.managedSetting, "machineIdlePolicy");
+        assert.equal((yield* service.getSettings).machineIdlePolicy?.mode, "off");
+      }).pipe(
+        Effect.provide(
+          layerServerSettings({
+            ...policy,
+            settings: {
+              machineIdlePolicy: {
+                value: { ...IDLE_THREAD_DEFAULTS, mode: "compact" },
+                locked: false,
+              },
+            },
+          }),
+        ),
+      ),
+    );
 
     it.effect("uses policy defaults until the user picks something else", () =>
       Effect.gen(function* () {
