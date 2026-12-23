@@ -9,7 +9,7 @@ In **Settings → Providers**, select a machine and set **While idle**:
   that offers `/compact`.
 
 Set the idle time for each provider on that machine. The defaults are 55 minutes
-for Claude and Antigravity and 115 minutes for Codex. The timer starts when your
+for Claude and Antigravity and 115 minutes for Codex. The timer starts when a
 turn ends. T3 skips the action if it knows the cache has expired. The timer for
 Codex and Antigravity is an estimate. A provider can evict the cache sooner.
 
@@ -17,7 +17,9 @@ In **Compact**, set each provider’s **Minimum context (k tokens)**. Enter
 `200` for 200,000 tokens, the starting value. T3 checks both the idle time
 and the current context. Manual compaction and provider context limits still apply.
 
-T3 acts at most once after each user turn. It skips working, settled, and snoozed
+**Compact** acts after any turn, including one started by an agent, a scheduled
+task or a finished background command. **Keep warm** acts only after your own
+turns. T3 acts at most once after each turn. It skips working, settled, and snoozed
 threads. The server must be running during the idle window.
 
 Choosing a mode replaces the machine’s previous idle rules and per-thread

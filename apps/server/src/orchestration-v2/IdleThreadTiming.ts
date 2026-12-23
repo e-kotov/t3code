@@ -4,6 +4,10 @@ import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
 } from "@t3tools/contracts";
+import {
+  isIdleMaintenanceMessageId,
+  type MachineIdlePolicy,
+} from "@t3tools/shared/threadCachePolicy";
 import * as DateTime from "effect/DateTime";
 
 const IDLE_GRACE_MS = 5 * 60_000;
@@ -17,6 +21,17 @@ export function machineIdleWindow(
   return { startMs, endMs: Math.min(startMs + IDLE_GRACE_MS, cacheExpiresAtMs) };
 }
 
+/** Any real turn may be compacted. A warm turn is upkeep, so it never leads to a compaction. */
+export function blocksMachineCompaction(
+  message: OrchestrationV2ConversationMessage,
+  policy: MachineIdlePolicy | undefined,
+) {
+  return (
+    policy !== undefined && (policy.mode !== "compact" || isIdleMaintenanceMessageId(message.id))
+  );
+}
+
+/** Warming needs a user turn, or T3's own turns would keep a thread warm forever. */
 export function isUserIdleTurn(message: OrchestrationV2ConversationMessage) {
   return (
     message.createdBy === "user" &&
