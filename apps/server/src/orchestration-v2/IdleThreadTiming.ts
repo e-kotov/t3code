@@ -12,13 +12,28 @@ import * as DateTime from "effect/DateTime";
 
 const IDLE_GRACE_MS = 5 * 60_000;
 
-export function machineIdleWindow(
+function machineIdleWindow(
   completedAt: NonNullable<OrchestrationV2Run["completedAt"]>,
   idleMinutes: number,
   cacheExpiresAtMs = Infinity,
 ) {
   const startMs = DateTime.toEpochMillis(completedAt) + idleMinutes * 60_000;
   return { startMs, endMs: Math.min(startMs + IDLE_GRACE_MS, cacheExpiresAtMs) };
+}
+
+/**
+ * A wait longer than the cache lifetime would never compact, so a known expiry pulls the start in:
+ * a thread compacts at the latest this long before its cache expires.
+ */
+const CACHE_LEAD_MS = 2 * 60_000;
+
+export function machineCompactionWindow(
+  completedAt: NonNullable<OrchestrationV2Run["completedAt"]>,
+  idleMinutes: number,
+  cacheExpiresAtMs = Infinity,
+) {
+  const window = machineIdleWindow(completedAt, idleMinutes, cacheExpiresAtMs);
+  return { ...window, startMs: Math.min(window.startMs, cacheExpiresAtMs - CACHE_LEAD_MS) };
 }
 
 /** Any real turn may be compacted, whoever started it. A compaction or a warm turn is upkeep. */

@@ -13,7 +13,7 @@ on:
       - "packages/client-runtime/src/forkThreadRowPreviewCache*"
       - "packages/client-runtime/src/state/threadGroups.ts"
       - "apps/web/src/components/settings/MachineIdleSettings.tsx"
-      - "apps/web/src/components/settings/CodexCacheWarmAfterSetting.browser.test.tsx"
+      - "apps/web/src/components/settings/MachineIdleSettings.browser.test.tsx"
       - "apps/web/src/components/settings/SidebarRowLayoutRow.tsx"
       - "apps/web/src/components/sidebar/SidebarThread*"
       - "apps/server/src/orchestration-v2/ProjectionCacheHud*"
@@ -42,7 +42,7 @@ on:
       - "packages/client-runtime/src/forkThreadRowPreviewCache*"
       - "packages/client-runtime/src/state/threadGroups.ts"
       - "apps/web/src/components/settings/MachineIdleSettings.tsx"
-      - "apps/web/src/components/settings/CodexCacheWarmAfterSetting.browser.test.tsx"
+      - "apps/web/src/components/settings/MachineIdleSettings.browser.test.tsx"
       - "apps/web/src/components/settings/SidebarRowLayoutRow.tsx"
       - "apps/web/src/components/sidebar/SidebarThread*"
       - "apps/server/src/orchestration-v2/ProjectionCacheHud*"
@@ -144,7 +144,7 @@ jobs:
           VITE_MACHINE_IDLE_CAPTURE: "1"
         run: |
           mkdir -p .t3/idle-policy-evidence
-          vp test run apps/web/src/components/settings/CodexCacheWarmAfterSetting.browser.test.tsx -t 'edits a provider cutoff'
+          vp test run apps/web/src/components/settings/MachineIdleSettings.browser.test.tsx -t 'changes the cutoffs under Advanced'
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: idle-policy-settings

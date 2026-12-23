@@ -14,6 +14,7 @@ import {
   RunId,
   type ScheduledTask,
   ScheduledTaskId,
+  type ServerSettingsPatch,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -284,6 +285,42 @@ it("applies the selected provider delay and context cutoff to machine compaction
     expect(allowed(150_000, due)).toBe(true);
     expect(allowed(150_000, due + 5 * MINUTE_MS)).toBe(false);
   }
+});
+
+it("compacts before a known cache expiry when the idle time would outlast it", () => {
+  const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+    machineIdlePolicy: { mode: "compact", claudeAgent: { idleMinutes: 90 } },
+  });
+  for (const cacheMinutes of [60, 5]) {
+    const projection = records({ cacheExpiresInMs: cacheMinutes * MINUTE_MS });
+    const due = NOW_MS + (cacheMinutes - 2) * MINUTE_MS;
+    const allowed = (now: number) =>
+      backgroundCacheCommandAllowed(settings, projection, compactCommand(), now);
+    expect(allowed(due - 1)).toBe(false);
+    expect(allowed(due)).toBe(true);
+    expect(allowed(due + 2 * MINUTE_MS)).toBe(false);
+  }
+});
+
+it("accepts the compaction right after a scheduled run unless a machine policy or Never says otherwise", () => {
+  const user = records({ cacheExpiresInMs: 60 * MINUTE_MS });
+  const scheduled = {
+    ...user,
+    messages: [{ ...user.messages[0]!, scheduledTaskId: ScheduledTaskId.make("task-1") }],
+  };
+  const allowed = (projection: IdleCompactionRecords, patch: ServerSettingsPatch) =>
+    backgroundCacheCommandAllowed(
+      applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch),
+      projection,
+      compactCommand(),
+      NOW_MS,
+    );
+  expect(allowed(scheduled, { idleCompaction: "onReturn" })).toBe(true);
+  expect(allowed(scheduled, { idleCompaction: "beforeCacheExpires" })).toBe(true);
+  expect(allowed(scheduled, { idleCompaction: "off" })).toBe(false);
+  expect(allowed(scheduled, { machineIdlePolicy: { mode: "compact" } })).toBe(false);
+  expect(allowed(user, { idleCompaction: "onReturn" })).toBe(false);
+  expect(allowed(user, { idleCompaction: "beforeCacheExpires" })).toBe(false);
 });
 
 it("compacts on the machine timer whoever started the last turn, while warming needs a user turn", () => {

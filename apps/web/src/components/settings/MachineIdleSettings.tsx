@@ -1,120 +1,323 @@
-import type { ServerSettingsPatch } from "@t3tools/contracts";
-import { IDLE_THREAD_PROVIDERS, machineIdlePolicy } from "@t3tools/shared/threadCachePolicy";
-import { useGT } from "gt-react";
+import type { EnvironmentId, IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts";
+import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
+import {
+  copyIdleThreadSettingsPatch,
+  IDLE_THREAD_DEFAULTS,
+  IDLE_THREAD_PROVIDERS,
+  idleThreadModePatch,
+  idleThreadState,
+  MAX_IDLE_MINUTES,
+  machineIdlePolicy,
+  sameIdleThreadSettings,
+  type IdleThreadMachine,
+  type IdleThreadProvider,
+} from "@t3tools/shared/threadCachePolicy";
+import { useGT, useMessages } from "gt-react";
+import { useState } from "react";
+
+import { useEnvironments } from "../../state/environments";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { CacheWarmAfterSettings } from "./CodexCacheWarmAfterSetting";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { toastManager } from "../ui/toast";
+import { AdvancedSettings } from "./AdvancedSettings";
 import { CompactIdleThreadsRow } from "./SettingsPanels";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
-import { SettingsRow } from "./settingsLayout";
+import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettingsWriteAllowed, useUpdateScopedSettings } from "./useScopedSettings";
 
+const MODES = [
+  "onReturn",
+  "beforeCacheExpires",
+  "off",
+] as const satisfies ReadonlyArray<IdleCompactionMode>;
+
+export interface IdleThreadMachineTarget extends IdleThreadMachine {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}
+
+/** The Providers panel can render without a settings scope, as its tests do. */
 export function MachineIdleSettings() {
   return useOptionalSettingsScope() === null ? null : <ScopedMachineIdleSettings />;
 }
 
 function ScopedMachineIdleSettings() {
   const gt = useGT();
-  const setting = useSearchableSetting();
   const { connectedEnvironments, targets } = useSettingsScope();
+  const { environments } = useEnvironments();
   const canWrite = useScopedSettingsWriteAllowed();
   const update = useUpdateScopedSettings();
+  const persist = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "idle thread settings",
+    reportFailure: false,
+  });
   const environment = connectedEnvironments[0];
   const settings = targets[0]?.settings;
+  const capabilities = environment?.serverConfig?.environment.capabilities;
+  // Upstream servers have one mode for Claude, which upstream's own row edits.
   if (
-    !connectedEnvironments.some(
-      (item) => item.serverConfig?.environment.capabilities?.machineIdlePolicy,
-    )
-  ) {
-    return (
-      <>
-        <CompactIdleThreadsRow />
-        <CacheWarmAfterSettings />
-      </>
-    );
-  }
-  if (connectedEnvironments.length !== 1 || settings === undefined) {
-    return (
-      <SettingsRow
-        title={gt`Idle threads`}
-        description={gt`Select one machine to change its idle settings.`}
-      />
-    );
-  }
-  if (!environment?.serverConfig?.environment.capabilities?.machineIdlePolicy) return null;
-  const policy = machineIdlePolicy(settings);
-  const save = (patch: NonNullable<ServerSettingsPatch["machineIdlePolicy"]>) =>
-    update({ machineIdlePolicy: patch });
-  const labels = { off: gt`Off`, warm: gt`Keep warm`, compact: gt`Compact` };
+    environment === undefined ||
+    settings === undefined ||
+    capabilities?.machineIdlePolicy !== true
+  )
+    return <CompactIdleThreadsRow />;
+  const { environmentId, label } = environment;
+  const others = environments.flatMap((entry): IdleThreadMachineTarget[] =>
+    entry.environmentId !== environmentId &&
+    entry.connection.phase === "connected" &&
+    entry.serverConfig !== null
+      ? [
+          {
+            environmentId: entry.environmentId,
+            label: entry.label,
+            settings: entry.serverConfig.settings,
+            capabilities: entry.serverConfig.environment.capabilities,
+          },
+        ]
+      : [],
+  );
+  return (
+    <IdleThreadSettings
+      serverScoped
+      machine={{ environmentId, label, settings, capabilities }}
+      unsaved={
+        !sameIdleThreadSettings(
+          { settings, capabilities },
+          { settings: environment.serverConfig?.settings ?? settings, capabilities },
+        )
+      }
+      others={others}
+      canWrite={canWrite}
+      onSave={update}
+      onSaveElsewhere={async (target, patch) => {
+        const result = await persist({
+          environmentId: target.environmentId,
+          input: { patch },
+        });
+        return result._tag === "Success";
+      }}
+      onFailed={(machines) =>
+        toastManager.add({
+          type: "error",
+          title: gt`Could not save on ${{ machines: machines.join(", ") }}.`,
+        })
+      }
+    />
+  );
+}
+
+/** The rows without their data source. `serverScoped` follows the page's machine and permissions. */
+export function IdleThreadSettings(props: {
+  readonly serverScoped: boolean;
+  readonly machine: IdleThreadMachineTarget;
+  /** `machine` shows a change its server has not confirmed, which may still be refused. */
+  readonly unsaved: boolean;
+  readonly others: ReadonlyArray<IdleThreadMachineTarget>;
+  readonly canWrite: boolean;
+  readonly onSave: (patch: ServerSettingsPatch) => void;
+  readonly onSaveElsewhere: (
+    target: IdleThreadMachineTarget,
+    patch: ServerSettingsPatch,
+  ) => Promise<boolean>;
+  readonly onFailed: (machines: ReadonlyArray<string>) => void;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const setting = useSearchableSetting();
+  const { machine, canWrite } = props;
+  const state = idleThreadState(machine);
+  const canReturn = idleThreadModePatch(machine, "onReturn") !== null;
+  const description = {
+    beforeCacheExpires: gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`,
+    onReturn: gt`Offer to compact a large idle Claude thread when you come back to it.`,
+    off: gt`Never compact an idle thread automatically.`,
+    claudeOnly: gt`An older setting that only compacts Claude threads. Choose again to include Codex and Antigravity.`,
+    warm: gt`“Keep warm” is being removed. Choose another setting.`,
+  }[state];
+  const label = (value: string | null) =>
+    MODES.some((mode) => mode === value)
+      ? idleCompactionModeLabel(value as IdleCompactionMode, messages)
+      : state === "warm"
+        ? gt`Keep warm`
+        : gt`Claude only`;
   return (
     <>
       <SettingsRow
-        {...setting("machine-idle-policy")}
-        serverScoped
+        {...setting("compact-idle-threads")}
+        serverScoped={props.serverScoped}
         settingKeys={["machineIdlePolicy"]}
-        description={
-          settings.machineIdlePolicy === undefined
-            ? gt`Choose a mode to replace this machine’s current idle rules.`
-            : policy.mode === "warm"
-              ? gt`Send one short request per idle thread. This uses quota.`
-              : policy.mode === "compact"
-                ? gt`Compact large idle threads once when the provider supports it.`
-                : gt`Take no idle action.`
+        description={description}
+        status={
+          canReturn ? undefined : gt`Update T3 Code on this machine to use “When you return”.`
         }
         control={
-          <ToggleGroup
-            aria-label={gt`While idle`}
+          <Select
             disabled={!canWrite}
-            value={settings.machineIdlePolicy === undefined ? [] : [policy.mode]}
-            onValueChange={([mode]) => {
-              if (mode === "off" || mode === "warm" || mode === "compact") save({ mode });
+            value={state === "claudeOnly" || state === "warm" ? null : state}
+            onValueChange={(value) => {
+              const mode = MODES.find((candidate) => candidate === value);
+              const patch = mode === undefined ? null : idleThreadModePatch(machine, mode);
+              if (patch !== null) props.onSave(patch);
             }}
           >
-            <Toggle value="off">{labels.off}</Toggle>
-            <Toggle value="warm">{labels.warm}</Toggle>
-            <Toggle value="compact">{labels.compact}</Toggle>
-          </ToggleGroup>
+            <SelectTrigger
+              size="sm"
+              className="w-full sm:w-56"
+              aria-label={gt`Compact idle threads`}
+            >
+              <SelectValue>{label}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {MODES.map((mode) => (
+                <SelectItem
+                  hideIndicator
+                  key={mode}
+                  value={mode}
+                  disabled={mode === "onReturn" && !canReturn}
+                >
+                  {idleCompactionModeLabel(mode, messages)}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
         }
       />
-      {settings.machineIdlePolicy === undefined ? (
-        <>
-          <CompactIdleThreadsRow />
-          <CacheWarmAfterSettings />
-        </>
-      ) : (
-        IDLE_THREAD_PROVIDERS.map(({ driver, label }) => (
-          <SettingsRow
-            key={driver}
-            serverScoped
-            managedPaths={[`machineIdlePolicy.${driver}`]}
-            title={label}
-            control={
-              <div className="grid gap-2 sm:grid-flow-col">
-                <IdleNumber
-                  label={gt`Idle time (min)`}
-                  provider={label}
-                  value={policy[driver].idleMinutes}
-                  max={720}
-                  disabled={!canWrite || policy.mode === "off"}
-                  onSave={(idleMinutes) => save({ [driver]: { idleMinutes } })}
-                />
-                {policy.mode === "compact" ? (
-                  <IdleNumber
-                    label={gt`Minimum context (k tokens)`}
-                    provider={label}
-                    value={policy[driver].minContextTokens / 1_000}
-                    max={10_000}
-                    disabled={!canWrite}
-                    onSave={(value) => save({ [driver]: { minContextTokens: value * 1_000 } })}
-                  />
-                ) : null}
-              </div>
-            }
-          />
-        ))
-      )}
+      {props.others.length > 0 && state !== "claudeOnly" && state !== "warm" ? (
+        <OtherMachinesRow {...props} />
+      ) : null}
+      {state === "beforeCacheExpires" ? (
+        <AdvancedSettings targetIds={[]}>
+          {IDLE_THREAD_PROVIDERS.map(({ driver, label: provider }) => (
+            <IdleProviderRow
+              key={driver}
+              serverScoped={props.serverScoped}
+              driver={driver}
+              provider={provider}
+              machine={machine}
+              canWrite={canWrite}
+              onSave={props.onSave}
+            />
+          ))}
+        </AdvancedSettings>
+      ) : null}
     </>
+  );
+}
+
+/** The Providers page edits one machine; this copies its mode and numbers to the rest. */
+function OtherMachinesRow({
+  machine,
+  unsaved,
+  others,
+  onSaveElsewhere,
+  onFailed,
+}: Parameters<typeof IdleThreadSettings>[0]) {
+  const gt = useGT();
+  const [saving, setSaving] = useState(false);
+  const different = others.filter((other) => !sameIdleThreadSettings(machine, other));
+  // Upstream servers take the mode, for Claude only and without the numbers.
+  const claudeOnly = others.filter((other) => other.capabilities?.machineIdlePolicy !== true);
+  const applyEverywhere = async () => {
+    setSaving(true);
+    const failed = await Promise.all(
+      different.map(async (other) => {
+        const patch = copyIdleThreadSettingsPatch(machine, other);
+        return patch !== null && (await onSaveElsewhere(other, patch)) ? [] : [other.label];
+      }),
+    ).finally(() => setSaving(false));
+    if (failed.flat().length > 0) onFailed(failed.flat());
+  };
+  return (
+    <SettingsRow
+      title={gt`Other connected machines`}
+      description={
+        different.length === 0
+          ? gt`All of them use these settings.`
+          : gt`Different on ${{ machines: different.map((other) => other.label).join(", ") }}.`
+      }
+      status={
+        claudeOnly.length > 0 && idleThreadState(machine) === "beforeCacheExpires"
+          ? gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`
+          : undefined
+      }
+      control={
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={saving || unsaved || different.length === 0}
+          onClick={() => void applyEverywhere()}
+        >
+          {gt`Use on all machines`}
+        </Button>
+      }
+    />
+  );
+}
+
+function IdleProviderRow({
+  serverScoped,
+  driver,
+  provider,
+  machine,
+  canWrite,
+  onSave,
+}: {
+  readonly serverScoped: boolean;
+  readonly driver: IdleThreadProvider;
+  readonly provider: string;
+  readonly machine: IdleThreadMachine;
+  readonly canWrite: boolean;
+  readonly onSave: (patch: ServerSettingsPatch) => void;
+}) {
+  const gt = useGT();
+  const current = machineIdlePolicy(machine.settings)[driver];
+  const defaults = IDLE_THREAD_DEFAULTS[driver];
+  const save = (values: Partial<typeof current>) =>
+    onSave({ machineIdlePolicy: { [driver]: values } });
+  return (
+    <SettingsRow
+      serverScoped={serverScoped}
+      managedPaths={[`machineIdlePolicy.${driver}`]}
+      title={provider}
+      description={
+        driver === "claudeAgent"
+          ? gt`Compacts at the latest two minutes before its cache expires.`
+          : gt`It does not report when its cache expires, so the time is an estimate.`
+      }
+      resetAction={
+        current.idleMinutes !== defaults.idleMinutes ||
+        current.minContextTokens !== defaults.minContextTokens ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset ${{ title: provider }} to default`}
+            onClick={() => save(defaults)}
+          />
+        ) : null
+      }
+      control={
+        <div className="grid gap-2 sm:grid-flow-col">
+          <IdleNumber
+            label={gt`Idle time (min)`}
+            provider={provider}
+            value={current.idleMinutes}
+            max={MAX_IDLE_MINUTES[driver]}
+            disabled={!canWrite}
+            onSave={(idleMinutes) => save({ idleMinutes })}
+          />
+          <IdleNumber
+            label={gt`Minimum context (k tokens)`}
+            provider={provider}
+            value={current.minContextTokens / 1_000}
+            max={10_000}
+            disabled={!canWrite}
+            onSave={(value) => save({ minContextTokens: value * 1_000 })}
+          />
+        </div>
+      }
+    />
   );
 }
 

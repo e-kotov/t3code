@@ -4,7 +4,7 @@ import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { isIdleThreadProvider, type MachineIdlePolicy } from "@t3tools/shared/threadCachePolicy";
 import * as DateTime from "effect/DateTime";
-import { blocksMachineCompaction, machineIdleWindow } from "./IdleThreadTiming.ts";
+import { blocksMachineCompaction, machineCompactionWindow } from "./IdleThreadTiming.ts";
 
 // Claude Code's idleCompaction defaults to 200K and won't go below 100K. Below
 // that a cold re-read is cheap, so compacting mostly loses context for little
@@ -124,7 +124,7 @@ export function idleCompactionWindow(
   const expiresAt = usages[0]?.promptCacheExpiresAt;
   if (limits !== undefined) {
     if (driver === "claudeAgent" && expiresAt === undefined) return null;
-    const window = machineIdleWindow(
+    const window = machineCompactionWindow(
       latestRun.completedAt,
       limits.idleMinutes,
       expiresAt === undefined ? undefined : Date.parse(expiresAt),

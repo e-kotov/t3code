@@ -1,102 +1,215 @@
-import { AuthSettingsWriteScope, type ServerSettingsPatch } from "@t3tools/contracts";
-import { IDLE_THREAD_PROVIDERS, machineIdlePolicy } from "@t3tools/shared/threadCachePolicy";
-import { useGT } from "gt-react-native";
+import {
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+  type IdleCompactionMode,
+  type ServerSettingsPatch,
+} from "@t3tools/contracts";
+import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
+import {
+  copyIdleThreadSettingsPatch,
+  IDLE_THREAD_DEFAULTS,
+  IDLE_THREAD_PROVIDERS,
+  idleThreadModePatch,
+  idleThreadState,
+  MAX_IDLE_MINUTES,
+  machineIdlePolicy,
+  sameIdleThreadSettings,
+} from "@t3tools/shared/threadCachePolicy";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { SettingsTarget } from "./settings-environment-filter";
+import { usePendingSaves } from "./usePendingSaves";
+
+const MODES = [
+  "onReturn",
+  "beforeCacheExpires",
+  "off",
+] as const satisfies ReadonlyArray<IdleCompactionMode>;
+
+const idleMachine = ({ serverConfig }: Pick<SettingsTarget, "serverConfig">) => ({
+  settings: serverConfig.settings,
+  capabilities: serverConfig.environment.capabilities,
+});
 
 export function MachineIdleSettings({ environment }: { readonly environment: SettingsTarget }) {
   const gt = useGT();
-  const { environmentId, serverConfig } = environment;
+  const messages = useMessages();
+  const { environmentId } = environment;
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const { environments } = useEnvironments();
   const update = useAtomCommand(serverEnvironment.updateSettings, {
     label: "idle thread settings",
   });
-  if (!serverConfig.environment.capabilities?.machineIdlePolicy) return null;
-  const settings = serverConfig.settings;
-  const policy = machineIdlePolicy(settings);
-  const configured = settings.machineIdlePolicy !== undefined;
-  const save = async (patch: NonNullable<ServerSettingsPatch["machineIdlePolicy"]>) => {
-    if (!canWrite) return false;
-    const outcome = await update({ environmentId, input: { patch: { machineIdlePolicy: patch } } });
+  const [advanced, setAdvanced] = useState(false);
+  const { saving, track } = usePendingSaves();
+  const [failed, setFailed] = useState<ReadonlyArray<string>>([]);
+  const machine = idleMachine(environment);
+  const state = idleThreadState(machine);
+  // Upstream servers have one mode, for Claude only and without numbers.
+  const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
+  const policy = machineIdlePolicy(machine.settings);
+  const saveOn = async (target: EnvironmentId, patch: ServerSettingsPatch) => {
+    const outcome = await track(update({ environmentId: target, input: { patch } }));
     return outcome._tag === "Success";
   };
-  const modes = [
-    { value: "off", label: gt`Off` },
-    { value: "warm", label: gt`Keep warm` },
-    { value: "compact", label: gt`Compact` },
-  ] as const;
+  // Copying waits for this, so a change this machine refuses never reaches the others.
+  const save = async (patch: ServerSettingsPatch) => canWrite && saveOn(environmentId, patch);
+  const others = environments.filter(
+    (entry): entry is SettingsTarget =>
+      entry.environmentId !== environmentId &&
+      entry.connection.phase === "connected" &&
+      entry.serverConfig !== null,
+  );
+  const different = others.filter((other) => !sameIdleThreadSettings(machine, idleMachine(other)));
+  const claudeOnly = others.filter(
+    (other) => other.serverConfig.environment.capabilities?.machineIdlePolicy !== true,
+  );
+  const applyEverywhere = async () => {
+    const outcomes = await Promise.all(
+      different.map(async (other) => {
+        const patch = copyIdleThreadSettingsPatch(machine, idleMachine(other));
+        return patch !== null && (await saveOn(other.environmentId, patch)) ? [] : [other.label];
+      }),
+    );
+    setFailed(outcomes.flat());
+  };
+  const description = {
+    beforeCacheExpires: hasPolicy
+      ? gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
+      : gt`Compact a large idle Claude thread once, shortly before its prompt cache should expire.`,
+    onReturn: gt`Offer to compact a large idle Claude thread when you come back to it.`,
+    off: gt`Never compact an idle thread automatically.`,
+    claudeOnly: gt`An older setting that only compacts Claude threads. Choose again to include Codex and Antigravity.`,
+    warm: gt`“Keep warm” is being removed. Choose another setting.`,
+  }[state];
+  const canReturn = idleThreadModePatch(machine, "onReturn") !== null;
   return (
-    <View className="gap-3 p-4">
-      <Text className="font-semibold">{gt`While idle`}</Text>
-      <View className="flex-row gap-2" accessibilityRole="radiogroup">
-        {modes.map(({ value, label }) => {
-          const selected = configured && value === policy.mode;
-          return (
-            <Pressable
-              key={value}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected, disabled: !canWrite }}
-              disabled={!canWrite}
-              className={
-                selected
-                  ? "min-h-11 flex-1 justify-center rounded-lg bg-primary"
-                  : "min-h-11 flex-1 justify-center rounded-lg border border-border"
-              }
-              onPress={() => {
-                void save({ mode: value });
-              }}
-            >
-              <Text className={selected ? "text-center text-primary-foreground" : "text-center"}>
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
+    <View>
+      <View className="gap-1 p-4">
+        <Text className="font-semibold">{gt`Compact idle threads`}</Text>
+        <Text className="text-sm text-foreground-muted">{description}</Text>
+        {canReturn ? null : (
+          <Text className="text-sm text-foreground-muted">
+            {gt`Update T3 Code on this machine to use “When you return”.`}
+          </Text>
+        )}
       </View>
-      {!configured ? (
-        <Text className="text-sm text-foreground-muted">
-          {gt`Choose a mode to replace this machine’s current idle rules.`}
-        </Text>
-      ) : (
-        <Text className="text-sm text-foreground-muted">
-          {policy.mode === "warm"
-            ? gt`Send one short request per idle thread. This uses quota.`
-            : policy.mode === "compact"
-              ? gt`Compact large idle threads once when the provider supports it.`
-              : gt`Take no idle action.`}
-        </Text>
-      )}
-      {configured &&
-        IDLE_THREAD_PROVIDERS.map(({ driver, label }) => (
-          <View key={driver} className="gap-2 border-t border-border pt-3">
-            <Text className="font-medium">{label}</Text>
-            <IdleNumber
-              key={`idle-${policy[driver].idleMinutes}`}
-              label={gt`Idle time (min)`}
-              provider={label}
-              value={policy[driver].idleMinutes}
-              max={720}
-              editable={canWrite && policy.mode !== "off"}
-              onSave={(idleMinutes) => save({ [driver]: { idleMinutes } })}
-            />
-            {policy.mode === "compact" ? (
-              <IdleNumber
-                key={`context-${policy[driver].minContextTokens}`}
-                label={gt`Minimum context (k tokens)`}
-                provider={label}
-                value={policy[driver].minContextTokens / 1_000}
-                max={10_000}
-                editable={canWrite}
-                onSave={(value) => save({ [driver]: { minContextTokens: value * 1_000 } })}
-              />
-            ) : null}
-          </View>
+      <View accessibilityRole="radiogroup">
+        {MODES.map((mode) => (
+          <ListChoiceRow
+            key={mode}
+            separated
+            label={idleCompactionModeLabel(mode, messages)}
+            selected={state === mode}
+            disabled={!canWrite || idleThreadModePatch(machine, mode) === null}
+            onPress={() => {
+              const patch = idleThreadModePatch(machine, mode);
+              if (patch !== null && state !== mode) void save(patch);
+            }}
+          />
         ))}
+      </View>
+      {hasPolicy && others.length > 0 && state !== "claudeOnly" && state !== "warm" ? (
+        <View className="gap-2 border-t border-border p-4">
+          <Text className="text-sm text-foreground-muted">
+            {failed.length > 0
+              ? gt`Could not save on ${{ machines: failed.join(", ") }}.`
+              : different.length === 0
+                ? gt`Your other connected machines use these settings too.`
+                : gt`Different on ${{ machines: different.map((other) => other.label).join(", ") }}.`}
+          </Text>
+          {state === "beforeCacheExpires" && claudeOnly.length > 0 ? (
+            <Text className="text-sm text-foreground-muted">
+              {gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`}
+            </Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: saving || different.length === 0 }}
+            disabled={saving || different.length === 0}
+            className="min-h-11 justify-center rounded-lg border border-border disabled:opacity-50"
+            onPress={() => {
+              void applyEverywhere();
+            }}
+          >
+            <Text className="text-center">{gt`Use on all machines`}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {hasPolicy && state === "beforeCacheExpires" ? (
+        <View className="border-t border-border">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: advanced }}
+            className="min-h-11 justify-center px-4"
+            onPress={() => setAdvanced((open) => !open)}
+          >
+            <Text className="text-foreground-muted">{gt`Advanced`}</Text>
+          </Pressable>
+          {advanced
+            ? IDLE_THREAD_PROVIDERS.map(({ driver, label }) => {
+                const { idleMinutes, minContextTokens } = policy[driver];
+                const defaults = IDLE_THREAD_DEFAULTS[driver];
+                return (
+                  <View key={driver} className="gap-2 border-t border-border p-4">
+                    <Text className="font-medium">{label}</Text>
+                    <Text className="text-sm text-foreground-muted">
+                      {driver === "claudeAgent"
+                        ? gt`Compacts at the latest two minutes before its cache expires.`
+                        : gt`It does not report when its cache expires, so the time is an estimate.`}
+                    </Text>
+                    <IdleNumber
+                      key={`idle-${idleMinutes}`}
+                      label={gt`Idle time (min)`}
+                      provider={label}
+                      value={idleMinutes}
+                      max={MAX_IDLE_MINUTES[driver]}
+                      editable={canWrite}
+                      onSave={(value) =>
+                        save({ machineIdlePolicy: { [driver]: { idleMinutes: value } } })
+                      }
+                    />
+                    <IdleNumber
+                      key={`context-${minContextTokens}`}
+                      label={gt`Minimum context (k tokens)`}
+                      provider={label}
+                      value={minContextTokens / 1_000}
+                      max={10_000}
+                      editable={canWrite}
+                      onSave={(value) =>
+                        save({
+                          machineIdlePolicy: { [driver]: { minContextTokens: value * 1_000 } },
+                        })
+                      }
+                    />
+                    {canWrite &&
+                    (idleMinutes !== defaults.idleMinutes ||
+                      minContextTokens !== defaults.minContextTokens) ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        className="min-h-11 justify-center"
+                        onPress={() => {
+                          void save({ machineIdlePolicy: { [driver]: defaults } });
+                        }}
+                      >
+                        <Text className="text-primary-text">
+                          {gt`Reset ${{ title: label }} to default`}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                );
+              })
+            : null}
+        </View>
+      ) : null}
     </View>
   );
 }
