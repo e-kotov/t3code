@@ -12023,6 +12023,7 @@
   "ebecc712208e02ad": [["address"], " · found automatically"],
   "369d06ab8037283f": "Applies to the route marked In use. Other routes may have different permissions and have not been checked.",
   "a7d5ffa158c87f14": "Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.",
+  "c40ae73d5319d57c": "Compact a large idle Claude thread once, shortly before its prompt cache should expire.",
   "4469c25d6afc4480": "Offer to compact a large idle Claude thread when you come back to it.",
   "7b0f3fe715d1bf54": "Never compact an idle thread automatically.",
   "422f9ff9fc71c9d5": "An older setting that only compacts Claude threads. Choose again to include Codex and Antigravity.",
@@ -12032,6 +12033,11 @@
   "76747360ea361c41": ["Could not save on ", ["machines"], "."],
   "cdcbda0353b19a4b": "Your other connected machines use these settings too.",
   "5735167603d45c88": ["Different on ", ["machines"], "."],
+  "7a18df31c4a9b294": [
+    "On ",
+    ["machines"],
+    ", this only covers Claude and your numbers do not apply."
+  ],
   "cf63fa281bd01eac": "Use on all machines",
   "4a086cfde236d77b": "Compacts at the latest two minutes before its cache expires.",
   "f64fb7d060dcc850": "It does not report when its cache expires, so the time is an estimate.",

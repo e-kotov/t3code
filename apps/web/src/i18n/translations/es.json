@@ -18411,6 +18411,11 @@
   "c518b823d4a77b6c": "Otras máquinas conectadas",
   "176ce8620de31eda": "Todas usan estos ajustes.",
   "5735167603d45c88": ["Diferente en ", ["machines"], "."],
+  "7a18df31c4a9b294": [
+    "En ",
+    ["machines"],
+    ", esto solo se aplica a Claude y no se usan tus valores."
+  ],
   "cf63fa281bd01eac": "Usar en todas las máquinas",
   "4a086cfde236d77b": "Compacta como muy tarde dos minutos antes de que caduque su caché.",
   "f64fb7d060dcc850": "No indica cuándo caduca su caché, así que el tiempo es una estimación.",

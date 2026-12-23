@@ -18506,6 +18506,11 @@
   "c518b823d4a77b6c": "Autres machines connectées",
   "176ce8620de31eda": "Elles utilisent toutes ces réglages.",
   "5735167603d45c88": ["Différent sur ", ["machines"], "."],
+  "7a18df31c4a9b294": [
+    "Sur ",
+    ["machines"],
+    ", cela ne concerne que Claude et vos valeurs ne s’appliquent pas."
+  ],
   "cf63fa281bd01eac": "Utiliser sur toutes les machines",
   "4a086cfde236d77b": "Compacte au plus tard deux minutes avant l’expiration de son cache.",
   "f64fb7d060dcc850": "N’indique pas quand son cache expire ; la durée est donc une estimation.",

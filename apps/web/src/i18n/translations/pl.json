@@ -19885,6 +19885,7 @@
   "c518b823d4a77b6c": "Inne połączone komputery",
   "176ce8620de31eda": "Wszystkie używają tych ustawień.",
   "5735167603d45c88": ["Inne ustawienia na: ", ["machines"], "."],
+  "7a18df31c4a9b294": ["Tylko dla Claude i bez Twoich wartości na: ", ["machines"], "."],
   "cf63fa281bd01eac": "Użyj na wszystkich komputerach",
   "4a086cfde236d77b": "Kompaktuje najpóźniej dwie minuty przed wygaśnięciem cache.",
   "f64fb7d060dcc850": "Nie podaje, kiedy wygasa cache, więc czas jest szacunkowy.",

@@ -12252,6 +12252,7 @@
   "ebecc712208e02ad": [["address"], " · automatisch gefunden"],
   "369d06ab8037283f": "Gilt für die als „In Verwendung“ markierte Route. Andere Routen können andere Berechtigungen haben und wurden nicht geprüft.",
   "a7d5ffa158c87f14": "Komprimiert einen großen inaktiven Thread einmal, kurz bevor sein Prompt-Cache voraussichtlich abläuft. Funktioniert mit Claude, Codex und Antigravity.",
+  "c40ae73d5319d57c": "Komprimiert einen großen inaktiven Claude-Thread einmal, kurz bevor sein Prompt-Cache voraussichtlich abläuft.",
   "4469c25d6afc4480": "Bietet an, einen großen inaktiven Claude-Thread zu komprimieren, wenn du zu ihm zurückkommst.",
   "7b0f3fe715d1bf54": "Komprimiert inaktive Threads nie automatisch.",
   "422f9ff9fc71c9d5": "Eine ältere Einstellung, die nur Claude-Threads komprimiert. Wähle erneut, um Codex und Antigravity einzuschließen.",
@@ -12261,6 +12262,11 @@
   "76747360ea361c41": ["Speichern fehlgeschlagen auf ", ["machines"], "."],
   "cdcbda0353b19a4b": "Deine anderen verbundenen Rechner verwenden diese Einstellungen auch.",
   "5735167603d45c88": ["Abweichend auf ", ["machines"], "."],
+  "7a18df31c4a9b294": [
+    "Auf ",
+    ["machines"],
+    " gilt das nur für Claude, und deine Werte werden nicht verwendet."
+  ],
   "cf63fa281bd01eac": "Auf allen Rechnern verwenden",
   "4a086cfde236d77b": "Komprimiert spätestens zwei Minuten, bevor der Cache abläuft.",
   "f64fb7d060dcc850": "Meldet nicht, wann der Cache abläuft, daher ist die Zeit eine Schätzung.",

@@ -17,6 +17,7 @@ import {
   type SimlockDeviceHostConfig,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
+import { IDLE_THREAD_DEFAULTS } from "@t3tools/shared/threadCachePolicy";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -1980,7 +1981,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         Effect.provide(
           layerServerSettings({
             ...policy,
-            settings: { machineIdlePolicy: { value: { mode: "compact" }, locked: false } },
+            settings: {
+              machineIdlePolicy: {
+                value: { ...IDLE_THREAD_DEFAULTS, mode: "compact" },
+                locked: false,
+              },
+            },
           }),
         ),
       ),

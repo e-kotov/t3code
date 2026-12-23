@@ -105,7 +105,9 @@ it("copies the mode and numbers to every machine that differs and names the ones
   await using screen = await render(element);
   await expect.element(screen.getByText("Different on Server, upstream, Phone.")).toBeVisible();
   await expect
-    .element(screen.getByText("On upstream, this only covers Claude and your numbers do not apply."))
+    .element(
+      screen.getByText("On upstream, this only covers Claude and your numbers do not apply."),
+    )
     .toBeVisible();
   await screen.getByRole("button", { name: "Use on all machines" }).click();
   await vi.waitFor(() => expect(onFailed).toHaveBeenCalledExactlyOnceWith(["Phone"]));

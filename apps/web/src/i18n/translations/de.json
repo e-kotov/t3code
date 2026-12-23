@@ -18496,6 +18496,11 @@
   "c518b823d4a77b6c": "Andere verbundene Rechner",
   "176ce8620de31eda": "Alle verwenden diese Einstellungen.",
   "5735167603d45c88": ["Abweichend auf ", ["machines"], "."],
+  "7a18df31c4a9b294": [
+    "Auf ",
+    ["machines"],
+    " gilt das nur für Claude, und deine Werte werden nicht verwendet."
+  ],
   "cf63fa281bd01eac": "Auf allen Rechnern verwenden",
   "4a086cfde236d77b": "Komprimiert spätestens zwei Minuten, bevor der Cache abläuft.",
   "f64fb7d060dcc850": "Meldet nicht, wann der Cache abläuft, daher ist die Zeit eine Schätzung.",

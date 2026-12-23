@@ -18311,6 +18311,11 @@
   "c518b823d4a77b6c": "Andra anslutna datorer",
   "176ce8620de31eda": "Alla använder de här inställningarna.",
   "5735167603d45c88": ["Annorlunda på ", ["machines"], "."],
+  "7a18df31c4a9b294": [
+    "På ",
+    ["machines"],
+    " gäller detta bara Claude och dina värden används inte."
+  ],
   "cf63fa281bd01eac": "Använd på alla datorer",
   "4a086cfde236d77b": "Komprimerar senast två minuter innan cachen går ut.",
   "f64fb7d060dcc850": "Rapporterar inte när cachen går ut, så tiden är en uppskattning.",

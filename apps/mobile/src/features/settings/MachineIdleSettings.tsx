@@ -40,7 +40,7 @@ const idleMachine = ({ serverConfig }: Pick<SettingsTarget, "serverConfig">) => 
 export function MachineIdleSettings({ environment }: { readonly environment: SettingsTarget }) {
   const gt = useGT();
   const messages = useMessages();
-  const { environmentId, serverConfig } = environment;
+  const { environmentId } = environment;
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const { environments } = useEnvironments();
   const update = useAtomCommand(serverEnvironment.updateSettings, {

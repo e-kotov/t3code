@@ -18450,6 +18450,11 @@
   "c518b823d4a77b6c": "Outras máquinas conectadas",
   "176ce8620de31eda": "Todas usam estas configurações.",
   "5735167603d45c88": ["Diferente em ", ["machines"], "."],
+  "7a18df31c4a9b294": [
+    "Em ",
+    ["machines"],
+    ", isso vale apenas para o Claude e seus valores não se aplicam."
+  ],
   "cf63fa281bd01eac": "Usar em todas as máquinas",
   "4a086cfde236d77b": "Compacta no máximo dois minutos antes de o cache expirar.",
   "f64fb7d060dcc850": "Não informa quando o cache expira, então o tempo é uma estimativa.",
