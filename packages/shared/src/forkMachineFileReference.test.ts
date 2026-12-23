@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { formatMachineFileReference, parseMachineFileReference } from "./forkMachineFileReference.ts";
+import {
+  formatMachineFileReference,
+  parseMachineFileReference,
+} from "./forkMachineFileReference.ts";
 
 describe("machine file references", () => {
   it.each([
@@ -36,6 +39,8 @@ describe("machine file references", () => {
     "t3-file://v1/machine/%5C%5Chost%5Cshare%5Ca.txt",
     "t3-file://v1/machine/%2Fwork%2Fbroken%FF",
     "t3-file://v1/machine/%2Fwork%2Fnotes.txt?query=1",
+    "t3-file://v1/machine/%2Fwork%2Fnotes.txt#L3C5-L7C9",
+    "t3-file://v1/machine/%2Fwork%2Fnotes.txt#L3-L7C9",
     "t3-file://v1/machine/%2Fwork%2Fnotes.txt:0",
     "t3-file://v1/machine/%2Fwork%2Fnotes.txt:9007199254740992",
     "t3-file://v1/machine/%2Fwork%2F%00notes.txt",

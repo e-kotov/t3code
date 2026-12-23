@@ -473,10 +473,10 @@ function safeUrl(value: string): string {
 const parseChatThreadLinkHref = (href: string, environmentId: EnvironmentId | null) =>
   parseThreadLinkHref(href, threadLinkOrigins(environmentId));
 
-function markdownUrlTransform(href: string, key?: string) {
+function markdownUrlTransform(href: string) {
   if (parseAssistantCitationHref(href)) return href;
   if (parseComposerContextHref(href)) return href;
-  if (parseThreadLinkHref(href) || (key === "href" && parseMachineFileReference(href))) return href;
+  if (parseThreadLinkHref(href)) return href;
   if (isWindowsDrivePathHref(href)) return href;
   if (isLocalEditorFileHref(href)) return href;
   if (parseMarkdownSandboxFileLink(href)) return href;
@@ -1628,8 +1628,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
     if (citation) {
       return <AssistantCitationEmbed citation={citation} leading={leading} trailing={trailing} />;
     }
-    const machineFile = href ? parseMachineFileReference(href) : null;
-    if (machineFile) return <ForkMachineFileReference reference={machineFile} />;
     const threadLink = href ? parseChatThreadLinkHref(href, environmentId) : null;
     if (threadLink) {
       const written = hastPlainTextDeep(node);
@@ -2368,7 +2366,11 @@ function parseOptions(
   if (!byFlags) markdownOptions.set(extensions, (byFlags = new Map()));
   const key = `${+flags.math}${+flags.breaks}${+flags.escapeHtml}${+flags.insights}${+flags.speechOffsets}`;
   let options = byFlags.get(key);
-  if (!options) byFlags.set(key, (options = { ...flags, extensions }));
+  if (!options)
+    byFlags.set(
+      key,
+      (options = { ...flags, extensions: { ...extensions, machineFileReferences: true } }),
+    );
   return options;
 }
 

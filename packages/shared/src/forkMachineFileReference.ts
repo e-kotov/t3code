@@ -5,7 +5,7 @@ const PREFIX = "t3-file://v1/";
 const CONTROL = /[\p{Cc}\p{Cf}]/u;
 const DRIVE = /^[a-zA-Z]:[\\/]/;
 const POSITION =
-  /^(?::[1-9]\d*(?::[1-9]\d*|-[1-9]\d*)?|#L[1-9]\d*(?:C[1-9]\d*)?(?:-L?[1-9]\d*(?:C[1-9]\d*)?)?)$/i;
+  /^(?::[1-9]\d*(?::[1-9]\d*|-[1-9]\d*)?|#L[1-9]\d*(?:C[1-9]\d*)?(?:-L?[1-9]\d*)?)$/i;
 const encodeSegment = (text: string) =>
   encodeURIComponent(text).replace(
     /[!'()*]/g,

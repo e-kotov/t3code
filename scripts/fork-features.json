@@ -638,11 +638,12 @@
     {
       "id": "machine-file-references",
       "group": "Connections",
-      "summary": "machine-labelled file references retain the destination and offer a deliberate local picker or path copy",
+      "summary": "machine-labelled file references retain the destination and offer explicit path copy without navigation",
       "readme": false,
       "tests": [
         "packages/shared/src/forkMachineFileReference.test.ts",
-        "apps/web/src/components/chat/ForkMachineFileReference.browser.test.tsx"
+        "apps/web/src/components/chat/ForkMachineFileReference.browser.test.tsx",
+        "apps/web/src/markdown/forkMachineFileReferenceHast.test.ts"
       ]
     }
   ]
