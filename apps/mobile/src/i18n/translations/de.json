@@ -12255,7 +12255,7 @@
   "c40ae73d5319d57c": "Komprimiert einen großen inaktiven Claude-Thread einmal, kurz bevor sein Prompt-Cache voraussichtlich abläuft.",
   "4469c25d6afc4480": "Bietet an, einen großen inaktiven Claude-Thread zu komprimieren, wenn du zu ihm zurückkommst.",
   "7b0f3fe715d1bf54": "Komprimiert inaktive Threads nie automatisch.",
-  "422f9ff9fc71c9d5": "Eine ältere Einstellung, die nur Claude-Threads komprimiert. Wähle erneut, um Codex und Antigravity einzuschließen.",
+  "5c6dda4f5934dbd1": "Auf diesem Rechner gelten noch ältere Einstellungen, für einzelne Threads oder nur für Claude. Wähle erneut, um sie zu ersetzen.",
   "33b1ae8347f39b83": "„Cache aktiv halten“ wird entfernt. Wähle eine andere Einstellung.",
   "7fd508716da071e1": "Inaktive Threads komprimieren",
   "278d493e5cbe77c5": "Aktualisiere T3 Code auf diesem Rechner, um „Wenn du zurückkommst“ zu verwenden.",

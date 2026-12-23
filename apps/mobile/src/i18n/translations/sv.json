@@ -12116,7 +12116,7 @@
   "c40ae73d5319d57c": "Komprimerar en stor inaktiv Claude-tråd en gång, strax innan dess promptcache väntas gå ut.",
   "4469c25d6afc4480": "Erbjuder att komprimera en stor inaktiv Claude-tråd när du kommer tillbaka till den.",
   "7b0f3fe715d1bf54": "Komprimerar aldrig en inaktiv tråd automatiskt.",
-  "422f9ff9fc71c9d5": "En äldre inställning som bara komprimerar Claude-trådar. Välj igen för att ta med Codex och Antigravity.",
+  "5c6dda4f5934dbd1": "Äldre inställningar gäller fortfarande på den här datorn, för vissa trådar eller bara för Claude. Välj igen för att ersätta dem.",
   "33b1ae8347f39b83": "”Håll cachen aktiv” tas bort. Välj en annan inställning.",
   "7fd508716da071e1": "Komprimera inaktiva trådar",
   "278d493e5cbe77c5": "Uppdatera T3 Code på den här datorn för att använda ”När du kommer tillbaka”.",

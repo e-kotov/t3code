@@ -12219,7 +12219,7 @@
   "c40ae73d5319d57c": "Compacta uma vez uma thread ociosa grande do Claude, pouco antes de o cache do prompt provavelmente expirar.",
   "4469c25d6afc4480": "Oferece compactar uma thread ociosa grande do Claude quando você volta a ela.",
   "7b0f3fe715d1bf54": "Nunca compacta automaticamente uma thread ociosa.",
-  "422f9ff9fc71c9d5": "Uma configuração antiga que compacta apenas threads do Claude. Escolha novamente para incluir Codex e Antigravity.",
+  "5c6dda4f5934dbd1": "Configurações antigas ainda se aplicam nesta máquina, para algumas threads ou somente para o Claude. Escolha novamente para substituí-las.",
   "33b1ae8347f39b83": "“Manter cache ativo” será removido. Escolha outra configuração.",
   "7fd508716da071e1": "Compactar threads ociosas",
   "278d493e5cbe77c5": "Atualize o T3 Code nesta máquina para usar “Quando você voltar”.",

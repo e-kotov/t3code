@@ -12232,7 +12232,7 @@
   "c40ae73d5319d57c": "Compacta una vez un hilo inactivo grande de Claude, poco antes de que previsiblemente caduque su caché de prompts.",
   "4469c25d6afc4480": "Ofrece compactar un hilo inactivo grande de Claude cuando vuelves a él.",
   "7b0f3fe715d1bf54": "Nunca compacta automáticamente un hilo inactivo.",
-  "422f9ff9fc71c9d5": "Un ajuste antiguo que solo compacta hilos de Claude. Vuelve a elegir para incluir Codex y Antigravity.",
+  "5c6dda4f5934dbd1": "En esta máquina aún se aplican ajustes antiguos, para algunos hilos o solo para Claude. Vuelve a elegir para reemplazarlos.",
   "33b1ae8347f39b83": "«Mantener la caché activa» se va a eliminar. Elige otro ajuste.",
   "7fd508716da071e1": "Compactar hilos inactivos",
   "278d493e5cbe77c5": "Actualiza T3 Code en esta máquina para usar «Cuando vuelvas».",
