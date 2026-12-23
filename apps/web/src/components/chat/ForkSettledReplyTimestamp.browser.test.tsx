@@ -1,14 +1,26 @@
-import { EnvironmentId, ThreadId, type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { RegistryContext } from "@effect/atom-react";
+import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
+import {
+  EnvironmentId,
+  ThreadId,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { describe, expect, it } from "vite-plus/test";
 
 import { render } from "../../../test/render";
+import { environmentThreadStateAtom } from "../../state/threads";
 import { ForkSettledReplyTimestamp } from "./ForkInProgressReplyTimestamp";
 import { TimelineRowCtx, type TimelineRowSharedState } from "./timelineRowContext";
 
-vi.mock(import("../../state/threads"), async (original) => {
-  const actual = await original();
-  const { Atom } = await import("effect/reactivity");
-  const DateTime = await import("effect/DateTime");
+const threadRef = {
+  environmentId: EnvironmentId.make("environment"),
+  threadId: ThreadId.make("thread"),
+};
+function createTestRegistry() {
   const at = (seconds: number) => DateTime.makeUnsafe(1_750_000_000_000 + seconds * 1000);
   const runs = [
     {
@@ -58,26 +70,45 @@ vi.mock(import("../../state/threads"), async (original) => {
       status: "completed",
     },
   ];
-  const projection = Atom.make({ projection: { runs, attempts, providerTurns, turnItems } });
-  const history = Atom.make({});
-  const visible = Atom.make([]);
-  return {
-    ...actual,
-    environmentThreadDetails: {
-      ...actual.environmentThreadDetails,
-      quietThreadAtom: (() =>
-        projection) as unknown as typeof actual.environmentThreadDetails.quietThreadAtom,
-      historyAtom: (() => history) as unknown as typeof actual.environmentThreadDetails.historyAtom,
-      visibleTurnItemsAtom: (() =>
-        visible) as unknown as typeof actual.environmentThreadDetails.visibleTurnItemsAtom,
-    },
-  };
-});
+  const projection = {
+    thread: { id: threadRef.threadId },
+    runs,
+    attempts,
+    nodes: [],
+    subagents: [],
+    providerSessions: [],
+    providerThreads: [],
+    providerTurns,
+    runtimeRequests: [],
+    messages: [],
+    plans: [],
+    turnItems,
+    checkpointScopes: [],
+    checkpoints: [],
+    contextHandoffs: [],
+    contextTransfers: [],
+    visibleTurnItems: [],
+    updatedAt: at(42),
+  } as unknown as OrchestrationV2ThreadProjection;
+  const stateAtom = environmentThreadStateAtom(threadRef.environmentId, threadRef.threadId);
+  const registry = AtomRegistry.make({
+    initialValues: [
+      Atom.initialValue(
+        stateAtom,
+        AsyncResult.success({
+          ...EMPTY_ENVIRONMENT_THREAD_STATE,
+          status: "live",
+          data: Option.some(projection),
+        }),
+        // Seed the real thread state without opening a server stream in this test.
+        { skipInitialRun: true },
+      ),
+    ],
+  });
+  registry.mount(stateAtom);
+  return registry;
+}
 
-const threadRef = {
-  environmentId: EnvironmentId.make("environment"),
-  threadId: ThreadId.make("thread"),
-};
 const projectedItem = {
   sourceThreadId: threadRef.threadId,
   visibility: "local",
@@ -91,20 +122,28 @@ const projectedItem = {
 } as unknown as OrchestrationV2ProjectedTurnItem;
 
 const context = { threadRef, timestampFormat: "24-hour" } as TimelineRowSharedState;
-const display = (item: OrchestrationV2ProjectedTurnItem | undefined) => (
-  <TimelineRowCtx value={context}>
-    <ForkSettledReplyTimestamp updatedAt="2026-12-23T23:02:00.000Z" projectedItem={item} />
-  </TimelineRowCtx>
+const display = (
+  registry: AtomRegistry.AtomRegistry,
+  item: OrchestrationV2ProjectedTurnItem | undefined,
+) => (
+  <RegistryContext value={registry}>
+    <TimelineRowCtx value={context}>
+      <ForkSettledReplyTimestamp updatedAt="2026-12-23T23:02:00.000Z" projectedItem={item} />
+    </TimelineRowCtx>
+  </RegistryContext>
 );
 
 describe("settled reply footer", () => {
   it("adds the duration and estimated speed next to the unchanged timestamp only for the local reply", async () => {
-    await using screen = await render(display(undefined), { router: false });
+    using stack = new DisposableStack();
+    const registry = stack.adopt(createTestRegistry(), (registry) => registry.dispose());
+    // The timestamp footer has no routing behavior.
+    await using screen = await render(display(registry, undefined), { router: false });
     const timestamp = screen.container.textContent;
     expect(timestamp).toBeTruthy();
-    await screen.rerender(display(projectedItem));
+    await screen.rerender(display(registry, projectedItem));
     expect(screen.container.textContent).toBe(`${timestamp} · 42s · ≈86 tok/s`);
-    await screen.rerender(display({ ...projectedItem, visibility: "inherited" }));
+    await screen.rerender(display(registry, { ...projectedItem, visibility: "inherited" }));
     expect(screen.container.textContent).toBe(timestamp);
   });
 });
