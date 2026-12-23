@@ -1,8 +1,8 @@
 import type { Step } from "./check-changed.ts";
 
 const BROWSER_BATCH_SIZE = 20;
-const UNIT_BATCH_SIZE = 160;
-const LARGE_UNIT_BATCH_WORKERS = 2;
+const UNIT_BATCH_SIZE = 64;
+const LARGE_UNIT_BATCH_WORKERS = 1;
 
 /**
  * Keep the existing selection, but bound the lifetime of browser contexts and mock routes.

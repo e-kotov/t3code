@@ -1,4 +1,4 @@
-import { mFallback } from "gt-react";
+import { mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -55,7 +55,7 @@ describe("device command presentation", () => {
     const called = vi.fn();
     const resolve: MessageResolver = (message, options) => {
       called(message, options);
-      return mFallback(message, options);
+      return mSource(message, options);
     };
     expect(describeRunOutcome({ status: "failed", exitCode: 7 }, resolve)).toBe(
       "Failed with exit code 7",

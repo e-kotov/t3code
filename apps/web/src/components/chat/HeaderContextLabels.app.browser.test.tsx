@@ -27,10 +27,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 it("shows the active environment without a model chip in the complete client", async () => {
   const thread = threadWithHistory("header-context-app", 1);
@@ -51,14 +47,16 @@ it("shows the active environment without a model chip in the complete client", a
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   await document.fonts.ready;
+  app.container.dataset.testid = "header-context-app-root";
+  const captureRoot = page.getByTestId("header-context-app-root");
   if (import.meta.env.VITE_HEADER_CONTEXT_CAPTURE === "before") {
-    await app.locator.screenshot({ path: "../../../../../.t3/header-evidence/before-client.png" });
+    await captureRoot.screenshot({ path: "../../../../../.t3/header-evidence/before-client.png" });
     return;
   }
   const header = app.container.querySelector("[data-chat-header]");
   expect(header?.querySelector("[data-header-machine]")).not.toBeNull();
   expect(header?.querySelector("[data-header-model]")).toBeNull();
   if (import.meta.env.VITE_HEADER_CONTEXT_CAPTURE) {
-    await app.locator.screenshot({ path: "../../../../../.t3/header-evidence/after-client.png" });
+    await captureRoot.screenshot({ path: "../../../../../.t3/header-evidence/after-client.png" });
   }
 });

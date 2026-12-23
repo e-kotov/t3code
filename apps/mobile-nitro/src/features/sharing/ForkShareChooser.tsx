@@ -26,7 +26,12 @@ import {
 } from "../../state/composerDrafts.ts";
 import { environmentCatalog } from "../../state/environments.ts";
 import { rememberSharedNewChat } from "../../state/forkSharedNewChat.ts";
-import { beginNewChat, newChatDraftAtom, restoreSharedNewChat } from "../../state/newChat.ts";
+import {
+  beginNewChat,
+  newChatDraftAtom,
+  newChatSent,
+  restoreSharedNewChat,
+} from "../../state/newChat.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentProjects, environmentThreadShells } from "../../state/threads.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
@@ -35,6 +40,7 @@ import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { showAlert, showToast } from "../../ui/uikit.ts";
 import { queueComposerDraft } from "../thread/Composer.tsx";
+import { globalVoiceSession } from "../voice/voiceSession.ts";
 import {
   decodeForkPendingShare,
   filterForkShareThreads,
@@ -74,6 +80,7 @@ async function applyShare(
 ): Promise<void> {
   await Promise.all([waitForComposerDraftsLoaded(), loadSharedDraftFiles()]);
   const key = `${target.environmentId}:${target.threadId}`;
+  globalVoiceSession.cancelPendingSend(key);
   if (share.text) {
     const merge = resumed ? mergeSharedTextOnce : mergeSharedText;
     queueComposerDraft(target, merge(readComposerDraft(key).text, share.text));
@@ -94,7 +101,7 @@ async function applyShare(
       void showAlert(mNow(msg("Some shared content was skipped")), [...warnings].join("\n"));
     }
   }
-  await Promise.all([flushComposerDrafts(), flushSharedDraftFiles()]);
+  await Promise.all([flushComposerDrafts(true), flushSharedDraftFiles()]);
 }
 
 export function restoreAndroidSharedDraftFiles(): void {
@@ -250,6 +257,8 @@ let stopCatalog: (() => void) | null = null;
  */
 export async function forkOfferIncomingShare(share: ParsedIncomingShare): Promise<boolean> {
   if (Platform.OS !== "android") return false;
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  if (draft !== null) await newChatSent(draft.threadId);
   if (appAtomRegistry.get(environmentCatalog.catalogValueAtom).isReady) {
     await controller.offer(share);
     return true;

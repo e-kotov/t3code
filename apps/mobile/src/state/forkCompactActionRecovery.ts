@@ -1,5 +1,4 @@
-import { m } from "../i18n/messages";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import * as Effect from "effect/Effect";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import { appAtomRegistry } from "./atom-registry";
@@ -30,7 +29,7 @@ async function recoverCompactAction(
   if (!removed) return "deferred";
   setThreadComposerError(
     scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId),
-    m(msg`Compaction failed: ${{ value1: message }}`),
+    (await getMessages())(msg`Compaction failed: ${{ value1: message }}`),
     queuedMessage.messageId,
   );
   return "restored";

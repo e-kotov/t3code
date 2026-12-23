@@ -1,4 +1,5 @@
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
+import { mSource as m } from "gt-react";
 import { expect, it } from "vite-plus/test";
 import { validateCustomEditor } from "./customEditorDraft";
 const editor = {

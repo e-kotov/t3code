@@ -27,10 +27,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 it("shows the machine's slurm countdown in the header and the filter menu", async () => {
   const thread = threadWithHistory("header-machine-slurm", 1);
@@ -57,12 +53,13 @@ it("shows the machine's slurm countdown in the header and the filter menu", asyn
     router: false,
   });
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  app.container.setAttribute("data-testid", "slurm-app-evidence");
   const capture = import.meta.env.VITE_SLURM_CAPTURE as string | undefined;
   if (capture === "before") {
     expect(app.container.querySelector("[data-header-machine]")?.textContent).not.toContain(
       "1h30m",
     );
-    await app.locator.screenshot({
+    await page.getByTestId("slurm-app-evidence").screenshot({
       path: "../../../../../.t3/slurm-evidence/before-header.png",
     });
     await userEvent.click(
@@ -89,7 +86,7 @@ it("shows the machine's slurm countdown in the header and the filter menu", asyn
     expect(machineOption.element().textContent).toContain("1h30m");
   });
   if (capture) {
-    await app.locator.screenshot({
+    await page.getByTestId("slurm-app-evidence").screenshot({
       path: "../../../../../.t3/slurm-evidence/after-header.png",
     });
     await machineOption.screenshot({

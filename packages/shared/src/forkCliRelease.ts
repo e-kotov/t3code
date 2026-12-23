@@ -42,8 +42,8 @@ export function cliReleaseAssetUrl(version: string, fileName: string, baseUrl?: 
   );
 }
 
-export function cliReleaseIndexPageUrl(page: number): string {
-  return `https://api.github.com/repos/${FORK_RELEASE_REPOSITORY}/releases?per_page=100&page=${page}`;
+export function cliReleaseIndexPageUrl(page: number, pageSize = 100): string {
+  return `https://api.github.com/repos/${FORK_RELEASE_REPOSITORY}/releases?per_page=${pageSize}&page=${page}`;
 }
 
 export function newestCliReleaseVersion(

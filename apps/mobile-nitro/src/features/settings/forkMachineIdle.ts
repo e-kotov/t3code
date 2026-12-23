@@ -1,3 +1,11 @@
+import type { IdleCompactionMode } from "@t3tools/contracts";
+
+export const NITRO_IDLE_MODES = [
+  "onReturn",
+  "beforeCacheExpires",
+  "off",
+] as const satisfies ReadonlyArray<IdleCompactionMode>;
+
 /** A whole number from 1 to `max`, as the idle-time and context fields accept, else null. */
 export function parseIdleNumber(raw: string, max: number): number | null {
   const trimmed = raw.trim();

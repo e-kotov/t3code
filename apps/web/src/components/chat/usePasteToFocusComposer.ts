@@ -1,11 +1,12 @@
-import { shouldRedirectInputToComposer } from "./composerFocusRedirect";
-import { listenForDesktopPasteAsText, pasteTextToFocusComposer } from "./forkPasteAsText";
+import { shouldPasteToFocusComposer, shouldRedirectInputToComposer } from "./composerFocusRedirect";
+import { listenForDesktopPasteAsText } from "./forkPasteAsText";
 import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
 import { useEffect, useRef } from "react";
 import { isMacPlatform } from "../../lib/utils";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
 import { isInSideChatPane } from "../../lib/sideChatPane";
+import { isPreviewFocused } from "../../lib/previewFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import type { ThreadId } from "@t3tools/contracts";
 import type { ComposerHandleRef } from "../../composerHandleContext";
@@ -35,15 +36,24 @@ export function usePasteToFocusComposer(
       }
     };
     const handler = (event: ClipboardEvent) => {
+      // Consumed by any paste, routed or not, so it cannot leak into the next one.
+      const bypassAutoAttachment = Date.now() <= pasteAsTextShortcutUntilRef.current;
+      pasteAsTextShortcutUntilRef.current = 0;
       if (isCommandPaletteOpen(view) || isInSideChatPane(event.target)) return;
       if (getTerminalFocusOwner(view.document) !== null) return;
       if (composerRef.current?.isModelPickerOpen()) return;
-      const text = pasteTextToFocusComposer(event, pasteAsTextShortcutUntilRef);
       const clipboardData = event.clipboardData;
-      if (text === null || clipboardData === null) return;
-      const bypassAutoAttachment = Date.now() <= pasteAsTextShortcutUntilRef.current;
-      pasteAsTextShortcutUntilRef.current = 0;
-      if (composerRef.current?.pasteTextAtEnd(clipboardData, { bypassAutoAttachment })) {
+      if (
+        clipboardData === null ||
+        !shouldPasteToFocusComposer(event, isPreviewFocused(view.document))
+      )
+        return;
+      if (
+        composerRef.current?.pasteTextAtEnd(clipboardData, {
+          bypassAutoAttachment,
+          trusted: event.isTrusted,
+        })
+      ) {
         event.preventDefault();
         event.stopPropagation();
       }

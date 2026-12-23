@@ -39,14 +39,14 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import { ClaudeProviderCapabilitiesV2 } from "./Adapters/ClaudeAdapterV2.ts";
+import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapter.ts";
 import { backgroundCacheCommandAllowed } from "./ThreadCachePolicyDispatch.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
-import * as ProviderTurnStartServiceTestkit from "./ProviderTurnStartService.testkit.ts";
+import * as ProviderTurnStartServiceTestkit from "../../testkit/ProviderTurnStartFixtures.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 const layerPlatformTest = Layer.merge(
@@ -77,9 +77,9 @@ const layerCheckpointStoreTest = CheckpointStore.layer.pipe(
 
 const driver = ProviderDriverKind.make("codex");
 const childSessionCapabilities = {
-  ...CodexProviderCapabilitiesV2,
+  ...CodexProviderCapabilities,
   sessions: {
-    ...CodexProviderCapabilitiesV2.sessions,
+    ...CodexProviderCapabilities.sessions,
     supportsMultipleProviderThreadsPerSession: false,
   },
 };
@@ -88,7 +88,7 @@ const sessionsRunningNativeSubagents = new Set<ProviderSessionId>();
 const orchestrationAdapter = {
   instanceId: modelSelection.instanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: (input) =>
     Effect.map(
@@ -115,9 +115,9 @@ const orchestrationAdapter = {
           hasPendingBackgroundWork: Effect.sync(() =>
             sessionsRunningNativeSubagents.has(input.providerSessionId),
           ),
-        }) as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime,
+        }) as unknown as ProviderAdapter.ProviderAdapterSessionRuntime,
     ),
-} as ProviderAdapter.ProviderAdapterV2["Service"];
+} as ProviderAdapter.ProviderAdapter["Service"];
 const providerInstance = {
   instanceId: modelSelection.instanceId,
   driverKind: driver,
@@ -144,7 +144,7 @@ const claudeInstance: ProviderInstance = {
     ...orchestrationAdapter,
     instanceId: claudeInstanceId,
     driver: claudeDriver,
-    getCapabilities: () => Effect.succeed(ClaudeProviderCapabilitiesV2),
+    getCapabilities: () => Effect.succeed(ClaudeProviderCapabilities),
   },
 };
 
@@ -368,173 +368,201 @@ const seedParentWithTerminalTask = (input: {
 
 it.layer(layerTest)("idle compaction and delegated completion", (it) => {
   it.effect.each([
-    { name: "no result is waiting", delivery: "none", compacts: true },
-    { name: "a result is waiting to be sent", delivery: "pending", compacts: false },
-    { name: "a result was just sent", delivery: "sent", compacts: false },
-  ] as const)("compacts before the cache expires only when $name", ({ delivery, compacts }) =>
-    Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const now = yield* DateTime.now;
-      const threadId = ThreadId.make(`thread:idle-compaction-delivery-${delivery}`);
-      const runId = RunId.make(`run:idle-compaction-delivery-${delivery}`);
-      const taskId = NodeId.make(`node:idle-compaction-delivery-${delivery}-task`);
+    { name: "no Claude result is waiting", delivery: "none", compacts: true, codex: false },
+    { name: "no Codex result is waiting", delivery: "none", compacts: true, codex: true },
+    { name: "a result is waiting to be sent", delivery: "pending", compacts: false, codex: false },
+    { name: "a result was just sent", delivery: "sent", compacts: false, codex: false },
+  ] as const)(
+    "compacts before the cache expires only when $name",
+    ({ delivery, compacts, codex }) =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const now = yield* DateTime.now;
+        const completedAt = DateTime.subtract(now, { minutes: 2 });
+        const selectedModel = codex ? modelSelection : claudeModelSelection;
+        const threadId = ThreadId.make(
+          `thread:idle-compaction-delivery-${delivery}-${codex ? "codex" : "claude"}`,
+        );
+        const runId = RunId.make(
+          `run:idle-compaction-delivery-${delivery}-${codex ? "codex" : "claude"}`,
+        );
+        const taskId = NodeId.make(
+          `node:idle-compaction-delivery-${delivery}-${codex ? "codex" : "claude"}-task`,
+        );
 
-      yield* seedParentWithTerminalTask({
-        threadId,
-        projectId: ProjectId.make(`project:idle-compaction-delivery-${delivery}`),
-        runId,
-        rootNodeId: NodeId.make(`node:idle-compaction-delivery-${delivery}-root`),
-        taskId,
-        deliveryState: delivery === "none" ? "delivered" : "claimed",
-        completionWake: "always",
-        parentRunStatus: "completed",
-        ...(delivery === "none" ? {} : { deliveryTaskIds: [taskId] }),
-        now,
-      });
-      // The fork rechecks the service's eligibility at dispatch. Supply a real eligible
-      // Claude cache window; the delegation state remains the variable under test.
-      const settingsService = yield* ServerSettings.ServerSettingsService;
-      const settings = yield* settingsService.updateSettings({
-        threadCachePolicies: { [threadId]: "compact" },
-      });
-      const seeded = yield* orchestrator.getThreadProjection(threadId);
-      const providerThread = seeded.providerThreads[0]!;
-      const run = seeded.runs[0]!;
-      const sink = yield* EventSink.EventSinkV2;
-      yield* sink.write({
-        events: [
-          {
-            id: EventId.make(`event:eligible-thread:${threadId}`),
-            type: "thread.metadata-updated",
-            threadId,
-            occurredAt: now,
-            payload: {
-              ...seeded.thread,
-              providerInstanceId: claudeInstanceId,
-              modelSelection: claudeModelSelection,
-              activeProviderThreadId: providerThread.id,
-            },
+        yield* seedParentWithTerminalTask({
+          threadId,
+          projectId: ProjectId.make(
+            `project:idle-compaction-delivery-${delivery}-${codex ? "codex" : "claude"}`,
+          ),
+          runId,
+          rootNodeId: NodeId.make(
+            `node:idle-compaction-delivery-${delivery}-${codex ? "codex" : "claude"}-root`,
+          ),
+          taskId,
+          deliveryState: delivery === "none" ? "delivered" : "claimed",
+          completionWake: "always",
+          parentRunStatus: "completed",
+          ...(delivery === "none" ? {} : { deliveryTaskIds: [taskId] }),
+          now,
+        });
+        // The fork rechecks the service's eligibility at dispatch. Supply a real eligible
+        // machine cache window; Codex has no reported cache expiry.
+        const settingsService = yield* ServerSettings.ServerSettingsService;
+        const settings = yield* settingsService.updateSettings({
+          machineIdlePolicy: {
+            mode: "compact",
+            claudeAgent: { idleMinutes: 1 },
+            codex: { idleMinutes: 1 },
           },
-          {
-            id: EventId.make(`event:eligible-provider:${threadId}`),
-            type: "provider-thread.updated",
-            threadId,
-            occurredAt: now,
-            payload: {
-              ...providerThread,
-              driver: claudeDriver,
-              providerInstanceId: claudeInstanceId,
-              nativeThreadRef: null,
-              status: "idle",
-            },
-          },
-          {
-            id: EventId.make(`event:eligible-run:${threadId}`),
-            type: "run.updated",
-            threadId,
-            runId,
-            occurredAt: now,
-            payload: {
-              ...run,
-              providerInstanceId: claudeInstanceId,
-              modelSelection: claudeModelSelection,
-            },
-          },
-          {
-            id: EventId.make(`event:eligible-message:${threadId}`),
-            type: "message.updated",
-            threadId,
-            runId,
-            occurredAt: now,
-            payload: {
-              id: run.userMessageId,
+        });
+        const seeded = yield* orchestrator.getThreadProjection(threadId);
+        const providerThread = seeded.providerThreads[0]!;
+        const run = seeded.runs[0]!;
+        const sink = yield* EventSink.EventSinkV2;
+        yield* sink.write({
+          events: [
+            {
+              id: EventId.make(`event:eligible-thread:${threadId}`),
+              type: "thread.metadata-updated",
               threadId,
-              runId,
-              nodeId: run.rootNodeId!,
-              role: "user",
-              text: "Inspect this code",
-              attachments: [],
-              streaming: false,
-              createdBy: "user",
-              creationSource: "web",
-              createdAt: now,
-              updatedAt: now,
-            },
-          },
-          {
-            id: EventId.make(`event:eligible-usage:${threadId}`),
-            type: "provider-turn.updated",
-            threadId,
-            runId,
-            occurredAt: now,
-            payload: {
-              id: ProviderTurnId.make(`provider-turn:eligible:${threadId}`),
-              providerThreadId: providerThread.id,
-              nodeId: run.rootNodeId!,
-              runAttemptId: null,
-              nativeTurnRef: null,
-              ordinal: 1,
-              status: "completed",
-              startedAt: now,
-              completedAt: now,
-              tokenUsage: {
-                usedTokens: 250_000,
-                promptCacheExpiresAt: DateTime.formatIso(DateTime.add(now, { minutes: 1 })),
-                updatedAt: DateTime.formatIso(now),
+              occurredAt: now,
+              payload: {
+                ...seeded.thread,
+                providerInstanceId: selectedModel.instanceId,
+                modelSelection: selectedModel,
+                activeProviderThreadId: providerThread.id,
               },
             },
-          },
-        ],
-      });
-      if (delivery === "sent") {
-        yield* orchestrator.dispatch({
-          type: "message.dispatch",
-          commandId: CommandId.make(`command:idle-compaction-delivery-${delivery}`),
+            {
+              id: EventId.make(`event:eligible-provider:${threadId}`),
+              type: "provider-thread.updated",
+              threadId,
+              occurredAt: now,
+              payload: {
+                ...providerThread,
+                driver: codex ? driver : claudeDriver,
+                providerInstanceId: selectedModel.instanceId,
+                nativeThreadRef: null,
+                status: "idle",
+              },
+            },
+            {
+              id: EventId.make(`event:eligible-run:${threadId}`),
+              type: "run.updated",
+              threadId,
+              runId,
+              occurredAt: now,
+              payload: {
+                ...run,
+                requestedAt: completedAt,
+                startedAt: completedAt,
+                completedAt,
+                providerInstanceId: selectedModel.instanceId,
+                modelSelection: selectedModel,
+              },
+            },
+            {
+              id: EventId.make(`event:eligible-message:${threadId}`),
+              type: "message.updated",
+              threadId,
+              runId,
+              occurredAt: now,
+              payload: {
+                id: run.userMessageId,
+                threadId,
+                runId,
+                nodeId: run.rootNodeId!,
+                role: "user",
+                text: "Inspect this code",
+                attachments: [],
+                streaming: false,
+                createdBy: "user",
+                creationSource: "web",
+                createdAt: now,
+                updatedAt: now,
+              },
+            },
+            {
+              id: EventId.make(`event:eligible-usage:${threadId}`),
+              type: "provider-turn.updated",
+              threadId,
+              runId,
+              occurredAt: now,
+              payload: {
+                id: ProviderTurnId.make(`provider-turn:eligible:${threadId}`),
+                providerThreadId: providerThread.id,
+                nodeId: run.rootNodeId!,
+                runAttemptId: null,
+                nativeTurnRef: null,
+                ordinal: 1,
+                status: "completed",
+                startedAt: now,
+                completedAt: now,
+                tokenUsage: {
+                  usedTokens: 250_000,
+                  ...(codex
+                    ? {}
+                    : {
+                        promptCacheExpiresAt: DateTime.formatIso(DateTime.add(now, { minutes: 1 })),
+                      }),
+                  updatedAt: DateTime.formatIso(now),
+                },
+              },
+            },
+          ],
+        });
+        if (delivery === "sent") {
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(
+              `command:idle-compaction-delivery-${delivery}-${codex ? "codex" : "claude"}`,
+            ),
+            threadId,
+            messageId: MessageId.make(`message:delegated-delivery:${threadId}`),
+            text: `Delegated task ${taskId} reached a terminal state.`,
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "agent",
+            creationSource: "server",
+            delegatedCompletion: { parentRunId: runId, generation: 1, taskIds: [taskId] },
+          });
+        }
+
+        const compactionId = MessageId.make(`idle-compact:machine:${threadId}:${runId}`);
+        const command = {
+          type: "message.dispatch" as const,
+          commandId: CommandId.make(`server:idle-compact:${threadId}:${runId}`),
           threadId,
-          messageId: MessageId.make(`message:delegated-delivery:${threadId}`),
-          text: `Delegated task ${taskId} reached a terminal state.`,
+          messageId: compactionId,
+          text: "/compact",
           attachments: [],
-          dispatchMode: { type: "queue_after_active" },
           createdBy: "agent",
           creationSource: "server",
-          delegatedCompletion: { parentRunId: runId, generation: 1, taskIds: [taskId] },
-        });
-      }
+          idleCompaction: "beforeCacheExpires",
+          dispatchMode: { type: "start_immediately" },
+        } as const;
 
-      const compactionId = MessageId.make(`idle-compact:${threadId}:${runId}`);
-      const command = {
-        type: "message.dispatch" as const,
-        commandId: CommandId.make(`server:idle-compact:${threadId}:${runId}`),
-        threadId,
-        messageId: compactionId,
-        text: "/compact",
-        attachments: [],
-        createdBy: "agent",
-        creationSource: "server",
-        idleCompaction: "beforeCacheExpires",
-        dispatchMode: { type: "start_immediately" },
-      } as const;
+        const eligible = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(
+          backgroundCacheCommandAllowed(settings, eligible, command, DateTime.toEpochMillis(now)),
+          delivery !== "sent",
+        );
+        if (delivery === "sent") {
+          // The delivered result has started a new turn: the serialized fork guard rejects
+          // the stale window before upstream's busy no-op. Neither may create a compaction.
+          const rejected = yield* Effect.flip(orchestrator.dispatch(command));
+          assert.propertyVal(rejected.cause, "_tag", "ThreadCachePolicyChanged");
+        } else {
+          yield* orchestrator.dispatch(command);
+        }
 
-      const eligible = yield* orchestrator.getThreadProjection(threadId);
-      assert.equal(
-        backgroundCacheCommandAllowed(settings, eligible, command, DateTime.toEpochMillis(now)),
-        delivery !== "sent",
-      );
-      if (delivery === "sent") {
-        // The delivered result has started a new turn: the serialized fork guard rejects
-        // the stale window before upstream's busy no-op. Neither may create a compaction.
-        const rejected = yield* Effect.flip(orchestrator.dispatch(command));
-        assert.propertyVal(rejected.cause, "_tag", "ThreadCachePolicyChanged");
-      } else {
-        yield* orchestrator.dispatch(command);
-      }
-
-      const projection = yield* orchestrator.getThreadProjection(threadId);
-      assert.equal(
-        projection.messages.some((message) => message.id === compactionId),
-        compacts,
-      );
-    }),
+        const projection = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(
+          projection.messages.some((message) => message.id === compactionId),
+          compacts,
+        );
+      }),
   );
 
   it.effect.each([
@@ -619,7 +647,7 @@ it.layer(layerTest)("idle compaction and delegated completion", (it) => {
       const deferredTaskId = testCase.inlineFirst ? secondTaskId : firstTaskId;
       assert.include(
         message.text,
-        `Delegated task ${deferredTaskId} (Inspect regression) in child thread thread:inline-budget-child:${deferredTaskId} [${testCase.inlineFirst ? "cancelled" : "failed"}]`,
+        `Delegated task "Inspect regression" [${testCase.inlineFirst ? "cancelled" : "failed"}] in child thread thread:inline-budget-child:${deferredTaskId} (…${deferredTaskId.slice(-4)})`,
       );
       assert.include(message.text, `Use task_status with taskId ${deferredTaskId}`);
       assert.deepEqual(message.delegatedCompletion?.taskIds, [firstTaskId, secondTaskId]);

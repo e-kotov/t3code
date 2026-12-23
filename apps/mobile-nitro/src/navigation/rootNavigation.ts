@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   EnvironmentId,
   ProjectId,
+  type ScheduledTaskId,
   type ScopedThreadRef,
   ThreadId,
   TurnItemId,
@@ -272,6 +273,20 @@ export async function openNewChatOrResumeShare(): Promise<void> {
   openNewChatWithDraft();
 }
 
+/** Opens a scheduled task in Settings, with the ScheduledTasks list underneath it. */
+export function openScheduledTask(environmentId: EnvironmentId, taskId: ScheduledTaskId): void {
+  if (container === null || !container.isReady()) return;
+  showDetailInTab(
+    "SettingsTab",
+    { name: "ScheduledTasks" },
+    [{ name: "ScheduledTask", params: { environmentId, taskId } }],
+    (route) =>
+      route.name === "ScheduledTask" &&
+      routeParams(route).environmentId === environmentId &&
+      routeParams(route).taskId === taskId,
+  );
+}
+
 /** Pushes a drill-in detail screen onto `tab`'s stack (used by Command Palette and global shortcuts). */
 export function openTabDetail(tab: keyof TabRoutes, name: string, params?: object): void {
   if (container === null || !container.isReady()) return;
@@ -427,7 +442,16 @@ export function openAppLink(link: AppLink): void {
       container.navigate("Tabs", { screen: hasTab("Chats") ? "Chats" : "SettingsTab" });
       return;
     case "usage":
-      container.navigate("Tabs", { screen: hasTab("UsageTab") ? "UsageTab" : "SettingsTab" });
+      if (hasTab("UsageTab")) {
+        container.navigate("Tabs", { screen: "UsageTab" });
+      } else {
+        showDetailInTab(
+          "SettingsTab",
+          { name: "OverflowUsage" },
+          [],
+          (route) => route.name === "OverflowUsage",
+        );
+      }
       return;
     case "workflows":
       selectForgeList("workflows");
@@ -537,6 +561,9 @@ export function openAppLink(link: AppLink): void {
         (route) =>
           route.name === (detail === null ? "Thread" : detail.name) &&
           isThread(route) &&
+          (!("deviceKey" in link) || routeParams(route).deviceKey === link.deviceKey) &&
+          (!("terminalId" in link) || routeParams(route).terminalId === link.terminalId) &&
+          (!("tabId" in link) || routeParams(route).tabId === link.tabId) &&
           (link.kind !== "thread-file" || routeParams(route).path === link.path) &&
           (link.kind !== "thread-mcp-app" || routeParams(route).itemId === link.itemId),
       );
@@ -643,7 +670,7 @@ export function openAppLink(link: AppLink): void {
       }
       const environmentParams =
         "environmentId" in params
-          ? { environmentId: EnvironmentId.make(params.environmentId) }
+          ? { ...params, environmentId: EnvironmentId.make(params.environmentId) }
           : params;
       showDetailInTab(
         "SettingsTab",

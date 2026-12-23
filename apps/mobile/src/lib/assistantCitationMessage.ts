@@ -1,5 +1,5 @@
-import { m, type MessageResolver } from "../i18n/messages";
-import { msg } from "gt-react-native";
+import type { MessageResolver } from "../i18n/messages";
+import { mSource, msg } from "gt-react-native";
 import type { AssistantCitation } from "@t3tools/contracts";
 import type { ThreadContentPresentation } from "../features/threads/threadContentPresentation";
 
@@ -20,7 +20,7 @@ export function assistantCitationSourceReadiness(
   status: string,
   connection: string | undefined,
   error: string | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (status === "deleted" || (status === "live" && connection === "connected")) {
     return { kind: "ready" } as const;

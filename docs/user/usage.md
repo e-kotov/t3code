@@ -9,11 +9,26 @@ Track token usage, cache hit rates, estimated API-equivalent costs, and pooled s
 
 Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigravity, Pi, and Muse Code from your selected environments. Estimates reflect API-equivalent rates (not your subscription bill); **Premium** shows Fast/Ultrafast surcharge, and **Other** shows unsplit provider-reported costs.
 
+- **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
 - **Usage access**: T3 Code reads an agent's local history only for agents you have turned on and allowed. The first time you open Usage, it asks which agents to include; change your answer per agent in **Settings → Providers → Usage access** (web/desktop). Grok Build, OpenCode Go, and Antigravity limits, Claude reset credits, and matching Claude limits to your account read the agent's sign-in, so they also wait for this permission.
 - **Retention**: Servers keep scanned usage history for **92 days** by default (preserving Claude history after Claude's 30-day cleanup). Change `usageHistoryRetentionDays` in `<t3-home>/userdata/settings.json` (e.g. `365` or `"unlimited"`; views show up to 90 days).
 - **Legacy Grok Build ACP**: Usage history stays visible for instances previously granted usage access.
 - **Custom data directories**: Honors `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `GROK_HOME`, `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse). Use absolute or `~/` paths. Set `T3CODE_HOST_ID` to pin a container's host identity.
 - **Exclusions**: Codex and Claude Code 2.0.63+ text-generation runs (titles, commits, PR text, review guides) are not included.
+
+## Read usage from the CLI
+
+Run these commands on the machine hosting your T3 Code server. Each prints one JSON object for the running local environment. Use `--base-dir /path/to/t3-home` or `T3CODE_HOME` to select another local server.
+
+```sh
+t3 usage limits
+t3 usage tokens
+t3 usage cost --since 2026-09-01 --until 2026-09-26
+```
+
+`limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages, reset times, and when each account was checked. HTTP quotas appear under `quotaSources`. Check `notices` for failed readings. The command never refreshes providers or spends reset credits.
+
+`tokens` and `cost` report daily totals by model. Each date defaults to today in UTC. Both dates are inclusive. Token totals count reasoning tokens once. Costs estimate what the same usage would cost at API rates. In `cost`, check `cacheSavingsStatus` before using `cacheSavingsUsd`. Check `unpricedRecords` for records with no known price and `accessRequests` for providers awaiting usage access in the app.
 
 ## Custom model prices and filtering
 
@@ -90,6 +105,15 @@ Prefix changes, model switches and eviction can make
 a cache cold earlier. `⏰` marks the final five minutes and `❄` marks a miss or
 elapsed estimate. Other providers show token counts when reported and `?` for
 unknown lifetime. Context is the latest provider report, not a sum of all turns.
+
+After a compaction, `❄ compacted · was 318k` shows the size before it until the next
+reply reports the new one. Orchestrator (Neon) shows the one-hour estimate only
+when Neon served the last turn; Antigravity sometimes uses another model for it.
+
+Through Pi, `anthropic/` models show the lifetime of their cache writes, normally five
+minutes, and `openai/` and `openai-api/` models use the one-hour estimate. With Pi's
+default model, the time appears once the reply finishes. Pi can refresh a Claude cache on
+its own, so an elapsed time becomes `?` instead of `❄`. Other Pi models show no expiry.
 
 Install the fork server as well as the client to receive this HUD on remote
 connections. Upstream servers continue to connect but do not send the summary.

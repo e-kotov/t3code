@@ -17,6 +17,7 @@ import {
   type SimlockDeviceHostConfig,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
+import { IDLE_THREAD_DEFAULTS } from "@t3tools/shared/threadCachePolicy";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -112,6 +113,37 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
+  it.effect("persists and revokes one Codex tool approval without losing another", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const approval = {
+        projectId: ProjectId.make("project-first"),
+        instanceId: ProviderInstanceId.make("codex"),
+        server: "t3-code-direct",
+        tool: "delegate_task",
+      } as const;
+      const other = { ...approval, projectId: ProjectId.make("project-other") };
+      yield* Effect.all(
+        [
+          service.updateSettings({ rememberCodexMcpToolApproval: approval }),
+          service.updateSettings({ rememberCodexMcpToolApproval: other }),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
+      assert.sameDeepMembers([...saved.codexMcpToolApprovals], [approval, other]);
+      const secondTool = { ...approval, tool: "t3_thread_wait" };
+      yield* service.updateSettings({ rememberCodexMcpToolApproval: secondTool });
+      yield* service.updateSettings({ revokeCodexMcpToolApprovals: [approval, secondTool] });
+      const revoked = yield* decodeServerSettingsJson(
+        yield* fs.readFileString(config.settingsPath),
+      );
+      assert.deepEqual(revoked.codexMcpToolApprovals, [other]);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -161,6 +193,46 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.deepEqual(migrated.providerModelPreferences, {});
       }),
     ).pipe(Effect.provide(layerServerSettings())),
+  );
+  it.effect("removing a custom provider instance drops the preferences that name it", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const removed = ProviderInstanceId.make("pi_work");
+      const kept = ProviderInstanceId.make("codex");
+      const projectId = ProjectId.make("project-a");
+      yield* service.updateProviderInstance({
+        operation: "create",
+        instanceId: removed,
+        instance: { driver: ProviderDriverKind.make("pi"), enabled: true },
+      });
+      yield* service.updateSettings({
+        favorites: [
+          { provider: removed, model: "anthropic/claude-fable-5-2" },
+          { provider: kept, model: "sol" },
+        ],
+        providerModelPreferences: {
+          [removed]: { hiddenModels: ["openai/o3"], modelOrder: ["anthropic/claude-fable-5-2"] },
+          [kept]: { hiddenModels: ["astra"], modelOrder: [] },
+        },
+        projectSettingsOverrides: {
+          [projectId]: {
+            defaultModelSelection: createModelSelection(removed, "anthropic/claude-fable-5-2"),
+          },
+        },
+      });
+
+      const settings = yield* service.updateProviderInstance({
+        operation: "remove",
+        instanceId: removed,
+      });
+
+      assert.isUndefined(settings.providerInstances[removed]);
+      assert.deepEqual(settings.favorites, [{ provider: kept, model: "sol" }]);
+      assert.deepEqual(settings.providerModelPreferences, {
+        [kept]: { hiddenModels: ["astra"], modelOrder: [] },
+      });
+      assert.isUndefined(settings.projectSettingsOverrides[projectId]?.defaultModelSelection);
+    }).pipe(Effect.provide(layerServerSettings())),
   );
   it.effect("migrates saved token delivery to paragraph buffering without resetting settings", () =>
     Effect.gen(function* () {
@@ -1538,6 +1610,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           docs: { enabled: false },
         },
       });
+
+      const removal = { removeProjectMcpServer: { projectId: project, name: "linear" } };
+      yield* serverSettings.updateProjectMcpServer(project, "docs", null);
+      const removed = yield* serverSettings.updateSettings(removal);
+      assert.deepStrictEqual(removed.projectSettingsOverrides[project], {
+        defaultAutoPull: false,
+        mcpServers: {},
+      });
     }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
@@ -1564,6 +1644,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
               command: "npx",
               args: ["-y", "docs-mcp"],
               env: { DOCS_TOKEN: "${DOCS_TOKEN}" },
+              disabled: true,
             },
           },
           projectSettingsOverrides: {
@@ -1598,7 +1679,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
             },
           },
           docs: {
-            enabled: true,
+            enabled: false,
             transport: {
               type: "stdio",
               command: "npx",
@@ -1888,6 +1969,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         enableAgentDeviceAccess: { value: false, locked: true },
       },
     };
+
+    it.effect("refuses to remove an idle policy that the managed default would bring back", () =>
+      Effect.gen(function* () {
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        yield* service.updateSettings({ machineIdlePolicy: { mode: "off" } });
+        const refused = yield* Effect.flip(service.updateSettings({ machineIdlePolicy: null }));
+        assert.equal(refused.managedSetting, "machineIdlePolicy");
+        assert.equal((yield* service.getSettings).machineIdlePolicy?.mode, "off");
+      }).pipe(
+        Effect.provide(
+          layerServerSettings({
+            ...policy,
+            settings: {
+              machineIdlePolicy: {
+                value: { ...IDLE_THREAD_DEFAULTS, mode: "compact" },
+                locked: false,
+              },
+            },
+          }),
+        ),
+      ),
+    );
 
     it.effect("uses policy defaults until the user picks something else", () =>
       Effect.gen(function* () {

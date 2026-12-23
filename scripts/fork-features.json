@@ -27,22 +27,27 @@
         "apps/mobile/src/features/threads/cacheWarmingTarget.test.ts",
         "apps/mobile/src/features/home/ThreadListToolbar.cacheWarming.test.tsx",
         "apps/web/src/components/CacheWarmingToggle.browser.test.tsx",
-        "apps/web/src/components/settings/CodexCacheWarmAfterSetting.browser.test.tsx"
+        "apps/web/src/components/settings/MachineIdleSettings.browser.test.tsx",
+        "apps/mobile/src/features/settings/usePendingSaves.test.tsx",
+        "apps/mobile/src/features/settings/IdleThreadSettings.test.tsx",
+        "apps/web/src/components/settings/MachineIdleSettings.app.browser.test.tsx"
       ]
     },
     {
       "id": "cache-hud",
       "group": "Cache and context",
-      "summary": "Claude, Codex and Gemini 4 Neon context and cache HUDs with cache-expiry sorting",
+      "summary": "Claude, Codex, Pi and Gemini 4 Neon context and cache HUDs with cache-expiry sorting",
       "tests": [
         "apps/mobile-nitro/src/features/thread/forkCacheHudText.test.ts",
         "apps/server/src/orchestration-v2/ProjectionCacheHud.test.ts",
         "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.cacheUsage.test.ts",
         "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.cacheTtl.test.ts",
+        "packages/provider-pi/src/server/forkPiCacheUsage.test.ts",
         "packages/shared/src/cacheHud.test.ts",
+        "packages/client-runtime/src/forkThreadRowPreviewCache.test.ts",
         "apps/mobile/src/features/threads/CacheHud.test.tsx",
+        "apps/mobile/src/features/threads/forkThreadRowCacheLogic.test.ts",
         "apps/web/src/components/chat/CacheHud.browser.test.tsx",
-        "apps/web/src/components/sidebar/sidebarCachePlacement.test.ts",
         "apps/web/src/components/sidebar/SidebarThreadCache.test.tsx"
       ]
     },
@@ -157,7 +162,7 @@
       "tests": [
         "apps/web/src/components/ThreadMachineLabel.browser.test.tsx",
         "apps/server/src/environment/ServerEnvironmentLabel.override.test.ts",
-        "packages/client-runtime/src/connection/registry.test.ts"
+        "packages/client-runtime/stories/ConnectionLifecycle.story.ts"
       ]
     },
     {
@@ -594,6 +599,15 @@
       ]
     },
     {
+      "id": "in-progress-reply-timestamp",
+      "group": "Composer and chat",
+      "summary": "the latest reply's time while its response is still running or waiting, updated as text arrives, on web, desktop and both mobile apps",
+      "tests": [
+        "apps/web/src/components/chat/ForkInProgressReplyTimestamp.test.ts",
+        "packages/client-runtime/src/state/forkInProgressReplyTimestamp.test.ts"
+      ]
+    },
+    {
       "id": "thread-references",
       "group": "Composer and chat",
       "summary": "Threads tab: the thread tree beside the chat, plus the threads that launched, messaged, linked or read a thread, across linked environments",
@@ -623,6 +637,23 @@
       "summary": "mobile upgrades keep the fork's saved preferences and cached Home data",
       "readme": false,
       "tests": ["apps/mobile/src/persistence/forkMobileDatabaseMigration.test.ts"]
+    },
+    {
+      "id": "tunnelled-provider-signin",
+      "group": "Connections",
+      "summary": "paired remote servers reached over loopback tunnels route provider sign-in as remote",
+      "readme": false,
+      "tests": ["apps/web/src/components/settings/forkProviderSignInRouting.test.ts"]
+    },
+    {
+      "id": "mobile-private-paste",
+      "group": "Mobile",
+      "summary": "mobile composers ask before recognized pasted keys enter a draft or an attachment",
+      "readme": false,
+      "tests": [
+        "apps/mobile/src/features/threads/useForkSecurePastedKeys.test.ts",
+        "apps/mobile-nitro/src/features/thread/forkPrivatePasteText.test.ts"
+      ]
     }
   ]
 }

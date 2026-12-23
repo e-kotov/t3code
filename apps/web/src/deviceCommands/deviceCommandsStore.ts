@@ -1,5 +1,4 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { getMessages, msg } from "gt-react";
 import { applyRunUpdate, type RunsByCommandId } from "./deviceCommands.logic";
 export { newDeviceCommandId, moveDeviceCommand } from "./deviceCommands.logic";
 import type { DeviceCommand, DeviceCommandRun, DeviceCommandsBridge } from "@t3tools/contracts";
@@ -44,26 +43,28 @@ function onRunUpdate(run: DeviceCommandRun): void {
     runsByCommandId: applyRunUpdate(state.runsByCommandId, run),
   }));
   if (run.status === "running" || !startedHere.delete(run.runId)) return;
-  const toastId = toastManager.add({
-    type: run.status === "succeeded" ? "success" : run.status === "stopped" ? "info" : "error",
-    title:
-      run.status === "succeeded"
-        ? m(msg`${{ name: run.commandName }} finished`)
-        : run.status === "stopped"
-          ? m(msg`${{ name: run.commandName }} stopped`)
-          : m(msg`${{ name: run.commandName }} failed`),
-    description:
-      run.error ??
-      (run.exitCode !== null && run.exitCode !== 0
-        ? m(msg`Exit code ${{ value0: run.exitCode }}`)
-        : ""),
-    actionProps: {
-      children: m(msg("Show output")),
-      onClick: () => {
-        toastManager.close(toastId);
-        openDeviceCommandOutput(run.runId);
+  void getMessages().then((m) => {
+    const toastId = toastManager.add({
+      type: run.status === "succeeded" ? "success" : run.status === "stopped" ? "info" : "error",
+      title:
+        run.status === "succeeded"
+          ? m(msg`${{ name: run.commandName }} finished`)
+          : run.status === "stopped"
+            ? m(msg`${{ name: run.commandName }} stopped`)
+            : m(msg`${{ name: run.commandName }} failed`),
+      description:
+        run.error ??
+        (run.exitCode !== null && run.exitCode !== 0
+          ? m(msg`Exit code ${{ value0: run.exitCode }}`)
+          : ""),
+      actionProps: {
+        children: m(msg("Show output")),
+        onClick: () => {
+          toastManager.close(toastId);
+          openDeviceCommandOutput(run.runId);
+        },
       },
-    },
+    });
   });
 }
 
@@ -103,7 +104,7 @@ export async function reloadDeviceCommands(): Promise<void> {
 /** Saves the whole list; throws so the editor can keep the user's input on failure. */
 export async function saveDeviceCommands(commands: ReadonlyArray<DeviceCommand>): Promise<void> {
   const bridge = getDeviceCommandsBridge();
-  if (!bridge) throw new Error(m(msg("Commands run only in the desktop app.")));
+  if (!bridge) throw new Error((await getMessages())(msg("Commands run only in the desktop app.")));
   const state = await bridge.save({ commands });
   useDeviceCommandsStore.setState({
     commands: state.commands,
@@ -117,7 +118,9 @@ export async function runDeviceCommand(command: DeviceCommand): Promise<void> {
   if (!bridge) return;
   if (command.confirm) {
     const confirmed = await ensureLocalApi().dialogs.confirm(
-      m(msg`Run "${{ value0: command.name }}"?\n${{ value1: command.command }}`),
+      (await getMessages())(
+        msg`Run "${{ value0: command.name }}"?\n${{ value1: command.command }}`,
+      ),
     );
     if (!confirmed) return;
   }
@@ -131,7 +134,7 @@ export async function runDeviceCommand(command: DeviceCommand): Promise<void> {
   } catch (cause) {
     toastManager.add({
       type: "error",
-      title: m(msg`Could not run ${{ value0: command.name }}`),
+      title: (await getMessages())(msg`Could not run ${{ value0: command.name }}`),
       description: errorText(cause),
     });
   }

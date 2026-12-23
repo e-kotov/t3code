@@ -1,23 +1,18 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useConfiguredEditors } from "../../useConfiguredEditors";
 import { configuredEditorLabel } from "../../forkEditorLabels";
 import { configuredOpenInOptions, reportEditorOpenFailure } from "./configuredOpenInOptions";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { FORK_OPEN_IN_OPTIONS } from "./forkOpenInOptions";
-import {
-  AuthOrchestrationOperateScope,
-  EditorId,
-  type EnvironmentId,
-  type ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EditorId, type EnvironmentId } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { memo, use, useRef } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
-import { shortcutLabelForCommand } from "../../keybindings";
 import type { FileManagerAction } from "./OpenInPicker.logic";
 import { OPEN_FAVORITE_EDITOR_ATTRIBUTE } from "./OpenInPickerShortcut";
 import { editorLabelForPlatform } from "../../editorLabels";
 import type { MessageResolver } from "../../i18n/messages";
-import { useEnvironment } from "../../state/environments";
+import { environmentCatalog } from "../../connection/catalog";
 import { ChevronDownIcon, SquareArrowOutUpRightIcon } from "lucide-react";
 
 import { Group, GroupSeparator } from "../ui/group";
@@ -68,7 +63,7 @@ function getOpenInIconClass(kind: OpenInOption["kind"]) {
 
 export const OpenInPicker = memo(function OpenInPicker({
   environmentId,
-  keybindings,
+  openFavoriteEditorShortcutLabel,
   availableEditors,
   openInCwd,
   openInCwdIsFile = false,
@@ -79,7 +74,7 @@ export const OpenInPicker = memo(function OpenInPicker({
   fileManagerAction = "open",
 }: {
   environmentId: EnvironmentId;
-  keybindings: ResolvedKeybindingsConfig;
+  openFavoriteEditorShortcutLabel: string | null;
   availableEditors: ReadonlyArray<EditorId>;
   openInCwd: string | null;
   openInCwdIsFile?: boolean;
@@ -100,7 +95,10 @@ export const OpenInPicker = memo(function OpenInPicker({
   const isHostEditorDenied = remote.mode === "local-exec" && !canOperateHost;
   const canOpenEditor = remote.mode !== "remote-unavailable" && !isHostEditorDenied;
   const [menuOpen, setMenuOpen] = useComposerMenuState(isHostEditorDenied);
-  const environmentLabel = useEnvironment(environmentId)?.label ?? null;
+  const environmentLabel = useAtomValue(
+    environmentCatalog.catalogValueAtom,
+    (catalog) => catalog.entries.get(environmentId)?.target.label ?? null,
+  );
   const isEditorUnavailable = (editor: string | null) =>
     editor === "file-manager" && fileManagerAction === "unavailable";
 
@@ -112,13 +110,9 @@ export const OpenInPicker = memo(function OpenInPicker({
         revealFileManager: fileManagerAction === "reveal",
         isFile: openInCwdIsFile,
       }),
+      messages,
     );
   };
-
-  const openFavoriteEditorShortcutLabel = shortcutLabelForCommand(
-    keybindings,
-    "editor.openFavorite",
-  );
 
   const backgroundThread = use(BackgroundThreadContext);
   const options = configuredOpenInOptions(entries, (editors) =>
@@ -239,7 +233,7 @@ export const OpenInPicker = memo(function OpenInPicker({
       {...(enableShortcut && !backgroundThread ? { [OPEN_FAVORITE_EDITOR_ATTRIBUTE]: "" } : {})}
       onClick={() => {
         if (!preferredEditor) return;
-        const label = configuredEditorLabel(preferredEditor, navigator.platform);
+        const label = configuredEditorLabel(preferredEditor, navigator.platform, messages);
         void openInEditor(preferredEditor).then((opened) => {
           if (opened) announce(gt`Opened in ${{ editor: label }}`);
         });

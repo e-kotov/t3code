@@ -1,5 +1,4 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { type M, mSource, msg } from "gt-react";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ContextMenuItem } from "@t3tools/contracts";
@@ -26,6 +25,7 @@ export async function showThreadReferenceContextMenu<T extends string>(
     items: readonly ContextMenuItem<string>[],
     position?: { x: number; y: number },
   ) => Promise<string | null>,
+  m: M = mSource,
 ): Promise<T | null> {
   const referenceItem: ContextMenuItem<string> = {
     id: NEW_THREAD_WITH_REFERENCE,
@@ -34,10 +34,18 @@ export async function showThreadReferenceContextMenu<T extends string>(
       : m(msg("New thread with reference")),
     icon: "message-square-plus",
   };
-  const menu: ContextMenuItem<string>[] = thread.branch
+  // The compact sidebar menu has no upstream branch action to attach these to.
+  const hasBranchAction = thread.branch && items.some((item) => item.id === "new-thread-on-branch");
+  const menu: ContextMenuItem<string>[] = hasBranchAction
     ? items.flatMap((item) => (item.id === "new-thread-on-branch" ? [item, referenceItem] : [item]))
     : [
-        { id: NEW_THREAD_IN_PROJECT, label: m(msg("New thread")), icon: "message-square-plus" },
+        {
+          id: NEW_THREAD_IN_PROJECT,
+          label: thread.branch
+            ? m(msg`New thread on ${{ branch: thread.branch }}`)
+            : m(msg("New thread")),
+          icon: "message-square-plus",
+        },
         referenceItem,
         ...items,
       ];

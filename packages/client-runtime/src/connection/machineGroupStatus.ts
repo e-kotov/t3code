@@ -1,4 +1,4 @@
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 import type { EnvironmentConnectionPhase } from "./presentation.ts";
 
@@ -6,7 +6,7 @@ import type { EnvironmentConnectionPhase } from "./presentation.ts";
 export function machineGroupConnectionStatus(
   label: string,
   phase: EnvironmentConnectionPhase | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   switch (phase) {
     case "connecting":

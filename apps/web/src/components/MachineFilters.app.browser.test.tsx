@@ -5,7 +5,7 @@ import {
   type EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
@@ -37,10 +37,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   ]);
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 vi.mock(import("~/state/environments"), async (original) => {
   const actual = await original();
   return {
@@ -112,7 +108,7 @@ function machine(
     serverConfig: {
       newProjectsRoot: "/workspace",
       environment: { platform: { machine: "server" }, capabilities: {} },
-      settings: {},
+      settings: DEFAULT_SERVER_SETTINGS,
       slurmJobStatus: {
         jobId: "16627419",
         state: "running",

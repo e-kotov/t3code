@@ -1,5 +1,5 @@
-import { m, type MessageResolver } from "../../i18n/messages";
-import { msg } from "gt-react-native";
+import type { MessageResolver } from "../../i18n/messages";
+import { mSource, msg } from "gt-react-native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
@@ -39,7 +39,7 @@ export function buildThreadHeaderActionsMenu(
     readonly onRename: () => void;
     readonly onRegenerateTitle: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ThreadHeaderActionsMenu {
   const placementItems: AppBarMenuItem[] =
     input.placement === "snoozed"
@@ -121,4 +121,17 @@ export function buildThreadHeaderActionsMenu(
           ]),
     ],
   };
+}
+
+export function composeThreadHeaderMenus(
+  thread: AppBarMenu | null | undefined,
+  terminal: AppBarMenu | null | undefined,
+  actions: AppBarMenu | null | undefined,
+  platform: string,
+): ReadonlyArray<AppBarMenu> {
+  const menus = [thread, terminal, actions].filter((menu) => menu != null);
+  // Android's workspace AppBar exposes only its first menu.
+  const [first, ...others] = menus;
+  if (platform !== "android" || !first || others.length === 0) return menus;
+  return [{ ...first, items: [...first.items, ...others.flatMap((menu) => menu.items)] }];
 }

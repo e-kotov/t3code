@@ -15,10 +15,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 // The fake environment never answers file reads; a project without t3.json reads as null.
 vi.mock(import("~/lib/t3ProjectFileDefaults"), async (original) => ({
   ...(await original()),

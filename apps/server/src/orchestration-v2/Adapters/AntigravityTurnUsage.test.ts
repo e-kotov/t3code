@@ -8,10 +8,12 @@ import {
   ProviderTurnId,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ProviderTurn,
+  type OrchestrationV2TurnItem,
   type ServerSettings,
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
+import { deriveCacheHud } from "@t3tools/shared/cacheHud";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -98,7 +100,7 @@ const turnEvent = (
   id: string,
   status: OrchestrationV2ProviderTurn["status"],
   completedAt: DateTime.Utc | null = null,
-): ProviderAdapter.ProviderAdapterV2Event => ({
+): ProviderAdapter.ProviderAdapterEvent => ({
   type: "provider_turn.updated",
   driver,
   providerTurn: {
@@ -110,9 +112,9 @@ const turnEvent = (
 });
 
 const threadEvent = (
-  usage: { readonly usedTokens: number; readonly maxTokens: number },
+  usage: { readonly usedTokens: number; readonly maxTokens: number } | null,
   updatedAt: string,
-): ProviderAdapter.ProviderAdapterV2Event => ({
+): ProviderAdapter.ProviderAdapterEvent => ({
   type: "provider_thread.updated",
   driver,
   providerThread: {
@@ -122,7 +124,23 @@ const threadEvent = (
   },
 });
 
-const tokenUsageOf = (event: ProviderAdapter.ProviderAdapterV2Event | undefined) =>
+const compactionEvent = (
+  status: "running" | "completed" | "failed",
+  updatedAt: string,
+): ProviderAdapter.ProviderAdapterEvent => ({
+  type: "turn_item.updated",
+  driver,
+  turnItem: {
+    providerThreadId,
+    type: "compaction",
+    driver,
+    status,
+    completedAt: status === "completed" ? DateTime.makeUnsafe(updatedAt) : null,
+    updatedAt: DateTime.makeUnsafe(updatedAt),
+  } as unknown as OrchestrationV2TurnItem,
+});
+
+const tokenUsageOf = (event: ProviderAdapter.ProviderAdapterEvent | undefined) =>
   event?.type === "provider_turn.updated" ? event.providerTurn.tokenUsage : undefined;
 
 const finalRequest = generation({ uncached: 2_000, output: 300, creation: 500, cached: 117_500 });
@@ -140,6 +158,7 @@ const finalRequestUsage = (updatedAt: string) => ({
 
 const setup = Effect.fn("test.antigravityTurnUsage")(function* (
   initialAccess: "allowed" | "denied" | undefined,
+  subscriptionEvents?: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const databaseChecks = yield* Ref.make(0);
@@ -159,16 +178,28 @@ const setup = Effect.fn("test.antigravityTurnUsage")(function* (
   const { profile } = yield* resolveAntigravityInstanceDirectories(stateDir, instanceId);
   const conversations = path.join(profile, "antigravity-acp", "conversations");
   yield* fileSystem.makeDirectory(conversations, { recursive: true });
-  const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+  const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
+  const subscriptionsClosed = yield* Ref.make(0);
+  const subscribeEvents: ProviderAdapter.ProviderAdapterSessionRuntime["subscribeEvents"] =
+    subscriptionEvents === undefined
+      ? undefined
+      : (accept) =>
+          Effect.succeed({
+            events: Stream.fromIterable(
+              accept === undefined ? subscriptionEvents : subscriptionEvents.filter(accept),
+            ),
+            close: Ref.update(subscriptionsClosed, (count) => count + 1),
+          });
   const runtime = {
     events: Stream.fromQueue(events),
+    ...(subscribeEvents === undefined ? {} : { subscribeEvents }),
     startTurn: () => Effect.void,
     compactThread: () => Effect.void,
-  } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+  } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
   const adapter = yield* withAntigravityTurnUsage(
     {
       openSession: () => Effect.succeed(runtime),
-    } as unknown as ProviderAdapter.ProviderAdapterV2["Service"],
+    } as unknown as ProviderAdapter.ProviderAdapter["Service"],
     {
       instanceId,
       digest,
@@ -189,17 +220,26 @@ const setup = Effect.fn("test.antigravityTurnUsage")(function* (
       } as unknown as ProviderHost.ProviderHost["Service"],
     },
   );
-  const session = yield* adapter.openSession(
-    {} as ProviderAdapter.ProviderAdapterV2OpenSessionInput,
-  );
+  const session = yield* adapter.openSession({} as ProviderAdapter.ProviderAdapterOpenSessionInput);
   const input = {
     providerThread,
     modelSelection,
-  } as unknown as ProviderAdapter.ProviderAdapterV2TurnInput;
-  const startTurn = () => session.startTurn(input);
+  } as unknown as ProviderAdapter.ProviderAdapterTurnInput;
+  const startTurn = (message?: {
+    readonly text: string;
+    readonly attachments: ReadonlyArray<never>;
+  }) =>
+    session.startTurn(
+      message === undefined
+        ? input
+        : ({
+            ...input,
+            message,
+          } as unknown as ProviderAdapter.ProviderAdapterTurnInput),
+    );
   const compactThread = () => session.compactThread!(input);
   const emit = (
-    emitted: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>,
+    emitted: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>,
     outputs = emitted.length,
   ) =>
     Effect.gen(function* () {
@@ -211,6 +251,8 @@ const setup = Effect.fn("test.antigravityTurnUsage")(function* (
     startTurn,
     compactThread,
     databaseChecks,
+    subscribeEvents: session.subscribeEvents,
+    subscriptionsClosed,
     setAccess,
     emit,
   };
@@ -230,6 +272,34 @@ it.effect.each(["startTurn", "compactThread"] as const)(
         turnEvent("provider-turn:1", "completed", DateTime.makeUnsafe("2026-10-27T15:00:00.000Z")),
       ]);
       assert.deepStrictEqual(tokenUsageOf(settled), finalRequestUsage("2026-10-27T15:00:00.000Z"));
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect.each([false, true])(
+  "enriches subscriptions without losing their optional filter (filtered: %s)",
+  (filtered) =>
+    Effect.gen(function* () {
+      const updatedAt = "2026-10-27T15:00:00.000Z";
+      const other = turnEvent("provider-turn:other", "running");
+      const target = turnEvent("provider-turn:target", "completed", DateTime.makeUnsafe(updatedAt));
+      const { database, startTurn, subscribeEvents, subscriptionsClosed } = yield* setup(
+        "allowed",
+        [threadEvent(contextUsage, updatedAt), other, target],
+      );
+      yield* startTurn();
+      yield* insertGeneration(database, finalRequest);
+      const subscription = yield* subscribeEvents!(
+        filtered
+          ? (event) =>
+              event.type !== "provider_turn.updated" ||
+              event.providerTurn.id !== ProviderTurnId.make("provider-turn:other")
+          : undefined,
+      );
+      const events = yield* Stream.runCollect(subscription.events);
+      assert.lengthOf(events, filtered ? 2 : 3);
+      assert.deepStrictEqual(tokenUsageOf(events.at(-1)), finalRequestUsage(updatedAt));
+      yield* subscription.close;
+      assert.strictEqual(yield* Ref.get(subscriptionsClosed), 1);
     }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
@@ -375,5 +445,159 @@ it.effect("does not read generations from a consent gap after access is granted 
     assert.strictEqual(yield* Ref.get(databaseChecks), checked);
     assert.strictEqual(tokenUsageOf(settled)?.usedTokens, contextUsage.usedTokens);
     assert.strictEqual(tokenUsageOf(settled)?.cachedInputTokens, undefined);
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect.each(["compactThread", "slashCommand"] as const)(
+  "does not stamp pre-compaction context usage onto a %s turn",
+  (mode) =>
+    Effect.gen(function* () {
+      const { database, startTurn, compactThread, emit } = yield* setup("allowed");
+      yield* startTurn();
+      yield* insertGeneration(database, finalRequest);
+      yield* emit([
+        threadEvent(contextUsage, "2026-10-27T14:59:00.000Z"),
+        turnEvent("provider-turn:1", "completed", DateTime.makeUnsafe("2026-10-27T15:00:00.000Z")),
+      ]);
+
+      if (mode === "compactThread") {
+        yield* compactThread();
+      } else {
+        yield* startTurn({ text: "/compact", attachments: [] });
+      }
+      // Antigravity emits usage_update for the compaction prompt itself and writes no gen_metadata.
+      const emitted = yield* emit([
+        turnEvent("provider-turn:2", "running"),
+        threadEvent({ usedTokens: 309_613, maxTokens: 1_048_576 }, "2026-10-27T15:05:00.000Z"),
+        compactionEvent("completed", "2026-10-27T15:05:01.000Z"),
+        turnEvent("provider-turn:2", "completed", DateTime.makeUnsafe("2026-10-27T15:05:01.000Z")),
+        threadEvent(null, "2026-10-27T15:05:01.000Z"),
+      ]);
+      const turnUpdates = emitted.filter((event) => event.type === "provider_turn.updated");
+      assert.strictEqual(turnUpdates.length, 2);
+      for (const update of turnUpdates) {
+        assert.isUndefined(tokenUsageOf(update));
+      }
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect(
+  "preserves pre-compaction generation counters on mid-turn compaction while keeping them before compactedAt",
+  () =>
+    Effect.gen(function* () {
+      const { database, startTurn, emit } = yield* setup("allowed");
+      yield* startTurn();
+      yield* insertGeneration(database, finalRequest);
+      const compactedAt = "2026-10-27T15:01:00.000Z";
+      const emitted = yield* emit(
+        [
+          turnEvent("provider-turn:1", "running"),
+          threadEvent(contextUsage, "2026-10-27T15:00:00.000Z"),
+          compactionEvent("completed", compactedAt),
+          turnEvent("provider-turn:1", "completed", DateTime.makeUnsafe(compactedAt)),
+        ],
+        5,
+      );
+      const settled = emitted.at(-1);
+      assert.strictEqual(settled?.type, "provider_turn.updated");
+      const settledUsage = tokenUsageOf(settled);
+      assert.deepStrictEqual(settledUsage, {
+        cacheScopeKey: "antigravity:gemini-3.1-pro-high",
+        usedTokens: 120_300,
+        inputTokens: 120_000,
+        cachedInputTokens: 117_500,
+        cacheCreationTokens: 500,
+        outputTokens: 300,
+        reasoningOutputTokens: 0,
+        updatedAt: "2026-10-27T15:00:59.999Z",
+      });
+      assert.isTrue(Date.parse(settledUsage!.updatedAt) < Date.parse(compactedAt));
+      assert.strictEqual(
+        deriveCacheHud(driver, [settledUsage!], modelSelection, compactedAt)?.compactedAt,
+        compactedAt,
+      );
+
+      // A subsequent turn with a new generation after compaction reports the fresh post-compaction size.
+      yield* startTurn();
+      const postCompaction = generation({
+        uncached: 42_000,
+        output: 800,
+        creation: 0,
+        cached: 0,
+      });
+      yield* insertGeneration(database, postCompaction);
+      const [, postSettled] = yield* emit([
+        threadEvent({ usedTokens: 42_800, maxTokens: 1_048_576 }, "2026-10-27T15:02:00.000Z"),
+        turnEvent("provider-turn:2", "completed", DateTime.makeUnsafe("2026-10-27T15:02:01.000Z")),
+      ]);
+      assert.deepStrictEqual(tokenUsageOf(postSettled), {
+        cacheScopeKey: "antigravity:gemini-3.1-pro-high",
+        usedTokens: 42_800,
+        maxTokens: 1_048_576,
+        inputTokens: 42_000,
+        cachedInputTokens: 0,
+        cacheCreationTokens: 0,
+        outputTokens: 800,
+        reasoningOutputTokens: 0,
+        updatedAt: "2026-10-27T15:02:01.000Z",
+      });
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect("reports a same-turn post-compaction generation at the settlement timestamp", () =>
+  Effect.gen(function* () {
+    const { database, startTurn, emit } = yield* setup("allowed");
+    yield* startTurn();
+    yield* insertGeneration(database, finalRequest);
+    const compactedAt = "2026-10-27T15:01:00.000Z";
+    yield* emit(
+      [
+        turnEvent("provider-turn:1", "running"),
+        threadEvent(contextUsage, "2026-10-27T15:00:00.000Z"),
+        compactionEvent("completed", compactedAt),
+      ],
+      4,
+    );
+    yield* insertGeneration(
+      database,
+      generation({ uncached: 42_000, output: 800, creation: 0, cached: 0 }),
+    );
+    const emitted = yield* emit(
+      [
+        threadEvent({ usedTokens: 42_800, maxTokens: 1_048_576 }, "2026-10-27T15:01:30.000Z"),
+        turnEvent("provider-turn:1", "completed", DateTime.makeUnsafe("2026-10-27T15:01:31.000Z")),
+      ],
+      3,
+    );
+    const settledUsage = tokenUsageOf(emitted.at(-1));
+    assert.deepStrictEqual(settledUsage, {
+      cacheScopeKey: "antigravity:gemini-3.1-pro-high",
+      usedTokens: 42_800,
+      maxTokens: 1_048_576,
+      inputTokens: 42_000,
+      cachedInputTokens: 0,
+      cacheCreationTokens: 0,
+      outputTokens: 800,
+      reasoningOutputTokens: 0,
+      updatedAt: "2026-10-27T15:01:31.000Z",
+    });
+    assert.strictEqual(
+      deriveCacheHud(driver, [settledUsage!], modelSelection, compactedAt)?.usage.usedTokens,
+      42_800,
+    );
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect("clears tracked contextUsage when provider_thread.updated reports null", () =>
+  Effect.gen(function* () {
+    const { startTurn, emit } = yield* setup("allowed");
+    yield* startTurn();
+    const [, , settled] = yield* emit([
+      threadEvent(contextUsage, "2026-10-27T15:00:00.000Z"),
+      threadEvent(null, "2026-10-27T15:01:00.000Z"),
+      turnEvent("provider-turn:1", "completed", DateTime.makeUnsafe("2026-10-27T15:01:00.000Z")),
+    ]);
+    assert.strictEqual(settled?.type, "provider_turn.updated");
+    assert.isUndefined(tokenUsageOf(settled));
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );

@@ -3,7 +3,7 @@ import { ClaudeSettings, ProviderInstanceId, type ModelSelection } from "@t3tool
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { makeClaudeQueryOptions } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import { makeClaudeQueryOptions } from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import { makePendingClaudeProvider } from "./ClaudeProvider.ts";
 import { claudeArtifactQueryKey } from "./claudeArtifacts.ts";
 

@@ -1,9 +1,11 @@
 import { AuthOrchestrationReadScope, EnvironmentHttpApi } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { requireEnvironmentScope } from "../auth/http.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ForkThreadQuota from "./ForkThreadQuota.ts";
 
 export const layer = HttpApiBuilder.group(
@@ -22,4 +24,9 @@ export const layer = HttpApiBuilder.group(
       }),
     );
   }),
+);
+
+export const layerWithStore = layer.pipe(
+  Layer.provide(ForkThreadQuota.layer),
+  Layer.provide(ProjectionStore.layer),
 );

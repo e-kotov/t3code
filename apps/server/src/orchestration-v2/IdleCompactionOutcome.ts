@@ -3,17 +3,17 @@ import { isIdleMaintenanceMessageId } from "@t3tools/shared/threadCachePolicy";
 import {
   ProviderAdapterTurnStartError,
   ProviderCompactionUnsupportedError,
-  type ProviderAdapterV2Event,
-  type ProviderAdapterV2TurnMessage,
+  type ProviderAdapterEvent,
+  type ProviderAdapterTurnMessage,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Schema from "effect/Schema";
 
-type Terminal = Extract<ProviderAdapterV2Event, { readonly type: "turn.terminal" }>;
+type Terminal = Extract<ProviderAdapterEvent, { readonly type: "turn.terminal" }>;
 
 export const IDLE_MAINTENANCE_SKIPPED = "Idle maintenance skipped before provider delivery";
 
 export function isBackgroundIdleMessage(
-  message: Pick<ProviderAdapterV2TurnMessage, "messageId" | "createdBy" | "creationSource">,
+  message: Pick<ProviderAdapterTurnMessage, "messageId" | "createdBy" | "creationSource">,
 ): boolean {
   return (
     message.creationSource === "server" &&
@@ -26,7 +26,7 @@ const isTurnStartError = Schema.is(ProviderAdapterTurnStartError);
 const isCompactionUnsupportedError = Schema.is(ProviderCompactionUnsupportedError);
 
 export function idleCompactionStartOutcome(
-  message: ProviderAdapterV2TurnMessage,
+  message: ProviderAdapterTurnMessage,
   cause: unknown,
   terminal: Terminal,
 ): Terminal {

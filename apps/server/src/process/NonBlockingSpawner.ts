@@ -78,17 +78,17 @@ const spawnFailure = (command: ChildProcess.StandardCommand, code: "ENOENT" | "E
   });
 };
 
-// Node throws ENOTDIR synchronously, without the command, and Effect's spawner maps the throw.
-const notDirectoryFailure = (command: ChildProcess.StandardCommand) =>
+// Node throws ENOTDIR and ELOOP synchronously, without the command, and Effect's spawner maps the throw.
+const thrownSpawnFailure = (command: ChildProcess.StandardCommand, code: "ENOTDIR" | "ELOOP") =>
   PlatformError.systemError({
     _tag: "BadResource",
     module: "ChildProcess",
     method: "spawn",
     pathOrDescriptor: CommandLine.display([command.command, ...command.args], { format: "posix" }),
     syscall: "spawn",
-    cause: Object.assign(new Error("spawn ENOTDIR"), {
-      errno: -20,
-      code: "ENOTDIR",
+    cause: Object.assign(new Error(`spawn ${code}`), {
+      errno: code === "ENOTDIR" ? -20 : -40,
+      code,
       syscall: "spawn",
     }),
   });
@@ -139,13 +139,24 @@ const findExecutable = Effect.fnUntraced(function* (
     const unavailable = IsolatedAccess.spawnPreflightFailure(candidate, error);
     if (unavailable) return yield* unavailable;
     const code = error?.code;
+    if (code === "ELOOP") return yield* thrownSpawnFailure(command, "ELOOP");
     // Any other errno is left for `env` to report through its exit code.
     if (code !== "ENOENT" && code !== "EACCES" && code !== "ENOTDIR") return;
     if (failure !== "EACCES") failure = code;
   }
-  if (failure === "ENOTDIR") return yield* notDirectoryFailure(command);
+  if (failure === "ENOTDIR") return yield* thrownSpawnFailure(command, "ENOTDIR");
   return yield* spawnFailure(command, failure);
 });
+
+const hasNul = (value: string | Redacted.Redacted<string>) =>
+  (Redacted.isRedacted(value) ? Redacted.value(value) : value).includes("\0");
+
+// Effect deletes undefined env entries before Node validates keys or values.
+const hasEnvNul = (env: ChildProcess.CommandOptions["env"]) =>
+  env !== undefined &&
+  Object.entries(env).some(
+    ([key, value]) => value !== undefined && (key.includes("\0") || hasNul(value)),
+  );
 
 const make = Effect.gen(function* () {
   const native = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -156,12 +167,13 @@ const make = Effect.gen(function* () {
   // Runs inside the NonBlockingSpawner.spawn span.
   const prepareStandard = Effect.fnUntraced(function* (input: ChildProcess.StandardCommand) {
     const { cwd: givenCwd, shell, ...options } = input.options;
-    // Effect rejects a shell command with arguments, and a NUL, itself.
+    // Effect and Node reject a shell command with arguments, and NUL bytes, themselves.
     if (
       (shell && input.args.length > 0) ||
-      [input.command, ...input.args].some((arg) =>
-        (Redacted.isRedacted(arg) ? Redacted.value(arg) : arg).includes("\0"),
-      )
+      hasNul(input.command) ||
+      input.args.some(hasNul) ||
+      (givenCwd !== undefined && givenCwd.includes("\0")) ||
+      hasEnvNul(options.env)
     ) {
       return input;
     }
@@ -178,7 +190,7 @@ const make = Effect.gen(function* () {
       if (error !== undefined) return yield* cwdFailure(givenCwd, error);
       // Resolving `.` fails as the child's chdir would: ENOTDIR on a file, EACCES unsearchable.
       const chdirError = yield* check(cwd, `${cwd}/.`, NodeFS.constants.F_OK);
-      if (chdirError?.code === "ENOTDIR") return yield* notDirectoryFailure(command);
+      if (chdirError?.code === "ENOTDIR") return yield* thrownSpawnFailure(command, "ENOTDIR");
       if (chdirError?.code === "EACCES") return yield* spawnFailure(command, "EACCES");
     }
     yield* findExecutable(ChildProcess.make(command.command, command.args, options), cwd);

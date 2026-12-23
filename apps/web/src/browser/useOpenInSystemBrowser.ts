@@ -1,21 +1,22 @@
+import { useAtomValue } from "@effect/atom-react";
 import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { isWildcardHost } from "@t3tools/shared/hostClassification";
 import { isLoopbackHost } from "@t3tools/shared/preview";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 import { isElectron } from "~/env";
-import { m } from "~/i18n/messages";
+
 import { readLocalApi } from "~/localApi";
-import { readEnvironment, useEnvironment } from "~/state/environments";
+import { environmentPresentations } from "~/state/presentation";
 import {
   canForwardPorts,
   forwardedUrl,
   forwardPort,
-  readForwardLocality,
   useForwardLocality,
 } from "~/state/portForwards";
-import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
+import { useEnvironmentScope } from "~/state/session";
 
+import { readBrowserForwardOverride } from "./browserForwardOverride";
 import {
   resolveReachableExternalServerUrl,
   tunnelsEnvironmentLoopback,
@@ -39,20 +40,28 @@ export function loopbackWebPort(url: string): number | null {
  * those URLs open through one or not at all.
  */
 export function useOpenInSystemBrowser(
-  defaultEnvironmentId: EnvironmentId | null,
+  environmentId: EnvironmentId | null,
 ): (url: string, overrideEnvironmentId?: EnvironmentId) => Promise<void> {
-  const defaultEnvironment = useEnvironment(defaultEnvironmentId);
-  const defaultForwardable =
-    useEnvironmentScope(defaultEnvironmentId, AuthTerminalOperateScope) &&
-    defaultEnvironment?.connection.phase === "connected" &&
-    canForwardPorts(defaultEnvironment);
-  const defaultLocality = useForwardLocality(defaultForwardable ? defaultEnvironmentId : null);
+  const m = useMessages();
+  // Select flags, not the presentation: its server config changes on every provider or settings push.
+  const connectedForwardable = useAtomValue(environmentPresentations.presentationsAtom, (all) => {
+    const environment = environmentId === null ? undefined : all.get(environmentId);
+    return environment?.connection.phase === "connected" && canForwardPorts(environment);
+  });
+  const tunnelsLoopback = useAtomValue(environmentPresentations.presentationsAtom, (all) =>
+    tunnelsEnvironmentLoopback(
+      environmentId === null ? undefined : all.get(environmentId)?.entry.target,
+    ),
+  );
+  const forwardable =
+    useEnvironmentScope(environmentId, AuthTerminalOperateScope) && connectedForwardable;
+  const locality = useForwardLocality(forwardable ? environmentId : null);
   return async (url, overrideEnvironmentId) => {
-    const environmentId = overrideEnvironmentId ?? defaultEnvironmentId;
+    const targetEnvironmentId = overrideEnvironmentId ?? environmentId;
     const api = readLocalApi();
     if (!api) throw new Error(m(msg("Link opening is unavailable.")));
     const port = loopbackWebPort(url);
-    if (environmentId === null || port === null) {
+    if (targetEnvironmentId === null || port === null) {
       await api.shell.openExternal(url);
       return;
     }
@@ -66,32 +75,24 @@ export function useOpenInSystemBrowser(
       // No forward on the web: use the environment's own private address, or refuse.
       let reachable: string;
       try {
-        reachable = resolveReachableExternalServerUrl(environmentId, url);
+        reachable = resolveReachableExternalServerUrl(targetEnvironmentId, url);
       } catch {
         throw unreachable();
       }
       await api.shell.openExternal(reachable);
       return;
     }
-    const sameEnvironment = environmentId === defaultEnvironmentId;
-    const environment = sameEnvironment ? defaultEnvironment : readEnvironment(environmentId);
-    const forwardable = sameEnvironment
-      ? defaultForwardable
-      : readEnvironmentScope(environmentId, AuthTerminalOperateScope) &&
-        environment?.connection.phase === "connected" &&
-        canForwardPorts(environment);
-    const locality = sameEnvironment
-      ? defaultLocality
-      : forwardable
-        ? readForwardLocality(environmentId)
-        : "unknown";
-    if (locality === "local" || !tunnelsEnvironmentLoopback(environment?.entry.target)) {
+    const routing =
+      targetEnvironmentId === environmentId
+        ? { forwardable, locality, tunnelsLoopback }
+        : readBrowserForwardOverride(targetEnvironmentId);
+    if (routing.locality === "local" || !routing.tunnelsLoopback) {
       await api.shell.openExternal(url);
       return;
     }
-    if (!forwardable) throw unreachable();
+    if (!routing.forwardable) throw unreachable();
     // Starting a forward runs the probe; only a confirmed local environment opens directly.
-    const forward = await forwardPort(environmentId, port);
+    const forward = await forwardPort(targetEnvironmentId, port, m);
     await api.shell.openExternal(forwardedUrl(forward, url));
   };
 }

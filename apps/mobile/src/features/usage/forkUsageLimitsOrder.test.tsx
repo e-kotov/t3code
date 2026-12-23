@@ -36,12 +36,13 @@ vi.mock("react-native", () => ({
   View: (props: { readonly children?: ReactNode }) => <div>{props.children}</div>,
   Pressable: (props: { readonly children?: ReactNode }) => <div>{props.children}</div>,
 }));
+// This DOM test covers quota text and order, not the native bar drawing.
 vi.mock("react-native-svg", () => ({
+  Svg: (props: { readonly children?: ReactNode }) => <svg>{props.children}</svg>,
   Defs: () => null,
   Path: () => null,
   Pattern: () => null,
   Rect: () => null,
-  Svg: () => null,
 }));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),

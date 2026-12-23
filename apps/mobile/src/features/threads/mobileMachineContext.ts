@@ -1,12 +1,12 @@
-import { m, type MessageResolver } from "../../i18n/messages";
-import { msg } from "gt-react-native";
+import type { MessageResolver } from "../../i18n/messages";
+import { mSource, msg } from "gt-react-native";
 import type { EnvironmentMachineKind } from "@t3tools/contracts";
 
 import {
   compareMachineOrder,
   type ThreadListV2MachineHeaderListItem,
 } from "./conversationListOrder";
-import { isThreadListV2ListItem } from "./threadListV2";
+import { isThreadListRowItem } from "./threadList";
 
 /** Keep machine status reachable when grouping is off or has only one machine. */
 export function withMobileMachineContext<T extends { readonly type: string }>(
@@ -14,7 +14,7 @@ export function withMobileMachineContext<T extends { readonly type: string }>(
   environments: ReadonlyArray<{ readonly environmentId: string; readonly label: string }>,
   machineKinds: ReadonlyMap<string, EnvironmentMachineKind>,
   preferredOrder: readonly string[],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): readonly (T | ThreadListV2MachineHeaderListItem)[] {
   const isHeader = (item: T): item is T & ThreadListV2MachineHeaderListItem =>
     item.type === "v2-machine-header";
@@ -30,9 +30,10 @@ export function withMobileMachineContext<T extends { readonly type: string }>(
 
   const ids = new Set<string>();
   for (const item of items) {
-    if (!isThreadListV2ListItem(item)) continue;
-    if (item.type === "v2-thread") ids.add(item.item.thread.environmentId);
-    if (item.type === "v2-pending") ids.add(item.pendingTask.environmentId);
+    if (!isThreadListRowItem(item)) continue;
+    if (item.type === "list-thread") ids.add(item.item.thread.environmentId);
+    if (item.type === "list-pending") ids.add(item.pendingTask.environmentId);
+    if (item.type === "list-group") for (const id of item.heading.environmentIds) ids.add(id);
   }
   if (ids.size === 0) return items;
 

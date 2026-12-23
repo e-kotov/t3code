@@ -635,6 +635,9 @@ function ScrollableCommentableMarkdown(previewProps: WorkspaceMarkdownProps) {
     <ScrollArea
       ref={root}
       data-fork-markdown-scroll
+      aria-keyshortcuts="Space Shift+Space"
+      viewportTabIndex={-1}
+      viewportDataAttributes={{ "data-workspace-focus-default": "", "data-file-content-focus": "" }}
       className="min-h-0 flex-1"
       onKeyDown={selectRenderedContentOnSelectAll}
       onCopy={(event) => {

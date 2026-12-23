@@ -2,18 +2,30 @@ import { isProtectedBrowserAsset, type PreviewSessionSnapshot } from "@t3tools/c
 import type { BrowserContext, Page } from "playwright-core";
 import type { BrowserProxyContexts } from "./BrowserProxyContexts.ts";
 
+const proxyClipboardPermissions = new WeakMap<BrowserContext, Promise<void>>();
+
+async function prepareProxyClipboard(context: BrowserContext, proxyUrl: string | undefined) {
+  if (!proxyUrl) return;
+  let granted = proxyClipboardPermissions.get(context);
+  if (!granted) {
+    granted = context.grantPermissions(["clipboard-write"]);
+    proxyClipboardPermissions.set(context, granted);
+    void granted.catch(() => proxyClipboardPermissions.delete(context));
+  }
+  await granted;
+}
+
 export async function acquireBrowserProxyPage(input: {
-  readonly contexts: BrowserProxyContexts;
+  readonly contexts: Pick<BrowserProxyContexts, "pageFor">;
   readonly snapshot: PreviewSessionSnapshot;
   readonly isolationKey: string | undefined;
   readonly adopted?: Page;
   readonly desktop?: Page;
-  readonly prepare: (context: BrowserContext) => Promise<void>;
 }) {
   if (input.adopted) {
     if (input.adopted.isClosed()) throw new Error("The popup closed before it opened.");
     const context = input.adopted.context();
-    await input.prepare(context);
+    await prepareProxyClipboard(context, input.snapshot.proxyUrl);
     return { context, page: input.adopted };
   }
   if (input.desktop) return { context: input.desktop.context(), page: input.desktop };
@@ -21,7 +33,7 @@ export async function acquireBrowserProxyPage(input: {
     input.snapshot.profileId ?? "default",
     input.isolationKey,
     input.snapshot.proxyUrl,
-    input.prepare,
+    (context) => prepareProxyClipboard(context, input.snapshot.proxyUrl),
   );
 }
 

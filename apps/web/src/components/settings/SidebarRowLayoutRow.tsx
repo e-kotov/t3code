@@ -12,6 +12,7 @@ import {
   BotIcon,
   ChevronDownIcon,
   ClockIcon,
+  DatabaseIcon,
   FolderIcon,
   GitBranchIcon,
   GripVerticalIcon,
@@ -59,6 +60,7 @@ import {
 } from "@t3tools/client-runtime/thread-row-preview-threads";
 
 import { cn } from "~/lib/utils";
+import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -108,7 +110,10 @@ import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 function saveLayout(layout: SidebarRowLayout) {
-  updateClientSettings({ sidebarRowLayout: storedSidebarRowLayout(layout) });
+  updateClientSettings({
+    sidebarRowLayout: storedSidebarRowLayout(layout),
+    sidebarRowLayoutSetAt: localSidebarRowLayoutSetAt(),
+  });
 }
 
 function useItemLabel() {
@@ -218,6 +223,7 @@ function SidebarRowLayoutEditor({
   const sensors = useSensors(
     useSensor(SidebarPointerSensor, {
       distance: 4,
+      touchNone: true,
       onAttach: (sensor) => {
         sensorRef.current = sensor;
       },
@@ -793,7 +799,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 dropVerb={null}
                 dragOverPinned={false}
                 sweepAction={null}
-                snoozeWakeLabelText={null}
+                snoozedUntil={null}
                 wokeAt={sample.wokeAt}
                 isActive={sample.thread.id === selectedId}
                 isRouteThread={false}
@@ -851,6 +857,7 @@ const ITEM_ICONS: Record<Exclude<SidebarRowItemId, "spacer">, typeof TypeIcon> =
   branch: GitBranchIcon,
   terminals: TerminalIcon,
   subagents: BotIcon,
+  cache: DatabaseIcon,
   pullRequest: PullRequestGlyph.pullRequest,
   issues: IssueGlyph.issue,
   agents: CpuIcon,

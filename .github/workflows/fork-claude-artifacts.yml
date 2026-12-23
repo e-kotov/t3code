@@ -13,7 +13,7 @@ on:
       - ".github/workflows/fork-claude-artifacts.yml"
       - "apps/server/src/provider/claudeArtifacts*"
       - "apps/server/src/provider/ClaudeProvider.ts"
-      - "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts"
+      - "apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts"
 
 permissions:
   contents: read
@@ -51,7 +51,7 @@ jobs:
         env:
           REGRESSION_REF: ${{ inputs.regression_ref }}
         run: |
-          sources=(apps/server/src/provider/ClaudeProvider.ts apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts)
+          sources=(apps/server/src/provider/ClaudeProvider.ts apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts)
           git fetch --no-tags origin "$REGRESSION_REF"
           for index in "${!sources[@]}"; do cp "${sources[$index]}" "$RUNNER_TEMP/artifact-source-$index"; done
           restore() {
@@ -82,7 +82,7 @@ jobs:
         run: |
           python3 scripts/fork-footprint-budget.py
           vp run check:changed "$CHECK_BASE"
-          vp test run apps/server/src/provider/claudeArtifacts.test.ts apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
+          vp test run apps/server/src/provider/claudeArtifacts.test.ts apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts
       - name: Capture formatting fixes
         if: failure()
         env:

@@ -12,7 +12,7 @@ import { createRef, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
-import { serializeEditorDoc } from "~/composer-rich-text-doc";
+import { serializeEditorDoc } from "@t3tools/client-runtime/composer-editor/rich-text-doc";
 import {
   ComposerPromptEditorTiptap,
   type ComposerPromptEditorHandle,

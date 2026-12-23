@@ -5,6 +5,7 @@ import {
   normalizeSidebarMachineScope,
   sidebarMachineScopeIds,
   scopeSidebarProjectKeysToEnvironments,
+  scopedProviderFallbackProjects,
   toggleSidebarMachineScope,
 } from "./sidebarMachineScope";
 
@@ -48,5 +49,12 @@ describe("machine and project scope intersection", () => {
     expect(both).toEqual([mac, gwdg]);
     expect(toggleSidebarMachineScope(both, mac)).toEqual([gwdg]);
     expect(normalizeSidebarMachineScope(toggleSidebarMachineScope([gwdg], gwdg))).toBeNull();
+  });
+
+  it("keeps provider fallback in selected machines and excludes hidden machines", () => {
+    expect(scopedProviderFallbackProjects(refs, mac, "mac", [])).toEqual([refs[0]]);
+    expect(scopedProviderFallbackProjects(refs, gwdg, ["mac", "gwdg"], [mac])).toEqual([refs[1]]);
+    expect(scopedProviderFallbackProjects(refs, mac, null, [hub])).toEqual(refs.slice(0, 2));
+    expect(scopedProviderFallbackProjects(refs, hub, "mac", [])).toEqual([]);
   });
 });

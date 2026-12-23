@@ -1,5 +1,7 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { Atom } from "effect/reactivity";
+import { appAtomRegistry } from "./registry.ts";
 
 import { t3Platform } from "../platform/native.ts";
 import type { DraftAttachment } from "./composerAttachments.ts";
@@ -86,4 +88,105 @@ export function writeSharedDraftFiles(
   const write = writes.then(() => t3Platform().writeCacheFile(FILE, serialized));
   writes = write.catch(() => undefined);
   return write;
+}
+
+export const suspendedDraftUploadsAtom = Atom.make<ReadonlySet<string>>(new Set()).pipe(
+  Atom.keepAlive,
+);
+
+/** A staged draft move must not start a destination upload before its association commits. */
+export function suspendDraftAttachmentUploads(key: string): () => void {
+  appAtomRegistry.set(
+    suspendedDraftUploadsAtom,
+    new Set([...appAtomRegistry.get(suspendedDraftUploadsAtom), key]),
+  );
+  return () => {
+    const next = new Set(appAtomRegistry.get(suspendedDraftUploadsAtom));
+    next.delete(key);
+    appAtomRegistry.set(suspendedDraftUploadsAtom, next);
+  };
+}
+
+type SharedDraftEntries = Readonly<
+  Record<
+    string,
+    {
+      readonly environmentId: EnvironmentId;
+      readonly attachments: ReadonlyArray<DraftAttachment>;
+    }
+  >
+>;
+
+/** Local-only Android share persistence, independent of the upstream upload registry. */
+export function createSharedDraftPersistence(input: {
+  readonly read: () => SharedDraftEntries;
+  readonly restore: (
+    key: string,
+    environmentId: EnvironmentId,
+    attachments: ReadonlyArray<DraftAttachment>,
+  ) => void;
+}) {
+  type Held = SharedDraftEntries[string] & { readonly key: string };
+  const holds = new Map<symbol, Held>();
+  let loading: Promise<void> | undefined;
+  function merge(current: ReadonlyArray<DraftAttachment>, extra: ReadonlyArray<DraftAttachment>) {
+    const ids = new Set(current.map(({ id }) => id));
+    return [...current, ...extra.filter(({ id }) => !ids.has(id))];
+  }
+  function load(): Promise<void> {
+    loading ??= readSharedDraftFiles()
+      .then((drafts) => {
+        for (const { key, environmentId, attachments } of drafts) {
+          if (attachments.length > 0) {
+            input.restore(
+              key,
+              environmentId,
+              merge(input.read()[key]?.attachments ?? [], attachments),
+            );
+          }
+        }
+      })
+      .catch((error) => {
+        loading = undefined;
+        throw error;
+      });
+    return loading;
+  }
+  async function flush(): Promise<void> {
+    await load();
+    const drafts = { ...input.read() };
+    for (const { key, environmentId, attachments } of holds.values()) {
+      drafts[key] = {
+        environmentId,
+        attachments: merge(drafts[key]?.attachments ?? [], attachments),
+      };
+    }
+    await writeSharedDraftFiles(drafts);
+  }
+  function hold(
+    key: string,
+    environmentId: EnvironmentId,
+    attachments: ReadonlyArray<DraftAttachment>,
+  ) {
+    const shared = attachments.filter(isSharedDraftFile);
+    if (!shared.length) return () => {};
+    const token = Symbol();
+    holds.set(token, { key, environmentId, attachments: shared });
+    return () => {
+      if (holds.delete(token)) void flush().catch(() => undefined);
+    };
+  }
+  return { load, flush, hold };
+}
+
+/** Saved ordinary picks not yet displayed are not deliberate removals. */
+export function mergeUnseenDraftAttachments(
+  previous: ReadonlyArray<DraftAttachment>,
+  attachments: ReadonlyArray<DraftAttachment>,
+  saved: ReadonlyArray<DraftAttachment>,
+  fromCache: boolean,
+): ReadonlyArray<DraftAttachment> {
+  if (!fromCache) return attachments;
+  const known = new Set([...previous, ...attachments].map(({ id }) => id));
+  return [...attachments, ...saved.filter(({ id }) => !known.has(id))];
 }

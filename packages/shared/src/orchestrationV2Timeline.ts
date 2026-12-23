@@ -70,11 +70,8 @@ export function isOrchestrationV2TurnItemVisible(input: {
   readonly items: ReadonlyArray<TimelineTurnItem>;
 }): boolean {
   const { item } = input;
-  // Retained inputs can return to the queue; do not scan the runs twice.
-  if (
-    item.runId !== null &&
-    input.runs.some((run) => run.id === item.runId && ForkTimelineVisibility.isHidden(item, run))
-  ) {
+  const run = item.runId === null ? undefined : input.runs.findLast(({ id }) => id === item.runId);
+  if (run !== undefined && ForkTimelineVisibility.isHidden(item, run)) {
     return false;
   }
 

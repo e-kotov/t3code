@@ -2,18 +2,23 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
+  ComposerContextId,
   type AuthEnvironmentScope,
   type EnvironmentId,
   ThreadId,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import {
+  COMPOSER_CONTEXT_CLIPBOARD_MIME,
+  encodeComposerContextFragment,
+} from "@t3tools/shared/composerContextClipboard";
 import type { Editor } from "@tiptap/core";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
-import { serializeEditorDoc } from "~/composer-rich-text-doc";
+import { serializeEditorDoc } from "@t3tools/client-runtime/composer-editor/rich-text-doc";
 import { composerTargetKey, DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "~/lib/desktopPasteAsText";
@@ -41,11 +46,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 vi.mock(import("~/state/session"), async (original) => {
   const actual = await original();
@@ -168,4 +168,38 @@ it("routes a text-plus-image paste from the timeline into the composer", async (
   expect(serializeEditorDoc(editor.state.doc).value).toBe("Copied from Word");
   expect(useComposerDraftStore.getState().getComposerDraft(app.draftId)?.images).toHaveLength(0);
   expect(countPreparingComposerImages(composerTargetKey(app.draftId))).toBe(0);
+});
+
+it("preserves copied terminal context when Paste as Text starts outside the composer", async () => {
+  await using app = await mountDraft("paste-unfocused-context");
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  const contextId = ComposerContextId.make("ctx_copied");
+  const fragment = encodeComposerContextFragment({
+    version: 1,
+    source: { environmentId: ENVIRONMENT_ID },
+    records: [
+      {
+        version: 1,
+        contextId,
+        kind: "terminal",
+        label: "Terminal 1",
+        terminalId: "term-1",
+        terminalLabel: "Terminal 1",
+        lineStart: 1,
+        lineEnd: 1,
+        text: "copied terminal output",
+      },
+    ],
+  });
+  if (!fragment) throw new Error("Context clipboard fragment could not be encoded");
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", `[Terminal 1](t3-context://v1/terminal/${contextId})`);
+  clipboardData.setData(COMPOSER_CONTEXT_CLIPBOARD_MIME, fragment);
+  await act(async () => {
+    document.body.dispatchEvent(new Event(DESKTOP_PASTE_AS_TEXT_EVENT, { bubbles: true }));
+    window.dispatchEvent(new ClipboardEvent("paste", { cancelable: true, clipboardData }));
+  });
+  expect(useComposerDraftStore.getState().getComposerDraft(app.draftId)?.terminalContexts).toEqual([
+    expect.objectContaining({ text: "copied terminal output" }),
+  ]);
 });

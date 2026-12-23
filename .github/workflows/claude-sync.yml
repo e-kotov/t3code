@@ -33,7 +33,7 @@ env:
   CLAUDE_CODE_VERSION: "2.1.308"
   CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-sonnet-5-5' }}
   PI_VERSION: "1.4.0"
-  PI_MODEL: meta/muse-spark-1.3-contributor
+  PI_MODEL: zai/glm-5.3-flash
   PI_THINKING: xhigh
   UPSTREAM_RESOLVER_ORDER: ${{ vars.UPSTREAM_RESOLVER_ORDER || 'claude,pi' }}
   NODE_OPTIONS: --max-old-space-size=4096

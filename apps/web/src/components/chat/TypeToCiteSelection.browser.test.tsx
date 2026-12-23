@@ -96,6 +96,7 @@ it("routes selected assistant text through Cite only when enabled", async () => 
   );
   await using _screen = await render(
     <AssistantSelectionToolbar
+      isWorking={false}
       viewport={viewport}
       threadRef={{
         environmentId: EnvironmentId.make("environment"),
@@ -266,6 +267,7 @@ function InputHarness({ viewport, onCancel }: { viewport: HTMLElement; onCancel:
   return (
     <>
       <AssistantSelectionToolbar
+        isWorking={false}
         viewport={viewport}
         threadRef={{
           environmentId: EnvironmentId.make("environment"),

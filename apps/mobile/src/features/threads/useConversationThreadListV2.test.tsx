@@ -67,7 +67,6 @@ it("updates sort and machine grouping while retaining upstream pinned ordering a
       searchQuery: search,
       searchMatches: new Map(),
       settlementEnvironmentIds: new Set(),
-      snoozeEnvironmentIds: new Set(),
       pinReorderEnvironmentIds: new Set(),
       activeReorderEnvironmentIds: new Set(),
       queuedThreadKeys: new Set(),
@@ -95,7 +94,7 @@ it("updates sort and machine grouping while retaining upstream pinned ordering a
         <button onClick={() => toggleMachineGroup(a)}>Toggle Alpha</button>
         {items.map((item) => (
           <li key={item.key}>
-            {item.type === "v2-thread"
+            {item.type === "list-thread"
               ? item.item.thread.title
               : item.type === "v2-machine-header"
                 ? item.label
@@ -195,7 +194,6 @@ it("filters Working in scope and search with either shelf setting, and moves it 
         [threadSearchMatchKey({ environmentId, threadId: ThreadId.make("content-match") }), {}],
       ]),
       settlementEnvironmentIds: new Set(),
-      snoozeEnvironmentIds: new Set(),
       pinReorderEnvironmentIds: new Set(),
       activeReorderEnvironmentIds: new Set(),
       queuedThreadKeys: new Set(),
@@ -218,8 +216,8 @@ it("filters Working in scope and search with either shelf setting, and moves it 
     return (
       <ol>
         {items.map((item) => (
-          <li key={item.key} data-divider={item.type === "v2-thread" && hasWorkingDivider(item)}>
-            {item.type === "v2-thread" ? item.item.thread.id : item.type}
+          <li key={item.key} data-divider={item.type === "list-thread" && hasWorkingDivider(item)}>
+            {item.type === "list-thread" ? item.item.thread.id : item.type}
           </li>
         ))}
       </ol>
@@ -246,19 +244,19 @@ it("filters Working in scope and search with either shelf setting, and moves it 
     "pin-running",
     "main-idle",
     "waiting-for-user",
-    "v2-working-shelf",
+    "list-working-shelf",
   ]);
   act(() => root.render(<List first />));
   expect(rows()).toEqual([
     "pin-idle",
     "pin-running",
-    "v2-working-shelf",
+    "list-working-shelf",
     "main-idle",
     "waiting-for-user",
   ]);
   expect(host.querySelector('[data-divider="true"]')?.textContent).toBe("main-idle");
   act(() => root.render(<List only expanded />));
-  expect(rows()).toEqual(["pin-running", "v2-working-shelf", "running-needle", "content-match"]);
+  expect(rows()).toEqual(["pin-running", "list-working-shelf", "running-needle", "content-match"]);
   act(() => root.render(<List only shelf={false} />));
   expect(rows()).toEqual(["pin-running", "running-needle", "content-match"]);
   act(() => root.render(<List only first search="needle" />));
@@ -272,14 +270,18 @@ it("filters Working in scope and search with either shelf setting, and moves it 
 });
 
 it("keeps a promoted Working shelf at the top and anchors the parked shelves", () => {
-  const items = [{ type: "v2-working-shelf" }, { type: "v2-thread" }, { type: "v2-settled-shelf" }];
+  const items = [
+    { type: "list-working-shelf" },
+    { type: "list-thread" },
+    { type: "list-settled-shelf" },
+  ];
   expect(insertThreadListShelfSpacer(items, true).map((item) => item.type)).toEqual([
-    "v2-working-shelf",
-    "v2-thread",
-    "v2-shelf-spacer",
-    "v2-settled-shelf",
+    "list-working-shelf",
+    "list-thread",
+    "list-shelf-spacer",
+    "list-settled-shelf",
   ]);
-  expect(insertThreadListShelfSpacer(items)[0]?.type).toBe("v2-shelf-spacer");
+  expect(insertThreadListShelfSpacer(items)[0]?.type).toBe("list-shelf-spacer");
   const withoutParked = items.slice(0, 2);
   expect(insertThreadListShelfSpacer(withoutParked, true)).toBe(withoutParked);
 });

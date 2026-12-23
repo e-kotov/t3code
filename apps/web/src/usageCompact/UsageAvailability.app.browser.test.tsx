@@ -27,10 +27,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   ]);
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 vi.mock(import("../hooks/useNowMinute"), () => ({
   useNowMinute: () => "2026-11-13T16:00",
 }));
@@ -172,6 +168,7 @@ it("shows read-only resets in the popup and all pace states after opening Usage"
     expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${thread.id}`);
   }
   await userEvent.click(trigger);
+  await expect.element(page.getByRole("heading", { name: "Claude", exact: true })).toBeVisible();
   await expect.element(page.getByText("Weekly · Fable", { exact: true })).toBeVisible();
   if (capture !== "before") {
     for (const label of ["Ahead of pace", "On pace", "Under pace"]) {
@@ -186,8 +183,9 @@ it("shows read-only resets in the popup and all pace states after opening Usage"
     await expect.element(source.getByText("Hour (366/400)", { exact: true })).toBeVisible();
     expect(page.getByText("Day (1517/1600)", { exact: true }).elements()).toHaveLength(1);
   }
-  if (capture) {
-    await app.locator.screenshot({
+  if (capture === "after") {
+    app.container.dataset.testid = "usage-availability-app";
+    await page.getByTestId("usage-availability-app").screenshot({
       path: `../../../../.t3/usage-availability-evidence/${capture}-usage.png`,
     });
   }

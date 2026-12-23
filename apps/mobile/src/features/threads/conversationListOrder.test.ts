@@ -11,10 +11,11 @@ import {
   groupThreadListV2ItemsByMachine,
 } from "./machineGroupedThreadList";
 import {
-  buildThreadListV2Items,
-  threadListV2ListItemsAreEqual,
-  type ThreadListV2ListItem,
-} from "./threadListV2";
+  buildThreadListItems,
+  buildThreadListRowItems,
+  threadListRowsAreEqual,
+  type ThreadListRowItem,
+} from "./threadList";
 
 const NOW = "2026-06-02T12:00:00.000Z";
 const environmentId = EnvironmentId.make("environment-1");
@@ -36,17 +37,17 @@ function hotCache(updatedAt: string, ttlMs: number): EnvironmentThreadShell["cac
 
 const row = (machine: string, key: string) =>
   ({
-    type: "v2-thread",
+    type: "list-thread",
     key,
     item: { thread: { environmentId: machine } },
-  }) as unknown as ThreadListV2ListItem;
+  }) as unknown as ThreadListRowItem;
 
 const keyOf = (item: { readonly type: string; readonly key: string }) =>
   "environmentId" in item && item.type === "v2-machine-header"
     ? `[${String(item.environmentId)}]`
     : item.key;
 
-describe("conversation sort in buildThreadListV2Items", () => {
+describe("conversation sort in buildThreadListItems", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(NOW));
@@ -109,8 +110,8 @@ describe("conversation sort in buildThreadListV2Items", () => {
       snoozedAt: NOW,
     }),
   ];
-  const ids = (input: Partial<Parameters<typeof buildThreadListV2Items>[0]> = {}) =>
-    buildThreadListV2Items({
+  const ids = (input: Partial<Parameters<typeof buildThreadListItems>[0]> = {}) =>
+    buildThreadListItems({
       threads,
       environmentId: null,
       searchQuery: "",
@@ -187,8 +188,8 @@ describe("conversation sort in buildThreadListV2Items", () => {
         latestUserMessageAt: "2026-06-02T10:00:00.000Z",
       }),
     ];
-    const build = (input: Partial<Parameters<typeof buildThreadListV2Items>[0]>) =>
-      buildThreadListV2Items({
+    const build = (input: Partial<Parameters<typeof buildThreadListItems>[0]>) =>
+      buildThreadListItems({
         threads: working,
         environmentId: null,
         searchQuery: "",
@@ -251,13 +252,13 @@ describe("groupThreadListV2ItemsByMachine", () => {
 
   it("groups each run of rows separately and leaves shelves and trailing rows in place", () => {
     const shelf = {
-      type: "v2-settled-shelf",
-      key: "v2-settled-shelf",
+      type: "list-settled-shelf",
+      key: "list-settled-shelf",
       count: 2,
       expanded: true,
       disabled: false,
     } as const;
-    const showMore = { type: "v2-show-more", key: "v2-show-more", hiddenCount: 3 } as const;
+    const showMore = { type: "list-show-more", key: "list-show-more", hiddenCount: 3 } as const;
     const grouped = groupThreadListV2ItemsByMachine(
       [
         row("machine-a", "a1"),
@@ -276,12 +277,12 @@ describe("groupThreadListV2ItemsByMachine", () => {
       "a2",
       "[machine-b]",
       "b1",
-      "v2-settled-shelf",
+      "list-settled-shelf",
       "[machine-a]",
       "a3",
       "[machine-b]",
       "b3",
-      "v2-show-more",
+      "list-show-more",
     ]);
     expect(new Set(grouped.map((item) => item.key)).size).toBe(grouped.length);
   });
@@ -352,7 +353,7 @@ describe("arrangeMobileConversationList", () => {
   it("keeps a single folded machine reachable and preserves shelf and pending rows", () => {
     const shelf = { type: "v2-active-shelf", key: "active" } as const;
     const pending = {
-      type: "v2-pending",
+      type: "list-pending",
       key: "pending",
       pendingTask: { environmentId: "machine-a" },
     } as const;
@@ -370,15 +371,15 @@ describe("arrangeMobileConversationList", () => {
 
   it("folds each shelf independently with one machine and keeps pinned metadata", () => {
     const pinned = row("machine-a", "p1");
-    if (pinned.type !== "v2-thread") throw new Error("Expected thread row");
+    if (pinned.type !== "list-thread") throw new Error("Expected thread row");
     const input = [
       { ...pinned, item: { ...pinned.item, pinned: true } },
       row("machine-a", "a1"),
-      { type: "v2-working-shelf", key: "working" },
+      { type: "list-working-shelf", key: "working" },
       row("machine-a", "w1"),
-      { type: "v2-snoozed-shelf", key: "snoozed" },
+      { type: "list-snoozed-shelf", key: "snoozed" },
       row("machine-a", "s1"),
-      { type: "v2-settled-shelf", key: "settled" },
+      { type: "list-settled-shelf", key: "settled" },
       row("machine-a", "z1"),
     ];
     for (const grouping of ["machine", "both"] as const) {
@@ -396,7 +397,7 @@ describe("arrangeMobileConversationList", () => {
           machineOrder: [],
           collapsedMachineGroups: [machineGroupKey("machine-a", section)],
         });
-        expect(arranged.filter((item) => item.type === "v2-thread").map(keyOf)).toEqual(
+        expect(arranged.filter((item) => item.type === "list-thread").map(keyOf)).toEqual(
           ["p1", "a1", "w1", "s1", "z1"].filter((key) => key !== hidden),
         );
         expect(
@@ -421,7 +422,7 @@ describe("arrangeMobileConversationList", () => {
   });
 
   it("sections a multi-machine list once, with a trailing row kept last", () => {
-    const showMore = { type: "v2-show-more", key: "v2-show-more", hiddenCount: 1 } as const;
+    const showMore = { type: "list-show-more", key: "list-show-more", hiddenCount: 1 } as const;
     const input = [...rows, showMore];
     const arranged = arrangeMobileConversationList(input, {
       grouping: "machine",
@@ -435,7 +436,7 @@ describe("arrangeMobileConversationList", () => {
       "a2",
       "[machine-b]",
       "b1",
-      "v2-show-more",
+      "list-show-more",
     ]);
     expect(arranged).not.toBe(input);
   });
@@ -453,11 +454,11 @@ describe("machine header list equality", () => {
   } as const;
 
   it("treats a rebuilt identical header as unchanged and a moved one as changed", () => {
-    expect(threadListV2ListItemsAreEqual({ ...header }, header)).toBe(true);
-    expect(threadListV2ListItemsAreEqual({ ...header, position: 1 }, header)).toBe(false);
-    expect(threadListV2ListItemsAreEqual({ ...header, section: "pinned" }, header)).toBe(false);
-    expect(threadListV2ListItemsAreEqual({ ...header, label: "Renamed" }, header)).toBe(false);
-    expect(threadListV2ListItemsAreEqual(row("machine-a", header.key), header)).toBe(false);
+    expect(threadListRowsAreEqual({ ...header }, header)).toBe(true);
+    expect(threadListRowsAreEqual({ ...header, position: 1 }, header)).toBe(false);
+    expect(threadListRowsAreEqual({ ...header, section: "pinned" }, header)).toBe(false);
+    expect(threadListRowsAreEqual({ ...header, label: "Renamed" }, header)).toBe(false);
+    expect(threadListRowsAreEqual(row("machine-a", header.key), header)).toBe(false);
   });
 });
 
@@ -465,24 +466,24 @@ it("moves the Working section after pending and pinned rows before applying mach
   const threadRow = (machine: string, key: string, pinned = false) =>
     ({
       ...row(machine, key),
-      type: "v2-thread" as const,
+      type: "list-thread" as const,
       item: { thread: { environmentId: machine, id: key }, pinned },
-    }) as unknown as ThreadListV2ListItem;
+    }) as unknown as ThreadListRowItem;
   const pending = {
-    type: "v2-pending",
+    type: "list-pending",
     key: "pending",
     pendingTask: { environmentId: "machine-a" },
-  } as unknown as ThreadListV2ListItem;
+  } as unknown as ThreadListRowItem;
   const working = {
-    type: "v2-working-shelf",
-    key: "v2-working-shelf",
+    type: "list-working-shelf",
+    key: "list-working-shelf",
     count: 2,
     expanded: true,
     disabled: false,
   } as const;
   const settled = {
-    type: "v2-settled-shelf",
-    key: "v2-settled-shelf",
+    type: "list-settled-shelf",
+    key: "list-settled-shelf",
     count: 1,
     expanded: false,
     disabled: false,
@@ -504,15 +505,15 @@ it("moves the Working section after pending and pinned rows before applying mach
     "pending",
     "pin-a",
     "pin-b",
-    "v2-working-shelf",
+    "list-working-shelf",
     "working-a",
     "working-b",
     "main-b",
     "main-a",
-    "v2-settled-shelf",
+    "list-settled-shelf",
   ]);
   const dividerRow = reordered.find((item) => item.key === "main-b");
-  expect(dividerRow?.type === "v2-thread" && hasWorkingDivider(dividerRow)).toBe(true);
+  expect(dividerRow?.type === "list-thread" && hasWorkingDivider(dividerRow)).toBe(true);
   const grouped = arrangeMobileConversationList(reordered, {
     grouping: "machine",
     environments: [
@@ -528,7 +529,7 @@ it("moves the Working section after pending and pinned rows before applying mach
     "pin-b",
     "[machine-a]",
     "pin-a",
-    "v2-working-shelf",
+    "list-working-shelf",
     "[machine-b]",
     "working-b",
     "[machine-a]",
@@ -537,7 +538,7 @@ it("moves the Working section after pending and pinned rows before applying mach
     "main-b:after-working",
     "[machine-a]",
     "main-a",
-    "v2-settled-shelf",
+    "list-settled-shelf",
   ]);
   const reorderedMachines = (collapsedMachineGroups: string[] = []) =>
     arrangeMobileConversationList(reordered, {
@@ -551,7 +552,7 @@ it("moves the Working section after pending and pinned rows before applying mach
       collapsedMachineGroups,
     });
   const mainDividers = (items: ReturnType<typeof reorderedMachines>) =>
-    items.filter((item) => item.type === "v2-thread" && hasWorkingDivider(item)).map(keyOf);
+    items.filter((item) => item.type === "list-thread" && hasWorkingDivider(item)).map(keyOf);
   expect(mainDividers(reorderedMachines())).toEqual(["main-a:after-working"]);
   expect(mainDividers(reorderedMachines([machineGroupKey("machine-a", "active")]))).toEqual([
     "main-b:after-working",
@@ -560,7 +561,7 @@ it("moves the Working section after pending and pinned rows before applying mach
     grouped.flatMap((item) => (item.type === "v2-machine-header" ? [item.section] : [])),
   ).toEqual(["pinned", "pinned", "working", "working", "active", "active"]);
   const threadKeys = (items: ReturnType<typeof reorderedMachines>) =>
-    items.filter((item) => item.type === "v2-thread").map(keyOf);
+    items.filter((item) => item.type === "list-thread").map(keyOf);
   expect(threadKeys(reorderedMachines([machineGroupKey("machine-a", "active")]))).toEqual([
     "pin-a",
     "pin-b",
@@ -582,4 +583,115 @@ it("moves the Working section after pending and pinned rows before applying mach
     "main-a:after-working",
     "main-b",
   ]);
+});
+
+describe("upstream thread groups with fork machine and project views", () => {
+  const environments = [
+    { environmentId: "machine-a", label: "A" },
+    { environmentId: "machine-b", label: "B" },
+  ];
+  const options = {
+    environments,
+    machineKinds: new Map(),
+    machineOrder: ["machine-b", "machine-a"],
+  };
+  const shared = { id: "shared-group", name: "Shared" };
+  const local = { id: "local-group", name: "Local" };
+  const thread = (machine: string, id: string, order: string, group?: typeof shared) =>
+    makeThread({
+      environmentId: EnvironmentId.make(machine),
+      id: ThreadId.make(id),
+      title: id,
+      activeOrderKey: order,
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test-model" },
+      ...(group ? { group } : {}),
+    });
+  const a1 = thread("machine-a", "a1", "a", local);
+  const a2 = thread("machine-a", "a2", "z", local);
+  const aShared = thread("machine-a", "a-shared", "d", shared);
+  const bShared = thread("machine-b", "b-shared", "f", shared);
+  const b1 = thread("machine-b", "b1", "c");
+  const items = (grouping: "machine" | "project", toggledGroupKeys = new Set<string>()) => {
+    const layout = buildThreadListItems({
+      threads: [a1, b1, aShared, bShared, a2],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      conversationGrouping: grouping,
+      toggledGroupKeys,
+    });
+    return buildThreadListRowItems({
+      items: layout.items,
+      pendingTasks: [],
+      groupHeadings: layout.groupHeadings,
+    });
+  };
+  const block = (
+    rows: ReadonlyArray<{ readonly type: string; readonly key: string }>,
+    name: string,
+    count: number,
+  ) => {
+    const at = rows.findIndex((row) => row.type === "list-group" && row.key.endsWith(name));
+    expect(at).toBeGreaterThanOrEqual(0);
+    return rows.slice(at, at + count).map(keyOf);
+  };
+
+  it("nests a single-machine group and keeps a cross-machine group together", () => {
+    const rows = arrangeMobileConversationList(items("machine"), {
+      ...options,
+      grouping: "machine",
+    });
+    expect(block(rows, "local-group", 3)).toEqual([
+      "list-group:active:local-group",
+      "list-thread:machine-a:a1",
+      "list-thread:machine-a:a2",
+    ]);
+    expect(block(rows, "shared-group", 3)).toEqual([
+      "list-group:active:shared-group",
+      "list-thread:machine-a:a-shared",
+      "list-thread:machine-b:b-shared",
+    ]);
+    const localHead = rows.findIndex((row) => row.key === "list-group:active:local-group");
+    expect(keyOf(rows[localHead - 1]!)).toBe("[machine-a]");
+  });
+
+  it("hides nested group headings only with their collapsed machine", () => {
+    const rows = arrangeMobileConversationList(items("machine"), {
+      ...options,
+      grouping: "machine",
+      collapsedMachineGroups: [machineGroupKey("machine-a")],
+    });
+    expect(rows.map(keyOf)).not.toContain("list-group:active:local-group");
+    expect(rows.map(keyOf)).not.toContain("list-thread:machine-a:a1");
+    expect(block(rows, "shared-group", 3)).toEqual([
+      "list-group:active:shared-group",
+      "list-thread:machine-a:a-shared",
+      "list-thread:machine-b:b-shared",
+    ]);
+  });
+
+  it("shows cross-machine group summaries without a no-op machine collapse action", () => {
+    const rows = arrangeMobileConversationList(
+      items("machine").filter((row) => row.key.includes("shared")),
+      { ...options, grouping: "machine" },
+    );
+    expect(
+      rows.filter((item) => item.type === "v2-machine-header").map((item) => item.collapsible),
+    ).toEqual([false, false]);
+    expect(block(rows, "shared-group", 3)).toEqual([
+      "list-group:active:shared-group",
+      "list-thread:machine-a:a-shared",
+      "list-thread:machine-b:b-shared",
+    ]);
+  });
+
+  it("keeps group collapse in the project-sorted view", () => {
+    const rows = arrangeMobileConversationList(items("project", new Set(["local-group"])), {
+      ...options,
+      grouping: "project",
+    });
+    expect(rows.map(keyOf)).toContain("list-group:active:local-group");
+    expect(rows.map(keyOf)).not.toContain("list-thread:machine-a:a1");
+    expect(rows.map(keyOf)).not.toContain("list-thread:machine-a:a2");
+  });
 });

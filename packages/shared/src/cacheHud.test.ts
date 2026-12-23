@@ -7,9 +7,11 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
+import "./testing/i18n.ts";
 
 import {
   cacheHudQuotaForModel,
+  cacheHudSupportsWarming,
   cacheHudUsageWindows,
   cacheWarmingState,
   deriveCacheHud,
@@ -72,6 +74,24 @@ describe("deriveCacheHud", () => {
     ).toMatchObject({ basis: "unknown" });
   });
 
+  it("estimates the Neon orchestrator only when Neon served it, and never warms it", () => {
+    const driver = ProviderDriverKind.make("antigravity");
+    const model = "gemini-pro-orchestrator-neon";
+    const selection = { instanceId: ProviderInstanceId.make("antigravity"), model };
+    const request = { ...hud().usage, cacheScopeKey: `antigravity:${model}` };
+    const served = (servedModel?: string) =>
+      deriveCacheHud(driver, [{ ...request, servedModel }], selection)!;
+
+    const onNeon = served(model);
+    expect(onNeon).toEqual({ driver, usage: request, ttlMs: 60 * 60_000, basis: "estimated" });
+    expect(served("gemini-flash-worker-agy")).toEqual({ driver, usage: request, basis: "unknown" });
+    expect(served()).toEqual({ driver, usage: request, basis: "unknown" });
+
+    expect(cacheHudSupportsWarming(onNeon)).toBe(false);
+    const candidate = { id: ThreadId.make("orchestrator"), cacheHud: onNeon, archivedAt: null };
+    expect(hotCacheThreadIds([candidate], start, 115, 50)).toEqual([]);
+  });
+
   it.each([
     [102_152, 101_760, 25_656, "26k/475k"],
     [231_901, 13_312, 25_411, "25k/475k"],
@@ -99,6 +119,7 @@ describe("deriveCacheHud", () => {
         ProviderDriverKind.make("codex"),
         [compacted, request],
         selection,
+        compacted.updatedAt,
       )!;
       expect(after.usage).toEqual({ ...request, usedTokens: compactedTokens });
       const now = start + 40 * 60_000;
@@ -162,6 +183,151 @@ describe("deriveCacheHud", () => {
       "Last request: 83% from cache (10k)",
     );
     expect(presentCacheHud(result, lastReport).description).toContain("assumed one-hour window");
+  });
+
+  it("estimates Pi caches from the reported write or the OpenAI route, and never warms them", () => {
+    const driver = ProviderDriverKind.make("pi");
+    const derive = (model: string, promptCacheTtlMs?: number, scopedModel = model) =>
+      deriveCacheHud(
+        driver,
+        [
+          {
+            ...hud().usage,
+            cacheScopeKey: `pi:${scopedModel}`,
+            ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }),
+          },
+        ],
+        { instanceId: ProviderInstanceId.make("pi"), model },
+      );
+
+    const claude = derive("anthropic/claude-opus-5-6", 5 * 60_000)!;
+    expect(claude).toMatchObject({ basis: "estimated", ttlMs: 5 * 60_000 });
+    expect(presentCacheHud(claude, start).description).toContain("assumed 5-minute window");
+    // Pi may have refreshed the cache itself, so an elapsed estimate is unknown, not cold.
+    expect(presentCacheHud(claude, start + 5 * 60_000).state).toBe("unknown");
+    expect(cacheHudSupportsWarming(claude)).toBe(false);
+
+    for (const model of ["openai/gpt-6.3-astra", "openai-api/openai-api/gpt-6.1-sol"]) {
+      expect(derive(model)).toMatchObject({ basis: "estimated", ttlMs: 60 * 60_000 });
+    }
+    for (const model of ["saia/glm-5.3", "kiconnect/gpt-6-mitarbeitende"]) {
+      expect(derive(model)?.basis).toBe("unknown");
+    }
+    // Another provider can report the same write fields without Anthropic's lifetimes.
+    expect(derive("kiconnect/claude-custom", 5 * 60_000)?.basis).toBe("unknown");
+    // A Claude lifetime does not carry over to the model selected next.
+    expect(derive("openai/gpt-6.3-astra", 5 * 60_000, "anthropic/claude-opus-5-6")).toBeNull();
+  });
+
+  it("identifies Pi's default and older reports by the model that served them", () => {
+    const driver = ProviderDriverKind.make("pi");
+    const instanceId = ProviderInstanceId.make("pi");
+    const claude = "anthropic/claude-opus-5-6";
+    const astra = "openai/gpt-6.3-astra";
+    const report = (
+      servedModel: string | undefined,
+      minute: number,
+      promptCacheTtlMs?: number,
+    ) => ({
+      ...hud().usage,
+      updatedAt: `2026-10-13T08:0${minute}:00.000Z`,
+      cacheScopeKey: "pi:default",
+      servedModel,
+      ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }),
+    });
+    const onDefault = (...reports: ReturnType<typeof report>[]) =>
+      deriveCacheHud(driver, reports, { instanceId, model: "default" });
+    const claudeWrite = report(claude, 1, 5 * 60_000);
+
+    expect(onDefault(claudeWrite, report(claude, 2))?.ttlMs).toBe(5 * 60_000);
+    expect(onDefault(claudeWrite, report(astra, 2))?.ttlMs).toBe(60 * 60_000);
+    // A running turn has not named its model yet.
+    expect(onDefault(claudeWrite, report(undefined, 2))?.basis).toBe("unknown");
+
+    const older = { ...report(claude, 1), cacheScopeKey: undefined };
+    expect(deriveCacheHud(driver, [older], { instanceId, model: astra })).toBeNull();
+    expect(deriveCacheHud(driver, [older], { instanceId, model: claude })).toMatchObject({
+      usage: { cachedInputTokens: 123_000 },
+      basis: "unknown",
+    });
+  });
+
+  it("marks pre-compaction context as compacted until post-compaction usage arrives", () => {
+    const driver = ProviderDriverKind.make("antigravity");
+    const selection = {
+      instanceId: ProviderInstanceId.make("antigravity"),
+      model: "gemini-4-neon",
+    };
+    const beforeCompaction = {
+      updatedAt: "2026-10-13T08:00:00.000Z",
+      usedTokens: 303_482,
+      maxTokens: 1_048_576,
+      inputTokens: 302_868,
+      cachedInputTokens: 296_836,
+      cacheCreationTokens: 0,
+      cacheScopeKey: "antigravity:gemini-4-neon",
+    };
+    const compactedAt = "2026-10-13T08:05:00.000Z";
+    const compacted = deriveCacheHud(driver, [beforeCompaction], selection, compactedAt)!;
+    expect(compacted).toEqual({
+      driver,
+      usage: { usedTokens: 303_482, maxTokens: 1_048_576, updatedAt: beforeCompaction.updatedAt },
+      basis: "unknown",
+      compactedAt,
+    });
+    expect(presentCacheHud(compacted, Date.parse(compactedAt))).toMatchObject({
+      state: "cold",
+      cacheText: "❄ compacted",
+      contextText: "was 303k",
+      contextNote: "updates after next reply",
+      contextPercentage: null,
+    });
+    expect(describeCacheHud(compacted, Date.parse(compactedAt)).context).toBe(
+      "Context was 303k · updates after next reply",
+    );
+
+    // A live context-only update on the next turn updates context without reusing pre-compaction cache stats.
+    const nextTurnLive = {
+      updatedAt: "2026-10-13T08:06:00.000Z",
+      usedTokens: 43_650,
+      maxTokens: 1_048_576,
+      inputTokens: 0,
+      cacheScopeKey: "antigravity:gemini-4-neon",
+    };
+    expect(
+      deriveCacheHud(driver, [beforeCompaction, nextTurnLive], selection, compactedAt),
+    ).toEqual({
+      driver,
+      usage: {
+        usedTokens: 43_650,
+        maxTokens: 1_048_576,
+        updatedAt: "2026-10-13T08:06:00.000Z",
+      },
+      basis: "unknown",
+    });
+
+    const nextTurnSettled = {
+      updatedAt: "2026-10-13T08:07:00.000Z",
+      usedTokens: 48_000,
+      maxTokens: 1_048_576,
+      inputTokens: 47_500,
+      cachedInputTokens: 42_000,
+      cacheCreationTokens: 0,
+      cacheScopeKey: "antigravity:gemini-4-neon",
+    };
+    expect(
+      deriveCacheHud(
+        driver,
+        [beforeCompaction, nextTurnLive, nextTurnSettled],
+        selection,
+        compactedAt,
+      ),
+    ).toEqual({
+      driver,
+      usage: nextTurnSettled,
+      ttlMs: 60 * 60_000,
+      basis: "estimated",
+    });
   });
 });
 
@@ -463,6 +629,79 @@ describe("focusedCacheHud", () => {
       providerTurns: [],
     });
     expect(result?.usage).toEqual({ usedTokens: 50_000, updatedAt });
+  });
+
+  it("marks usage before a completed compaction and keeps usage after one", () => {
+    // liveReport is at 11:15:52.165Z; a newer compaction outdates it, an older one keeps it.
+    const afterLiveCompaction = DateTime.makeUnsafe("2026-10-13T11:20:00.000Z");
+    const beforeLiveCompaction = DateTime.makeUnsafe("2026-10-13T11:10:00.000Z");
+    const outdated = focusedCacheHud(stale, {
+      ...projection,
+      visibleTurnItems: [
+        {
+          item: {
+            type: "compaction",
+            status: "completed",
+            providerThreadId,
+            completedAt: afterLiveCompaction,
+            updatedAt: afterLiveCompaction,
+          },
+        },
+      ],
+    });
+    expect(outdated?.compactedAt).toBe("2026-10-13T11:20:00.000Z");
+    expect(outdated?.usage.cachedInputTokens).toBeUndefined();
+
+    const kept = focusedCacheHud(stale, {
+      ...projection,
+      visibleTurnItems: [
+        {
+          item: {
+            type: "compaction",
+            status: "completed",
+            providerThreadId,
+            completedAt: beforeLiveCompaction,
+            updatedAt: beforeLiveCompaction,
+          },
+        },
+      ],
+    });
+    expect(kept?.usage).toEqual(liveReport);
+    expect(kept?.compactedAt).toBeUndefined();
+
+    // A retired provider thread's compaction does not clear the active provider thread's HUD.
+    const retiredCompaction = focusedCacheHud(stale, {
+      ...projection,
+      visibleTurnItems: [
+        {
+          item: {
+            type: "compaction",
+            status: "completed",
+            providerThreadId: otherProviderThreadId,
+            completedAt: afterLiveCompaction,
+            updatedAt: afterLiveCompaction,
+          },
+        },
+      ],
+    });
+    expect(retiredCompaction?.usage).toEqual(liveReport);
+
+    // A rolled-back compaction run does not clear the active provider thread's HUD.
+    const rolledBackCompaction = focusedCacheHud(stale, {
+      ...projection,
+      runs: [{ id: "run:rolled-back", status: "rolled_back" }],
+      turnItems: [
+        {
+          type: "compaction",
+          status: "completed",
+          runId: "run:rolled-back",
+          providerThreadId,
+          completedAt: afterLiveCompaction,
+          updatedAt: afterLiveCompaction,
+        },
+      ],
+    });
+    expect(rolledBackCompaction?.usage).toEqual(liveReport);
   });
 });
 

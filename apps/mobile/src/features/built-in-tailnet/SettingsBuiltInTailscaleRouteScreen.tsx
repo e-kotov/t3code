@@ -1,5 +1,5 @@
-import { m, type MessageResolver } from "../../i18n/messages";
-import { T, useGT, msg, plural, part, useMessages } from "gt-react-native";
+import type { MessageResolver } from "../../i18n/messages";
+import { mSource, T, useGT, msg, plural, part, useMessages } from "gt-react-native";
 import { useIsFocused } from "@react-navigation/native";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
@@ -58,7 +58,7 @@ const POSITIONS: ReadonlyArray<{
 function describeStatus(
   status: BuiltInTailnetStatus | null,
   signedIn: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (status?.state) {
     case undefined:

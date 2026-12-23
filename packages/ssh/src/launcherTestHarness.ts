@@ -60,9 +60,9 @@ export const captureLauncherFor = Effect.fn("test.captureLauncher")(function* (
 
 export const captureLauncher = captureLauncherFor({ nodeScriptPath: "/fake/server.ts" });
 
-function holdLock(path: string) {
+function holdLock(path: string, held = true) {
   const db = new NodeSqlite.DatabaseSync(path);
-  db.exec("BEGIN EXCLUSIVE;");
+  if (held) db.exec("BEGIN EXCLUSIVE;");
   return { [Symbol.dispose]: () => db.close() };
 }
 
@@ -86,6 +86,8 @@ export function runLauncher(
     readonly psWithoutPid?: boolean;
     // A boot service between two servers holds the home with no runtime record yet.
     readonly serviceServing?: boolean;
+    // A server holds the home; `machine` is the claim file it left or still holds.
+    readonly serverOwner?: { readonly machine: string; readonly held: boolean };
     readonly allowFailure?: boolean;
     // The desktop publishes runtime and removes the marker right after the first runtime read.
     readonly publishAfterFirstRuntimeRead?: boolean;
@@ -245,16 +247,17 @@ if [ "$1" = --version ]; then printf 1.2.3; exit; fi
 [ "$1" = __ssh-helper ]
 case "$2" in
   update-remaining) printf 'marker %s\\n' "$(cat "$HOME/clock")" >> "$HOME/events"; exec "$TEST_REAL_NODE" --require "$HOME/clock.cjs" "$HOME/helper.ts" "$2" "$3" ;;
-  home-owned)
-    # The harness holds this fixture's service lock for the entire launcher run.
-    # Verify it with the real helper once, then avoid a fresh Effect CLI per poll.
-    if [ "$TEST_FIXED_SERVICE_LOCK" = 1 ] && [ "$3" = "$HOME/.t3" ]; then
-      [ ! -f "$HOME/verified-service-lock" ] || exit 0
-      "$TEST_REAL_NODE" "$HOME/helper.ts" "$2" "$3"
-      : > "$HOME/verified-service-lock"
-    else
+  home-owned | owner-elsewhere)
+    # These fixture locks stay fixed throughout the launch. Run each real helper before caching.
+    if [ "$TEST_FIXED_HOME_LOCKS" != 1 ] || [ "$3" != "$HOME/.t3" ]; then
       exec "$TEST_REAL_NODE" "$HOME/helper.ts" "$2" "$3"
-    fi ;;
+    fi
+    cache="$HOME/verified-$2"
+    if [ ! -f "$cache" ]; then
+      "$TEST_REAL_NODE" "$HOME/helper.ts" "$2" "$3" > "$cache.next"
+      mv "$cache.next" "$cache"
+    fi
+    cat "$cache" ;;
   runtime-port | pick-port | wait-ready) exec "$HOME/bin/test-node" - "$3" ;;
   *) exit 1 ;;
 esac
@@ -264,6 +267,15 @@ esac
     }
     using _serving = options.serviceServing
       ? holdLock(NodePath.join(runtime, "service-serving.lock"))
+      : undefined;
+    const userdata = NodePath.join(home, ".t3/userdata");
+    const machines = NodePath.join(userdata, "server-owner-machines");
+    if (options.serverOwner) NodeFS.mkdirSync(machines, { recursive: true });
+    using _owner = options.serverOwner
+      ? holdLock(NodePath.join(userdata, "server-owner.sqlite"))
+      : undefined;
+    using _machine = options.serverOwner
+      ? holdLock(NodePath.join(machines, options.serverOwner.machine), options.serverOwner.held)
       : undefined;
     const result = NodeChildProcess.spawnSync("/bin/sh", ["-s", "--", "test-target"], {
       input: `kill() {
@@ -286,7 +298,7 @@ ${script}`,
         HOME: home,
         PATH: `${bin}:/usr/bin:/bin`,
         TEST_REAL_NODE: process.execPath,
-        TEST_FIXED_SERVICE_LOCK: options.serviceServing ? "1" : "0",
+        TEST_FIXED_HOME_LOCKS: options.serviceServing || options.serverOwner ? "1" : "0",
         TEST_CLEAR_MARKER: options.clearMarkerOnReady ? "1" : "0",
         TEST_CLOCK_JUMP: options.clockJump === undefined ? "" : String(options.clockJump),
         TEST_SERVER_PID: String(process.pid),

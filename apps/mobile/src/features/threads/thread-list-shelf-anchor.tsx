@@ -9,23 +9,23 @@ import {
 } from "react";
 import { View } from "react-native";
 
-export const THREAD_LIST_SHELF_SPACER_KEY = "v2-shelf-spacer";
+export const THREAD_LIST_SHELF_SPACER_KEY = "list-shelf-spacer";
 
-export interface ThreadListV2ShelfSpacerItem {
-  readonly type: "v2-shelf-spacer";
+export interface ThreadListShelfSpacerItem {
+  readonly type: "list-shelf-spacer";
   readonly key: typeof THREAD_LIST_SHELF_SPACER_KEY;
 }
 
-const SHELF_SPACER_ITEM: ThreadListV2ShelfSpacerItem = {
-  type: "v2-shelf-spacer",
+const SHELF_SPACER_ITEM: ThreadListShelfSpacerItem = {
+  type: "list-shelf-spacer",
   key: THREAD_LIST_SHELF_SPACER_KEY,
 };
 
 function isShelfHeaderItem(item: { readonly type: string }): boolean {
   return (
-    item.type === "v2-working-shelf" ||
-    item.type === "v2-snoozed-shelf" ||
-    item.type === "v2-settled-shelf"
+    item.type === "list-working-shelf" ||
+    item.type === "list-snoozed-shelf" ||
+    item.type === "list-settled-shelf"
   );
 }
 
@@ -33,9 +33,9 @@ function isShelfHeaderItem(item: { readonly type: string }): boolean {
 export function insertThreadListShelfSpacer<T extends { readonly type: string }>(
   items: ReadonlyArray<T>,
   workingFirst = false,
-): ReadonlyArray<T | ThreadListV2ShelfSpacerItem> {
+): ReadonlyArray<T | ThreadListShelfSpacerItem> {
   const firstShelfIndex = items.findIndex(
-    (item) => isShelfHeaderItem(item) && (!workingFirst || item.type !== "v2-working-shelf"),
+    (item) => isShelfHeaderItem(item) && (!workingFirst || item.type !== "list-working-shelf"),
   );
   if (firstShelfIndex < 0) return items;
   return [...items.slice(0, firstShelfIndex), SHELF_SPACER_ITEM, ...items.slice(firstShelfIndex)];
@@ -183,7 +183,7 @@ export function useThreadListShelfAnchor(input: {
   return { store, sync };
 }
 
-export const ThreadListV2ShelfSpacer = memo(function ThreadListV2ShelfSpacer(props: {
+export const ThreadListShelfSpacer = memo(function ThreadListShelfSpacer(props: {
   readonly store: ThreadListShelfAnchorStore;
 }) {
   const height = useSyncExternalStore(props.store.subscribe, props.store.getSnapshot);

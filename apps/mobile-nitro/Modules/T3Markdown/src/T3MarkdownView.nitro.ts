@@ -49,6 +49,8 @@ export declare class T3MarkdownView extends View {
   setOnLinkMenuAction(listener?: (url: string, id: string) => void): void;
   /** Android cites a UTF-16 range in cellText, the newline-joined cells starting at row/column. */
   setOnTableCite(label: string, listener?: (selection: MarkdownTableSelection) => void): void;
+  citationText(): string;
+  setOnCite(label: string, listener?: (text: string, start: number, end: number) => void): void;
   /** An image the renderer draws itself was tapped. */
   setOnImagePress(listener?: (url: string) => void): void;
   /** A GFM task-list checkbox was toggled. */

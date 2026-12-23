@@ -1,6 +1,7 @@
 import { DEFAULT_THEMES, preloadHighlighter } from "@pierre/diffs";
 import { EnvironmentId, ThreadId, type ProjectReadFileResult } from "@t3tools/contracts";
 import { createAssistantTextSelector } from "@t3tools/shared/assistantCitations";
+import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
 import { AsyncResult } from "effect/reactivity";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -19,6 +20,7 @@ import { observeFileSelectionActions } from "./forkFileSelectionActions";
 const state = vi.hoisted(() => ({
   file: null as ProjectReadFileResult | null,
   optimistic: null as ProjectReadFileResult | null,
+  replaces: null as string[] | null,
   // The file query re-renders the panel with the optimistic contents, as the app's atom does.
   listeners: new Set<() => void>(),
   writeFile: vi.fn(),
@@ -84,21 +86,45 @@ vi.mock(import("./projectFilesQueryState"), async (original) => {
       readError: null,
       isNotFile: false,
       isFile: true,
+      changedOnDisk: false,
+      isOverwriting: false,
       refresh: vi.fn(),
     }),
     getProjectFileContents: () => current()?.contents,
     getOptimisticProjectFileQueryData: () => state.optimistic,
-    getUnsavedProjectFileQueryData: () => null,
+    getUnsavedProjectFile: () =>
+      state.replaces && state.optimistic
+        ? {
+            data: state.optimistic,
+            saved: false as const,
+            replaces: state.replaces,
+            changedOnDisk: false,
+          }
+        : null,
     setProjectFileQueryData: (
       _environmentId: EnvironmentId,
       _cwd: string,
       relativePath: string,
       contents: string,
+      shown: string,
     ) => {
+      state.replaces ??= [fileContentRevision(shown)];
       state.optimistic = { relativePath, contents, truncated: false, byteLength: contents.length };
       for (const listener of state.listeners) listener();
     },
-    confirmProjectFileQueryData: () => true,
+    confirmProjectFileQueryData: (
+      _environmentId: EnvironmentId,
+      _cwd: string,
+      _relativePath: string,
+      contents: string,
+    ) => {
+      if (state.optimistic?.contents !== contents) {
+        if (state.replaces !== null) state.replaces = [fileContentRevision(contents)];
+        return false;
+      }
+      state.replaces = null;
+      return true;
+    },
   };
 });
 
@@ -114,6 +140,7 @@ function setup(renderMarkdown: boolean) {
   localStorage.setItem(keys[0]!, "false");
   localStorage.setItem(keys[1]!, String(renderMarkdown));
   state.optimistic = null;
+  state.replaces = null;
   state.listeners.clear();
   useComposerDraftStore.getState().clearComposerContent(threadRef);
   state.writeFile.mockReset().mockResolvedValue(AsyncResult.success(undefined));
@@ -514,7 +541,7 @@ it("creates subline comments from text selections in editable workspace source f
   const contents = "const retryCount = 3;\nconst timeoutMs = 5000;\n";
   await using screen = await render(
     <>
-      {preview("src/config.ts", contents)}
+      <div data-preview-panel-mode="inline">{preview("src/config.ts", contents)}</div>
       <SidebarKeyboardHarness />
     </>,
   );
@@ -670,6 +697,8 @@ it("creates subline comments from text selections in editable workspace source f
       ?.reviewComments.find((comment) => comment.id === id);
   const rowAt = (line: number) =>
     shadow(screen)!.querySelector<HTMLElement>(`[data-line="${line}"]`)!;
+
+  await vi.waitFor(() => expect(state.replaces).toBeNull(), { timeout: 3_000 });
 
   // A change from outside replaces the editor's document but edits no quoted line by hand.
   const external = `\n${contents.replace("5000", "6000")}`;
@@ -941,6 +970,12 @@ it("keeps quotes through an external refresh of a file with mixed line endings",
 
   // Let the intentional edit save before simulating a later external change.
   await vi.waitFor(() => expect(state.writeFile).toHaveBeenCalledTimes(1), { timeout: 3_000 });
+  await vi.waitFor(() => expect(state.replaces).toBeNull(), { timeout: 3_000 });
+  expect(state.writeFile).toHaveBeenCalledWith(
+    expect.objectContaining({
+      input: expect.objectContaining({ ifRevisions: [fileContentRevision(contents)] }),
+    }),
+  );
   state.writeFile.mockClear();
 
   // A refresh from disk with mixed line endings edits no quoted line by hand.
@@ -969,6 +1004,7 @@ it("keeps quotes through an external refresh of a file with mixed line endings",
   expect(state.writeFile).toHaveBeenCalledWith(
     expect.objectContaining({
       input: expect.objectContaining({
+        ifRevisions: [fileContentRevision(external)],
         contents: expect.stringMatching(
           /^const retryCount = 3; \r?\nconst timeoutMs = 5000; \r?\nconst done = false;\r?\n$/,
         ),

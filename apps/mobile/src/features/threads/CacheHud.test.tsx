@@ -1,3 +1,4 @@
+import { ProviderDriverKind, type OrchestrationV2CacheHud } from "@t3tools/contracts";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
@@ -20,11 +21,16 @@ function setup() {
   globals.IS_REACT_ACT_ENVIRONMENT = true;
   return {
     host,
-    render: (modelLabel: string, effortLabel: string | null, compact = false) =>
+    render: (
+      modelLabel: string,
+      effortLabel: string | null,
+      compact = false,
+      hud: OrchestrationV2CacheHud | null = null,
+    ) =>
       act(() =>
         root.render(
           <CacheHud
-            hud={null}
+            hud={hud}
             modelLabel={modelLabel}
             effortLabel={effortLabel}
             compact={compact}
@@ -54,4 +60,24 @@ it("keeps the compact conversation-list HUD free of model details", () => {
   using screen = setup();
   screen.render("gpt-6.1-sol", "High", true);
   expect(screen.host.textContent).toBe("");
+});
+
+it("renders compact cache text inline for a cached thread", () => {
+  const now = Date.parse("2026-06-02T12:00:00.000Z");
+  using _now = vi.spyOn(Date, "now").mockReturnValue(now);
+  using screen = setup();
+  screen.render("gpt-6.1-sol", "High", true, {
+    driver: ProviderDriverKind.make("claudeAgent"),
+    basis: "reported",
+    ttlMs: 3_600_000,
+    usage: {
+      usedTokens: 132_000,
+      maxTokens: 200_000,
+      inputTokens: 125_000,
+      cachedInputTokens: 120_000,
+      updatedAt: "2026-06-02T11:56:00.000Z",
+    },
+  });
+  expect(screen.host.textContent).toContain("96% ⇣120k");
+  expect(screen.host.textContent).not.toContain("High");
 });

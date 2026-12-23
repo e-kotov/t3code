@@ -92,8 +92,18 @@ export function CacheHud(props: {
       })}
     </View>
   );
-  if (props.compact)
-    return <View className="flex-row items-center gap-2 px-4 py-1.5">{content}</View>;
+  if (props.compact) {
+    if (!view) return null;
+    return (
+      <Text
+        className={`font-mono text-xs tabular-nums ${color}`}
+        numberOfLines={1}
+        accessibilityLabel={view.description}
+      >
+        {view.cacheText}
+      </Text>
+    );
+  }
   const modelLabel = props.modelLabel ? formatModelSlugName(props.modelLabel) : null;
   return (
     <View className="gap-0.5 px-4 py-1.5">

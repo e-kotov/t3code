@@ -26,31 +26,35 @@ import { m as mNow } from "../i18n/messages.ts";
 import { randomUUID } from "../platform/native.ts";
 import {
   type DraftAttachment,
-  flushSharedDraftFiles,
   loadSharedDraftFiles,
+  draftAttachmentsAtom,
   readDraftAttachments,
   restoreDraftAttachments,
-  detachDraftAttachments,
 } from "./composerAttachments.ts";
 import {
-  clearComposerDraft,
-  flushComposerDrafts,
+  type ComposerDraft,
+  composerDraftsAtom,
+  forgetNewChatTarget,
   readComposerDraft,
-  restoreComposerDraft,
   waitForComposerDraftsLoaded,
 } from "./composerDrafts.ts";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import {
-  forgetSharedNewChat,
-  readSharedNewChat,
-  rememberSharedNewChat,
-} from "./forkSharedNewChat.ts";
+import { readNewChatSeed } from "./newThreadProject.ts";
+import { isSharedDraftFile } from "./forkSharedDraftFiles.ts";
+import { moveSharedNewChatDestination, retireRecoveredSharedDraft } from "./forkSharedDraftMove.ts";
+import { forgetSharedNewChat, readSharedNewChat } from "./forkSharedNewChat.ts";
 import { readPreferences, savePreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
-import { takeReviewComments } from "./reviewComments.ts";
-import { enqueueNewChat } from "./threadOutbox.ts";
-import { composerSettingsAtom, environmentProjects } from "./threads.ts";
+import { takeReviewComments, waitForReviewCommentsLoaded } from "./reviewComments.ts";
+import {
+  enqueueNewChat,
+  pendingTasksAtom as queuedTasksAtom,
+  startThreadOutbox,
+  threadPendingMessageAtom,
+  threadOutboxAtom,
+} from "./threadOutbox.ts";
+import { composerSettingsAtom, environmentProjects, environmentThreadShells } from "./threads.ts";
 
 /**
  * The new-thread draft, like apps/mobile's new-task flow: where it runs and on which branch. The
@@ -93,10 +97,157 @@ export function selectNewChatProject(environmentId: EnvironmentId, projectId: Pr
   updateNewChat({ environmentId, projectId, baseBranch: null, repositories: null });
 }
 
+/** Clears a removed project from the draft, unless the draft has since moved to another one. */
+export function leaveNewChatProject(environmentId: EnvironmentId, projectId: ProjectId): void {
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  if (draft?.environmentId !== environmentId || draft.projectId !== projectId) return;
+  updateNewChat({ projectId: null, baseBranch: null, repositories: null });
+}
+
 export const newChatDraftAtom = Atom.make<NewChatDraft | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("nitro:new-chat-draft"),
 );
+
+function newChatTitle(text: string, attachments: ReadonlyArray<DraftAttachment>) {
+  return deriveThreadTitleSeed(
+    {
+      text,
+      attachments: attachments.map((attachment) => ({
+        type: attachment.kind === "image" ? "image" : "file",
+        name: attachment.name,
+        mimeType: attachment.mimeType,
+        sizeBytes: attachment.sizeBytes,
+      })),
+    },
+    mNow,
+  );
+}
+
+const creationStartedAtom = Atom.family(({ environmentId, threadId }: ScopedThreadRef) =>
+  Atom.make(
+    (get) =>
+      get(threadPendingMessageAtom(`${environmentId}:${threadId}`)) !== null ||
+      get(environmentThreadShells.threadShellAtom({ environmentId, threadId })) !== null,
+  ),
+);
+
+const unsentNewChatsReadyAtom = Atom.make(false).pipe(Atom.keepAlive);
+export const newChatReadyAtom = Atom.family((key: string) =>
+  Atom.make(
+    (get) => get(unsentNewChatsReadyAtom) || !get(composerDraftsAtom)[key]?.newChatFromCache,
+  ),
+);
+
+/** `activeDraftKey` is the composer key of the draft open beside the list, which it leaves out. */
+export const pendingTasksAtom = Atom.family((activeDraftKey: string | undefined) => {
+  const saved = Atom.map(composerDraftsAtom, (drafts) =>
+    Object.values(drafts).filter(
+      ({ newChat }) => newChat && `${newChat.environmentId}:${newChat.threadId}` !== activeDraftKey,
+    ),
+  ).pipe(
+    Atom.withEquality<ReadonlyArray<ComposerDraft>>(
+      (a, b) => a.length === b.length && a.every((draft, i) => draft === b[i]),
+    ),
+  );
+  return Atom.make((get) => {
+    const drafts = get(saved).flatMap(({ text, newChat }) => {
+      if (!newChat) return [];
+      const draftKey = `${newChat.environmentId}:${newChat.threadId}`;
+      if (!get(newChatReadyAtom(draftKey)) || get(creationStartedAtom(newChat))) return [];
+      const attachments = get(draftAttachmentsAtom(draftKey));
+      if (text.trim() === "" && attachments.length === 0) return [];
+      return [
+        {
+          key: `draft-task:${draftKey}`,
+          draftKey,
+          draft: newChat,
+          environmentId: newChat.environmentId,
+          projectId: newChat.projectId,
+          branch: newChat.workspaceMode === "local" ? null : newChat.baseBranch,
+          title: newChatTitle(text, attachments),
+        },
+      ];
+    });
+    return [...drafts.reverse(), ...get(queuedTasksAtom)];
+  });
+});
+
+export type PendingTask = Atom.Type<ReturnType<typeof pendingTasksAtom>>[number];
+
+/** Gives each unsent new chat back the model, permissions and files it was saved with. */
+export async function restoreUnsentNewChats(): Promise<void> {
+  const [outboxReady] = await Promise.all([
+    startThreadOutbox(),
+    waitForComposerDraftsLoaded(),
+    waitForReviewCommentsLoaded(),
+  ]);
+  if (!outboxReady) return;
+  const restoreNormal = !appAtomRegistry.get(unsentNewChatsReadyAtom);
+  const sharesReady = loadSharedDraftFiles().then(
+    () => true,
+    () => false,
+  );
+  const shareCleanup: Array<{ ref: ScopedThreadRef; sent: ReadonlySet<string> }> = [];
+  const drafts = appAtomRegistry.get(composerDraftsAtom);
+  for (const [key, { newChat, newChatPicks, newChatFromCache }] of Object.entries(drafts)) {
+    if (!newChatFromCache || !newChat) continue;
+    if (appAtomRegistry.get(creationStartedAtom(newChat))) {
+      const queued = appAtomRegistry
+        .get(threadOutboxAtom)
+        .find(
+          (chat) =>
+            chat.environmentId === newChat.environmentId && chat.threadId === newChat.threadId,
+        );
+      const sent = (queued?.attachments ?? newChatPicks?.attachments ?? []).filter(
+        isSharedDraftFile,
+      );
+      if (sent.length > 0 || readSharedNewChat(newChat) !== null) {
+        shareCleanup.push({ ref: newChat, sent: new Set(sent.map(({ id }) => id)) });
+      } else {
+        forgetNewChatTarget(key);
+      }
+      continue;
+    }
+    if (!restoreNormal) continue;
+    if (!newChatPicks) continue;
+    const { attachments, ...picks } = newChatPicks;
+    // A composer opened before the file was read keeps what was picked in it since.
+    const settings = composerSettingsAtom(newChat);
+    if (Object.keys(appAtomRegistry.get(settings)).length === 0) {
+      appAtomRegistry.set(settings, picks);
+    }
+    const liveIds = new Set(readDraftAttachments(key).map(({ id }) => id));
+    // The local share loader can have restored only the shared subset.
+    const missing = attachments.filter(({ id }) => !liveIds.has(id));
+    if (missing.length > 0) restoreDraftAttachments(key, newChat.environmentId, missing);
+  }
+  // Ordinary unsent work is ready regardless of the Android share cache. Unresolved
+  // sent-share metadata remains available so the next active-app restore can retry.
+  appAtomRegistry.set(unsentNewChatsReadyAtom, true);
+  if (await sharesReady) {
+    for (const { ref, sent } of shareCleanup) await retireRecoveredSharedDraft(ref, sent);
+  }
+}
+
+const sending = new Map<ThreadId, Promise<unknown>>();
+
+/** Marks the draft as sending until `run` (handoff, navigation and reset) settles. */
+export function sendNewChat<T>(threadId: ThreadId, run: () => Promise<T>): Promise<T> {
+  const pending: Promise<T> = run().finally(() => {
+    if (sending.get(threadId) === pending) sending.delete(threadId);
+  });
+  sending.set(threadId, pending);
+  return pending;
+}
+
+/** Settles once the draft's send has handed off and reset, or failed. */
+export function newChatSent(threadId: ThreadId): Promise<void> {
+  return (sending.get(threadId) ?? Promise.resolve()).then(
+    () => undefined,
+    () => undefined,
+  );
+}
 
 /** Opens a draft: reuses the last project when `useLastProjectForNewThreads` is enabled. */
 export function beginNewChat(options?: { readonly restoreShared?: boolean }): void {
@@ -106,24 +257,22 @@ export function beginNewChat(options?: { readonly restoreShared?: boolean }): vo
     return;
   }
   const preferences = readPreferences();
-  if (!preferences.useLastProjectForNewThreads) {
-    appAtomRegistry.set(newChatDraftAtom, freshDraft());
-    return;
-  }
   const previous = appAtomRegistry.get(newChatDraftAtom);
   const remembered = preferences.lastThreadProject;
-  const seed =
-    remembered !== null
+  const seed = !preferences.useLastProjectForNewThreads
+    ? null
+    : remembered !== null
       ? {
           environmentId: EnvironmentId.make(remembered.environmentId),
           projectId: ProjectId.make(remembered.projectId),
         }
-      : previous !== null
-        ? { environmentId: previous.environmentId, projectId: previous.projectId }
-        : undefined;
+      : previous;
   appAtomRegistry.set(newChatDraftAtom, {
     ...freshDraft(),
-    ...(seed === undefined ? {} : seed),
+    ...readNewChatSeed({
+      environmentId: seed?.environmentId ?? null,
+      projectId: seed?.projectId ?? null,
+    }),
   });
 }
 
@@ -134,7 +283,15 @@ export function restoreSharedNewChat(ref: ScopedThreadRef, projectId: ProjectId 
       updateNewChat({ projectId, baseBranch: null, repositories: null });
     return;
   }
-  appAtomRegistry.set(newChatDraftAtom, { ...freshDraft(), ...ref, projectId });
+  const saved = readComposerDraft(`${ref.environmentId}:${ref.threadId}`).newChat;
+  appAtomRegistry.set(
+    newChatDraftAtom,
+    saved?.environmentId === ref.environmentId &&
+      saved.threadId === ref.threadId &&
+      saved.projectId === projectId
+      ? saved
+      : { ...freshDraft(), ...ref, projectId },
+  );
 }
 
 /** Opens a draft on the pull request's project, to run in the PR's worktree. */
@@ -172,65 +329,18 @@ export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): v
   });
 }
 
-let reassigningSharedDraft = false;
-
-/** Move a shared draft to the selected server before changing the composer's key. */
-export async function selectNewChatDestination(
+/** Move a shared draft durably before switching the composer's machine key. */
+export function selectNewChatDestination(
   patch: Partial<Omit<NewChatDraft, "threadId">> & {
     readonly environmentId: EnvironmentId;
     readonly projectId: ProjectId | null;
   },
 ): Promise<boolean> {
-  const draft = appAtomRegistry.get(newChatDraftAtom);
-  const saved =
-    draft?.environmentId != null
-      ? readSharedNewChat({ environmentId: draft.environmentId, threadId: draft.threadId })
-      : null;
-  if (draft === null || saved === null) {
-    updateNewChat(patch);
-    return true;
-  }
-  if (reassigningSharedDraft) return false;
-  const ownsDraft = () => appAtomRegistry.get(newChatDraftAtom) === draft;
-  reassigningSharedDraft = true;
-  try {
-    const next = { environmentId: patch.environmentId, threadId: draft.threadId };
-    if (saved.environmentId === next.environmentId) {
-      await rememberSharedNewChat(next, patch.projectId);
-      if (!ownsDraft()) {
-        await rememberSharedNewChat(saved, saved.projectId);
-        return false;
-      }
-      updateNewChat(patch);
-      return true;
-    }
-
-    await Promise.all([waitForComposerDraftsLoaded(), loadSharedDraftFiles()]);
-    if (!ownsDraft()) return false;
-    const sourceKey = `${saved.environmentId}:${saved.threadId}`;
-    const nextKey = `${next.environmentId}:${next.threadId}`;
-    const source = readComposerDraft(sourceKey);
-    const files = readDraftAttachments(sourceKey);
-    const sourceUnchanged = () =>
-      ownsDraft() &&
-      readComposerDraft(sourceKey) === source &&
-      readDraftAttachments(sourceKey) === files;
-    restoreComposerDraft(nextKey, source.text, source.records);
-    restoreDraftAttachments(nextKey, next.environmentId, files);
-    await Promise.all([flushComposerDrafts(), flushSharedDraftFiles()]);
-    if (!sourceUnchanged()) return false;
-    await rememberSharedNewChat(next, patch.projectId);
-    if (!sourceUnchanged()) {
-      await rememberSharedNewChat(saved, saved.projectId);
-      return false;
-    }
-    updateNewChat(patch);
-    clearComposerDraft(sourceKey);
-    detachDraftAttachments(sourceKey, saved.environmentId, files);
-    return true;
-  } finally {
-    reassigningSharedDraft = false;
-  }
+  return moveSharedNewChatDestination(
+    () => appAtomRegistry.get(newChatDraftAtom),
+    updateNewChat,
+    patch,
+  );
 }
 
 export function projectSettingsOf(config: ServerConfig | null, project: EnvironmentProject | null) {
@@ -304,7 +414,10 @@ export async function startNewChat(input: {
   readonly isGitRepo: boolean | null;
   /** A non-Git project folder whose tracked Git repositories can still get a worktree. */
   readonly tracksGitRepositories: boolean;
-}): Promise<{ readonly failure: string } | { readonly failure: null; readonly queued: boolean }> {
+}): Promise<
+  | { readonly failure: string; readonly discardDraft?: boolean }
+  | { readonly failure: null; readonly queued: boolean }
+> {
   const { draft, text } = input;
   if (draft.environmentId === null || draft.projectId === null) {
     return { failure: mNow(msg("Choose a project first.")) };
@@ -343,18 +456,14 @@ export async function startNewChat(input: {
     input.isGitRepo !== false &&
     (draft.startFromOrigin ?? projectSettingsOf(config, project).newWorktreesStartFromOrigin);
   // Context chips added to the draft, such as the pull request it starts from.
-  const chips = takeReviewComments({ environmentId, threadId: draft.threadId }, text);
-  const records = [...(input.mentions?.records ?? []), ...(chips.context?.records ?? [])];
-  const title = deriveThreadTitleSeed(
-    {
-      text,
-      attachments: input.attachments.map((attachment) => ({
-        type: attachment.kind === "image" ? "image" : "file",
-        name: attachment.name,
-      })),
-    },
-    mNow,
+  const chips = takeReviewComments(
+    { environmentId, threadId: draft.threadId },
+    text,
+    undefined,
+    input.mentions?.records.length,
   );
+  const records = [...(input.mentions?.records ?? []), ...(chips.context?.records ?? [])];
+  const title = newChatTitle(text, input.attachments);
   const outcome = await enqueueNewChat({
     environmentId,
     threadId: draft.threadId,
@@ -381,7 +490,19 @@ export async function startNewChat(input: {
       ? { repositories: draft.repositories }
       : {}),
     createdAt: new Date().toISOString(),
+  }).catch((error: unknown) => {
+    chips.restore();
+    throw error;
   });
+  if (outcome === null) chips.restore();
+  else chips.commit();
+  if (outcome === null || outcome === "removed") {
+    return {
+      failure: mNow(msg("The task could not be saved to the outbox.")),
+      discardDraft: outcome === "removed",
+    };
+  }
+  if (!appAtomRegistry.get(unsentNewChatsReadyAtom)) void restoreUnsentNewChats();
   await forgetSharedNewChat({ environmentId, threadId: draft.threadId }).catch(() => undefined);
   armLiveActivityForLocalWork({
     environmentId,
@@ -399,6 +520,7 @@ export async function startNewChat(input: {
 
 /** Starts the next draft once the sent one has left the screen, so it never shows blank. */
 export function resetNewChat(sent: NewChatDraft): void {
+  forgetNewChatTarget(`${sent.environmentId}:${sent.threadId}`);
   // A draft opened since is the user's next thread; only the one sent is replaced.
   if (appAtomRegistry.get(newChatDraftAtom)?.threadId !== sent.threadId) return;
   appAtomRegistry.set(

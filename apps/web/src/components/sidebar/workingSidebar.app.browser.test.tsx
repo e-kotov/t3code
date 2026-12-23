@@ -27,10 +27,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 vi.mock(import("~/lib/t3ProjectFileDefaults"), async (original) => ({
   ...(await original()),
   readT3ProjectFile: async () => null,
@@ -56,9 +52,10 @@ it("filters Working through the existing menu, preserves project scope, and move
   await using app = await render(<AppRoot router={router} />, { router: false });
   const row = (title: string) => page.getByTestId("sidebar-row-card").filter({ hasText: title });
   await expect.element(row(idle.title)).toBeVisible();
+  app.container.setAttribute("data-testid", "working-sidebar-evidence");
   const capture = async (name: string) => {
     if (import.meta.env.VITE_WORKING_CAPTURE)
-      await app.locator.screenshot({
+      await page.getByTestId("working-sidebar-evidence").screenshot({
         path: `../../../../../.t3/working-sidebar-evidence/${name}.png`,
       });
   };

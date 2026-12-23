@@ -1,5 +1,4 @@
-import { m } from "../../i18n/messages";
-import { msg } from "gt-react-native";
+import { getMessages, mSource, msg } from "gt-react-native";
 import {
   makeIncomingShareImports,
   type ShareImportDeps,
@@ -71,7 +70,7 @@ export function makeForkShareDestinationController(options: {
           error:
             error instanceof Error
               ? error.message
-              : m(msg("The shared content could not be saved.")),
+              : mSource(msg("The shared content could not be saved.")),
         };
         notify();
       }
@@ -131,7 +130,10 @@ export function makeForkShareDestinationController(options: {
       snapshot = {
         ...snapshot!,
         busy: false,
-        error: error instanceof Error ? error.message : m(msg("Could not load saved drafts.")),
+        error:
+          error instanceof Error
+            ? error.message
+            : (await getMessages())(msg("Could not load saved drafts.")),
       };
     }
     notify();
@@ -179,7 +181,9 @@ export function makeForkShareDestinationController(options: {
         busy: false,
         visible: true,
         error:
-          error instanceof Error ? error.message : m(msg("The shared content could not be saved.")),
+          error instanceof Error
+            ? error.message
+            : (await getMessages())(msg("The shared content could not be saved.")),
       };
       notify();
     }
@@ -221,7 +225,10 @@ export function makeForkShareDestinationController(options: {
         snapshot = {
           ...snapshot!,
           busy: false,
-          error: error instanceof Error ? error.message : m(msg("Could not change destination.")),
+          error:
+            error instanceof Error
+              ? error.message
+              : (await getMessages())(msg("Could not change destination.")),
         };
       }
       notify();
@@ -272,7 +279,9 @@ export function makeForkShareDestinationController(options: {
         snapshot = {
           ...snapshot,
           error:
-            error instanceof Error ? error.message : m(msg("That conversation is unavailable.")),
+            error instanceof Error
+              ? error.message
+              : (await getMessages())(msg("That conversation is unavailable.")),
         };
         notify();
         return;

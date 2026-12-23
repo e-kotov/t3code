@@ -109,14 +109,22 @@ jobs:
           python3 -c 'import os, pathlib; assert "AssertionError" in (pathlib.Path(os.environ["RUNNER_TEMP"]) / "shelf-fold-before.log").read_text()'
       - name: Capture machine sections before the change
         run: |
-          files=(apps/web/src/components/sidebar/SidebarMachineGroupHeader.tsx apps/web/src/components/sidebar/sidebarConversationGroups.ts apps/web/src/components/sidebar/machineGroupCollapse.ts)
-          for file in "${files[@]}"; do cp "$file" "$RUNNER_TEMP/$(basename "$file")"; done
-          restore() {
-            for file in "${files[@]}"; do cp "$RUNNER_TEMP/$(basename "$file")" "$file"; done
+          # Run the baseline with its own translator, lockfile, and test configuration.
+          baseline="$RUNNER_TEMP/machine-fold-baseline"
+          git worktree add --detach "$baseline" origin/main
+          cleanup() {
+            if [ -d "$baseline/.t3/machine-fold-evidence" ]; then
+              mkdir -p .t3/machine-fold-evidence
+              cp -a "$baseline/.t3/machine-fold-evidence/." .t3/machine-fold-evidence/
+            fi
+            git worktree remove --force "$baseline"
           }
-          trap restore EXIT
-          for file in "${files[@]}"; do git show "origin/main:$file" > "$file"; done
-          VITE_MACHINE_FOLD_CAPTURE=before vp test run apps/web/src/components/sidebar/MachineGroupFolding.app.browser.test.tsx
+          trap cleanup EXIT
+          (
+            cd "$baseline"
+            vp install --frozen-lockfile
+            VITE_MACHINE_FOLD_CAPTURE=before vp test run apps/web/src/components/sidebar/MachineGroupFolding.app.browser.test.tsx
+          )
       - name: Verify independent machine section controls and capture the result
         run: VITE_MACHINE_FOLD_CAPTURE=after vp test run apps/web/src/components/sidebar/MachineGroupFolding.app.browser.test.tsx
       - name: Capture machine pickers before the change
@@ -142,7 +150,7 @@ jobs:
       - name: Check changed code
         run: vp run check:changed origin/main
       - name: Check surrounding mobile list behavior
-        run: vp test run apps/mobile/src/features/threads/threadListV2.test.ts apps/mobile/src/reactCompilerCoverage.test.ts
+        run: vp test run apps/mobile/src/features/threads/threadList.test.ts apps/mobile/src/reactCompilerCoverage.test.ts
       - name: Capture formatting fixes
         if: failure()
         run: |

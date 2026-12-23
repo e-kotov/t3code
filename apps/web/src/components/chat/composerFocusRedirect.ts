@@ -3,11 +3,12 @@ import {
   handlePendingCitationKey,
   hasBlockingCitationLayer,
   isSideChatInput,
+  routeFocusPasteText,
 } from "./forkCitationInputRouting";
 import { routeFileCommentInput } from "../files/forkFileCommentInput";
-import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { eventDocument, isElementOfAnyWindow } from "~/lib/ownerWindow";
+import { splitTransferredFiles } from "./workspaceFileDrop";
 
 export const TYPE_TO_FOCUS_EDITABLE_SELECTOR = [
   "input",
@@ -47,6 +48,16 @@ export const TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR = [
   '[data-slot="autocomplete-popup"]:is([data-open],[data-ending-style])',
   '[data-context-menu="true"]',
 ].join(",");
+
+/** Thread find leaves Escape to a focused terminal or preview and to an open model picker. */
+export const threadFindTakesEscape = (context: {
+  terminalFocus: boolean;
+  previewFocus: boolean;
+  modelPickerOpen: boolean;
+}) => !context.terminalFocus && !context.previewFocus && !context.modelPickerOpen;
+
+/** Layers that dismiss on Escape before it reaches window-level shortcuts. */
+export const ESCAPE_LAYER_SELECTOR = `${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR},[data-composer-stash-drawer="true"],[data-mcp-app-fullscreen]`;
 
 export function eventPathContainsSelector(event: Event, selector: string): boolean {
   const path = event.composedPath();
@@ -94,7 +105,7 @@ function isPendingUserInputOptionKey(event: KeyboardEvent): boolean {
 }
 
 function isKeyClaimedInPath(event: KeyboardEvent): boolean {
-  const base = event.key === " " ? "Space" : event.key.toUpperCase();
+  const base = event.key === " " ? "Space" : (surfaceShortcutKey(event) ?? event.key).toUpperCase();
   const key = event.shiftKey ? `Shift+${base}` : base;
   return event
     .composedPath()
@@ -144,20 +155,43 @@ export function shouldTypeToFocusComposer(
   if (!shouldRedirectInputToComposer(event)) return false;
   if (handlePendingCitationKey(event)) return false;
   if (isPendingUserInputOptionKey(event)) return false;
-  if (event.key.length !== 1) return false;
+  if (!printable) return false;
   if (citeSelectionInput(event, event.key)) return false;
 
   return true;
 }
 
-export function pasteTextToFocusComposer(event: ClipboardEvent): string | null {
-  if (!event.clipboardData || event.clipboardData.files.length > 0) return null;
-  if (event.defaultPrevented) return null;
-  const text = event.clipboardData.getData("text/plain");
-  const { context } = readPastedComposerClipboard(event.clipboardData);
-  const plainText = !context?.records.length && text.length > 0;
-  if (plainText && typeToFileComment(event, text)) return null;
-  if (!shouldRedirectInputToComposer(event)) return null;
-  if (plainText && citeSelectionInput(event, text)) return null;
-  return text.length > 0 ? text : null;
+export function wslImagePasteReader(data: DataTransfer, trusted: boolean) {
+  const read = window.desktopBridge?.takeWslImagePaste;
+  return read &&
+    trusted &&
+    data.files.length === 0 &&
+    data.types.every((type) => type === "text/plain") &&
+    data.getData("text/plain") === ""
+    ? read
+    : undefined;
+}
+
+export function pasteTextToFocusComposer(event: ClipboardEvent, fileCommentOnly = false) {
+  return routeFocusPasteText(
+    event,
+    fileCommentOnly,
+    typeToFileComment,
+    shouldRedirectInputToComposer,
+  );
+}
+
+export function shouldPasteToFocusComposer(event: ClipboardEvent, previewFocused = false): boolean {
+  const clipboardData = event.clipboardData;
+  if (!clipboardData || event.defaultPrevented) return false;
+  if (
+    !previewFocused &&
+    shouldRedirectInputToComposer(event) &&
+    wslImagePasteReader(clipboardData, event.isTrusted)
+  )
+    return true;
+  const { files, folders, unreadyImages } = splitTransferredFiles(clipboardData);
+  if (files.length === 0 && folders.length === 0 && unreadyImages === 0)
+    return pasteTextToFocusComposer(event, previewFocused) !== null;
+  return !previewFocused && shouldRedirectInputToComposer(event);
 }

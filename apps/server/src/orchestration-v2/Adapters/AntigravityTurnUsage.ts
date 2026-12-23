@@ -22,13 +22,13 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { resolveAntigravityInstanceDirectories } from "../../provider/antigravityAuthSupport.ts";
 import { metadata, usageCandidates } from "../../provider/Drivers/antigravityUsageReader.ts";
 
-// Fork-owned, mounted by AntigravityAdapterV2.ts. ACP reports context size only, so the
+// Fork-owned, mounted by AntigravityAdapter.ts. ACP reports context size only, so the
 // cache counts come from the session's newest gen_metadata row when a turn settles.
 // Like Claude's, a report describes the last request, not the sum of the turn's requests.
 
-type Adapter = ProviderAdapter.ProviderAdapterV2["Service"];
-type SessionRuntime = ProviderAdapter.ProviderAdapterV2SessionRuntime;
-type AdapterEvent = ProviderAdapter.ProviderAdapterV2Event;
+type Adapter = ProviderAdapter.ProviderAdapter["Service"];
+type SessionRuntime = ProviderAdapter.ProviderAdapterSessionRuntime;
+type AdapterEvent = ProviderAdapter.ProviderAdapterEvent;
 type TurnEvent = Extract<AdapterEvent, { readonly type: "provider_turn.updated" }>;
 type TokenUsage = OrchestrationV2ProviderTurnTokenUsage;
 
@@ -36,11 +36,24 @@ interface ThreadUsage {
   sessionId: string | undefined;
   // Rows at or below it belong to earlier turns, so a turn without a generation inherits none.
   baseline?: { readonly epoch: symbol; rowId: number };
+  // Completed compaction during this turn; generations at or below rowId happened before it.
+  compacted?: { readonly atMs: number; readonly rowId: number };
   readonly modelSelection: ModelSelection;
   contextUsage: ThreadTokenUsageSnapshot | null;
+  readonly compacting: boolean;
   running: TurnEvent | undefined;
   // Repeated terminal updates for one turn must carry the same report.
   settled: { readonly turnId: string; readonly usage: TokenUsage | undefined } | undefined;
+}
+
+function isCompactionMessage(
+  message: ProviderAdapter.ProviderAdapterTurnInput["message"] | undefined,
+): boolean {
+  return (
+    message !== undefined &&
+    /^\/compact(?:\s|$)/i.test(message.text.trim()) &&
+    message.attachments.length === 0
+  );
 }
 
 class AntigravityTurnUsageDecodeError extends Schema.TaggedError<AntigravityTurnUsageDecodeError>()(
@@ -224,7 +237,9 @@ export const withAntigravityTurnUsage = Effect.fn("withAntigravityTurnUsage")(fu
       event: TurnEvent,
     ) {
       const turnId = event.providerTurn.id;
-      const updatedAt = DateTime.formatIso(event.providerTurn.completedAt ?? (yield* DateTime.now));
+      const settledAt = event.providerTurn.completedAt ?? (yield* DateTime.now);
+      const settledAtMs = DateTime.toEpochMillis(settledAt);
+      const updatedAt = DateTime.formatIso(settledAt);
       const usage =
         (yield* withHistoryAccess((epoch) =>
           Effect.gen(function* () {
@@ -240,28 +255,69 @@ export const withAntigravityTurnUsage = Effect.fn("withAntigravityTurnUsage")(fu
                   );
             if (generation === undefined || generation.rowId <= baseline.rowId) return undefined;
             baseline.rowId = generation.rowId;
+            const compacted = thread.compacted;
+            const preCompaction = compacted !== undefined && generation.rowId <= compacted.rowId;
+            // Preserve pre-compaction request counters while keeping updatedAt before compaction so
+            // context displays do not mistake them for the post-compaction window.
+            const reportUpdatedAt = preCompaction
+              ? DateTime.formatIso(DateTime.makeUnsafe(Math.min(settledAtMs, compacted.atMs - 1)))
+              : updatedAt;
             return antigravityTurnTokenUsage({
               totals: generation.totals,
-              contextUsage: thread.contextUsage,
+              contextUsage: preCompaction ? null : thread.contextUsage,
               modelSelection: thread.modelSelection,
-              updatedAt,
+              updatedAt: reportUpdatedAt,
             });
           }),
-        )) ?? contextOnlyTokenUsage(thread, updatedAt);
+        )) ?? (thread.compacting ? undefined : contextOnlyTokenUsage(thread, updatedAt));
       thread.settled = { turnId, usage };
       return usage;
     });
     const enrich = Effect.fn("AntigravityTurnUsage.enrich")(function* (
       event: AdapterEvent,
     ): Effect.fn.Return<ReadonlyArray<AdapterEvent>> {
+      if (
+        event.type === "turn_item.updated" &&
+        event.turnItem.type === "compaction" &&
+        event.turnItem.status === "completed"
+      ) {
+        const thread =
+          event.turnItem.providerThreadId === null
+            ? undefined
+            : threads.get(event.turnItem.providerThreadId);
+        if (thread !== undefined) {
+          thread.contextUsage = null;
+          const atMs = DateTime.toEpochMillis(
+            event.turnItem.completedAt ?? event.turnItem.updatedAt,
+          );
+          const sessionId = thread.sessionId;
+          const rowId =
+            sessionId === undefined
+              ? undefined
+              : yield* withHistoryAccess((epoch) => {
+                  const baseline = thread.baseline;
+                  if (baseline?.epoch !== epoch) return Effect.undefined;
+                  return quietly(
+                    latestAntigravityGenerationRowId(database(sessionId)),
+                    baseline.rowId,
+                  );
+                });
+          thread.compacted = {
+            atMs: Math.max(thread.compacted?.atMs ?? Number.NEGATIVE_INFINITY, atMs),
+            rowId: Math.max(thread.compacted?.rowId ?? -1, rowId ?? -1),
+          };
+        }
+        return [event];
+      }
       if (event.type === "provider_thread.updated") {
         const thread = threads.get(event.providerThread.id);
         if (thread === undefined) return [event];
         thread.sessionId ??= event.providerThread.nativeThreadRef?.nativeId ?? undefined;
         const next = event.providerThread.contextUsage ?? null;
         const previous = thread.contextUsage;
-        if (next === null) return [event];
         thread.contextUsage = next;
+        // Compaction emits usage_update for its pre-compaction prompt; keep it off the turn.
+        if (next === null || thread.compacting) return [event];
         const running = thread.running;
         if (
           running === undefined ||
@@ -289,9 +345,12 @@ export const withAntigravityTurnUsage = Effect.fn("withAntigravityTurnUsage")(fu
     });
     const enrichStream = <E>(events: Stream.Stream<AdapterEvent, E>) =>
       events.pipe(Stream.mapEffect(enrich), Stream.flattenIterable);
-    const withTurnUsage = (send: ProviderAdapter.ProviderAdapterV2SessionRuntime["startTurn"]) =>
+    const withTurnUsage = (
+      send: ProviderAdapter.ProviderAdapterSessionRuntime["startTurn"],
+      explicitCompact: boolean,
+    ) =>
       Effect.fn("AntigravityTurnUsage.startTurn")(function* (
-        turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
+        turnInput: ProviderAdapter.ProviderAdapterTurnInput,
       ) {
         const sessionId = turnInput.providerThread.nativeThreadRef?.nativeId ?? undefined;
         const baseline = yield* withHistoryAccess((epoch) =>
@@ -305,34 +364,37 @@ export const withAntigravityTurnUsage = Effect.fn("withAntigravityTurnUsage")(fu
           ...(baseline === undefined ? {} : { baseline }),
           modelSelection: turnInput.modelSelection,
           contextUsage: turnInput.providerThread.contextUsage ?? null,
+          compacting: explicitCompact || isCompactionMessage(turnInput.message),
           running: undefined,
           settled: undefined,
         });
         return yield* send(turnInput);
       });
+    const subscribeEvents = runtime.subscribeEvents;
     return {
       ...runtime,
       events: enrichStream(runtime.events),
-      ...(runtime.subscribeEvents === undefined
+      ...(subscribeEvents === undefined
         ? {}
         : {
-            subscribeEvents: runtime.subscribeEvents.pipe(
-              Effect.map((subscription) => ({
-                ...subscription,
-                events: enrichStream(subscription.events),
-              })),
-            ),
+            subscribeEvents: (accept) =>
+              subscribeEvents(accept).pipe(
+                Effect.map((subscription) => ({
+                  ...subscription,
+                  events: enrichStream(subscription.events),
+                })),
+              ),
           }),
-      startTurn: withTurnUsage(runtime.startTurn),
+      startTurn: withTurnUsage(runtime.startTurn, false),
       ...(runtime.compactThread === undefined
         ? {}
-        : { compactThread: withTurnUsage(runtime.compactThread) }),
+        : { compactThread: withTurnUsage(runtime.compactThread, true) }),
     };
   };
 
   return {
     ...adapter,
-    openSession: (input: ProviderAdapter.ProviderAdapterV2OpenSessionInput) =>
+    openSession: (input: ProviderAdapter.ProviderAdapterOpenSessionInput) =>
       adapter.openSession(input).pipe(Effect.map(wrapRuntime)),
   } satisfies Adapter;
 });
