@@ -1,10 +1,14 @@
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   type ServerSettings,
   type ServerSettingsPatch,
+  ThreadId,
 } from "@t3tools/contracts";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { idleThreadState } from "@t3tools/shared/threadCachePolicy";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
@@ -12,7 +16,7 @@ import "~/index.css";
 import { render } from "../../../test/render";
 import { IdleThreadSettings, type IdleThreadMachineTarget } from "./MachineIdleSettings";
 
-const FORK = { machineIdlePolicy: true, machineIdlePolicyReset: true };
+const FORK = { machineIdlePolicy: true, machineIdlePolicyRemoval: true };
 const settings = (patch: ServerSettingsPatch): ServerSettings =>
   applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch);
 const machine = (
@@ -25,6 +29,28 @@ const machine = (
   settings: settings(patch),
   capabilities,
 });
+const thread = ThreadId.make("thread");
+/** Idle compaction reads as off, while one thread still compacts by its own older setting. */
+const OLDER: ServerSettingsPatch = {
+  idleCompaction: "off",
+  threadCachePolicies: { [thread]: "compact" },
+};
+
+/** A server from before machine policies, with a Claude account that ignores the global mode. */
+const withAccount = (idleCompaction: "off" | "onReturn") =>
+  machine(
+    "Older",
+    {
+      idleCompaction,
+      providerInstances: {
+        [ProviderInstanceId.make("claudeAgent")]: {
+          driver: ProviderDriverKind.make("claudeAgent"),
+          config: { idleCompaction: "beforeCacheExpires" },
+        },
+      },
+    },
+    {},
+  );
 
 function view(
   target: IdleThreadMachineTarget,
@@ -124,4 +150,82 @@ it("does not copy a change the machine itself has not saved yet", async () => {
   const { element } = view(mac, [machine("Server")], true);
   await using screen = await render(element);
   await expect.element(screen.getByRole("button", { name: "Use on all machines" })).toBeDisabled();
+});
+
+it("saves Never on a machine where only the global setting was off", async () => {
+  const { element, onSave } = view(machine("Mac", OLDER));
+  await using screen = await render(element);
+  const mode = screen.getByRole("combobox", { name: "Compact idle threads" });
+  await expect.element(mode).toHaveTextContent("Older settings");
+  await mode.click();
+  await page.getByRole("option", { name: "Never" }).click();
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ machineIdlePolicy: { mode: "off" } });
+});
+
+it.each([
+  [{ machineIdlePolicy: { mode: "off" } }, { machineIdlePolicy: { mode: "off" } }],
+  [{}, { idleCompaction: "onReturn", machineIdlePolicy: null }],
+] as const)("copies %j over a machine's older thread settings", async (source, patch) => {
+  const server = machine("Server", OLDER);
+  const { element, onSaveElsewhere } = view(machine("Mac", source), [server]);
+  await using screen = await render(element);
+  await expect.element(screen.getByText("Different on Server.")).toBeVisible();
+  await screen.getByRole("button", { name: "Use on all machines" }).click();
+  await vi.waitFor(() => expect(onSaveElsewhere.mock.calls).toEqual([[server, patch]]));
+});
+
+it("returns a machine from Never without waking its older thread settings", async () => {
+  const mac = machine("Mac", { ...OLDER, machineIdlePolicy: { mode: "off" } });
+  const { element, onSave } = view(mac);
+  await using screen = await render(element);
+  const mode = screen.getByRole("combobox", { name: "Compact idle threads" });
+  await expect.element(mode).toHaveTextContent("Never");
+  await mode.click();
+  await page.getByRole("option", { name: "When you return" }).click();
+  expect(onSave).toHaveBeenCalledTimes(1);
+  const saved = applyServerSettingsPatch(mac.settings, onSave.mock.calls[0]![0]);
+  expect(saved.threadCachePolicies).toEqual({});
+  expect(idleThreadState({ ...mac, settings: saved })).toBe("onReturn");
+});
+
+it.each([
+  [
+    "off",
+    "Older settings",
+    /change the Claude account’s own setting/,
+    "When you return",
+    "onReturn",
+  ],
+  [
+    "onReturn",
+    "When you return",
+    /Each Claude provider can override this/,
+    "Before the cache expires (beta)",
+    "beforeCacheExpires",
+  ],
+] as const)(
+  "disables Never under global %s while a Claude account ignores it",
+  async (global, shown, reason, choice, idleCompaction) => {
+    const { element, onSave } = view(withAccount(global));
+    await using screen = await render(element);
+    const mode = screen.getByRole("combobox", { name: "Compact idle threads" });
+    await expect.element(mode).toHaveTextContent(shown);
+    await expect.element(screen.getByText(reason)).toBeVisible();
+    await mode.click();
+    await expect
+      .element(page.getByRole("option", { name: "Never" }))
+      .toHaveAttribute("data-disabled");
+    await page.getByRole("option", { name: choice }).click();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ idleCompaction });
+  },
+);
+
+it("reports a machine that cannot take Never instead of skipping it", async () => {
+  const mac = machine("Mac", { machineIdlePolicy: { mode: "off" } });
+  const { element, onSaveElsewhere, onFailed } = view(mac, [withAccount("off")]);
+  await using screen = await render(element);
+  await expect.element(screen.getByText("Different on Older.")).toBeVisible();
+  await screen.getByRole("button", { name: "Use on all machines" }).click();
+  await vi.waitFor(() => expect(onFailed).toHaveBeenCalledExactlyOnceWith(["Older"]));
+  expect(onSaveElsewhere).not.toHaveBeenCalled();
 });

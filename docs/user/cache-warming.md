@@ -13,7 +13,8 @@ A long thread costs more to resume once its prompt cache has expired. In
 To give your other connected machines the same setting and numbers, select **Use
 on all machines**. A machine that runs the original T3 Code takes the setting,
 for Claude only, and keeps its fixed values. A Claude account there with its own
-idle setting keeps that setting.
+idle setting keeps that setting, so **Never** is not available on that machine until
+you change the account's setting.
 
 ## Change the time and size
 
@@ -41,6 +42,17 @@ after each turn. It skips working, settled and snoozed threads, subagents, and
 Claude threads whose cache expiry is unknown. The server must be running when the
 time is up.
 
-Older versions also had **Keep warm**. It is no longer offered in these settings.
-Changing a machine to **When you return** also ends it for threads that still had
-it.
+## Older settings
+
+Older versions had **Keep warm**, and let a single thread or Claude account choose
+its own idle setting. A machine shows **Older settings** until you choose again if
+single threads still warm or compact by themselves, only Claude is covered, or a
+Claude account still acts while the machine is set to **Never**:
+
+- **Before the cache expires** and **Never** apply to every thread on the machine. A
+  machine with an older T3 Code cannot override a Claude account's own setting. It
+  offers **Never** once you change that account's setting.
+- **When you return** clears **Keep warm** and **Compact before expiry** from single
+  threads, so they do not start again. A thread set to **Off** stays off, and a
+  Claude account with its own idle setting follows that setting again. A machine
+  with an older T3 Code may need an update first.
