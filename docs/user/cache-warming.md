@@ -44,10 +44,12 @@ time is up.
 ## Older settings
 
 Older versions had **Keep warm**, and let a single thread or Claude account choose
-its own idle setting. A machine where those still apply shows **Older settings**
-until you choose again:
+its own idle setting. A machine shows **Older settings** until you choose again if
+single threads still warm or compact by themselves, only Claude is covered, or a
+Claude account still acts while the machine is set to **Never**:
 
 - **Before the cache expires** and **Never** apply to every thread on the machine.
 - **When you return** clears **Keep warm** and **Compact before expiry** from single
   threads, so they do not start again. A thread set to **Off** stays off, and a
-  Claude account with its own idle setting follows that setting again.
+  Claude account with its own idle setting follows that setting again. A machine
+  with an older T3 Code may need an update first.

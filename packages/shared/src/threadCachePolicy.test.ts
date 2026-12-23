@@ -163,7 +163,7 @@ it("reads future idle settings without accepting unknown modes in updates", () =
 });
 
 it("sets every idle mode on current, older and upstream servers", () => {
-  const current = { machineIdlePolicy: true, machineIdlePolicyReset: true };
+  const current = { machineIdlePolicy: true, machineIdlePolicyRemoval: true };
   const older = { machineIdlePolicy: true };
   for (const capabilities of [current, older, undefined]) {
     for (const mode of ["beforeCacheExpires", "off", "onReturn"] as const) {
@@ -191,7 +191,7 @@ it("returns a machine to the upstream mode, which only a current server can do",
   expect(
     idleThreadModePatch({ settings, capabilities: { machineIdlePolicy: true } }, "onReturn"),
   ).toBeNull();
-  const capabilities = { machineIdlePolicy: true, machineIdlePolicyReset: true };
+  const capabilities = { machineIdlePolicy: true, machineIdlePolicyRemoval: true };
   const patch = decodePatch(idleThreadModePatch({ settings, capabilities }, "onReturn"));
   const reset = applyServerSettingsPatch(settings, patch);
   expect(encodeSettings(reset)).not.toHaveProperty("machineIdlePolicy");
@@ -215,7 +215,7 @@ const migrated = (idleCompaction: "off" | "onReturn") =>
     cacheWarmingSessions: { [id]: true },
     threadCachePolicies: { [warmed]: "warm", [other]: "compact", [quiet]: "off" },
   });
-const FORK = { machineIdlePolicy: true, machineIdlePolicyReset: true };
+const FORK = { machineIdlePolicy: true, machineIdlePolicyRemoval: true };
 
 it("does not resume old thread choices when a machine policy is removed", () => {
   const settings = applyServerSettingsPatch(migrated("onReturn"), {
@@ -238,15 +238,12 @@ it.each([
   ["onReturn", "onReturn"],
   ["onReturn", "off"],
 ] as const)("replaces old thread choices under global %s with %s", (global, mode) => {
-  for (const capabilities of [FORK, { machineIdlePolicy: true }]) {
+  // A current fork server, one that cannot remove a policy, and one from before machine policies.
+  for (const capabilities of [FORK, { machineIdlePolicy: true }, {}]) {
     const machine = { settings: migrated(global), capabilities };
-    const source = {
-      capabilities,
-      settings: applyServerSettingsPatch(
-        DEFAULT_SERVER_SETTINGS,
-        decodePatch(idleThreadModePatch({ settings: DEFAULT_SERVER_SETTINGS, capabilities }, mode)),
-      ),
-    };
+    const fresh = { settings: DEFAULT_SERVER_SETTINGS, capabilities: FORK };
+    const patch = decodePatch(idleThreadModePatch(fresh, mode));
+    const source = { ...fresh, settings: applyServerSettingsPatch(fresh.settings, patch) };
     expect(idleThreadState(machine)).toBe("legacy");
     expect(sameIdleThreadSettings(source, machine)).toBe(false);
     const settings = applyServerSettingsPatch(
@@ -257,6 +254,23 @@ it.each([
     expect([id, warmed].some((thread) => cacheWarmingEnabled(settings, thread))).toBe(false);
     expect(resolveThreadIdleCompaction(settings, other, instanceId)).toBe(mode);
   }
+});
+
+it("needs a server that also clears old compaction choices to remove a policy", () => {
+  const settings = applyServerSettingsPatch(migrated("off"), {
+    machineIdlePolicy: { mode: "off" },
+  });
+  // The first servers to remove a policy brought those choices back, under another capability.
+  const first = { machineIdlePolicy: true, machineIdlePolicyReset: true };
+  expect(idleThreadModePatch({ settings, capabilities: first }, "onReturn")).toBeNull();
+});
+
+it("keeps a thread's Off that another client saved after this one read the settings", () => {
+  const patch = idleThreadModePatch({ settings: migrated("off"), capabilities: FORK }, "onReturn");
+  const newer = applyServerSettingsPatch(migrated("off"), {
+    threadCachePolicies: { [other]: "off" },
+  });
+  expect(threadCachePolicy(applyServerSettingsPatch(newer, decodePatch(patch)), other)).toBe("off");
 });
 
 it("does not call a machine Never while a Claude account still compacts", () => {

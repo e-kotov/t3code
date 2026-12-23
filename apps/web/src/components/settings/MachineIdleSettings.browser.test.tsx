@@ -6,6 +6,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { idleThreadState } from "@t3tools/shared/threadCachePolicy";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
@@ -13,7 +14,7 @@ import "~/index.css";
 import { render } from "../../../test/render";
 import { IdleThreadSettings, type IdleThreadMachineTarget } from "./MachineIdleSettings";
 
-const FORK = { machineIdlePolicy: true, machineIdlePolicyReset: true };
+const FORK = { machineIdlePolicy: true, machineIdlePolicyRemoval: true };
 const settings = (patch: ServerSettingsPatch): ServerSettings =>
   applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch);
 const machine = (
@@ -145,7 +146,7 @@ it("saves Never on a machine where only the global setting was off", async () =>
 
 it.each([
   [{ machineIdlePolicy: { mode: "off" } }, { machineIdlePolicy: { mode: "off" } }],
-  [{}, { idleCompaction: "onReturn", threadCachePolicies: { [thread]: null } }],
+  [{}, { idleCompaction: "onReturn", machineIdlePolicy: null }],
 ] as const)("copies %j over a machine's older thread settings", async (source, patch) => {
   const server = machine("Server", OLDER);
   const { element, onSaveElsewhere } = view(machine("Mac", source), [server]);
@@ -153,4 +154,18 @@ it.each([
   await expect.element(screen.getByText("Different on Server.")).toBeVisible();
   await screen.getByRole("button", { name: "Use on all machines" }).click();
   await vi.waitFor(() => expect(onSaveElsewhere.mock.calls).toEqual([[server, patch]]));
+});
+
+it("returns a machine from Never without waking its older thread settings", async () => {
+  const mac = machine("Mac", { ...OLDER, machineIdlePolicy: { mode: "off" } });
+  const { element, onSave } = view(mac);
+  await using screen = await render(element);
+  const mode = screen.getByRole("combobox", { name: "Compact idle threads" });
+  await expect.element(mode).toHaveTextContent("Never");
+  await mode.click();
+  await page.getByRole("option", { name: "When you return" }).click();
+  expect(onSave).toHaveBeenCalledTimes(1);
+  const saved = applyServerSettingsPatch(mac.settings, onSave.mock.calls[0]![0]);
+  expect(saved.threadCachePolicies).toEqual({});
+  expect(idleThreadState({ ...mac, settings: saved })).toBe("onReturn");
 });

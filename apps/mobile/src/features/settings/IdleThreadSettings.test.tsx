@@ -8,6 +8,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { idleThreadState } from "@t3tools/shared/threadCachePolicy";
 import { expect, it, vi } from "vite-plus/test";
 import { IdleThreadSettings, type IdleThreadMachineTarget } from "./IdleThreadSettings";
 
@@ -51,7 +52,7 @@ const machine = (label: string, patch: ServerSettingsPatch = {}): IdleThreadMach
   environmentId: EnvironmentId.make(label),
   label,
   settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch),
-  capabilities: { machineIdlePolicy: true, machineIdlePolicyReset: true },
+  capabilities: { machineIdlePolicy: true, machineIdlePolicyRemoval: true },
 });
 
 function setup(target: IdleThreadMachineTarget, others: ReadonlyArray<IdleThreadMachineTarget>) {
@@ -90,10 +91,21 @@ it("saves Never on a machine where only the global setting was off", async () =>
 
 it.each([
   [{ machineIdlePolicy: { mode: "off" } }, { machineIdlePolicy: { mode: "off" } }],
-  [{}, { idleCompaction: "onReturn", threadCachePolicies: { [thread]: null } }],
+  [{}, { idleCompaction: "onReturn", machineIdlePolicy: null }],
 ] as const)("copies %j over a machine's older thread settings", async (source, patch) => {
   using screen = setup(machine("Phone", source), [machine("Server", OLDER)]);
   expect(screen.host.textContent).toContain("Different on Server.");
   await screen.press("Use on all machines");
   expect(screen.onSave.mock.calls).toEqual([["Server", patch]]);
+});
+
+it("returns a machine from Never without waking its older thread settings", async () => {
+  const phone = machine("Phone", { ...OLDER, machineIdlePolicy: { mode: "off" } });
+  using screen = setup(phone, []);
+  expect(screen.host.querySelector('[aria-checked="true"]')?.textContent).toBe("Never");
+  await screen.press("When you return");
+  expect(screen.onSave).toHaveBeenCalledTimes(1);
+  const saved = applyServerSettingsPatch(phone.settings, screen.onSave.mock.calls[0]![1]);
+  expect(saved.threadCachePolicies).toEqual({});
+  expect(idleThreadState({ ...phone, settings: saved })).toBe("onReturn");
 });
