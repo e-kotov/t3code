@@ -6,9 +6,9 @@ import {
 import { collapsedMachineGroupsAtom } from "@t3tools/client-runtime/state/machine-group-collapse";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type {
-  ThreadListV2Layout,
-  ThreadListV2ListItem,
-  ThreadListV2ProjectFolders,
+  ThreadListLayout,
+  ThreadListRowItem,
+  ThreadListProjectFolders,
 } from "@t3tools/client-runtime/state/thread-list";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
@@ -84,6 +84,7 @@ export const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualB
 };
 
 export const isRow = isForkListItem;
+export { settledShelfPagePolicy } from "./forkConversationList.ts";
 
 export function row(
   entry: ForkMachineHeaderListItem | ForkWorkingDividerListItem,
@@ -222,7 +223,7 @@ type ForkList = ReturnType<typeof useList>;
 export function useFolderList(
   fork: ForkList,
   threads: ReadonlyArray<EnvironmentThreadShell>,
-  projectFolders: ThreadListV2ProjectFolders | null,
+  projectFolders: ThreadListProjectFolders | null,
   now: string,
 ) {
   const { options, searching } = fork;
@@ -233,7 +234,7 @@ export function useFolderList(
 }
 
 /** Applies the fork sort and Working-only filter to the upstream layout. */
-export function useLayout(fork: ForkList, layout: ThreadListV2Layout, now: string) {
+export function useLayout(fork: ForkList, layout: ThreadListLayout, now: string) {
   const { options, searching } = fork;
   return useMemo(
     () => arrangeForkConversationLayout(layout, options, searching, Date.parse(now)),
@@ -244,7 +245,7 @@ export function useLayout(fork: ForkList, layout: ThreadListV2Layout, now: strin
 /** Adds machine headers, Working first and machine folding to the upstream rows. */
 export function useItems<P extends ForkPendingTask>(
   fork: ForkList,
-  items: ReadonlyArray<ThreadListV2ListItem<P>>,
+  items: ReadonlyArray<ThreadListRowItem<P>>,
   selectedThreadKey: string | null,
 ): ReadonlyArray<ForkConversationListItem<P>> {
   const m = useMessages();

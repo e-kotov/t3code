@@ -913,9 +913,12 @@ function ChatsContent() {
   );
   const olderSettledShelf = useOlderSettledShelf({
     scopes: olderSettledScopes,
-    expanded: settledShelfExpanded,
-    // A search lists only matches, so the shelf would page forever; loaded pages stay.
-    visibleCount: searchQuery.length === 0 ? settledVisibleCount : 0,
+    ...ForkHome.settledShelfPagePolicy(
+      fork.options,
+      searchQuery.length > 0,
+      settledShelfExpanded,
+      settledVisibleCount,
+    ),
   });
   const { isListed: isListedSettled, unloadedCount: countUnloadedSettled } = olderSettledShelf;
   const unloadedSettledCount = useMemo(
@@ -981,6 +984,7 @@ function ChatsContent() {
       unloadedSettledCount,
     ],
   );
+  const layout = ForkHome.useLayout(fork, upstreamLayout, layoutTime);
   const olderSettledFailed = useOlderSettledShelfGrowth(
     olderSettledShelf,
     layout.listedSettledThreads,
@@ -1000,7 +1004,6 @@ function ChatsContent() {
     );
   }, [allPendingTasks, environmentFilter, projectRefs, searchQuery]);
   const snoozeLabelNow = `${now.slice(0, 16)}:00.000Z`;
-  const layout = ForkHome.useLayout(fork, upstreamLayout, layoutTime);
   const upstreamItems = useMemo(
     () =>
       buildThreadListRowItems({

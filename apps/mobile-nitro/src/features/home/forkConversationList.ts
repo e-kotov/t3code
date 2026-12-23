@@ -6,11 +6,11 @@ import {
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type {
   ThreadListPendingTask,
-  ThreadListV2Item,
-  ThreadListV2Layout,
-  ThreadListV2ListItem,
-  ThreadListV2ProjectFolders,
-  ThreadListV2ThreadListItem,
+  ThreadListItem,
+  ThreadListLayout,
+  ThreadListRowItem,
+  ThreadListProjectFolders,
+  ThreadListThreadRow,
 } from "@t3tools/client-runtime/state/thread-list";
 import {
   getSidebarConversationSortCriterion,
@@ -32,7 +32,7 @@ import {
 } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { mFallback, msg, type M, type Msg } from "gt-i18n";
+import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 /** The fork's Home list choices, saved on the device beside the upstream preferences. */
 export interface ForkConversationOptions {
@@ -122,29 +122,45 @@ export function moveMachineInOrder(
   return ordered;
 }
 
-function continuesGroup(item: Pick<ThreadListV2Item, "outline">): boolean {
-  return item.outline?.heading === null;
+function continuesGroup(item: ThreadListItem, previous: ThreadListItem | undefined): boolean {
+  // A collapsed group may show its selected non-first row without an outline heading.
+  // Never treat that row as a continuation of an unrelated row or another group.
+  return (
+    item.outline?.heading === null &&
+    item.thread.group != null &&
+    item.thread.group.id === previous?.thread.group?.id
+  );
 }
 
-/** Pinned rows lead the main list; a pinned group's unpinned members stay with them. */
-function pinnedRunLength(items: ReadonlyArray<ThreadListV2Item>, end: number): number {
+/** Pinned rows lead the main list; the heading also identifies hidden pinned-group heads. */
+function pinnedRunLength(layout: ThreadListLayout, end: number): number {
+  const { items } = layout;
+  const pinnedKeys = new Set(
+    (layout.groupHeadings ?? []).flatMap(({ heading }) =>
+      heading.section === "pinned" ? heading.threadKeys : [],
+    ),
+  );
   let index = 0;
-  while (index < end && (items[index]!.pinned || (index > 0 && continuesGroup(items[index]!)))) {
+  while (
+    index < end &&
+    (items[index]!.pinned ||
+      pinnedKeys.has(threadKey(items[index]!)) ||
+      (index > 0 && continuesGroup(items[index]!, items[index - 1])))
+  )
     index += 1;
-  }
   return index;
 }
 
 /** Sorts thread groups as units by their first thread, so a group stays together. */
 function sortGroupUnits(
-  items: ReadonlyArray<ThreadListV2Item>,
+  items: ReadonlyArray<ThreadListItem>,
   order: SidebarConversationSortOrder,
   nowMs: number,
-): ThreadListV2Item[] {
-  const units: ThreadListV2Item[][] = [];
+): ThreadListItem[] {
+  const units: ThreadListItem[][] = [];
   for (const item of items) {
     const last = units.at(-1);
-    if (last !== undefined && continuesGroup(item)) last.push(item);
+    if (last !== undefined && continuesGroup(item, last.at(-1))) last.push(item);
     else units.push([item]);
   }
   const unitByHead = new Map(units.map((unit) => [unit[0]!.thread, unit] as const));
@@ -155,16 +171,30 @@ function sortGroupUnits(
   ).flatMap((thread) => unitByHead.get(thread) ?? []);
 }
 
+/** Older settled pages belong to a visible shelf, not the Working-only filter or search. */
+export function settledShelfPagePolicy(
+  options: ForkConversationOptions,
+  searching: boolean,
+  expanded: boolean,
+  visibleCount: number,
+) {
+  const show = expanded && (!options.workingOnly || searching);
+  return { expanded: show, visibleCount: show && !searching ? visibleCount : 0 };
+}
+
 export function configureForkProjectFolders(
   threads: ReadonlyArray<EnvironmentThreadShell>,
-  projectFolders: ThreadListV2ProjectFolders | null,
+  projectFolders: ThreadListProjectFolders | null,
   options: ForkConversationOptions,
   searching: boolean,
   nowMs: number,
 ) {
-  if (projectFolders === null || searching) return { threads, projectFolders };
+  if (searching) return { threads, projectFolders };
+  // Filter before upstream builds group membership and heading actions, including collapsed groups.
+  const visibleThreads = filterWorkingThreads(threads, options.workingOnly);
+  if (projectFolders === null) return { threads: visibleThreads, projectFolders };
   return {
-    threads: filterWorkingThreads(threads, options.workingOnly),
+    threads: visibleThreads,
     projectFolders: {
       ...projectFolders,
       ...(options.workingOnly
@@ -173,21 +203,83 @@ export function configureForkProjectFolders(
       ...(options.sortOrder === "updated_at"
         ? {}
         : { orderThreads: (rows) => sortSidebarConversations(rows, options.sortOrder, nowMs) }),
-    } satisfies ThreadListV2ProjectFolders,
+    } satisfies ThreadListProjectFolders,
   };
+}
+
+const threadKey = (item: ThreadListItem) => `${item.thread.environmentId}:${item.thread.id}`;
+
+/** Reposition each upstream group heading after rearranging its rows. Collapsed groups with no
+ * visible members retain a heading at their next surviving section boundary or the section end. */
+function remapGroupHeadings(
+  layout: ThreadListLayout,
+  items: ReadonlyArray<ThreadListItem>,
+  bounds: {
+    readonly pinnedEnd: number;
+    readonly activeEnd: number;
+    readonly workingEnd: number;
+    readonly nextPinnedEnd: number;
+    readonly nextActiveEnd: number;
+    readonly nextWorkingEnd: number;
+    readonly workingOnly: boolean;
+  },
+): ThreadListLayout["groupHeadings"] {
+  if (layout.groupHeadings === undefined) return undefined;
+  const oldSnoozedEnd = layout.settledShelfHeaderIndex ?? layout.items.length;
+  const newSnoozedEnd = bounds.workingOnly
+    ? bounds.nextWorkingEnd
+    : bounds.nextWorkingEnd + oldSnoozedEnd - bounds.workingEnd;
+  const sections = {
+    pinned: [0, bounds.pinnedEnd, 0, bounds.nextPinnedEnd],
+    active: [bounds.pinnedEnd, bounds.activeEnd, bounds.nextPinnedEnd, bounds.nextActiveEnd],
+    working: [bounds.activeEnd, bounds.workingEnd, bounds.nextActiveEnd, bounds.nextWorkingEnd],
+    snoozed: [bounds.workingEnd, oldSnoozedEnd, bounds.nextWorkingEnd, newSnoozedEnd],
+    settled: [oldSnoozedEnd, layout.items.length, newSnoozedEnd, items.length],
+  } as const;
+  const indices = new Map(items.map((item, index) => [threadKey(item), index]));
+  return layout.groupHeadings
+    .flatMap(({ heading, index }) => {
+      if (bounds.workingOnly && (heading.section === "snoozed" || heading.section === "settled"))
+        return [];
+      const [oldStart, oldEnd, newStart, newEnd] = sections[heading.section];
+      const visible = heading.threadKeys.flatMap((key) => {
+        const row = indices.get(key);
+        return row !== undefined && row >= newStart && row < newEnd ? [row] : [];
+      });
+      if (visible.length > 0) return [{ heading, index: Math.min(...visible) }];
+      if (!heading.collapsed) return [];
+      const first = Math.max(index, oldStart);
+      const successor = layout.items
+        .slice(first, oldEnd)
+        .find(
+          (item, offset) =>
+            !continuesGroup(
+              item,
+              first + offset > oldStart ? layout.items[first + offset - 1] : undefined,
+            ) && indices.has(threadKey(item)),
+        );
+      const mapped = successor === undefined ? undefined : indices.get(threadKey(successor));
+      return [
+        {
+          heading,
+          index: mapped !== undefined && mapped >= newStart && mapped < newEnd ? mapped : newEnd,
+        },
+      ];
+    })
+    .sort((a, b) => a.index - b.index);
 }
 
 /**
  * Applies the chosen sort to the main list and the Working shelf, and the Working-only filter,
- * to a layout from client-runtime's `buildThreadListV2Items`. Pinned, snoozed and settled rows
+ * to a layout from client-runtime's `buildThreadListItems`. Pinned, snoozed and settled rows
  * keep their order. Folders are ordered before their previews are selected.
  */
 export function arrangeForkConversationLayout(
-  layout: ThreadListV2Layout,
+  layout: ThreadListLayout,
   options: ForkConversationOptions,
   searching: boolean,
   nowMs: number,
-): ThreadListV2Layout {
+): ThreadListLayout {
   const folders = layout.projectFolders != null;
   const sorted = !folders && options.sortOrder !== "updated_at";
   if (searching || (!sorted && !options.workingOnly)) {
@@ -197,18 +289,16 @@ export function arrangeForkConversationLayout(
   const workingEnd =
     layout.snoozedShelfHeaderIndex ?? layout.settledShelfHeaderIndex ?? items.length;
   const activeEnd = layout.workingShelfHeaderIndex ?? workingEnd;
-  const pinnedEnd = pinnedRunLength(items, activeEnd);
+  const pinnedEnd = pinnedRunLength(layout, activeEnd);
   const threads = items.map((item) => item.thread);
   const working =
     options.workingOnly && !folders ? new Set(filterWorkingThreads(threads, true)) : null;
-  const visible = (section: ReadonlyArray<ThreadListV2Item>) =>
+  const visible = (section: ReadonlyArray<ThreadListItem>) =>
     working === null ? section : section.filter((item) => working.has(item.thread));
-  const arrange = (section: ReadonlyArray<ThreadListV2Item>) =>
+  const arrange = (section: ReadonlyArray<ThreadListItem>) =>
     sorted ? sortGroupUnits(visible(section), options.sortOrder, nowMs) : visible(section);
-  const main = [
-    ...visible(items.slice(0, pinnedEnd)),
-    ...arrange(items.slice(pinnedEnd, activeEnd)),
-  ];
+  const pinned = visible(items.slice(0, pinnedEnd));
+  const main = [...pinned, ...arrange(items.slice(pinnedEnd, activeEnd))];
   const head = [...main, ...arrange(items.slice(activeEnd, workingEnd))];
   const tail = options.workingOnly ? [] : items.slice(workingEnd);
   const shift = head.length - workingEnd;
@@ -216,9 +306,19 @@ export function arrangeForkConversationLayout(
     const isLast = index === all.length - 1;
     return item.isLast === isLast ? item : { ...item, isLast };
   });
+  const groupHeadings = remapGroupHeadings(layout, next, {
+    pinnedEnd,
+    activeEnd,
+    workingEnd,
+    nextPinnedEnd: pinned.length,
+    nextActiveEnd: main.length,
+    nextWorkingEnd: head.length,
+    workingOnly: options.workingOnly,
+  });
   return {
     ...layout,
     items: next,
+    ...(groupHeadings === undefined ? {} : { groupHeadings }),
     workingShelfHeaderIndex: layout.workingShelfHeaderIndex === null ? null : main.length,
     snoozedShelfHeaderIndex: options.workingOnly
       ? null
@@ -261,7 +361,7 @@ export interface ForkWorkingDividerListItem {
 export type ForkPendingTask = ThreadListPendingTask & { readonly environmentId: string };
 
 export type ForkConversationListItem<P extends ForkPendingTask = ForkPendingTask> =
-  | ThreadListV2ListItem<P>
+  | ThreadListRowItem<P>
   | ForkMachineHeaderListItem
   | ForkWorkingDividerListItem;
 
@@ -273,27 +373,47 @@ export function isForkListItem<P extends ForkPendingTask>(
 
 function isThreadRow<P extends ForkPendingTask>(
   item: ForkConversationListItem<P>,
-): item is ThreadListV2ThreadListItem {
-  return item.type === "v2-thread";
+): item is ThreadListThreadRow {
+  return item.type === "list-thread";
 }
 
 /** Moves the Working shelf above the main list, after pending and pinned rows. */
 function placeWorkingFirst<P extends ForkPendingTask>(
   items: ReadonlyArray<ForkConversationListItem<P>>,
 ) {
-  const start = items.findIndex((item) => item.type === "v2-working-shelf");
+  const start = items.findIndex((item) => item.type === "list-working-shelf");
   if (start < 0) return items;
   let end = start + 1;
-  while (items[end]?.type === "v2-thread") end += 1;
+  while (true) {
+    const item = items[end];
+    if (
+      item?.type !== "list-thread" &&
+      !(item?.type === "list-group" && item.heading.section === "working")
+    )
+      break;
+    end += 1;
+  }
   let insertion = 0;
-  let inPinned = false;
+  let previousPinned: ThreadListItem | undefined;
+  let pinnedMembers: ReadonlySet<string> | undefined;
   for (const item of items.slice(0, start)) {
-    if (item.type === "v2-pending") {
+    if (item.type === "list-pending") {
       insertion += 1;
       continue;
     }
-    if (isThreadRow(item) && (item.item.pinned || (inPinned && continuesGroup(item.item)))) {
-      inPinned = true;
+    if (item.type === "list-group" && item.heading.section === "pinned") {
+      pinnedMembers = new Set(item.heading.threadKeys);
+      previousPinned = undefined;
+      insertion += 1;
+      continue;
+    }
+    if (
+      isThreadRow(item) &&
+      (item.item.pinned ||
+        pinnedMembers?.has(threadKey(item.item)) ||
+        continuesGroup(item.item, previousPinned))
+    ) {
+      previousPinned = item.item;
       insertion += 1;
       continue;
     }
@@ -334,26 +454,38 @@ function groupByMachine<P extends ForkPendingTask>(
   while (cursor < items.length) {
     const item = items[cursor]!;
     if (item.type === "fork-working-divider") shelf = "active";
-    else if (item.type === "v2-working-shelf") shelf = "working";
-    else if (item.type === "v2-snoozed-shelf") shelf = "snoozed";
-    else if (item.type === "v2-settled-shelf") shelf = "settled";
+    else if (item.type === "list-working-shelf") shelf = "working";
+    else if (item.type === "list-snoozed-shelf") shelf = "snoozed";
+    else if (item.type === "list-settled-shelf") shelf = "settled";
+    if (item.type === "list-group") {
+      grouped.push(item);
+      cursor += 1;
+      const memberKeys = new Set(item.heading.threadKeys);
+      while (cursor < items.length) {
+        const member = items[cursor]!;
+        if (!isThreadRow(member) || !memberKeys.has(threadKey(member.item))) break;
+        grouped.push(member);
+        cursor += 1;
+      }
+      continue;
+    }
     if (!isThreadRow(item)) {
       grouped.push(item);
       cursor += 1;
       continue;
     }
     const pinned = item.item.pinned;
-    const run: ThreadListV2ThreadListItem[] = [];
+    const run: ThreadListThreadRow[] = [];
     while (cursor < items.length) {
       const row = items[cursor]!;
       if (!isThreadRow(row)) break;
-      const rowPinned = row.item.pinned || (pinned && continuesGroup(row.item));
+      const rowPinned = row.item.pinned || (pinned && continuesGroup(row.item, run.at(-1)?.item));
       if (rowPinned !== pinned) break;
       run.push(row);
       cursor += 1;
     }
     const section: MachineGroupSection = pinned ? "pinned" : shelf;
-    const rowsByMachine = new Map<string, ThreadListV2ThreadListItem[]>();
+    const rowsByMachine = new Map<string, ThreadListThreadRow[]>();
     for (const row of run) {
       const id = row.item.thread.environmentId;
       const rows = rowsByMachine.get(id);
@@ -379,34 +511,45 @@ function groupByMachine<P extends ForkPendingTask>(
     }
     runIndex += 1;
   }
-  return grouped;
+  // A machine represented only by an intact group still needs status and controls.
+  return [...withMachineContext(grouped, context, true)];
 }
 
 /** Keeps each machine's status, Slurm time and warm switch reachable without grouping. */
 function withMachineContext<P extends ForkPendingTask>(
   items: ReadonlyArray<ForkConversationListItem<P>>,
   context: MachineContext,
+  missingOnly = false,
 ): ReadonlyArray<ForkConversationListItem<P>> {
   const ids = new Set<string>();
+  const alreadyGrouped = new Set<string>();
   for (const item of items) {
-    if (item.type === "v2-thread") ids.add(item.item.thread.environmentId);
-    else if (item.type === "v2-pending") ids.add(item.pendingTask.environmentId);
+    if (item.type === "list-thread") ids.add(item.item.thread.environmentId);
+    else if (item.type === "list-pending") ids.add(item.pendingTask.environmentId);
+    else if (item.type === "list-group") for (const id of item.heading.environmentIds) ids.add(id);
+    else if (item.type === "fork-machine-header") alreadyGrouped.add(item.environmentId);
   }
   if (ids.size === 0) return items;
   const ordered = [...ids].sort(compareMachineOrder(context.machineOrder));
-  const headers = ordered.map((environmentId, position): ForkMachineHeaderListItem => ({
-    type: "fork-machine-header",
-    key: `fork-machine-context:${environmentId}`,
-    label: context.labels.get(environmentId) ?? context.resolve(msg("Machine")),
-    environmentId,
-    position,
-    count: ordered.length,
-    visibleMachines: ordered,
-    machineKind: context.machineKinds.get(environmentId) ?? "server",
-    collapsible: false,
-    collapsed: false,
-    section: "active",
-  }));
+  const headers = ordered.flatMap((environmentId, position): ForkMachineHeaderListItem[] =>
+    missingOnly && alreadyGrouped.has(environmentId)
+      ? []
+      : [
+          {
+            type: "fork-machine-header",
+            key: `fork-machine-context:${environmentId}`,
+            label: context.labels.get(environmentId) ?? context.resolve(msg("Machine")),
+            environmentId,
+            position,
+            count: ordered.length,
+            visibleMachines: ordered,
+            machineKind: context.machineKinds.get(environmentId) ?? "server",
+            collapsible: false,
+            collapsed: false,
+            section: "active",
+          },
+        ],
+  );
   return [...headers, ...items];
 }
 
@@ -421,9 +564,9 @@ export interface ForkListArrangement {
 
 /** Preserves upstream row order unless a selected sort, grouping, or filter overrides it. */
 export function arrangeForkConversationItems<P extends ForkPendingTask>(
-  items: ReadonlyArray<ThreadListV2ListItem<P>>,
+  items: ReadonlyArray<ThreadListRowItem<P>>,
   input: ForkListArrangement,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ForkConversationListItem<P>[] {
   const { options } = input;
   const grouped = isSidebarMachineGrouping(options.grouping);
@@ -435,7 +578,7 @@ export function arrangeForkConversationItems<P extends ForkPendingTask>(
   };
   const filtered: ReadonlyArray<ForkConversationListItem<P>> =
     options.workingOnly && !input.searching
-      ? items.filter((item) => item.type !== "v2-pending")
+      ? items.filter((item) => item.type !== "list-pending")
       : items;
   const placed = options.workingFirst && !input.searching ? placeWorkingFirst(filtered) : filtered;
   const arranged = grouped ? groupByMachine(placed, context) : withMachineContext(placed, context);
@@ -444,10 +587,21 @@ export function arrangeForkConversationItems<P extends ForkPendingTask>(
   const collapsible = grouped && !input.searching;
   const searchQuery = input.searching ? "search" : "";
   let section: MachineGroupSection = "active";
+  let memberKeys: ReadonlySet<string> | null = null;
   const visible: ForkConversationListItem<P>[] = [];
   for (const item of arranged) {
+    if (item.type === "list-group") {
+      memberKeys = new Set(item.heading.threadKeys);
+      visible.push(item);
+      continue;
+    }
     if (item.type === "fork-machine-header") {
+      memberKeys = null;
       section = item.section;
+      if (item.key.startsWith("fork-machine-context:")) {
+        visible.push(item);
+        continue;
+      }
       const collapsed =
         collapsible &&
         input.collapsedMachineGroups.includes(machineGroupKey(item.environmentId, item.section));
@@ -455,7 +609,10 @@ export function arrangeForkConversationItems<P extends ForkPendingTask>(
       continue;
     }
     if (isThreadRow(item)) {
+      const inGroup = memberKeys?.has(threadKey(item.item)) === true;
+      if (!inGroup) memberKeys = null;
       if (
+        !inGroup &&
         !machineGroupThreadVisible(item.item.thread, {
           section,
           grouping: options.grouping,
@@ -474,13 +631,14 @@ export function arrangeForkConversationItems<P extends ForkPendingTask>(
       );
       continue;
     }
+    memberKeys = null;
     visible.push(item);
   }
   return visible.map((item, index) => {
-    if (item.type !== "v2-thread" && item.type !== "v2-pending") return item;
+    if (item.type !== "list-thread" && item.type !== "list-pending") return item;
     const next = visible[index + 1];
     const showTrailingDivider =
-      next?.type === "v2-thread" || (next?.type === "v2-pending" && !next.showPendingDivider);
+      next?.type === "list-thread" || (next?.type === "list-pending" && !next.showPendingDivider);
     return showTrailingDivider === item.showTrailingDivider
       ? item
       : { ...item, showTrailingDivider };
@@ -576,7 +734,7 @@ export function forkConversationFilterGroups(
     readonly machineSummary: string | null;
     readonly update: (patch: Partial<ForkConversationOptions>) => void;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ForkFilterGroup[] {
   const { options, update } = input;
   const status = resolve(msg("Status"));

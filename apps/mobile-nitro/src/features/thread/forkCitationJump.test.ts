@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 
 import {
+  beginCitationPassage,
   citationJumpForMessage,
   citationJumpForThread,
   createCitationJumpStore,
@@ -21,6 +22,41 @@ const citation = {
 };
 
 describe("forkCitationJump", () => {
+  it("reveals same-thread citations in place and opens other thread or machine citations", () => {
+    const store = createCitationJumpStore();
+    const opened: Array<{ environmentId: string; threadId: string }> = [];
+    const open = (target: { environmentId: string; threadId: string }) => opened.push(target);
+    const same = beginCitationPassage(store, citation, citation, open);
+    expect(opened).toEqual([]);
+    expect(
+      citationJumpForMessage(
+        store.read(),
+        citation.environmentId,
+        citation.threadId,
+        citation.messageId,
+      ),
+    ).toEqual(same);
+    const differentThread = { ...citation, threadId: ThreadId.make("other") };
+    const next = beginCitationPassage(store, differentThread, citation, open);
+    expect(opened).toEqual([
+      { environmentId: citation.environmentId, threadId: differentThread.threadId },
+    ]);
+    expect(
+      citationJumpForMessage(
+        store.read(),
+        differentThread.environmentId,
+        differentThread.threadId,
+        differentThread.messageId,
+      ),
+    ).toEqual(next);
+    const differentMachine = { ...citation, environmentId: EnvironmentId.make("other-env") };
+    beginCitationPassage(store, differentMachine, citation, open);
+    expect(opened[1]).toEqual({
+      environmentId: differentMachine.environmentId,
+      threadId: citation.threadId,
+    });
+  });
+
   it("keeps loading after deferred turns are expanded and stops when the target appears", async () => {
     const pages = ["five deferred", "three deferred", "one deferred", null];
     let calls = 0;

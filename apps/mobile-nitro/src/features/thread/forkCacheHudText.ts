@@ -1,7 +1,7 @@
 import type { OrchestrationV2CacheHud, ServerProviderUsageWindow } from "@t3tools/contracts";
 import { presentCacheHud } from "@t3tools/shared/cacheHud";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 /** When the cache the last request read or wrote runs out, or null without a known lifetime. */
 export function cacheHudExpiryMs(hud: OrchestrationV2CacheHud | null | undefined): number | null {
@@ -14,7 +14,7 @@ export function cacheHudExpiryMs(hud: OrchestrationV2CacheHud | null | undefined
 export function cacheHudUsageWindowTexts(
   windows: ReadonlyArray<ServerProviderUsageWindow> | undefined,
   nowMs: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<{ readonly id: string; readonly text: string }> {
   return (windows ?? [])
     .filter((window) => window.kind === "session" || window.kind === "weekly")

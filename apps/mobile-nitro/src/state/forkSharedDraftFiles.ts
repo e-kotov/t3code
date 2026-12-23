@@ -90,7 +90,7 @@ export function writeSharedDraftFiles(
   return write;
 }
 
-export const suspendedDraftUploadsAtom = Atom.make<ReadonlySet<string>>(new Set()).pipe(
+export const suspendedDraftUploadsAtom = Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(
   Atom.keepAlive,
 );
 

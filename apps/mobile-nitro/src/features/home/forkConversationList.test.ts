@@ -1,9 +1,9 @@
 import { machineGroupKey } from "@t3tools/client-runtime/state/machine-group-collapse";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
-  buildThreadListV2Items,
-  buildThreadListV2ListItems,
-  type ThreadListV2ListItem,
+  buildThreadListItems,
+  buildThreadListRowItems,
+  type ThreadListRowItem,
 } from "@t3tools/client-runtime/state/thread-list";
 import { previewThreads } from "@t3tools/client-runtime/thread-row-preview-threads";
 import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
@@ -24,9 +24,10 @@ import {
   type ForkListArrangement,
   machineFilterLabel,
   moveMachineInOrder,
+  settledShelfPagePolicy,
 } from "./forkConversationList.ts";
 
-type Item = ThreadListV2ListItem<ForkPendingTask>;
+type Item = ThreadListRowItem<ForkPendingTask>;
 
 const NOW = "2026-06-02T12:00:00.000Z";
 const NOW_MS = Date.parse(NOW);
@@ -71,7 +72,7 @@ const options = (patch: Partial<ForkConversationOptions> = {}): ForkConversation
 const isWorking = (shell: EnvironmentThreadShell) => shell.remoteWorking === true;
 
 function layoutOf(threads: ReadonlyArray<EnvironmentThreadShell>) {
-  return buildThreadListV2Items({
+  return buildThreadListItems({
     threads,
     environmentId: null,
     searchQuery: "",
@@ -84,7 +85,7 @@ function layoutOf(threads: ReadonlyArray<EnvironmentThreadShell>) {
 }
 
 function rowsOf(layout: ReturnType<typeof layoutOf>) {
-  return buildThreadListV2ListItems({
+  return buildThreadListRowItems({
     ...layout,
     pendingTasks: [],
     workingShelfExpanded: true,
@@ -94,7 +95,7 @@ function rowsOf(layout: ReturnType<typeof layoutOf>) {
 
 const ids = (items: ReadonlyArray<ForkConversationListItem>) =>
   items.map((item) =>
-    item.type === "v2-thread"
+    item.type === "list-thread"
       ? item.item.thread.id
       : item.type === "fork-machine-header"
         ? `[${item.environmentId}:${item.section}]`
@@ -143,6 +144,157 @@ describe("arrangeForkConversationLayout", () => {
     ]);
   });
 
+  it("moves each sorted group heading with its actual member rows", () => {
+    const alpha = { id: "group-alpha", name: "Alpha" };
+    const beta = { id: "group-beta", name: "Beta" };
+    const layout = layoutOf([
+      thread("alpha-1", { group: alpha, createdAt: "2026-03-01T00:00:00Z" }),
+      thread("alpha-2", { group: alpha, createdAt: "2026-03-02T00:00:00Z" }),
+      thread("beta-1", { group: beta, createdAt: "2026-05-01T00:00:00Z" }),
+      thread("plain", { createdAt: "2026-02-01T00:00:00Z" }),
+    ]);
+    const sorted = arrangeForkConversationLayout(
+      layout,
+      options({ sortOrder: "created_at" }),
+      false,
+      NOW_MS,
+    );
+    const rows = rowsOf(sorted);
+    for (const group of [alpha, beta]) {
+      const heading = rows.findIndex(
+        (entry) => entry.type === "list-group" && entry.heading.group.id === group.id,
+      );
+      expect(heading).toBeGreaterThanOrEqual(0);
+      expect(rows[heading + 1]).toMatchObject({ type: "list-thread", item: { thread: { group } } });
+    }
+    const headings = rows.flatMap((entry) =>
+      entry.type === "list-group" ? [entry.heading.group.id] : [],
+    );
+    expect(headings).toEqual([beta.id, alpha.id]);
+  });
+
+  it("does not mistake the selected non-first collapsed active member for a pinned group continuation", () => {
+    const group = { id: "collapsed-active", name: "Collapsed active" };
+    const selected = thread("selected-active", {
+      group,
+      latestUserAuthoredMessageAt: "2026-05-01T00:00:00Z",
+      createdAt: "2026-04-01T00:00:00Z",
+    });
+    const first = thread("first-active", {
+      group,
+      latestUserAuthoredMessageAt: "2026-05-02T00:00:00Z",
+      createdAt: "2026-05-01T00:00:00Z",
+    });
+    const newest = thread("newest-active", { createdAt: "2026-05-30T00:00:00Z" });
+    const input = {
+      threads: [pinned, first, selected, newest],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      workingShelfEnabled: true,
+      workingShelfExpanded: true,
+      isWorking,
+      inboxReturnAt: (item: typeof first) =>
+        item.id === first.id
+          ? NOW_MS + 2_000
+          : item.id === selected.id
+            ? NOW_MS + 1_000
+            : undefined,
+    };
+    const expanded = buildThreadListItems(input);
+    const nonFirst = expanded.items.filter((item) => item.thread.group?.id === group.id)[1]!.thread;
+    const layout = buildThreadListItems({
+      ...input,
+      toggledGroupKeys: new Set([group.id]),
+      selectedThreadKey: `${machineA}:${nonFirst.id}`,
+    });
+    const original = layout.items.find((item) => item.thread.id === nonFirst.id);
+    expect(original?.outline?.heading).toBeNull();
+    expect(original?.pinned).toBe(false);
+    const arranged = arrangeForkConversationLayout(
+      layout,
+      options({ sortOrder: "created_at" }),
+      false,
+      NOW_MS,
+    );
+    expect(arranged.items.map((row) => row.thread.id)).toEqual(["pinned", newest.id, nonFirst.id]);
+    const rows = rowsOf(arranged);
+    const headingIndex = rows.findIndex(
+      (entry) => entry.type === "list-group" && entry.heading.group.id === group.id,
+    );
+    expect(rows[headingIndex + 1]).toMatchObject({
+      type: "list-thread",
+      item: { thread: { id: nonFirst.id } },
+    });
+  });
+
+  it("keeps a selected unpinned member of a collapsed pinned group in Pinned", () => {
+    const group = { id: "collapsed-pinned", name: "Collapsed pinned" };
+    const selected = thread("selected-pinned-member", { group, createdAt: "2026-03-01T00:00:00Z" });
+    const pin = thread("pin-head", { group, pinnedAt: NOW });
+    const active = thread("separate-active", { createdAt: "2026-05-30T00:00:00Z" });
+    const layout = buildThreadListItems({
+      threads: [pin, selected, active, working],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      workingShelfEnabled: true,
+      workingShelfExpanded: true,
+      isWorking,
+      toggledGroupKeys: new Set([group.id]),
+      selectedThreadKey: `${machineA}:${selected.id}`,
+    });
+    expect(layout.items.find((item) => item.thread.id === selected.id)?.pinned).toBe(false);
+    const sorted = arrangeForkConversationLayout(
+      layout,
+      options({ sortOrder: "created_at" }),
+      false,
+      NOW_MS,
+    );
+    expect(sorted.items[0]?.thread.id).toBe(selected.id);
+    const rows = arrangeForkConversationItems(
+      rowsOf(sorted),
+      arrangement({ options: options({ workingFirst: true }) }),
+    );
+    const heading = rows.findIndex(
+      (entry) => entry.type === "list-group" && entry.heading.group.id === group.id,
+    );
+    const shelf = rows.findIndex((entry) => entry.type === "list-working-shelf");
+    expect(rows[heading + 1]).toMatchObject({
+      type: "list-thread",
+      item: { thread: { id: selected.id } },
+    });
+    expect(heading + 1).toBeLessThan(shelf);
+  });
+
+  it("retains a collapsed working group heading but filters its nonworking members before layout", () => {
+    const group = { id: "group-working", name: "Working Group" };
+    const filter = options({ workingOnly: true });
+    const planned = configureForkProjectFolders(
+      [thread("running", { group, remoteWorking: true }), thread("idle", { group })],
+      null,
+      filter,
+      false,
+      NOW_MS,
+    );
+    expect(planned.threads.map((item) => item.id)).toEqual(["running"]);
+    const layout = buildThreadListItems({
+      ...planned,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      workingShelfEnabled: true,
+      workingShelfExpanded: true,
+      toggledGroupKeys: new Set([group.id]),
+      isWorking,
+    });
+    const arranged = arrangeForkConversationLayout(layout, filter, false, NOW_MS);
+    const heading = rowsOf(arranged).find((entry) => entry.type === "list-group");
+    expect(heading).toMatchObject({
+      heading: { group, count: 1, threadKeys: [`${machineA}:running`] },
+    });
+  });
+
   it("keeps only working threads and drops the parked shelves under Working only", () => {
     const layout = layoutOf([pinned, oldest, working, settled]);
     expect(layout.settledShelfHeaderIndex).not.toBeNull();
@@ -159,9 +311,37 @@ describe("arrangeForkConversationLayout", () => {
       workingShelfHeaderIndex: 0,
     });
     const rows = rowsOf(arranged).map((entry) =>
-      entry.type === "v2-thread" ? entry.item.thread.id : entry.type,
+      entry.type === "list-thread" ? entry.item.thread.id : entry.type,
     );
-    expect(rows).toEqual(["v2-working-shelf", "working"]);
+    expect(rows).toEqual(["list-working-shelf", "working"]);
+  });
+
+  it("stops older-settled paging while Working only hides the shelf, and resumes on Show all", () => {
+    const layout = layoutOf([oldest, working, settled]);
+    const hidden = arrangeForkConversationLayout(
+      layout,
+      options({ workingOnly: true }),
+      false,
+      NOW_MS,
+    );
+    expect(hidden.listedSettledThreads).toEqual([]);
+    expect(settledShelfPagePolicy(options({ workingOnly: true }), false, true, 20)).toEqual({
+      expanded: false,
+      visibleCount: 0,
+    });
+    expect(settledShelfPagePolicy(options(), false, true, 20)).toEqual({
+      expanded: true,
+      visibleCount: 20,
+    });
+    // Search still uses the upstream visible rows but does not request older pages for matches.
+    expect(settledShelfPagePolicy(options({ workingOnly: true }), true, true, 20)).toEqual({
+      expanded: true,
+      visibleCount: 0,
+    });
+    expect(settledShelfPagePolicy(options(), false, false, 20)).toEqual({
+      expanded: false,
+      visibleCount: 0,
+    });
   });
 
   it("sorts before taking the project folder preview", () => {
@@ -190,7 +370,7 @@ describe("arrangeForkConversationLayout", () => {
       false,
       NOW_MS,
     );
-    const layout = buildThreadListV2Items({
+    const layout = buildThreadListItems({
       ...plan,
       environmentId: null,
       searchQuery: "",
@@ -228,7 +408,7 @@ describe("arrangeForkConversationLayout", () => {
       false,
       NOW_MS,
     );
-    const layout = buildThreadListV2Items({
+    const layout = buildThreadListItems({
       ...plan,
       environmentId: null,
       searchQuery: "",
@@ -250,16 +430,25 @@ describe("arrangeForkConversationLayout", () => {
 
 type RowExtra = { readonly showTrailingDivider?: boolean };
 
-const row = (shell: EnvironmentThreadShell, extra: RowExtra = {}) =>
-  ({
-    type: "v2-thread",
-    key: `v2-thread:${shell.environmentId}:${shell.id}`,
-    item: { thread: shell, variant: "card", snoozed: false, pinned: shell.pinnedAt !== null },
-    showTrailingDivider: false,
-    canMoveUp: true,
-    canMoveDown: true,
-    ...extra,
-  }) as unknown as Item;
+const row = (shell: EnvironmentThreadShell, extra: RowExtra = {}): Item => ({
+  type: "list-thread",
+  key: `list-thread:${shell.environmentId}:${shell.id}`,
+  item: {
+    thread: shell,
+    variant: "card",
+    snoozed: false,
+    pinned: shell.pinnedAt !== null,
+    wokeAt: null,
+    isLast: false,
+  },
+  timeLabel: "",
+  snoozeWakeLabelText: undefined,
+  hasQueuedMessages: false,
+  showTrailingDivider: false,
+  canMoveUp: true,
+  canMoveDown: true,
+  ...extra,
+});
 
 const arrangement = (patch: Partial<ForkListArrangement> = {}): ForkListArrangement => ({
   options: options(),
@@ -278,8 +467,8 @@ describe("arrangeForkConversationItems", () => {
   const onB = thread("on-b", { environmentId: machineB });
   const onA = thread("on-a");
   const workingShelf = {
-    type: "v2-working-shelf",
-    key: "v2-working-shelf",
+    type: "list-working-shelf",
+    key: "list-working-shelf",
     count: 1,
     expanded: true,
     disabled: false,
@@ -288,7 +477,7 @@ describe("arrangeForkConversationItems", () => {
   it("leads with one machine header per machine when not grouping", () => {
     const items = arrangeForkConversationItems([row(onA), row(onB)], arrangement());
     expect(ids(items)).toEqual(["[machine-a:active]", "[machine-b:active]", "on-a", "on-b"]);
-    expect(items.find((item) => item.type === "v2-thread")).toMatchObject({ canMoveUp: true });
+    expect(items.find((item) => item.type === "list-thread")).toMatchObject({ canMoveUp: true });
   });
 
   it("keeps pinned rows movable under a sort and locks the sorted rows", () => {
@@ -296,7 +485,7 @@ describe("arrangeForkConversationItems", () => {
       [row(pinned), row(onA)],
       arrangement({ options: options({ sortOrder: "created_at" }) }),
     );
-    expect(items.filter((item) => item.type === "v2-thread")).toMatchObject([
+    expect(items.filter((item) => item.type === "list-thread")).toMatchObject([
       { canMoveUp: true, canMoveDown: true },
       { canMoveUp: false, canMoveDown: false },
     ]);
@@ -312,11 +501,11 @@ describe("arrangeForkConversationItems", () => {
       "on-b",
       "[machine-a:active]",
       "on-a",
-      "v2-working-shelf",
+      "list-working-shelf",
       "[machine-a:working]",
       "working",
     ]);
-    expect(items.filter((item) => item.type === "v2-thread")).toMatchObject([
+    expect(items.filter((item) => item.type === "list-thread")).toMatchObject([
       { canMoveUp: false, canMoveDown: false },
       { canMoveUp: false, canMoveDown: false },
       { canMoveUp: false, canMoveDown: false },
@@ -351,7 +540,7 @@ describe("arrangeForkConversationItems", () => {
     expect(ids(items)).toEqual([
       "[machine-a:pinned]",
       "pinned",
-      "v2-working-shelf",
+      "list-working-shelf",
       "[machine-a:working]",
       "working",
       "fork-working-divider",
@@ -360,14 +549,56 @@ describe("arrangeForkConversationItems", () => {
     ]);
   });
 
+  it("keeps pinned groups before Working-first and cross-machine active groups intact", () => {
+    const pinGroup = { id: "group-pinned", name: "Pinned" };
+    const workGroup = { id: "group-work", name: "Working" };
+    const layout = layoutOf([
+      thread("p1", { group: pinGroup, pinnedAt: NOW }),
+      thread("p2", { group: pinGroup, pinnedAt: NOW }),
+      thread("main"),
+      thread("solo-working", { remoteWorking: true }),
+      thread("w1", { group: workGroup, remoteWorking: true }),
+      thread("w2", { group: workGroup, remoteWorking: true, environmentId: machineB }),
+    ]);
+    const rows = rowsOf(layout);
+    for (const grouping of ["none", "machine"] as const) {
+      const items = arrangeForkConversationItems(
+        rows,
+        arrangement({ options: options({ grouping, workingFirst: true }) }),
+      );
+      const heading = (id: string) =>
+        items.findIndex((entry) => entry.type === "list-group" && entry.heading.group.id === id);
+      const threadIndex = (id: string) =>
+        items.findIndex((entry) => entry.type === "list-thread" && entry.item.thread.id === id);
+      const shelf = items.findIndex((entry) => entry.type === "list-working-shelf");
+      expect(heading(pinGroup.id)).toBeGreaterThanOrEqual(0);
+      expect(threadIndex("p1")).toBeLessThan(shelf);
+      expect(threadIndex("p2")).toBeLessThan(shelf);
+      // Upstream intentionally keeps group members in Main even while they work.
+      // Moving the Working shelf must preserve that rule and the pinned prefix.
+      expect(shelf).toBeLessThan(threadIndex("solo-working"));
+      expect(threadIndex("solo-working")).toBeLessThan(heading(workGroup.id));
+      expect(threadIndex("solo-working")).toBeLessThan(threadIndex("main"));
+      for (const id of ["w1", "w2"]) {
+        expect(threadIndex(id)).toBeGreaterThan(heading(workGroup.id));
+      }
+      // A group on multiple machines stays one contiguous heading + member run.
+      expect(
+        items
+          .slice(heading(workGroup.id) + 1, heading(workGroup.id) + 3)
+          .map((entry) => entry.type),
+      ).toEqual(["list-thread", "list-thread"]);
+    }
+  });
+
   it("drops pending tasks under Working only and recomputes row dividers", () => {
-    const pending = {
-      type: "v2-pending",
-      key: "v2-pending:task",
-      pendingTask: { environmentId: machineA },
+    const pending: Item = {
+      type: "list-pending",
+      key: "list-pending:task",
+      pendingTask: { environmentId: machineA, key: "task" },
       showPendingDivider: true,
       showTrailingDivider: true,
-    } as unknown as Item;
+    };
     const items = arrangeForkConversationItems(
       [pending, row(onA, { showTrailingDivider: true }), row(working)],
       arrangement({ options: options({ workingOnly: true }) }),

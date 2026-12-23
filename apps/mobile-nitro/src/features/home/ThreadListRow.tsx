@@ -107,6 +107,7 @@ import {
   type ThreadRowItemContent,
   TITLE_TEXT_LAYOUT,
 } from "./ThreadRowLines.tsx";
+import { ForkThreadRowCache } from "./ForkThreadRowCache.tsx";
 import { renderThreadRowCacheNode } from "./ForkThreadRowCacheItem.tsx";
 
 // apps/mobile's ThreadListRow (features/threads/thread-list-items.tsx) and its metrics: body
@@ -1149,13 +1150,11 @@ function defaultThreadCard(
             >
               {context.environmentLabel}
             </Text>
-            {renderThreadRowCacheNode(thread.cacheHud, card.fade, true)}
-            <ForkThreadCachePolicy thread={thread} />
+            <ForkThreadRowCache thread={thread} fade={card.fade} followEnvironment />
           </View>
         ) : (
           <View layout={ENV_ROW_LAYOUT}>
-            {renderThreadRowCacheNode(thread.cacheHud, card.fade)}
-            <ForkThreadCachePolicy thread={thread} />
+            <ForkThreadRowCache thread={thread} fade={card.fade} />
           </View>
         )}
         <Pressable

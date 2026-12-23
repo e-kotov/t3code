@@ -188,20 +188,19 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   // The model chip and picker read the draft's project for its default model. A pushed picker may
   // be choosing No project, so the fallback waits until this screen is focused again.
   useEffect(() => {
-    if (draft.projectId === null && fallbackProject !== null && screenFocused && !openingScratch) {
+    if (
+      draft.projectId === null &&
+      fallbackProject !== null &&
+      screenFocused &&
+      !openingScratch &&
+      appAtomRegistry.get(newChatDraftAtom) === draft
+    ) {
       void selectNewChatDestination({
         environmentId: fallbackProject.environmentId,
         projectId: fallbackProject.id,
       }).catch(() => undefined);
     }
-  }, [
-    draft.environmentId,
-    draft.threadId,
-    draft.projectId,
-    fallbackProject,
-    screenFocused,
-    openingScratch,
-  ]);
+  }, [draft, fallbackProject, screenFocused, openingScratch]);
 
   const projectId = project?.id;
   const draftKey = `${environmentId}:${draft.threadId}`;

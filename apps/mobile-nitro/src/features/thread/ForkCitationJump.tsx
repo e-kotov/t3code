@@ -15,6 +15,7 @@ import { environmentThreadDetails, threadEnvironment } from "../../state/threads
 import { alert } from "../../ui/uikit.ts";
 import { openAssistantCitationSheet } from "./AssistantCitationSheet.tsx";
 import {
+  beginCitationPassage,
   citationJumpForMessage,
   citationJumpForThread,
   createCitationJumpStore,
@@ -28,15 +29,10 @@ const store = createCitationJumpStore();
 
 /** Opens the cited message's thread, scrolls to the message and marks it for a moment. */
 export function openCitedPassage(citation: AssistantCitation): void {
-  const jump = store.start(citation);
   const active = appAtomRegistry.get(activeNavigationRouteAtom).threadRef;
-  if (active?.environmentId !== citation.environmentId || active.threadId !== citation.threadId) {
-    openAppLink({
-      kind: "thread",
-      environmentId: citation.environmentId,
-      threadId: citation.threadId,
-    });
-  }
+  const jump = beginCitationPassage(store, citation, active, (target) =>
+    openAppLink({ kind: "thread", ...target }),
+  );
   setTimeout(() => {
     const current = store.read();
     if (current?.id !== jump.id || current.seen) return;

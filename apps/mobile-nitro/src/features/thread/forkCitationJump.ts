@@ -1,4 +1,4 @@
-import type { AssistantCitation } from "@t3tools/contracts";
+import type { AssistantCitation, ScopedThreadRef } from "@t3tools/contracts";
 
 export type CitationAnchor = {
   readonly type: "assistant-message" | "activity-group";
@@ -51,6 +51,20 @@ export function createCitationJumpStore() {
       notify();
     },
   };
+}
+
+/** Begin a passage reveal in every case; navigate only when the cited thread is not open. */
+export function beginCitationPassage(
+  store: ReturnType<typeof createCitationJumpStore>,
+  citation: AssistantCitation,
+  active: ScopedThreadRef | null | undefined,
+  openThread: (target: ScopedThreadRef) => void,
+): CitationJump {
+  const jump = store.start(citation);
+  if (active?.environmentId !== citation.environmentId || active.threadId !== citation.threadId) {
+    openThread({ environmentId: citation.environmentId, threadId: citation.threadId });
+  }
+  return jump;
 }
 
 /** The jump a thread's list anchors to, or null when it targets another thread. */
