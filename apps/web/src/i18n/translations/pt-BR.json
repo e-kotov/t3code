@@ -17923,7 +17923,7 @@
   "a7d5ffa158c87f14": "Compacta uma vez uma thread ociosa grande, pouco antes de o cache do prompt provavelmente expirar. Funciona com Claude, Codex e Antigravity.",
   "4469c25d6afc4480": "Oferece compactar uma thread ociosa grande do Claude quando você volta a ela.",
   "7b0f3fe715d1bf54": "Nunca compacta automaticamente uma thread ociosa.",
-  "5c6dda4f5934dbd1": "Configurações antigas ainda se aplicam nesta máquina, para algumas threads ou somente para o Claude. Escolha novamente para substituí-las.",
+  "ecf1ea5f460298e0": "Configurações antigas ainda se aplicam nesta máquina, para algumas threads ou somente para o Claude. Escolha novamente para substituí-las. Se “Nunca” não estiver disponível, altere primeiro a configuração própria da conta do Claude.",
   "33b1ae8347f39b83": "“Manter cache ativo” será removido. Escolha outra configuração.",
   "46d479d1b152442f": [["server"], " salvo"],
   "d4a54e392cc7b9aa": [["server"], " adicionado"],

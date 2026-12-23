@@ -17785,7 +17785,7 @@
   "a7d5ffa158c87f14": "Komprimerar en stor inaktiv tråd en gång, strax innan dess promptcache väntas gå ut. Fungerar med Claude, Codex och Antigravity.",
   "4469c25d6afc4480": "Erbjuder att komprimera en stor inaktiv Claude-tråd när du kommer tillbaka till den.",
   "7b0f3fe715d1bf54": "Komprimerar aldrig en inaktiv tråd automatiskt.",
-  "5c6dda4f5934dbd1": "Äldre inställningar gäller fortfarande på den här datorn, för vissa trådar eller bara för Claude. Välj igen för att ersätta dem.",
+  "ecf1ea5f460298e0": "Äldre inställningar gäller fortfarande på den här datorn, för vissa trådar eller bara för Claude. Välj igen för att ersätta dem. Om ”Aldrig” inte är tillgängligt ändrar du först Claude-kontots egen inställning.",
   "33b1ae8347f39b83": "”Håll cachen aktiv” tas bort. Välj en annan inställning.",
   "46d479d1b152442f": [["server"], " sparades"],
   "d4a54e392cc7b9aa": [["server"], " lades till"],

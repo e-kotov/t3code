@@ -17976,7 +17976,7 @@
   "a7d5ffa158c87f14": "Compacte une fois un grand fil inactif, peu avant l’expiration prévue de son cache de prompt. Fonctionne avec Claude, Codex et Antigravity.",
   "4469c25d6afc4480": "Propose de compacter un grand fil Claude inactif lorsque vous y revenez.",
   "7b0f3fe715d1bf54": "Ne compacte jamais automatiquement un fil inactif.",
-  "5c6dda4f5934dbd1": "D’anciens réglages s’appliquent encore sur cette machine, pour certains fils ou uniquement pour Claude. Choisissez à nouveau pour les remplacer.",
+  "ecf1ea5f460298e0": "D’anciens réglages s’appliquent encore sur cette machine, pour certains fils ou uniquement pour Claude. Choisissez à nouveau pour les remplacer. Si « Jamais » n’est pas disponible, modifiez d’abord le réglage propre au compte Claude.",
   "33b1ae8347f39b83": "« Garder le cache actif » va être supprimé. Choisissez un autre réglage.",
   "46d479d1b152442f": [["server"], " enregistré"],
   "d4a54e392cc7b9aa": [["server"], " ajouté"],

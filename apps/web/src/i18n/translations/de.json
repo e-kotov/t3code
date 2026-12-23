@@ -17966,7 +17966,7 @@
   "a7d5ffa158c87f14": "Komprimiert einen großen inaktiven Thread einmal, kurz bevor sein Prompt-Cache voraussichtlich abläuft. Funktioniert mit Claude, Codex und Antigravity.",
   "4469c25d6afc4480": "Bietet an, einen großen inaktiven Claude-Thread zu komprimieren, wenn du zu ihm zurückkommst.",
   "7b0f3fe715d1bf54": "Komprimiert inaktive Threads nie automatisch.",
-  "5c6dda4f5934dbd1": "Auf diesem Rechner gelten noch ältere Einstellungen, für einzelne Threads oder nur für Claude. Wähle erneut, um sie zu ersetzen.",
+  "ecf1ea5f460298e0": "Auf diesem Rechner gelten noch ältere Einstellungen, für einzelne Threads oder nur für Claude. Wähle erneut, um sie zu ersetzen. Falls „Nie“ nicht verfügbar ist, ändere zuerst die eigene Einstellung des Claude-Kontos.",
   "33b1ae8347f39b83": "„Cache aktiv halten“ wird entfernt. Wähle eine andere Einstellung.",
   "46d479d1b152442f": [["server"], " gespeichert"],
   "d4a54e392cc7b9aa": [["server"], " hinzugefügt"],
