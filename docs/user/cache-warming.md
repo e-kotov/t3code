@@ -12,7 +12,8 @@ A long thread costs more to resume once its prompt cache has expired. In
 
 To give your other connected machines the same setting and numbers, select **Use
 on all machines**. A machine that runs the original T3 Code takes the setting,
-for Claude only, and keeps its fixed values.
+for Claude only, and keeps its fixed values. A Claude account there with its own
+idle setting keeps that setting.
 
 ## Change the time and size
 
@@ -41,3 +42,5 @@ Claude threads whose cache expiry is unknown. The server must be running when th
 time is up.
 
 Older versions also had **Keep warm**. It is no longer offered in these settings.
+Changing a machine to **When you return** also ends it for threads that still had
+it.

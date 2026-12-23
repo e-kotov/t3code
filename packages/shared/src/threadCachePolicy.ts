@@ -263,6 +263,18 @@ export function resolveThreadIdleCompaction(
   }
 }
 
+/** Drops the "Keep warm" choices a machine policy kept quiet, which would send billable turns. */
+function withoutWarming({ threadCachePolicies, cacheWarmingSessions }: PolicySettings) {
+  return {
+    threadCachePolicies: Object.fromEntries(
+      Object.entries(threadCachePolicies).filter(([, policy]) => policy !== "warm"),
+    ),
+    cacheWarmingSessions: Object.fromEntries(
+      Object.entries(cacheWarmingSessions).filter(([, enabled]) => !enabled),
+    ),
+  };
+}
+
 /** Old clients and bulk switches still write booleans. Keep both representations coherent. */
 export function threadCachePolicySettingsPatch(
   current: ServerSettings,
@@ -288,14 +300,12 @@ export function threadCachePolicySettingsPatch(
             },
             machineIdleCutoffs: undefined,
           };
+  const { threadCachePolicies, cacheWarmingSessions } =
+    idlePatch === null ? withoutWarming(current) : current;
   if (patch.cacheWarmingSessions === undefined && patch.threadCachePolicies === undefined)
-    return {
-      ...machinePatch,
-      threadCachePolicies: current.threadCachePolicies,
-      cacheWarmingSessions: current.cacheWarmingSessions,
-    };
-  const policies: Record<string, ThreadCachePolicy> = { ...current.threadCachePolicies };
-  const warming: Record<string, boolean> = { ...current.cacheWarmingSessions };
+    return { ...machinePatch, threadCachePolicies, cacheWarmingSessions };
+  const policies: Record<string, ThreadCachePolicy> = { ...threadCachePolicies };
+  const warming: Record<string, boolean> = { ...cacheWarmingSessions };
   for (const [id, enabled] of Object.entries(patch.cacheWarmingSessions ?? {})) {
     if (enabled === null) delete warming[id];
     else warming[id] = enabled;

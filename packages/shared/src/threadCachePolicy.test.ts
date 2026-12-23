@@ -11,6 +11,7 @@ import {
 import * as Schema from "effect/Schema";
 import { applyServerSettingsPatch } from "./serverSettings.ts";
 import {
+  cacheWarmingEnabled,
   effectiveLegacyIdleSettings,
   legacyCacheWarmingMigration,
   cachePolicyChoices,
@@ -203,6 +204,21 @@ it("returns a machine to the upstream mode, which only a current server can do",
   );
   expect(again.machineIdlePolicy).toEqual(settings.machineIdlePolicy);
   expect(encodeSettings(again)).not.toHaveProperty("machineIdleCutoffs");
+});
+
+it("does not resume billable warming when a machine policy is removed", () => {
+  const settings = applyServerSettingsPatch(
+    decodeSettings({
+      cacheWarmingSessions: { [id]: true },
+      threadCachePolicies: { [other]: "warm", [ThreadId.make("quiet")]: "off" },
+    }),
+    { machineIdlePolicy: { mode: "off" } },
+  );
+  expect(cacheWarmingEnabled(settings, id)).toBe(false);
+  const reset = applyServerSettingsPatch(settings, { machineIdlePolicy: null });
+  expect(cacheWarmingEnabled(reset, id)).toBe(false);
+  expect(cacheWarmingEnabled(reset, other)).toBe(false);
+  expect(threadCachePolicy(reset, ThreadId.make("quiet"))).toBe("off");
 });
 
 it("copies numbers with the mode and tells machines apart by what they do", () => {
