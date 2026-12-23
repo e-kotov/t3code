@@ -11,6 +11,7 @@ import {
   ProviderThreadId,
   ProviderTurnId,
   RunId,
+  ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -268,6 +269,45 @@ it("applies the selected provider delay and context cutoff to machine compaction
   }
 });
 
+it("compacts on the machine timer whoever started the last turn, while warming needs a user turn", () => {
+  const due = NOW_MS + 55 * MINUTE_MS;
+  const settings = (mode: "compact" | "warm") =>
+    applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { machineIdlePolicy: { mode } });
+  const warm = {
+    ...compactCommand(),
+    commandId: CommandId.make(`command:cache-warm:machine:${threadId}:${runId}:${due}`),
+  };
+  const user = records({ cacheExpiresInMs: 60 * MINUTE_MS });
+  for (const [sender, warms] of [
+    [{}, true],
+    [{ createdBy: "agent", creationSource: "server" }, false],
+    [{ createdBy: "agent", creationSource: "provider" }, false],
+    [{ scheduledTaskId: ScheduledTaskId.make("task-1") }, false],
+  ] as const) {
+    const projection = { ...user, messages: [{ ...user.messages[0]!, ...sender }] };
+    const allowed = (mode: "compact" | "warm", now: number) =>
+      backgroundCacheCommandAllowed(
+        settings(mode),
+        projection,
+        mode === "compact" ? compactCommand() : warm,
+        now,
+      );
+    expect(allowed("compact", due - 1)).toBe(false);
+    expect(allowed("compact", due)).toBe(true);
+    expect(allowed("warm", due)).toBe(warms);
+  }
+  // One idle spell compacts at most once, whoever asked for the compaction.
+  for (const createdBy of ["user", "agent"] as const) {
+    const compacted = {
+      ...user,
+      messages: [{ ...user.messages[0]!, createdBy, text: "/compact" }],
+    };
+    expect(
+      backgroundCacheCommandAllowed(settings("compact"), compacted, compactCommand(), due),
+    ).toBe(false);
+  }
+});
+
 it("blocks stale machine warm commands and compaction after a synthetic warm turn", () => {
   const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
     machineIdlePolicy: { mode: "warm" },
@@ -303,9 +343,11 @@ it("blocks stale machine warm commands and compaction after a synthetic warm tur
   expect(backgroundCacheCommandAllowed(settings, afterManual, command, due)).toBe(false);
   const off = applyServerSettingsPatch(settings, { machineIdlePolicy: { mode: "off" } });
   expect(backgroundCacheCommandAllowed(off, projection, command, due)).toBe(false);
+  const warmMessageId = MessageId.make(`message:cache-warm:machine:${threadId}`);
   const afterWarm = {
     ...projection,
-    messages: [{ ...projection.messages[0]!, createdBy: "system" as const }],
+    runs: [{ ...projection.runs[0]!, userMessageId: warmMessageId }],
+    messages: [{ ...projection.messages[0]!, id: warmMessageId, createdBy: "system" as const }],
   };
   expect(backgroundCacheCommandAllowed(settings, afterWarm, command, due)).toBe(false);
   const compact = applyServerSettingsPatch(settings, { machineIdlePolicy: { mode: "compact" } });

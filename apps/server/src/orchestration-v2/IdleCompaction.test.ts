@@ -4,7 +4,6 @@ import {
   IDLE_COMPACTION_TEXT,
   CheckpointScopeId,
   CommandId,
-  DEFAULT_SERVER_SETTINGS,
   EventId,
   MessageId,
   NodeId,
@@ -20,7 +19,6 @@ import {
   type OrchestrationV2DomainEvent,
   type ScheduledTask,
 } from "@t3tools/contracts";
-import { machineIdlePolicy } from "@t3tools/shared/threadCachePolicy";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -598,12 +596,6 @@ describe("IdleCompactionService", () => {
       dispatches: 0,
     },
     {
-      label: "after expiry, with the fork's explicit machine policy",
-      nextRunInMs: 2 * 60 * MINUTE_MS,
-      machine: true,
-      dispatches: 0,
-    },
-    {
       label: "in a fresh session",
       nextRunInMs: 2 * 60 * MINUTE_MS,
       threadMode: "fresh_session",
@@ -664,14 +656,6 @@ describe("IdleCompactionService", () => {
         settings: {
           idleCompaction: "onReturn",
           ...("disabled" in test ? { threadCachePolicies: { [threadId]: "off" as const } } : {}),
-          ...("machine" in test
-            ? {
-                machineIdlePolicy: {
-                  ...machineIdlePolicy(DEFAULT_SERVER_SETTINGS),
-                  mode: "compact" as const,
-                },
-              }
-            : {}),
         },
         tasks: new Map([[taskId, task]]),
         onDispatch: () => {
