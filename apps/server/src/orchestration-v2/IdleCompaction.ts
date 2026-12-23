@@ -4,7 +4,7 @@ import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { isIdleThreadProvider, type MachineIdlePolicy } from "@t3tools/shared/threadCachePolicy";
 import * as DateTime from "effect/DateTime";
-import { isUserIdleTurn, machineIdleWindow } from "./IdleThreadTiming.ts";
+import { blocksMachineCompaction, machineIdleWindow } from "./IdleThreadTiming.ts";
 
 // Claude Code's idleCompaction defaults to 200K and won't go below 100K. Below
 // that a cold re-read is cheap, so compacting mostly loses context for little
@@ -69,7 +69,7 @@ export function idleCompactionWindow(
     message === undefined ||
     (policy === undefined
       ? message.text.trim().toLowerCase() === "/compact"
-      : policy.mode !== "compact" || !isUserIdleTurn(message))
+      : blocksMachineCompaction(message, policy))
   )
     return null;
   if (

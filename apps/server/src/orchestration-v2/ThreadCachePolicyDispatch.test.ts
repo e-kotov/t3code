@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import {
   CommandId,
   DEFAULT_SERVER_SETTINGS,
+  EventId,
   type OrchestrationV2Command,
   MessageId,
   NodeId,
@@ -11,9 +12,16 @@ import {
   ProviderThreadId,
   ProviderTurnId,
   RunId,
+  type ScheduledTask,
+  ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import {
   ProviderAdapterTurnStartError,
   ProviderCompactionUnsupportedError,
@@ -24,6 +32,16 @@ import { idleCompactionStartOutcome } from "./IdleCompactionOutcome.ts";
 import { type IdleCompactionRecords } from "./IdleCompaction.ts";
 
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { machineIdlePolicy } from "@t3tools/shared/threadCachePolicy";
+import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as EventSink from "./EventSink.ts";
+import * as IdleCompactionService from "./IdleCompactionService.ts";
+import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import {
   backgroundCacheCommandAllowed,
   isBackgroundCacheCommand,
@@ -268,6 +286,188 @@ it("applies the selected provider delay and context cutoff to machine compaction
   }
 });
 
+it("compacts on the machine timer whoever started the last turn, while warming needs a user turn", () => {
+  const due = NOW_MS + 55 * MINUTE_MS;
+  const settings = (mode: "compact" | "warm") =>
+    applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { machineIdlePolicy: { mode } });
+  const warm = {
+    ...compactCommand(),
+    commandId: CommandId.make(`command:cache-warm:machine:${threadId}:${runId}:${due}`),
+  };
+  const user = records({ cacheExpiresInMs: 60 * MINUTE_MS });
+  for (const [sender, warms] of [
+    [{}, true],
+    [{ createdBy: "agent", creationSource: "server" }, false],
+    [{ createdBy: "agent", creationSource: "provider" }, false],
+    [{ scheduledTaskId: ScheduledTaskId.make("task-1") }, false],
+  ] as const) {
+    const projection = { ...user, messages: [{ ...user.messages[0]!, ...sender }] };
+    const allowed = (mode: "compact" | "warm", now: number) =>
+      backgroundCacheCommandAllowed(
+        settings(mode),
+        projection,
+        mode === "compact" ? compactCommand() : warm,
+        now,
+      );
+    expect(allowed("compact", due - 1)).toBe(false);
+    expect(allowed("compact", due)).toBe(true);
+    expect(allowed("warm", due)).toBe(warms);
+  }
+  // One idle spell compacts at most once, whoever asked for the compaction.
+  for (const createdBy of ["user", "agent"] as const) {
+    const compacted = {
+      ...user,
+      messages: [{ ...user.messages[0]!, createdBy, text: "/compact" }],
+    };
+    expect(
+      backgroundCacheCommandAllowed(settings("compact"), compacted, compactCommand(), due),
+    ).toBe(false);
+  }
+  // With an attachment the same text is an ordinary prompt.
+  const prompt = {
+    ...user,
+    messages: [{ ...user.messages[0]!, text: "/compact", attachments: [{} as never] }],
+  };
+  expect(backgroundCacheCommandAllowed(settings("compact"), prompt, compactCommand(), due)).toBe(
+    true,
+  );
+});
+
+it.effect("waits for the idle time when a scheduled run's next run misses the cache", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(NOW_MS);
+    const taskId = ScheduledTaskId.make("task-1");
+    const data = records({ cacheExpiresInMs: 60 * MINUTE_MS });
+    const run = data.runs[0]!;
+    const armed = yield* Deferred.make<void>();
+    const dispatchedAt = yield* Deferred.make<number>();
+    const settings = {
+      machineIdlePolicy: {
+        ...machineIdlePolicy(DEFAULT_SERVER_SETTINGS),
+        mode: "compact" as const,
+      },
+    };
+    const runtime = ProviderReplayHarness.layerWithRegistry(
+      { name: "machine-idle-compaction" },
+      ProviderAdapterRegistry.layerFromAdapters([]),
+      { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false, settings },
+    );
+    const layerProjectionStore = Layer.effect(
+      ProjectionStore.ProjectionStoreV2,
+      Effect.gen(function* () {
+        const store = yield* ProjectionStore.ProjectionStoreV2;
+        return ProjectionStore.ProjectionStoreV2.of({
+          ...store,
+          getThreadRecords: (id, fields, filter) =>
+            store
+              .getThreadRecords(id, fields, filter)
+              .pipe(Effect.tap(() => Deferred.succeed(armed, undefined))),
+        });
+      }),
+    ).pipe(Layer.provide(runtime));
+    const layerOrchestrator = Layer.effect(
+      Orchestrator.OrchestratorV2,
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        return Orchestrator.OrchestratorV2.of({
+          ...orchestrator,
+          dispatch: () =>
+            DateTime.now.pipe(
+              Effect.flatMap((now) =>
+                Deferred.succeed(dispatchedAt, DateTime.toEpochMillis(now) - NOW_MS),
+              ),
+              Effect.as({ sequence: 1, storedEvents: [] }),
+            ),
+        });
+      }),
+    ).pipe(Layer.provide(runtime));
+    const unsupported = () => Effect.die("Unexpected ScheduledTaskService call");
+    const task = {
+      id: taskId,
+      enabled: true,
+      threadId,
+      threadMode: "continue",
+      nextRunAt: DateTime.formatIso(at(120 * MINUTE_MS)),
+    } as ScheduledTask;
+    const layerScheduledTasks = Layer.succeed(
+      ScheduledTaskService.ScheduledTaskService,
+      ScheduledTaskService.ScheduledTaskService.of({
+        list: unsupported,
+        find: () => Effect.succeed(task),
+        findSettled: () => Effect.succeed(task),
+        subscribeList: () => Stream.empty,
+        upsert: unsupported,
+        setEnabled: unsupported,
+        delete: unsupported,
+        deleteForThread: unsupported,
+        moveThreadTasks: unsupported,
+        runNow: unsupported,
+        rotateWebhookToken: unsupported,
+        listWebhookDeliveries: unsupported,
+        getWebhookDelivery: unsupported,
+        triggerWebhook: unsupported,
+      }),
+    );
+    yield* Effect.gen(function* () {
+      const sink = yield* EventSink.EventSinkV2;
+      const base = { threadId, occurredAt: at() };
+      yield* sink.write({
+        events: [
+          { ...base, id: EventId.make("thread"), type: "thread.created", payload: data.thread },
+          {
+            ...base,
+            id: EventId.make("provider-thread"),
+            type: "provider-thread.updated",
+            payload: data.providerThreads[0]!,
+          },
+          {
+            ...base,
+            id: EventId.make("message"),
+            type: "message.updated",
+            payload: { ...data.messages[0]!, scheduledTaskId: taskId },
+          },
+          // Still running, so only its completion below can arm the timer.
+          {
+            ...base,
+            id: EventId.make("run"),
+            type: "run.created",
+            runId,
+            payload: { ...run, status: "running", completedAt: null },
+          },
+          {
+            ...base,
+            id: EventId.make("provider-turn"),
+            type: "provider-turn.updated",
+            payload: data.providerTurns[0]!,
+          },
+        ],
+      });
+      const service = yield* IdleCompactionService.make;
+      yield* service.start();
+      yield* Effect.yieldNow;
+      yield* sink.write({
+        events: [
+          { ...base, id: EventId.make("completed"), type: "run.updated", runId, payload: run },
+        ],
+      });
+      yield* Deferred.await(armed);
+      yield* TestClock.adjust("54 minutes");
+      yield* TestClock.adjust("1 minute");
+      expect(yield* Deferred.await(dispatchedAt)).toBe(55 * MINUTE_MS);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          runtime,
+          ServerSettings.layerTest(settings),
+          layerScheduledTasks,
+          layerProjectionStore,
+          layerOrchestrator,
+        ),
+      ),
+    );
+  }),
+);
+
 it("blocks stale machine warm commands and compaction after a synthetic warm turn", () => {
   const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
     machineIdlePolicy: { mode: "warm" },
@@ -303,9 +503,11 @@ it("blocks stale machine warm commands and compaction after a synthetic warm tur
   expect(backgroundCacheCommandAllowed(settings, afterManual, command, due)).toBe(false);
   const off = applyServerSettingsPatch(settings, { machineIdlePolicy: { mode: "off" } });
   expect(backgroundCacheCommandAllowed(off, projection, command, due)).toBe(false);
+  const warmMessageId = MessageId.make(`message:cache-warm:machine:${threadId}`);
   const afterWarm = {
     ...projection,
-    messages: [{ ...projection.messages[0]!, createdBy: "system" as const }],
+    runs: [{ ...projection.runs[0]!, userMessageId: warmMessageId }],
+    messages: [{ ...projection.messages[0]!, id: warmMessageId, createdBy: "system" as const }],
   };
   expect(backgroundCacheCommandAllowed(settings, afterWarm, command, due)).toBe(false);
   const compact = applyServerSettingsPatch(settings, { machineIdlePolicy: { mode: "compact" } });
