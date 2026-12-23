@@ -1,6 +1,8 @@
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   type ServerSettings,
   type ServerSettingsPatch,
   ThreadId,
@@ -33,6 +35,24 @@ const OLDER: ServerSettingsPatch = {
   idleCompaction: "off",
   threadCachePolicies: { [thread]: "compact" },
 };
+
+/** A server from before machine policies, with a Claude account that ignores the global mode. */
+const withAccount = (idleCompaction: "off" | "onReturn") =>
+  machine(
+    "Older",
+    {
+      idleCompaction,
+      providerInstances: {
+        [ProviderInstanceId.make("claudeAgent")]: {
+          driver: ProviderDriverKind.make("claudeAgent"),
+          config: { idleCompaction: "beforeCacheExpires" },
+        },
+      },
+    },
+    {},
+  );
+const ACCOUNT_NOTICE =
+  "A Claude account on this machine has its own idle setting and keeps it. To use “Never”, change that account’s setting first.";
 
 function view(
   target: IdleThreadMachineTarget,
@@ -168,4 +188,34 @@ it("returns a machine from Never without waking its older thread settings", asyn
   const saved = applyServerSettingsPatch(mac.settings, onSave.mock.calls[0]![0]);
   expect(saved.threadCachePolicies).toEqual({});
   expect(idleThreadState({ ...mac, settings: saved })).toBe("onReturn");
+});
+
+it.each([
+  ["off", "Older settings", "When you return", "onReturn"],
+  ["onReturn", "When you return", "Before the cache expires (beta)", "beforeCacheExpires"],
+] as const)(
+  "disables Never under global %s while a Claude account ignores it",
+  async (global, shown, choice, idleCompaction) => {
+    const { element, onSave } = view(withAccount(global));
+    await using screen = await render(element);
+    const mode = screen.getByRole("combobox", { name: "Compact idle threads" });
+    await expect.element(mode).toHaveTextContent(shown);
+    await expect.element(screen.getByText(ACCOUNT_NOTICE)).toBeVisible();
+    await mode.click();
+    await expect
+      .element(page.getByRole("option", { name: "Never" }))
+      .toHaveAttribute("data-disabled");
+    await page.getByRole("option", { name: choice }).click();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ idleCompaction });
+  },
+);
+
+it("reports a machine that cannot take Never instead of skipping it", async () => {
+  const mac = machine("Mac", { machineIdlePolicy: { mode: "off" } });
+  const { element, onSaveElsewhere, onFailed } = view(mac, [withAccount("off")]);
+  await using screen = await render(element);
+  await expect.element(screen.getByText("Different on Older.")).toBeVisible();
+  await screen.getByRole("button", { name: "Use on all machines" }).click();
+  await vi.waitFor(() => expect(onFailed).toHaveBeenCalledExactlyOnceWith(["Older"]));
+  expect(onSaveElsewhere).not.toHaveBeenCalled();
 });

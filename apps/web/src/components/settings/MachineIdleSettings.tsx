@@ -1,6 +1,7 @@
 import type { EnvironmentId, IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
+  claudeAccountPreventsNever,
   copyIdleThreadSettingsPatch,
   IDLE_THREAD_DEFAULTS,
   IDLE_THREAD_PROVIDERS,
@@ -59,11 +60,12 @@ function ScopedMachineIdleSettings() {
   const settings = targets[0]?.settings;
   const capabilities = environment?.serverConfig?.environment.capabilities;
   if (environment === undefined || settings === undefined) return <CompactIdleThreadsRow />;
-  // Upstream servers have one mode for Claude, which upstream's own row edits. It does not see
-  // the thread choices that fork servers from before machine policies still act on.
+  // Upstream servers have one mode for Claude, which upstream's own row edits. It does not see the
+  // thread choices that older fork servers still act on, or the accounts that rule out "Never".
   if (
     capabilities?.machineIdlePolicy !== true &&
-    idleThreadState({ settings, capabilities }) !== "legacy"
+    idleThreadState({ settings, capabilities }) !== "legacy" &&
+    !claudeAccountPreventsNever({ settings, capabilities })
   )
     return <CompactIdleThreadsRow />;
   const { environmentId, label } = environment;
@@ -131,12 +133,21 @@ export function IdleThreadSettings(props: {
   const setting = useSearchableSetting();
   const { machine, canWrite } = props;
   const state = idleThreadState(machine);
+  // Servers without machine policies have one mode, for Claude only and without numbers.
+  const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
   const canReturn = idleThreadModePatch(machine, "onReturn") !== null;
+  const accountNotice = claudeAccountPreventsNever(machine)
+    ? gt`A Claude account on this machine has its own idle setting and keeps it. To use “Never”, change that account’s setting first.`
+    : undefined;
   const description = {
-    beforeCacheExpires: gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`,
+    beforeCacheExpires: hasPolicy
+      ? gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
+      : gt`Compact a large idle Claude thread once, shortly before its prompt cache should expire.`,
     onReturn: gt`Offer to compact a large idle Claude thread when you come back to it.`,
     off: gt`Never compact an idle thread automatically.`,
-    legacy: gt`Older settings still apply on this machine, for some threads or only for Claude. Choose again to replace them.`,
+    legacy:
+      accountNotice ??
+      gt`Older settings still apply on this machine, for some threads or only for Claude. Choose again to replace them.`,
     warm: gt`“Keep warm” is being removed. Choose another setting.`,
   }[state];
   const label = (value: string | null) =>
@@ -150,10 +161,14 @@ export function IdleThreadSettings(props: {
       <SettingsRow
         {...setting("compact-idle-threads")}
         serverScoped={props.serverScoped}
-        settingKeys={["machineIdlePolicy"]}
+        settingKeys={hasPolicy ? ["machineIdlePolicy"] : ["idleCompaction", "compactIdleThreads"]}
         description={description}
         status={
-          canReturn ? undefined : gt`Update T3 Code on this machine to use “When you return”.`
+          !canReturn
+            ? gt`Update T3 Code on this machine to use “When you return”.`
+            : state === "legacy"
+              ? undefined
+              : accountNotice
         }
         control={
           <Select
@@ -187,10 +202,10 @@ export function IdleThreadSettings(props: {
           </Select>
         }
       />
-      {props.others.length > 0 && state !== "legacy" && state !== "warm" ? (
+      {hasPolicy && props.others.length > 0 && state !== "legacy" && state !== "warm" ? (
         <OtherMachinesRow {...props} />
       ) : null}
-      {state === "beforeCacheExpires" ? (
+      {hasPolicy && state === "beforeCacheExpires" ? (
         <AdvancedSettings targetIds={[]}>
           {IDLE_THREAD_PROVIDERS.map(({ driver, label: provider }) => (
             <IdleProviderRow

@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   type ServerSettingsPatch,
   ThreadId,
 } from "@t3tools/contracts";
@@ -48,12 +50,36 @@ const OLDER: ServerSettingsPatch = {
   idleCompaction: "off",
   threadCachePolicies: { [thread]: "compact" },
 };
-const machine = (label: string, patch: ServerSettingsPatch = {}): IdleThreadMachineTarget => ({
+const machine = (
+  label: string,
+  patch: ServerSettingsPatch = {},
+  capabilities: IdleThreadMachineTarget["capabilities"] = {
+    machineIdlePolicy: true,
+    machineIdlePolicyRemoval: true,
+  },
+): IdleThreadMachineTarget => ({
   environmentId: EnvironmentId.make(label),
   label,
   settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch),
-  capabilities: { machineIdlePolicy: true, machineIdlePolicyRemoval: true },
+  capabilities,
 });
+/** A server from before machine policies, with a Claude account that ignores the global mode. */
+const withAccount = (idleCompaction: "off" | "onReturn") =>
+  machine(
+    "Older",
+    {
+      idleCompaction,
+      providerInstances: {
+        [ProviderInstanceId.make("claudeAgent")]: {
+          driver: ProviderDriverKind.make("claudeAgent"),
+          config: { idleCompaction: "beforeCacheExpires" },
+        },
+      },
+    },
+    {},
+  );
+const ACCOUNT_NOTICE =
+  "A Claude account on this machine has its own idle setting and keeps it. To use “Never”, change that account’s setting first.";
 
 function setup(target: IdleThreadMachineTarget, others: ReadonlyArray<IdleThreadMachineTarget>) {
   const onSave = vi.fn(async (_id: EnvironmentId, _patch: ServerSettingsPatch) => true);
@@ -108,4 +134,29 @@ it("returns a machine from Never without waking its older thread settings", asyn
   const saved = applyServerSettingsPatch(phone.settings, screen.onSave.mock.calls[0]![1]);
   expect(saved.threadCachePolicies).toEqual({});
   expect(idleThreadState({ ...phone, settings: saved })).toBe("onReturn");
+});
+
+it.each([
+  ["off", undefined, "When you return", "onReturn"],
+  ["onReturn", "When you return", "Before the cache expires (beta)", "beforeCacheExpires"],
+] as const)(
+  "disables Never under global %s while a Claude account ignores it",
+  async (global, selected, choice, idleCompaction) => {
+    using screen = setup(withAccount(global), []);
+    expect(screen.host.querySelector('[aria-checked="true"]')?.textContent).toBe(selected);
+    expect(screen.host.textContent).toContain(ACCOUNT_NOTICE);
+    await expect(screen.press("Never")).rejects.toThrow("Cannot press Never");
+    await screen.press(choice);
+    expect(screen.onSave.mock.calls).toEqual([["Older", { idleCompaction }]]);
+  },
+);
+
+it("reports a machine that cannot take Never instead of skipping it", async () => {
+  using screen = setup(machine("Phone", { machineIdlePolicy: { mode: "off" } }), [
+    withAccount("off"),
+  ]);
+  expect(screen.host.textContent).toContain("Different on Older.");
+  await screen.press("Use on all machines");
+  expect(screen.host.textContent).toContain("Could not save on Older.");
+  expect(screen.onSave).not.toHaveBeenCalled();
 });

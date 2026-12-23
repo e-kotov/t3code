@@ -1,6 +1,7 @@
 import type { EnvironmentId, IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
+  claudeAccountPreventsNever,
   copyIdleThreadSettingsPatch,
   IDLE_THREAD_DEFAULTS,
   IDLE_THREAD_PROVIDERS,
@@ -66,13 +67,18 @@ export function IdleThreadSettings({
     );
     setFailed(outcomes.flat());
   };
+  const accountNotice = claudeAccountPreventsNever(machine)
+    ? gt`A Claude account on this machine has its own idle setting and keeps it. To use “Never”, change that account’s setting first.`
+    : undefined;
   const description = {
     beforeCacheExpires: hasPolicy
       ? gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
       : gt`Compact a large idle Claude thread once, shortly before its prompt cache should expire.`,
     onReturn: gt`Offer to compact a large idle Claude thread when you come back to it.`,
     off: gt`Never compact an idle thread automatically.`,
-    legacy: gt`Older settings still apply on this machine, for some threads or only for Claude. Choose again to replace them.`,
+    legacy:
+      accountNotice ??
+      gt`Older settings still apply on this machine, for some threads or only for Claude. Choose again to replace them.`,
     warm: gt`“Keep warm” is being removed. Choose another setting.`,
   }[state];
   const canReturn = idleThreadModePatch(machine, "onReturn") !== null;
@@ -85,6 +91,9 @@ export function IdleThreadSettings({
           <Text className="text-sm text-foreground-muted">
             {gt`Update T3 Code on this machine to use “When you return”.`}
           </Text>
+        )}
+        {accountNotice === undefined || state === "legacy" ? null : (
+          <Text className="text-sm text-foreground-muted">{accountNotice}</Text>
         )}
       </View>
       <View accessibilityRole="radiogroup">

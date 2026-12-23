@@ -290,6 +290,51 @@ it("does not call a machine Never while a Claude account still compacts", () => 
   expect(resolveThreadIdleCompaction(never, id, instanceId)).toBe("off");
 });
 
+it("offers no Never on a server without machine policies while a Claude account still acts", () => {
+  const settings = decodeSettings({
+    idleCompaction: "off",
+    providerInstances: {
+      [instanceId]: { driver: "claudeAgent", config: { idleCompaction: "beforeCacheExpires" } },
+    },
+  });
+  const never = {
+    settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      machineIdlePolicy: { mode: "off" },
+    }),
+    capabilities: FORK,
+  };
+  for (const capabilities of [{}, undefined]) {
+    const machine = { settings, capabilities };
+    expect(idleThreadState(machine)).toBe("legacy");
+    expect(sameIdleThreadSettings(never, machine)).toBe(false);
+    // Saving the global mode again would leave the account compacting.
+    expect(copyIdleThreadSettingsPatch(never, machine)).toBeNull();
+    for (const mode of ["onReturn", "beforeCacheExpires"] as const) {
+      const changed = applyServerSettingsPatch(
+        settings,
+        decodePatch(idleThreadModePatch(machine, mode)),
+      );
+      expect(idleThreadState({ settings: changed, capabilities })).toBe(mode);
+      expect(idleThreadModePatch({ settings: changed, capabilities }, "off")).toBeNull();
+    }
+    // An account that follows the machine, or is off itself, does not stand in the way.
+    for (const idleCompaction of ["default", "off"]) {
+      const quietAccount = decodeSettings({
+        idleCompaction: "onReturn",
+        providerInstances: {
+          [instanceId]: { driver: "claudeAgent", config: { idleCompaction } },
+        },
+      });
+      const patch = decodePatch(
+        idleThreadModePatch({ settings: quietAccount, capabilities }, "off"),
+      );
+      const off = applyServerSettingsPatch(quietAccount, patch);
+      expect(idleThreadState({ settings: off, capabilities })).toBe("off");
+      expect(resolveThreadIdleCompaction(off, id, instanceId)).toBe("off");
+    }
+  }
+});
+
 it("copies numbers with the mode and tells machines apart by what they do", () => {
   const capabilities = { machineIdlePolicy: true };
   const source = {
