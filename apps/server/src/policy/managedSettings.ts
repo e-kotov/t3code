@@ -27,6 +27,7 @@ const UNMANAGEABLE_KEYS: ReadonlySet<string> = new Set([
   "projectAgentBrowserAccessOverrides",
   "projectAutoPullOverrides",
   "projectScriptOverrides",
+  "machineIdleCutoffs", // Remembers numbers for `machineIdlePolicy`; manage that instead.
 ]);
 
 /**

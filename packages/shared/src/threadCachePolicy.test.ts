@@ -195,6 +195,14 @@ it("returns a machine to the upstream mode, which only a current server can do",
   const reset = applyServerSettingsPatch(settings, patch);
   expect(encodeSettings(reset)).not.toHaveProperty("machineIdlePolicy");
   expect(resolveThreadIdleCompaction(reset, id, instanceId)).toBe("onReturn");
+  // The numbers wait on the server, through a save and a second removal, for the next mode.
+  const stored = applyServerSettingsPatch(decodeSettings(encodeSettings(reset)), patch);
+  const again = applyServerSettingsPatch(
+    stored,
+    decodePatch(idleThreadModePatch({ settings: stored, capabilities }, "beforeCacheExpires")),
+  );
+  expect(again.machineIdlePolicy).toEqual(settings.machineIdlePolicy);
+  expect(encodeSettings(again)).not.toHaveProperty("machineIdleCutoffs");
 });
 
 it("copies numbers with the mode and tells machines apart by what they do", () => {

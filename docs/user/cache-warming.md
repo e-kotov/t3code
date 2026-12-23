@@ -28,7 +28,8 @@ provider:
 - **Minimum context**: smaller threads are left alone. Enter `200` for 200,000
   tokens, the default.
 
-The arrow beside a provider restores its defaults. Provider context limits still
+Your numbers are kept when you choose another setting. The arrow beside a
+provider restores its defaults. Provider context limits still
 apply.
 
 ## Which threads are compacted

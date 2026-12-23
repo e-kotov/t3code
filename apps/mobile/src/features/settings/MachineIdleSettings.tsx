@@ -25,6 +25,7 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { SettingsTarget } from "./settings-environment-filter";
+import { usePendingSaves } from "./usePendingSaves";
 
 const MODES = [
   "onReturn",
@@ -47,7 +48,7 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
     label: "idle thread settings",
   });
   const [advanced, setAdvanced] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const { saving, track } = usePendingSaves();
   const [failed, setFailed] = useState<ReadonlyArray<string>>([]);
   const machine = idleMachine(environment);
   const state = idleThreadState(machine);
@@ -55,15 +56,11 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
   const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
   const policy = machineIdlePolicy(machine.settings);
   const saveOn = async (target: EnvironmentId, patch: ServerSettingsPatch) => {
-    const outcome = await update({ environmentId: target, input: { patch } });
+    const outcome = await track(update({ environmentId: target, input: { patch } }));
     return outcome._tag === "Success";
   };
   // Copying waits for this, so a change this machine refuses never reaches the others.
-  const save = async (patch: ServerSettingsPatch) => {
-    if (!canWrite) return false;
-    setSaving(true);
-    return saveOn(environmentId, patch).finally(() => setSaving(false));
-  };
+  const save = async (patch: ServerSettingsPatch) => canWrite && saveOn(environmentId, patch);
   const others = environments.filter(
     (entry): entry is SettingsTarget =>
       entry.environmentId !== environmentId &&
@@ -75,13 +72,12 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
     (other) => other.serverConfig.environment.capabilities?.machineIdlePolicy !== true,
   );
   const applyEverywhere = async () => {
-    setSaving(true);
     const outcomes = await Promise.all(
       different.map(async (other) => {
         const patch = copyIdleThreadSettingsPatch(machine, idleMachine(other));
         return patch !== null && (await saveOn(other.environmentId, patch)) ? [] : [other.label];
       }),
-    ).finally(() => setSaving(false));
+    );
     setFailed(outcomes.flat());
   };
   const description = {
@@ -120,7 +116,7 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
           />
         ))}
       </View>
-      {others.length > 0 && state !== "claudeOnly" && state !== "warm" ? (
+      {hasPolicy && others.length > 0 && state !== "claudeOnly" && state !== "warm" ? (
         <View className="gap-2 border-t border-border p-4">
           <Text className="text-sm text-foreground-muted">
             {failed.length > 0
@@ -129,7 +125,7 @@ export function MachineIdleSettings({ environment }: { readonly environment: Set
                 ? gt`Your other connected machines use these settings too.`
                 : gt`Different on ${{ machines: different.map((other) => other.label).join(", ") }}.`}
           </Text>
-          {hasPolicy && state === "beforeCacheExpires" && claudeOnly.length > 0 ? (
+          {state === "beforeCacheExpires" && claudeOnly.length > 0 ? (
             <Text className="text-sm text-foreground-muted">
               {gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`}
             </Text>

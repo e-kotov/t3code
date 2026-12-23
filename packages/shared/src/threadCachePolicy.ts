@@ -43,16 +43,18 @@ export function machineIdlePolicy(settings: ServerSettings): MachineIdlePolicy {
   return (
     settings.machineIdlePolicy ?? {
       mode: globalIdleCompaction(settings) === "beforeCacheExpires" ? "compact" : "off",
-      claudeAgent: { idleMinutes: 55, minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS },
-      codex: {
-        idleMinutes: settings.codexCacheWarmAfterMinutes,
-        minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS,
-      },
-      antigravity: {
-        idleMinutes:
-          settings.neonCacheWarmAfterMinutes === 50 ? 55 : settings.neonCacheWarmAfterMinutes,
-        minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS,
-      },
+      ...(settings.machineIdleCutoffs ?? {
+        claudeAgent: { idleMinutes: 55, minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS },
+        codex: {
+          idleMinutes: settings.codexCacheWarmAfterMinutes,
+          minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS,
+        },
+        antigravity: {
+          idleMinutes:
+            settings.neonCacheWarmAfterMinutes === 50 ? 55 : settings.neonCacheWarmAfterMinutes,
+          minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS,
+        },
+      }),
     }
   );
 }
@@ -267,19 +269,24 @@ export function threadCachePolicySettingsPatch(
   patch: ServerSettingsPatch,
 ) {
   const idlePatch = patch.machineIdlePolicy;
-  const idle = machineIdlePolicy(current);
+  const { mode, ...cutoffs } = machineIdlePolicy(current);
   const machinePatch =
     idlePatch === undefined
       ? {}
       : idlePatch === null
-        ? { machineIdlePolicy: undefined }
+        ? {
+            machineIdlePolicy: undefined,
+            machineIdleCutoffs:
+              current.machineIdlePolicy === undefined ? current.machineIdleCutoffs : cutoffs,
+          }
         : {
             machineIdlePolicy: {
-              mode: idlePatch.mode ?? idle.mode,
-              claudeAgent: { ...idle.claudeAgent, ...idlePatch.claudeAgent },
-              codex: { ...idle.codex, ...idlePatch.codex },
-              antigravity: { ...idle.antigravity, ...idlePatch.antigravity },
+              mode: idlePatch.mode ?? mode,
+              claudeAgent: { ...cutoffs.claudeAgent, ...idlePatch.claudeAgent },
+              codex: { ...cutoffs.codex, ...idlePatch.codex },
+              antigravity: { ...cutoffs.antigravity, ...idlePatch.antigravity },
             },
+            machineIdleCutoffs: undefined,
           };
   if (patch.cacheWarmingSessions === undefined && patch.threadCachePolicies === undefined)
     return {
