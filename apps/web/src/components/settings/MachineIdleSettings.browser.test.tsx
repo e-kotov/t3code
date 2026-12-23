@@ -1,0 +1,110 @@
+import {
+  DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
+  type ServerSettings,
+  type ServerSettingsPatch,
+} from "@t3tools/contracts";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+import "~/index.css";
+
+import { render } from "../../../test/render";
+import { IdleThreadSettings, type IdleThreadMachineTarget } from "./MachineIdleSettings";
+
+const FORK = { machineIdlePolicy: true, machineIdlePolicyReset: true };
+const settings = (patch: ServerSettingsPatch): ServerSettings =>
+  applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch);
+const machine = (
+  label: string,
+  patch: ServerSettingsPatch = {},
+  capabilities: IdleThreadMachineTarget["capabilities"] = FORK,
+): IdleThreadMachineTarget => ({
+  environmentId: EnvironmentId.make(label),
+  label,
+  settings: settings(patch),
+  capabilities,
+});
+
+function view(target: IdleThreadMachineTarget, others: ReadonlyArray<IdleThreadMachineTarget> = []) {
+  const onSave = vi.fn<(patch: ServerSettingsPatch) => void>();
+  const onSaveElsewhere = vi.fn(async (other: IdleThreadMachineTarget) => other.label !== "Phone");
+  const onFailed = vi.fn<(machines: ReadonlyArray<string>) => void>();
+  return {
+    onSave,
+    onSaveElsewhere,
+    onFailed,
+    element: (
+      <section data-testid="idle-settings-capture" className="max-w-xl p-4">
+        <IdleThreadSettings
+          serverScoped={false}
+          canWrite
+          machine={target}
+          others={others}
+          onSave={onSave}
+          onSaveElsewhere={onSaveElsewhere}
+          onFailed={onFailed}
+        />
+      </section>
+    ),
+  };
+}
+
+it("offers one choice first and the numbers only when they apply", async () => {
+  const { element, onSave } = view(machine("Mac"));
+  await using screen = await render(element);
+  const mode = screen.getByRole("combobox", { name: "Compact idle threads" });
+  await expect.element(mode).toHaveTextContent("When you return");
+  await expect.element(screen.getByRole("button", { name: "Advanced" })).not.toBeInTheDocument();
+  await mode.click();
+  await page.getByRole("option", { name: "Before the cache expires (beta)" }).click();
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ machineIdlePolicy: { mode: "compact" } });
+});
+
+it("changes the cutoffs under Advanced and refuses a Claude wait past its cache", async () => {
+  const { element, onSave } = view(machine("Mac", { machineIdlePolicy: { mode: "compact" } }), [
+    machine("Server"),
+  ]);
+  await using screen = await render(element);
+  await screen.getByRole("button", { name: "Advanced" }).click();
+  const cutoff = screen.getByRole("spinbutton", { name: "Claude · Minimum context (k tokens)" });
+  await expect.element(cutoff).toHaveValue(200);
+  if (import.meta.env.VITE_MACHINE_IDLE_CAPTURE === "1") {
+    await page
+      .getByTestId("idle-settings-capture")
+      .screenshot({ path: "../../../../../.t3/idle-policy-evidence/after.png" });
+  }
+  await userEvent.clear(cutoff);
+  await userEvent.type(cutoff, "150");
+  await userEvent.keyboard("{Enter}");
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({
+    machineIdlePolicy: { claudeAgent: { minContextTokens: 150_000 } },
+  });
+  const wait = screen.getByRole("spinbutton", { name: "Claude · Idle time (min)" });
+  await userEvent.clear(wait);
+  await userEvent.type(wait, "70");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(wait).toHaveValue(55);
+  expect(onSave).toHaveBeenCalledTimes(1);
+});
+
+it("copies the mode and numbers to every machine that differs and names the ones that fail", async () => {
+  const mac = machine("Mac", {
+    machineIdlePolicy: { mode: "compact", codex: { idleMinutes: 25 } },
+  });
+  const server = machine("Server");
+  const upstream = machine("upstream", {}, {});
+  const phone = machine("Phone");
+  const same = machine("same", { machineIdlePolicy: mac.settings.machineIdlePolicy! });
+  const { element, onSaveElsewhere, onFailed } = view(mac, [server, upstream, phone, same]);
+  await using screen = await render(element);
+  await expect.element(screen.getByText("Different on Server, upstream, Phone.")).toBeVisible();
+  await screen.getByRole("button", { name: "Use on all machines" }).click();
+  await vi.waitFor(() => expect(onFailed).toHaveBeenCalledExactlyOnceWith(["Phone"]));
+  const policy = { machineIdlePolicy: mac.settings.machineIdlePolicy };
+  expect(onSaveElsewhere.mock.calls).toEqual([
+    [server, policy],
+    [upstream, { compactIdleThreads: true }],
+    [phone, policy],
+  ]);
+});

@@ -15,7 +15,11 @@ import {
   legacyCacheWarmingMigration,
   cachePolicyChoices,
   cachePolicyDriver,
+  copyIdleThreadSettingsPatch,
+  idleThreadModePatch,
+  idleThreadState,
   resolveThreadIdleCompaction,
+  sameIdleThreadSettings,
   showIdleCompactionPlaceholder,
   threadCachePolicy,
 } from "./threadCachePolicy.ts";
@@ -154,4 +158,62 @@ it("reads future idle settings without accepting unknown modes in updates", () =
     decodeSettings({ machineIdlePolicy: { mode: "future" } }).machineIdlePolicy,
   ).toBeUndefined();
   expect(() => decodePatch({ machineIdlePolicy: { mode: "future" } })).toThrow();
+});
+
+it("sets every idle mode on current, older and upstream servers", () => {
+  const current = { machineIdlePolicy: true, machineIdlePolicyReset: true };
+  const older = { machineIdlePolicy: true };
+  for (const capabilities of [current, older, undefined]) {
+    for (const mode of ["beforeCacheExpires", "off", "onReturn"] as const) {
+      const machine = { settings: DEFAULT_SERVER_SETTINGS, capabilities };
+      const patch = decodePatch(idleThreadModePatch(machine, mode));
+      // Upstream servers have no machine policy to set.
+      if (capabilities === undefined) expect(patch.machineIdlePolicy).toBeUndefined();
+      const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch);
+      if (capabilities === undefined && mode === "off") continue; // Only an on/off switch there.
+      expect(idleThreadState({ settings, capabilities })).toBe(mode);
+    }
+  }
+});
+
+it("returns a machine to the upstream mode, which only a current server can do", () => {
+  const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+    idleCompaction: "off",
+    machineIdlePolicy: { mode: "compact", codex: { idleMinutes: 25 } },
+  });
+  expect(
+    idleThreadModePatch({ settings, capabilities: { machineIdlePolicy: true } }, "onReturn"),
+  ).toBeNull();
+  const capabilities = { machineIdlePolicy: true, machineIdlePolicyReset: true };
+  const patch = decodePatch(idleThreadModePatch({ settings, capabilities }, "onReturn"));
+  const reset = applyServerSettingsPatch(settings, patch);
+  expect(Schema.encodeSync(ServerSettings)(reset)).not.toHaveProperty("machineIdlePolicy");
+  expect(resolveThreadIdleCompaction(reset, id, instanceId)).toBe("onReturn");
+});
+
+it("copies numbers with the mode and tells machines apart by what they do", () => {
+  const capabilities = { machineIdlePolicy: true };
+  const source = {
+    capabilities,
+    settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      machineIdlePolicy: { mode: "compact", claudeAgent: { minContextTokens: 150_000 } },
+    }),
+  };
+  const target = { capabilities, settings: DEFAULT_SERVER_SETTINGS };
+  expect(sameIdleThreadSettings(source, target)).toBe(false);
+  const settings = applyServerSettingsPatch(
+    target.settings,
+    decodePatch(copyIdleThreadSettingsPatch(source, target)),
+  );
+  expect(sameIdleThreadSettings(source, { capabilities, settings })).toBe(true);
+  // The older Claude-only setting is not the same as covering every provider.
+  const claudeOnly = {
+    capabilities,
+    settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      idleCompaction: "beforeCacheExpires",
+    }),
+  };
+  expect(idleThreadState(claudeOnly)).toBe("claudeOnly");
+  expect(sameIdleThreadSettings(source, claudeOnly)).toBe(false);
+  expect(copyIdleThreadSettingsPatch(claudeOnly, target)).toBeNull();
 });

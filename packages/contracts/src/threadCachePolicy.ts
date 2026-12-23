@@ -47,7 +47,8 @@ export const threadCachePolicySettings = {
 };
 
 export const threadCachePolicyPatch = {
-  machineIdlePolicy: Schema.optionalKey(MachineIdlePolicyPatch),
+  /** `null` removes the policy, so the machine follows `idleCompaction` again. */
+  machineIdlePolicy: Schema.optionalKey(Schema.NullOr(MachineIdlePolicyPatch)),
   threadCachePolicies: Schema.optionalKey(
     Schema.Record(ThreadId, Schema.NullOr(ThreadCachePolicy)),
   ),
