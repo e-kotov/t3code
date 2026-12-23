@@ -17,7 +17,6 @@ import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 import { SETTLE_NAVIGATION_SEARCH_ITEMS } from "./settleNavigationSearch";
-import { CODEX_CACHE_WARM_AFTER_SEARCH_ITEMS } from "./codexCacheWarmAfterSearch";
 import { PDF_VIEWER_SEARCH_ITEMS } from "./forkPdfViewerSearch";
 
 export type SettingsPath =
@@ -280,7 +279,6 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
 
 export const SETTINGS_SEARCH_ITEMS = [
   ...SETTLE_NAVIGATION_SEARCH_ITEMS,
-  ...CODEX_CACHE_WARM_AFTER_SEARCH_ITEMS,
   ...PDF_VIEWER_SEARCH_ITEMS,
   {
     id: "device-commands",

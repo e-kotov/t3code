@@ -1,5 +1,8 @@
 import {
+  DEFAULT_SERVER_SETTINGS,
   globalIdleCompaction,
+  idleCompactionPatch,
+  readsIdleCompactionModes,
   resolveIdleCompaction,
   withIdleCompaction,
   type IdleCompactionMode,
@@ -40,17 +43,100 @@ export function machineIdlePolicy(settings: ServerSettings): MachineIdlePolicy {
   return (
     settings.machineIdlePolicy ?? {
       mode: globalIdleCompaction(settings) === "beforeCacheExpires" ? "compact" : "off",
-      claudeAgent: { idleMinutes: 55, minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS },
-      codex: {
-        idleMinutes: settings.codexCacheWarmAfterMinutes,
-        minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS,
-      },
-      antigravity: {
-        idleMinutes:
-          settings.neonCacheWarmAfterMinutes === 50 ? 55 : settings.neonCacheWarmAfterMinutes,
-        minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS,
-      },
+      ...(settings.machineIdleCutoffs ?? {
+        claudeAgent: { idleMinutes: 55, minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS },
+        codex: {
+          idleMinutes: settings.codexCacheWarmAfterMinutes,
+          minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS,
+        },
+        antigravity: {
+          idleMinutes:
+            settings.neonCacheWarmAfterMinutes === 50 ? 55 : settings.neonCacheWarmAfterMinutes,
+          minContextTokens: COMPACTION_SUGGESTION_MIN_TOKENS,
+        },
+      }),
     }
+  );
+}
+
+/** The timers and context cutoffs a machine starts with. */
+export const IDLE_THREAD_DEFAULTS = machineIdlePolicy(DEFAULT_SERVER_SETTINGS);
+
+/** Claude's cache lasts an hour, and servers that do not cap the wait never compact after it. */
+export const MAX_IDLE_MINUTES: Record<IdleThreadProvider, number> = {
+  claudeAgent: 58,
+  codex: 720,
+  antigravity: 720,
+};
+
+export interface IdleThreadMachine {
+  readonly settings: ServerSettings;
+  readonly capabilities:
+    | {
+        readonly machineIdlePolicy?: boolean | undefined;
+        readonly machineIdlePolicyReset?: boolean | undefined;
+      }
+    | undefined;
+}
+
+/**
+ * What a machine does with idle threads. "claudeOnly" is `idleCompaction` on a server that could
+ * also cover the other providers; "warm" is a mode the settings no longer offer.
+ */
+export type IdleThreadState = IdleCompactionMode | "claudeOnly" | "warm";
+
+export function idleThreadState({ settings, capabilities }: IdleThreadMachine): IdleThreadState {
+  const policy = settings.machineIdlePolicy;
+  if (policy !== undefined) return policy.mode === "compact" ? "beforeCacheExpires" : policy.mode;
+  const mode = globalIdleCompaction(settings);
+  return mode === "beforeCacheExpires" && capabilities?.machineIdlePolicy === true
+    ? "claudeOnly"
+    : mode;
+}
+
+/** The patch that gives a machine this mode, or null when its server is too old to take it. */
+export function idleThreadModePatch(
+  { settings, capabilities }: IdleThreadMachine,
+  mode: IdleCompactionMode,
+): ServerSettingsPatch | null {
+  if (capabilities?.machineIdlePolicy !== true)
+    // A server from before modes reads "off" as "onReturn".
+    return mode === "off" && !readsIdleCompactionModes(settings)
+      ? null
+      : idleCompactionPatch(settings, mode);
+  if (mode !== "onReturn")
+    return { machineIdlePolicy: { mode: mode === "off" ? "off" : "compact" } };
+  if (settings.machineIdlePolicy === undefined) return idleCompactionPatch(settings, mode);
+  return capabilities.machineIdlePolicyReset === true
+    ? { ...idleCompactionPatch(settings, mode), machineIdlePolicy: null }
+    : null;
+}
+
+/** The patch that makes `target` treat idle threads like `source`, or null when it cannot. */
+export function copyIdleThreadSettingsPatch(
+  source: IdleThreadMachine,
+  target: IdleThreadMachine,
+): ServerSettingsPatch | null {
+  const state = idleThreadState(source);
+  if (state === "claudeOnly" || state === "warm") return null;
+  const policy = source.settings.machineIdlePolicy;
+  return state === "beforeCacheExpires" &&
+    policy !== undefined &&
+    target.capabilities?.machineIdlePolicy === true
+    ? { machineIdlePolicy: policy }
+    : idleThreadModePatch(target, state);
+}
+
+export function sameIdleThreadSettings(left: IdleThreadMachine, right: IdleThreadMachine): boolean {
+  const state = idleThreadState(left);
+  if (state !== idleThreadState(right)) return false;
+  const [a, b] = [left.settings.machineIdlePolicy, right.settings.machineIdlePolicy];
+  // Only "before the cache expires" reads the numbers, and a server without them has none to match.
+  if (state !== "beforeCacheExpires" || a === undefined || b === undefined) return true;
+  return IDLE_THREAD_PROVIDERS.every(
+    ({ driver }) =>
+      a[driver].idleMinutes === b[driver].idleMinutes &&
+      a[driver].minContextTokens === b[driver].minContextTokens,
   );
 }
 
@@ -177,32 +263,49 @@ export function resolveThreadIdleCompaction(
   }
 }
 
+/** Drops the "Keep warm" choices a machine policy kept quiet, which would send billable turns. */
+function withoutWarming({ threadCachePolicies, cacheWarmingSessions }: PolicySettings) {
+  return {
+    threadCachePolicies: Object.fromEntries(
+      Object.entries(threadCachePolicies).filter(([, policy]) => policy !== "warm"),
+    ),
+    cacheWarmingSessions: Object.fromEntries(
+      Object.entries(cacheWarmingSessions).filter(([, enabled]) => !enabled),
+    ),
+  };
+}
+
 /** Old clients and bulk switches still write booleans. Keep both representations coherent. */
 export function threadCachePolicySettingsPatch(
   current: ServerSettings,
   patch: ServerSettingsPatch,
 ) {
   const idlePatch = patch.machineIdlePolicy;
-  const idle = machineIdlePolicy(current);
+  const { mode, ...cutoffs } = machineIdlePolicy(current);
   const machinePatch =
     idlePatch === undefined
       ? {}
-      : {
-          machineIdlePolicy: {
-            mode: idlePatch.mode ?? idle.mode,
-            claudeAgent: { ...idle.claudeAgent, ...idlePatch.claudeAgent },
-            codex: { ...idle.codex, ...idlePatch.codex },
-            antigravity: { ...idle.antigravity, ...idlePatch.antigravity },
-          },
-        };
+      : idlePatch === null
+        ? {
+            machineIdlePolicy: undefined,
+            machineIdleCutoffs:
+              current.machineIdlePolicy === undefined ? current.machineIdleCutoffs : cutoffs,
+          }
+        : {
+            machineIdlePolicy: {
+              mode: idlePatch.mode ?? mode,
+              claudeAgent: { ...cutoffs.claudeAgent, ...idlePatch.claudeAgent },
+              codex: { ...cutoffs.codex, ...idlePatch.codex },
+              antigravity: { ...cutoffs.antigravity, ...idlePatch.antigravity },
+            },
+            machineIdleCutoffs: undefined,
+          };
+  const { threadCachePolicies, cacheWarmingSessions } =
+    idlePatch === null ? withoutWarming(current) : current;
   if (patch.cacheWarmingSessions === undefined && patch.threadCachePolicies === undefined)
-    return {
-      ...machinePatch,
-      threadCachePolicies: current.threadCachePolicies,
-      cacheWarmingSessions: current.cacheWarmingSessions,
-    };
-  const policies: Record<string, ThreadCachePolicy> = { ...current.threadCachePolicies };
-  const warming: Record<string, boolean> = { ...current.cacheWarmingSessions };
+    return { ...machinePatch, threadCachePolicies, cacheWarmingSessions };
+  const policies: Record<string, ThreadCachePolicy> = { ...threadCachePolicies };
+  const warming: Record<string, boolean> = { ...cacheWarmingSessions };
   for (const [id, enabled] of Object.entries(patch.cacheWarmingSessions ?? {})) {
     if (enabled === null) delete warming[id];
     else warming[id] = enabled;

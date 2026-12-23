@@ -27,6 +27,7 @@ const UNMANAGEABLE_KEYS: ReadonlySet<string> = new Set([
   "projectAgentBrowserAccessOverrides",
   "projectAutoPullOverrides",
   "projectScriptOverrides",
+  "machineIdleCutoffs", // Remembers numbers for `machineIdlePolicy`; manage that instead.
 ]);
 
 /**
@@ -470,6 +471,9 @@ export function makeManagedSettings(
   };
 
   const vetWrite: ManagedSettings["vetWrite"] = (current, next, patch) => {
+    // Removing it saves nothing to outrank the policy's default, which the next read brings back.
+    if (!next.machineIdlePolicy && defaults.some(({ path }) => path === "machineIdlePolicy"))
+      return { _tag: "Locked", path: "machineIdlePolicy" };
     if (locks.length === 0) return { _tag: "Allowed", settings: next };
     const before = encodeSettings(current);
     const after = encodeSettings(next);
