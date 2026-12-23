@@ -63,6 +63,7 @@
   "apps/web/src/components/historySwipe/ForkHistorySwipeNavigation.browser.test.tsx": 1,
   "apps/web/src/components/preview/PreviewView.proxy.browser.test.tsx": 8,
   "apps/web/src/components/settings/EditorSettings.browser.test.tsx": 3,
+  "apps/web/src/components/settings/MachineIdleSettings.app.browser.test.tsx": 1,
   "apps/web/src/components/settings/TargetedLocalMachineConnection.browser.test.tsx": 3,
   "apps/web/src/components/settings/TargetedMachineConnectionRow.browser.test.tsx": 1,
   "apps/web/src/components/settings/UsagePopupSettings.browser.test.tsx": 1,

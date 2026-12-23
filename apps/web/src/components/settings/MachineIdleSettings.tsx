@@ -58,11 +58,12 @@ function ScopedMachineIdleSettings() {
   const environment = connectedEnvironments[0];
   const settings = targets[0]?.settings;
   const capabilities = environment?.serverConfig?.environment.capabilities;
-  // Upstream servers have one mode for Claude, which upstream's own row edits.
+  if (environment === undefined || settings === undefined) return <CompactIdleThreadsRow />;
+  // Upstream servers have one mode for Claude, which upstream's own row edits. It does not see
+  // the thread choices that fork servers from before machine policies still act on.
   if (
-    environment === undefined ||
-    settings === undefined ||
-    capabilities?.machineIdlePolicy !== true
+    capabilities?.machineIdlePolicy !== true &&
+    idleThreadState({ settings, capabilities }) !== "legacy"
   )
     return <CompactIdleThreadsRow />;
   const { environmentId, label } = environment;
@@ -177,7 +178,7 @@ export function IdleThreadSettings(props: {
                   hideIndicator
                   key={mode}
                   value={mode}
-                  disabled={mode === "onReturn" && !canReturn}
+                  disabled={idleThreadModePatch(machine, mode) === null}
                 >
                   {idleCompactionModeLabel(mode, messages)}
                 </SelectItem>
