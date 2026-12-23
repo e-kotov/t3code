@@ -26,7 +26,10 @@ const machine = (
   capabilities,
 });
 
-function view(target: IdleThreadMachineTarget, others: ReadonlyArray<IdleThreadMachineTarget> = []) {
+function view(
+  target: IdleThreadMachineTarget,
+  others: ReadonlyArray<IdleThreadMachineTarget> = [],
+) {
   const onSave = vi.fn<(patch: ServerSettingsPatch) => void>();
   const onSaveElsewhere = vi.fn(async (other: IdleThreadMachineTarget) => other.label !== "Phone");
   const onFailed = vi.fn<(machines: ReadonlyArray<string>) => void>();
@@ -104,7 +107,7 @@ it("copies the mode and numbers to every machine that differs and names the ones
   const policy = { machineIdlePolicy: mac.settings.machineIdlePolicy };
   expect(onSaveElsewhere.mock.calls).toEqual([
     [server, policy],
-    [upstream, { compactIdleThreads: true }],
+    [upstream, { idleCompaction: "beforeCacheExpires" }],
     [phone, policy],
   ]);
 });

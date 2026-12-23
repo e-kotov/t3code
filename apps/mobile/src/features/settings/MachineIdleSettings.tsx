@@ -26,9 +26,11 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { SettingsTarget } from "./settings-environment-filter";
 
-const MODES = ["onReturn", "beforeCacheExpires", "off"] as const satisfies ReadonlyArray<
-  IdleCompactionMode
->;
+const MODES = [
+  "onReturn",
+  "beforeCacheExpires",
+  "off",
+] as const satisfies ReadonlyArray<IdleCompactionMode>;
 
 const idleMachine = ({ serverConfig }: Pick<SettingsTarget, "serverConfig">) => ({
   settings: serverConfig.settings,

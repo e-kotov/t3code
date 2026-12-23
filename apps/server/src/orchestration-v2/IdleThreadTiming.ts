@@ -12,7 +12,7 @@ import * as DateTime from "effect/DateTime";
 
 const IDLE_GRACE_MS = 5 * 60_000;
 
-export function machineIdleWindow(
+function machineIdleWindow(
   completedAt: NonNullable<OrchestrationV2Run["completedAt"]>,
   idleMinutes: number,
   cacheExpiresAtMs = Infinity,

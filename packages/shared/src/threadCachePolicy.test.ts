@@ -25,6 +25,7 @@ import {
 } from "./threadCachePolicy.ts";
 
 const decodeSettings = Schema.decodeSync(ServerSettings);
+const encodeSettings = Schema.encodeSync(ServerSettings);
 const decodePatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 
 const id = ThreadId.make("first");
@@ -187,7 +188,7 @@ it("returns a machine to the upstream mode, which only a current server can do",
   const capabilities = { machineIdlePolicy: true, machineIdlePolicyReset: true };
   const patch = decodePatch(idleThreadModePatch({ settings, capabilities }, "onReturn"));
   const reset = applyServerSettingsPatch(settings, patch);
-  expect(Schema.encodeSync(ServerSettings)(reset)).not.toHaveProperty("machineIdlePolicy");
+  expect(encodeSettings(reset)).not.toHaveProperty("machineIdlePolicy");
   expect(resolveThreadIdleCompaction(reset, id, instanceId)).toBe("onReturn");
 });
 

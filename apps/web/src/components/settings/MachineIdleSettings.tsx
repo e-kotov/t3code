@@ -29,9 +29,11 @@ import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettingsWriteAllowed, useUpdateScopedSettings } from "./useScopedSettings";
 
-const MODES = ["onReturn", "beforeCacheExpires", "off"] as const satisfies ReadonlyArray<
-  IdleCompactionMode
->;
+const MODES = [
+  "onReturn",
+  "beforeCacheExpires",
+  "off",
+] as const satisfies ReadonlyArray<IdleCompactionMode>;
 
 export interface IdleThreadMachineTarget extends IdleThreadMachine {
   readonly environmentId: EnvironmentId;
@@ -141,7 +143,9 @@ export function IdleThreadSettings(props: {
         serverScoped={props.serverScoped}
         settingKeys={["machineIdlePolicy"]}
         description={description}
-        status={canReturn ? undefined : gt`Update T3 Code on this machine to use “When you return”.`}
+        status={
+          canReturn ? undefined : gt`Update T3 Code on this machine to use “When you return”.`
+        }
         control={
           <Select
             disabled={!canWrite}
