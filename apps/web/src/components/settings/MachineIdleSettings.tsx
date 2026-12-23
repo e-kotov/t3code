@@ -135,7 +135,7 @@ export function IdleThreadSettings(props: {
     beforeCacheExpires: gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`,
     onReturn: gt`Offer to compact a large idle Claude thread when you come back to it.`,
     off: gt`Never compact an idle thread automatically.`,
-    claudeOnly: gt`An older setting that only compacts Claude threads. Choose again to include Codex and Antigravity.`,
+    legacy: gt`Older settings still apply on this machine, for some threads or only for Claude. Choose again to replace them.`,
     warm: gt`“Keep warm” is being removed. Choose another setting.`,
   }[state];
   const label = (value: string | null) =>
@@ -143,7 +143,7 @@ export function IdleThreadSettings(props: {
       ? idleCompactionModeLabel(value as IdleCompactionMode, messages)
       : state === "warm"
         ? gt`Keep warm`
-        : gt`Claude only`;
+        : gt`Older settings`;
   return (
     <>
       <SettingsRow
@@ -157,7 +157,7 @@ export function IdleThreadSettings(props: {
         control={
           <Select
             disabled={!canWrite}
-            value={state === "claudeOnly" || state === "warm" ? null : state}
+            value={state === "legacy" || state === "warm" ? null : state}
             onValueChange={(value) => {
               const mode = MODES.find((candidate) => candidate === value);
               const patch = mode === undefined ? null : idleThreadModePatch(machine, mode);
@@ -186,7 +186,7 @@ export function IdleThreadSettings(props: {
           </Select>
         }
       />
-      {props.others.length > 0 && state !== "claudeOnly" && state !== "warm" ? (
+      {props.others.length > 0 && state !== "legacy" && state !== "warm" ? (
         <OtherMachinesRow {...props} />
       ) : null}
       {state === "beforeCacheExpires" ? (

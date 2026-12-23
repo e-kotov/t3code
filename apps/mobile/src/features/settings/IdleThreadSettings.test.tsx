@@ -1,0 +1,99 @@
+import type { ReactNode } from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
+  type ServerSettingsPatch,
+  ThreadId,
+} from "@t3tools/contracts";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { expect, it, vi } from "vite-plus/test";
+import { IdleThreadSettings, type IdleThreadMachineTarget } from "./IdleThreadSettings";
+
+vi.mock("react-native", () => ({
+  View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  TextInput: () => null,
+  Pressable: (props: { children: ReactNode; disabled?: boolean; onPress: () => void }) => (
+    <button disabled={props.disabled} onClick={props.onPress}>
+      {props.children}
+    </button>
+  ),
+}));
+vi.mock("../../components/ui/AppText", () => ({
+  AppText: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+}));
+vi.mock("../../components/ui/ListChoiceRow", () => ({
+  ListChoiceRow: (props: {
+    label: string;
+    selected: boolean;
+    disabled?: boolean;
+    onPress: () => void;
+  }) => (
+    <button
+      role="radio"
+      aria-checked={props.selected}
+      disabled={props.disabled}
+      onClick={props.onPress}
+    >
+      {props.label}
+    </button>
+  ),
+}));
+
+const thread = ThreadId.make("thread");
+/** Idle compaction reads as off, while one thread still compacts by its own older setting. */
+const OLDER: ServerSettingsPatch = {
+  idleCompaction: "off",
+  threadCachePolicies: { [thread]: "compact" },
+};
+const machine = (label: string, patch: ServerSettingsPatch = {}): IdleThreadMachineTarget => ({
+  environmentId: EnvironmentId.make(label),
+  label,
+  settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch),
+  capabilities: { machineIdlePolicy: true, machineIdlePolicyReset: true },
+});
+
+function setup(target: IdleThreadMachineTarget, others: ReadonlyArray<IdleThreadMachineTarget>) {
+  const onSave = vi.fn(async (_id: EnvironmentId, _patch: ServerSettingsPatch) => true);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const globals = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = globals.IS_REACT_ACT_ENVIRONMENT;
+  globals.IS_REACT_ACT_ENVIRONMENT = true;
+  act(() =>
+    root.render(<IdleThreadSettings machine={target} others={others} canWrite onSave={onSave} />),
+  );
+  return {
+    host,
+    onSave,
+    press: (label: string) =>
+      act(async () => {
+        const buttons = [...host.querySelectorAll("button")];
+        const button = buttons.find((entry) => entry.textContent === label);
+        if (!button || button.disabled) throw new Error(`Cannot press ${label}`);
+        button.click();
+      }),
+    [Symbol.dispose]() {
+      act(() => root.unmount());
+      globals.IS_REACT_ACT_ENVIRONMENT = previous;
+    },
+  };
+}
+
+it("saves Never on a machine where only the global setting was off", async () => {
+  using screen = setup(machine("Phone", OLDER), []);
+  expect(screen.host.querySelector('[aria-checked="true"]')).toBeNull();
+  await screen.press("Never");
+  expect(screen.onSave.mock.calls).toEqual([["Phone", { machineIdlePolicy: { mode: "off" } }]]);
+});
+
+it.each([
+  [{ machineIdlePolicy: { mode: "off" } }, { machineIdlePolicy: { mode: "off" } }],
+  [{}, { idleCompaction: "onReturn", threadCachePolicies: { [thread]: null } }],
+] as const)("copies %j over a machine's older thread settings", async (source, patch) => {
+  using screen = setup(machine("Phone", source), [machine("Server", OLDER)]);
+  expect(screen.host.textContent).toContain("Different on Server.");
+  await screen.press("Use on all machines");
+  expect(screen.onSave.mock.calls).toEqual([["Server", patch]]);
+});

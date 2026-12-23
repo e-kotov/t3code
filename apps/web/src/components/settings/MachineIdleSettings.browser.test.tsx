@@ -3,6 +3,7 @@ import {
   EnvironmentId,
   type ServerSettings,
   type ServerSettingsPatch,
+  ThreadId,
 } from "@t3tools/contracts";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import { expect, it, vi } from "vite-plus/test";
@@ -25,6 +26,12 @@ const machine = (
   settings: settings(patch),
   capabilities,
 });
+const thread = ThreadId.make("thread");
+/** Idle compaction reads as off, while one thread still compacts by its own older setting. */
+const OLDER: ServerSettingsPatch = {
+  idleCompaction: "off",
+  threadCachePolicies: { [thread]: "compact" },
+};
 
 function view(
   target: IdleThreadMachineTarget,
@@ -124,4 +131,26 @@ it("does not copy a change the machine itself has not saved yet", async () => {
   const { element } = view(mac, [machine("Server")], true);
   await using screen = await render(element);
   await expect.element(screen.getByRole("button", { name: "Use on all machines" })).toBeDisabled();
+});
+
+it("saves Never on a machine where only the global setting was off", async () => {
+  const { element, onSave } = view(machine("Mac", OLDER));
+  await using screen = await render(element);
+  const mode = screen.getByRole("combobox", { name: "Compact idle threads" });
+  await expect.element(mode).toHaveTextContent("Older settings");
+  await mode.click();
+  await page.getByRole("option", { name: "Never" }).click();
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ machineIdlePolicy: { mode: "off" } });
+});
+
+it.each([
+  [{ machineIdlePolicy: { mode: "off" } }, { machineIdlePolicy: { mode: "off" } }],
+  [{}, { idleCompaction: "onReturn", threadCachePolicies: { [thread]: null } }],
+] as const)("copies %j over a machine's older thread settings", async (source, patch) => {
+  const server = machine("Server", OLDER);
+  const { element, onSaveElsewhere } = view(machine("Mac", source), [server]);
+  await using screen = await render(element);
+  await expect.element(screen.getByText("Different on Server.")).toBeVisible();
+  await screen.getByRole("button", { name: "Use on all machines" }).click();
+  await vi.waitFor(() => expect(onSaveElsewhere.mock.calls).toEqual([[server, patch]]));
 });

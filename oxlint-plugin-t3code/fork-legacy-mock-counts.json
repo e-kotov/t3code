@@ -12,6 +12,7 @@
   "apps/mobile/src/features/home/home-list-options.test.tsx": 2,
   "apps/mobile/src/features/home/useMachineFilterEnvironments.test.tsx": 4,
   "apps/mobile/src/features/observability/forkObserve.test.ts": 2,
+  "apps/mobile/src/features/settings/IdleThreadSettings.test.tsx": 3,
   "apps/mobile/src/features/sharing/forkIncomingShareEvents.test.ts": 2,
   "apps/mobile/src/features/sharing/forkShareDestinations.test.ts": 9,
   "apps/mobile/src/features/threads/AssistantCitationPassage.test.tsx": 3,

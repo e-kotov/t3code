@@ -206,19 +206,74 @@ it("returns a machine to the upstream mode, which only a current server can do",
   expect(encodeSettings(again)).not.toHaveProperty("machineIdleCutoffs");
 });
 
-it("does not resume billable warming when a machine policy is removed", () => {
-  const settings = applyServerSettingsPatch(
-    decodeSettings({
-      cacheWarmingSessions: { [id]: true },
-      threadCachePolicies: { [other]: "warm", [ThreadId.make("quiet")]: "off" },
-    }),
-    { machineIdlePolicy: { mode: "off" } },
+const warmed = ThreadId.make("warmed");
+const quiet = ThreadId.make("quiet");
+/** Settings from before the machine policy, with per-thread choices the global mode does not show. */
+const migrated = (idleCompaction: "off" | "onReturn") =>
+  decodeSettings({
+    idleCompaction,
+    cacheWarmingSessions: { [id]: true },
+    threadCachePolicies: { [warmed]: "warm", [other]: "compact", [quiet]: "off" },
+  });
+const FORK = { machineIdlePolicy: true, machineIdlePolicyReset: true };
+
+it("does not resume old thread choices when a machine policy is removed", () => {
+  const settings = applyServerSettingsPatch(migrated("onReturn"), {
+    machineIdlePolicy: { mode: "off" },
+  });
+  expect(idleThreadState({ settings, capabilities: FORK })).toBe("off");
+  const reset = applyServerSettingsPatch(
+    settings,
+    decodePatch(idleThreadModePatch({ settings, capabilities: FORK }, "onReturn")),
   );
-  expect(cacheWarmingEnabled(settings, id)).toBe(false);
-  const reset = applyServerSettingsPatch(settings, { machineIdlePolicy: null });
-  expect(cacheWarmingEnabled(reset, id)).toBe(false);
-  expect(cacheWarmingEnabled(reset, other)).toBe(false);
-  expect(threadCachePolicy(reset, ThreadId.make("quiet"))).toBe("off");
+  expect(idleThreadState({ settings: reset, capabilities: FORK })).toBe("onReturn");
+  expect([id, warmed].map((thread) => cacheWarmingEnabled(reset, thread))).toEqual([false, false]);
+  expect(resolveThreadIdleCompaction(reset, other, instanceId)).toBe("onReturn");
+  expect(threadCachePolicy(reset, quiet)).toBe("off");
+});
+
+it.each([
+  ["off", "off"],
+  ["off", "onReturn"],
+  ["onReturn", "onReturn"],
+  ["onReturn", "off"],
+] as const)("replaces old thread choices under global %s with %s", (global, mode) => {
+  for (const capabilities of [FORK, { machineIdlePolicy: true }]) {
+    const machine = { settings: migrated(global), capabilities };
+    const source = {
+      capabilities,
+      settings: applyServerSettingsPatch(
+        DEFAULT_SERVER_SETTINGS,
+        decodePatch(idleThreadModePatch({ settings: DEFAULT_SERVER_SETTINGS, capabilities }, mode)),
+      ),
+    };
+    expect(idleThreadState(machine)).toBe("legacy");
+    expect(sameIdleThreadSettings(source, machine)).toBe(false);
+    const settings = applyServerSettingsPatch(
+      machine.settings,
+      decodePatch(copyIdleThreadSettingsPatch(source, machine)),
+    );
+    expect(sameIdleThreadSettings(source, { settings, capabilities })).toBe(true);
+    expect([id, warmed].some((thread) => cacheWarmingEnabled(settings, thread))).toBe(false);
+    expect(resolveThreadIdleCompaction(settings, other, instanceId)).toBe(mode);
+  }
+});
+
+it("does not call a machine Never while a Claude account still compacts", () => {
+  const settings = decodeSettings({
+    idleCompaction: "off",
+    providerInstances: {
+      [instanceId]: { driver: "claudeAgent", config: { idleCompaction: "beforeCacheExpires" } },
+    },
+  });
+  const machine = { settings, capabilities: FORK };
+  expect(idleThreadState(machine)).toBe("legacy");
+  const never = applyServerSettingsPatch(
+    settings,
+    decodePatch(idleThreadModePatch(machine, "off")),
+  );
+  expect(idleThreadState({ settings: never, capabilities: FORK })).toBe("off");
+  expect(resolveThreadIdleCompaction(never, id, instanceId)).toBe("off");
 });
 
 it("copies numbers with the mode and tells machines apart by what they do", () => {
@@ -237,13 +292,13 @@ it("copies numbers with the mode and tells machines apart by what they do", () =
   );
   expect(sameIdleThreadSettings(source, { capabilities, settings })).toBe(true);
   // The older Claude-only setting is not the same as covering every provider.
-  const claudeOnly = {
+  const legacy = {
     capabilities,
     settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       idleCompaction: "beforeCacheExpires",
     }),
   };
-  expect(idleThreadState(claudeOnly)).toBe("claudeOnly");
-  expect(sameIdleThreadSettings(source, claudeOnly)).toBe(false);
-  expect(copyIdleThreadSettingsPatch(claudeOnly, target)).toBeNull();
+  expect(idleThreadState(legacy)).toBe("legacy");
+  expect(sameIdleThreadSettings(source, legacy)).toBe(false);
+  expect(copyIdleThreadSettingsPatch(legacy, target)).toBeNull();
 });

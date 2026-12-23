@@ -41,6 +41,13 @@ after each turn. It skips working, settled and snoozed threads, subagents, and
 Claude threads whose cache expiry is unknown. The server must be running when the
 time is up.
 
-Older versions also had **Keep warm**. It is no longer offered in these settings.
-Changing a machine to **When you return** also ends it for threads that still had
-it.
+## Older settings
+
+Older versions had **Keep warm**, and let a single thread or Claude account choose
+its own idle setting. A machine where those still apply shows **Older settings**
+until you choose again:
+
+- **Before the cache expires** and **Never** apply to every thread on the machine.
+- **When you return** clears **Keep warm** and **Compact before expiry** from single
+  threads, so they do not start again. A thread set to **Off** stays off, and a
+  Claude account with its own idle setting follows that setting again.
