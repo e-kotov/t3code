@@ -2276,7 +2276,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
         onPlaybackStart={props.onPlaybackStart}
       />
       {showAssistantMeta ? (
-        <View className="mt-1 flex-row items-center gap-1">
+        <View className="mt-1 flex-row flex-wrap items-center gap-x-1 gap-y-0.5">
           <CopyTextButton
             accessibilityLabel={m(msg("Copy message"))}
             text={renderedText}
@@ -2308,11 +2308,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             iconSize={props.replyActionSize.icon}
             windowsDrivePaths={props.markdownLinkHandlers.windowsDrivePaths}
           />
-          <ForkSettledReplyTime
-            threadRef={detailRef}
-            timestamp={props.formatMessageTime(message.updatedAt)}
-            projectedItem={message.projectedItem}
-          />
+          <ForkSettledReplyTime message={message} feed={props} />
         </View>
       ) : null}
       <ForkInProgressReplyTime message={message} feed={props} />

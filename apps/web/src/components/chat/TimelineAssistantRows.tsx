@@ -25,10 +25,7 @@ import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
 import { ForkAssistantCopyButtons } from "./ForkCopyButtonPair";
-import {
-  ForkInProgressReplyTimestamp,
-  ForkSettledReplyTimestamp,
-} from "./ForkInProgressReplyTimestamp";
+import { ForkLiveReplyTime, ForkSettledReplyTime } from "./ForkInProgressReplyTimestamp";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
@@ -129,7 +126,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             copyStreaming={row.assistantCopyStreaming}
           />
         ) : null}
-        {row.showInProgressReplyTimestamp ? <ForkInProgressReplyTimestamp row={row} /> : null}
+        {row.showInProgressReplyTimestamp ? <ForkLiveReplyTime row={row} /> : null}
       </div>
     </>
   );
@@ -279,7 +276,7 @@ function AssistantMessageMeta({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-200",
+        "flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums transition-opacity duration-200",
         alwaysVisible
           ? "opacity-100"
           : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100",
@@ -309,7 +306,7 @@ function AssistantMessageMeta({
         />
       )}
       {!message.streaming && (
-        <ForkSettledReplyTimestamp updatedAt={message.updatedAt} projectedItem={projectedItem} />
+        <ForkSettledReplyTime updatedAt={message.updatedAt} projectedItem={projectedItem} />
       )}
     </div>
   );

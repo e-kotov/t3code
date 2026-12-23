@@ -36,11 +36,7 @@ function useLiveReplyUpdatedAt(ref: ScopedThreadRef | null, itemId: string | und
   );
 }
 
-export function ForkInProgressReplyTimestamp({
-  row,
-}: {
-  row: Extract<TimelineRow, { kind: "message" }>;
-}) {
+export function ForkLiveReplyTime({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
   const m = useMessages();
   const liveUpdatedAt = useLiveReplyUpdatedAt(
@@ -73,7 +69,7 @@ const replyTimingAtom = createForkReplyTimingAtoms(
   environmentThreadDetails.historyAtom,
 );
 
-export function ForkSettledReplyTimestamp({
+export function ForkSettledReplyTime({
   updatedAt,
   projectedItem,
 }: {
@@ -87,7 +83,9 @@ export function ForkSettledReplyTimestamp({
   const description = forkReplyTimingDescription(timing, m);
   return (
     <SharedTooltipTrigger
-      render={<p className="text-muted-foreground text-xs tabular-nums" />}
+      render={
+        <p className="max-w-full shrink-0 wrap-anywhere text-muted-foreground text-xs tabular-nums" />
+      }
       label={description ? `${tooltip} · ${description}` : tooltip}
     >
       {formatDayAwareTimestamp(updatedAt, ctx.timestampFormat, undefined, undefined, m)}

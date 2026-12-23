@@ -62,15 +62,22 @@ const replyTimingAtom = createForkReplyTimingAtoms(
 
 export function ForkSettledReplyTime(props: {
   readonly threadRef: ScopedThreadRef;
-  readonly updatedAt: string;
-  readonly projectedItem: OrchestrationV2ProjectedTurnItem | undefined;
+  readonly message: {
+    readonly updatedAt: string;
+    readonly projectedItem?: OrchestrationV2ProjectedTurnItem | undefined;
+  };
 }) {
   const theme = useTheme();
   const m = useMessages();
-  const timing = useAtomValue(replyTimingAtom(props.threadRef, props.projectedItem));
+  const timing = useAtomValue(replyTimingAtom(props.threadRef, props.message.projectedItem));
   return (
-    <Text fontSize={12} fontWeight="medium" color={theme.secondary} layout={{ flexShrink: 1 }}>
-      {formatMessageTimestamp(props.updatedAt)}
+    <Text
+      fontSize={12}
+      fontWeight="medium"
+      color={theme.secondary}
+      layout={{ flexShrink: 0, maxWidth: "100%" }}
+    >
+      {formatMessageTimestamp(props.message.updatedAt)}
       {formatForkReplyTiming(timing, m)}
     </Text>
   );

@@ -32,17 +32,23 @@ const replyTimingAtom = createForkReplyTimingAtoms(
 );
 
 export function ForkSettledReplyTime(props: {
-  readonly threadRef: ScopedThreadRef | null;
-  readonly timestamp: string;
-  readonly projectedItem: OrchestrationV2ProjectedTurnItem | undefined;
+  readonly message: {
+    readonly updatedAt: string;
+    readonly projectedItem?: OrchestrationV2ProjectedTurnItem | undefined;
+  };
+  readonly feed: {
+    readonly detailRef: ScopedThreadRef | null;
+    readonly formatMessageTime: (input: string) => string;
+  };
 }) {
   const m = useMessages();
-  const timing = useAtomValue(replyTimingAtom(props.threadRef, props.projectedItem));
-  const text = props.timestamp + formatForkReplyTiming(timing, m);
+  const timing = useAtomValue(replyTimingAtom(props.feed.detailRef, props.message.projectedItem));
+  const text =
+    props.feed.formatMessageTime(props.message.updatedAt) + formatForkReplyTiming(timing, m);
   const description = forkReplyTimingDescription(timing, m);
   return (
     <Text
-      className="shrink font-t3-medium text-xs tabular-nums text-foreground-secondary"
+      className="max-w-full shrink-0 font-t3-medium text-xs tabular-nums text-foreground-secondary"
       accessibilityLabel={description ? `${text}. ${description}` : text}
     >
       {text}

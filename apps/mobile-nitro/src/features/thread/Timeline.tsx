@@ -962,7 +962,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
         ),
       )}
       {props.showMeta ? (
-        <View layout={ASSISTANT_META_LAYOUT}>
+        <View layout={{ ...ASSISTANT_META_LAYOUT, flexWrap: "wrap", rowGap: 2 }}>
           <CopyButton text={text} size={30} />
           {canQuote && hasText ? (
             <Pressable
@@ -983,11 +983,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
           {message.projectedItem ? (
             <ForkButton threadRef={threadRef} projectedItem={message.projectedItem} />
           ) : null}
-          <ForkSettledReplyTime
-            threadRef={threadRef}
-            updatedAt={message.updatedAt}
-            projectedItem={message.projectedItem}
-          />
+          <ForkSettledReplyTime threadRef={threadRef} message={message} />
         </View>
       ) : null}
       {props.showInProgressTime ? (

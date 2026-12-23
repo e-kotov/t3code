@@ -13,7 +13,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 import { environmentThreadStateAtom } from "../../state/threads";
-import { ForkSettledReplyTimestamp } from "./ForkInProgressReplyTimestamp";
+import { ForkSettledReplyTime } from "./ForkInProgressReplyTimestamp";
 import { TimelineRowCtx, type TimelineRowSharedState } from "./timelineRowContext";
 
 const threadRef = {
@@ -128,7 +128,7 @@ const display = (
 ) => (
   <RegistryContext value={registry}>
     <TimelineRowCtx value={context}>
-      <ForkSettledReplyTimestamp updatedAt="2026-12-23T23:02:00.000Z" projectedItem={item} />
+      <ForkSettledReplyTime updatedAt="2026-12-23T23:02:00.000Z" projectedItem={item} />
     </TimelineRowCtx>
   </RegistryContext>
 );
