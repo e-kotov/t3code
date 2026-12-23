@@ -177,6 +177,7 @@ import {
   assistantCitationDraftWithinLimit,
   openAssistantCitationSheet,
 } from "./AssistantCitationSheet.tsx";
+import { openCitedPassage } from "./ForkCitationJump.tsx";
 import { CompactBeforeSendControl, useCompactBeforeSend } from "./CompactBeforeSend.tsx";
 import { composerChips } from "./composerChips.ts";
 import { nextComposerTextSize } from "./composerTextSize.logic.ts";
@@ -1679,6 +1680,7 @@ export const Composer = memo(function Composer(props: {
       };
       openAssistantCitationSheet({
         citation,
+        onOpenThread: openCitedPassage,
         onRemove: () => {
           const range = liveRange();
           if (!range) return;
@@ -1693,20 +1695,6 @@ export const Composer = memo(function Composer(props: {
           if (change) replaceDraft(change.next, change.caret);
         },
         canChangeComment: (comment) => withComment(comment) !== null,
-        onOpenThread: (target) => {
-          if (
-            target.environmentId === props.threadRef.environmentId &&
-            target.threadId === props.threadRef.threadId
-          ) {
-            return;
-          }
-          navigation.push("Thread", {
-            environmentId: target.environmentId,
-            threadId: target.threadId,
-            title: "",
-            subtitle: "",
-          });
-        },
       });
       return;
     }

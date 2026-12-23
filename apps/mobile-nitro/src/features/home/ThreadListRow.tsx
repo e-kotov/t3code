@@ -98,6 +98,7 @@ import {
 } from "./threadGroupActions.ts";
 import { threadPrBadge } from "./threadPrBadge.ts";
 import { rememberActiveThreadSearch } from "./threadSearchHistory.ts";
+import { ForkThreadCachePolicy } from "../thread/ForkThreadCachePolicy.tsx";
 import {
   HighlightedTitle,
   renderThreadRowToken,
@@ -106,6 +107,7 @@ import {
   type ThreadRowItemContent,
   TITLE_TEXT_LAYOUT,
 } from "./ThreadRowLines.tsx";
+import { ForkThreadRowCache } from "./ForkThreadRowCache.tsx";
 import { renderThreadRowCacheNode } from "./ForkThreadRowCacheItem.tsx";
 
 // apps/mobile's ThreadListRow (features/threads/thread-list-items.tsx) and its metrics: body
@@ -1148,11 +1150,11 @@ function defaultThreadCard(
             >
               {context.environmentLabel}
             </Text>
-            {renderThreadRowCacheNode(thread.cacheHud, card.fade, true)}
+            <ForkThreadRowCache thread={thread} fade={card.fade} followEnvironment />
           </View>
         ) : (
           <View layout={ENV_ROW_LAYOUT}>
-            {renderThreadRowCacheNode(thread.cacheHud, card.fade)}
+            <ForkThreadRowCache thread={thread} fade={card.fade} />
           </View>
         )}
         <Pressable
@@ -1334,6 +1336,8 @@ function ThreadListRowView(props: ThreadRowData) {
         });
         selectSplitDetail<DetailRoutes, "NewChat">(navigation, splitRole, "NewChat", undefined);
         return;
+      case "new-thread-with-reference":
+        return Actions.startNewThreadWithReference(thread);
       case "copy-thread":
         copyText(
           threadChipCopyTarget(
@@ -1795,6 +1799,7 @@ function ThreadListRowView(props: ThreadRowData) {
             {...(tone.status === null ? {} : { color: tone.status })}
           />
         )}
+        <ForkThreadCachePolicy thread={thread} />
         {showsSlimIssues
           ? renderThreadRowToken(
               SLIM_ISSUES_TOKEN,
@@ -2124,6 +2129,7 @@ function threadRowMenu(input: {
   })();
   const groupsUnderMore = Platform.OS === "ios";
   const organizeBase: RowMenuAction[] = [
+    Actions.newThreadReferenceMenu(thread, m),
     ...(groupsUnderMore ? [] : groupMenuItems),
     ...(input.canMoveWorkspace
       ? [

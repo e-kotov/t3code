@@ -22,6 +22,7 @@ import {
   draftImportsPending,
   readDraftAttachments,
   restoreDraftAttachments,
+  suspendDraftAttachmentUploads,
   takeDraftAttachments,
   uploadAttachmentsForSend,
 } from "./composerAttachments.ts";
@@ -32,25 +33,40 @@ import {
   setNewChatTarget,
 } from "./composerDrafts.ts";
 
-const { registry, phaseAtoms, configAtoms, runAttachmentUploadCycle, uploadCacheFile } = vi.hoisted(
-  () => ({
-    registry: { current: undefined as unknown },
-    phaseAtoms: new Map<string, unknown>(),
-    configAtoms: new Map<string, unknown>(),
-    runAttachmentUploadCycle: vi.fn(),
-    uploadCacheFile: vi.fn(),
-  }),
-);
+const {
+  registry,
+  phaseAtoms,
+  configAtoms,
+  runAttachmentUploadCycle,
+  uploadCacheFile,
+  importAttachmentFiles,
+  cache,
+} = vi.hoisted(() => ({
+  registry: { current: undefined as unknown },
+  phaseAtoms: new Map<string, unknown>(),
+  configAtoms: new Map<string, unknown>(),
+  runAttachmentUploadCycle: vi.fn(),
+  uploadCacheFile: vi.fn(),
+  importAttachmentFiles: vi.fn(),
+  cache: new Map<string, string>(),
+}));
 
-vi.mock("app-t3uikit", () => ({ T3UIKit: vi.fn() }));
+vi.mock("app-t3uikit", () => ({
+  T3UIKit: class {
+    importAttachmentFiles = importAttachmentFiles;
+  },
+}));
 vi.mock("./preferences.ts", () => ({
   readPreferences: () => ({ resizeImageAttachments: true }),
 }));
 vi.mock("../platform/native.ts", () => ({
   randomUUID: () => "id",
   t3Platform: () => ({
-    readCacheFile: async () => undefined,
-    writeCacheFile: async () => {},
+    readCacheFile: async (path: string) => cache.get(path),
+    writeCacheFile: async (path: string, value: string) => {
+      cache.set(path, value);
+    },
+    cacheFilesSize: async () => 10,
     uploadCacheFile,
     cancelUpload: () => {},
     removeCacheFiles: async () => {},
@@ -347,4 +363,141 @@ it("saves without the queued file after deleting its last inline chip", async ()
   expect(await saveQueuedRunEdit(ref, text, [], composerDraftContext(key, text))).toBeNull();
   expect(saved?.edit?.attachments).toEqual([]);
   expect(saved?.edit?.context?.records).toEqual([]);
+});
+
+it("does not upload ordinary files while a destination draft is staged", () => {
+  const { environmentId } = environment("staged-move", "connected", {
+    environment: { capabilities: { fileAttachments: { maxUploadBytes: 1_000_000 } } },
+  });
+  const attachment = {
+    id: "ordinary",
+    kind: "file" as const,
+    path: "composer-attachments/ordinary.txt",
+    name: "ordinary.txt",
+    mimeType: "text/plain",
+    sizeBytes: 10,
+    width: 0,
+    height: 0,
+    thumbnailPath: "",
+  };
+  runAttachmentUploadCycle.mockClear();
+  runAttachmentUploadCycle.mockReturnValue(
+    Effect.succeed({ status: "uploaded", attachmentId: "uploaded" }),
+  );
+  const release = suspendDraftAttachmentUploads("staged-move");
+  restoreDraftAttachments("staged-move", environmentId, [attachment]);
+  expect(runAttachmentUploadCycle).not.toHaveBeenCalled();
+  clearDraftAttachments("staged-move", environmentId);
+  release();
+  expect(runAttachmentUploadCycle).not.toHaveBeenCalled();
+  restoreDraftAttachments("ordinary-control", environmentId, [attachment]);
+  expect(runAttachmentUploadCycle).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a shared attachment on disk during handoff and retires it after release", async () => {
+  const { environmentId } = environment("held-share", "connected", {
+    environment: { capabilities: { fileAttachments: { maxUploadBytes: 1_000_000 } } },
+  });
+  const attachments = await import("./composerAttachments.ts");
+  const shared = {
+    id: `share_${"2".repeat(64)}_0`,
+    kind: "file" as const,
+    path: "composer-attachments/held.txt",
+    name: "held.txt",
+    mimeType: "text/plain",
+    sizeBytes: 10,
+    width: 0,
+    height: 0,
+    thumbnailPath: "",
+  };
+  attachments.restoreDraftAttachments("held-share", environmentId, [shared]);
+  await attachments.flushSharedDraftFiles();
+  const release = attachments.takeDraftAttachments("held-share", environmentId, [shared]);
+  await attachments.flushSharedDraftFiles();
+  expect(cache.get("fork-shared-draft-files.json")).toContain(shared.id);
+  release();
+  await Promise.resolve();
+  await attachments.flushSharedDraftFiles();
+  expect(cache.get("fork-shared-draft-files.json")).not.toContain(shared.id);
+});
+
+it("restores shared files after relaunch and copies only the remaining files on retry", async () => {
+  cache.clear();
+  environment("env", "reconnecting", {
+    environment: { capabilities: { fileAttachments: { maxUploadBytes: 1_000_000 } } },
+  });
+  const initial = await import("./composerAttachments.ts");
+  const environmentId = EnvironmentId.make("env");
+  const firstId = `share_${"0".repeat(64)}_0`;
+  const secondId = `share_${"0".repeat(64)}_1`;
+  const picked = {
+    kind: "file" as const,
+    path: "composer-attachments/first.txt",
+    name: "first.txt",
+    mimeType: "text/plain",
+    sizeBytes: 10,
+    width: 0,
+    height: 0,
+    thumbnailPath: "",
+  };
+  initial.restoreDraftAttachments("draft", environmentId, [{ ...picked, id: firstId }]);
+  await initial.flushSharedDraftFiles();
+
+  vi.resetModules();
+  registry.current = AtomRegistry.make();
+  const afterRestart = await import("./composerAttachments.ts");
+  await afterRestart.loadSharedDraftFiles();
+  importAttachmentFiles.mockReset().mockResolvedValue({
+    attachments: [{ ...picked, path: "composer-attachments/second.txt", name: "second.txt" }],
+    failedNames: [],
+  });
+  const first = await afterRestart.addSharedAttachmentFiles({
+    environmentId,
+    key: "draft",
+    fileURLs: ["file:///share/first.txt"],
+    attachmentId: firstId,
+  });
+  const second = await afterRestart.addSharedAttachmentFiles({
+    environmentId,
+    key: "draft",
+    fileURLs: ["file:///share/second.txt"],
+    attachmentId: secondId,
+  });
+  expect(first.addedCount).toBe(0);
+  expect(second.addedCount).toBe(1);
+  expect(importAttachmentFiles).toHaveBeenCalledTimes(1);
+  expect(afterRestart.readDraftAttachments("draft").map(({ id }) => id)).toEqual([
+    firstId,
+    secondId,
+  ]);
+  await afterRestart.flushSharedDraftFiles();
+});
+
+it("moves shared draft files without uploading them to either connected environment", async () => {
+  for (const name of ["source", "destination"])
+    environment(name, "connected", {
+      environment: { capabilities: { fileAttachments: { maxUploadBytes: 1_000_000 } } },
+    });
+  runAttachmentUploadCycle.mockClear();
+  const attachments = await import("./composerAttachments.ts");
+  const source = EnvironmentId.make("source");
+  const destination = EnvironmentId.make("destination");
+  const shared = {
+    id: `share_${"1".repeat(64)}_0`,
+    kind: "file" as const,
+    path: "composer-attachments/shared.txt",
+    name: "shared.txt",
+    mimeType: "text/plain",
+    sizeBytes: 10,
+    width: 0,
+    height: 0,
+    thumbnailPath: "",
+  };
+  attachments.restoreDraftAttachments("source", source, [shared]);
+  attachments.restoreDraftAttachments("destination", destination, [shared]);
+  attachments.detachDraftAttachments("source", source, [shared]);
+  await attachments.flushSharedDraftFiles();
+  expect(attachments.readDraftAttachments("source")).toEqual([]);
+  expect(attachments.readDraftAttachments("destination")).toEqual([shared]);
+  expect(runAttachmentUploadCycle).not.toHaveBeenCalled();
 });

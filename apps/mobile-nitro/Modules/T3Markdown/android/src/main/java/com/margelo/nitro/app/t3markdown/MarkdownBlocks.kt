@@ -21,7 +21,6 @@ import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
-import android.text.style.BackgroundColorSpan
 import android.util.TypedValue
 import android.view.ActionMode
 import android.view.Menu
@@ -154,7 +153,7 @@ internal class TextSegment(
 internal class CodeSegment(
   val code: String,
   val language: String,
-  private val text: CharSequence,
+  val text: CharSequence,
   override val quoteDepth: Int,
   private val fontSizePx: Float,
   private val color: Int,
@@ -172,6 +171,9 @@ internal class CodeSegment(
       .setTextDirection(TextDirectionHeuristics.LTR)
       .build()
   }
+
+  fun withText(next: CharSequence) =
+    CodeSegment(code, language, next, quoteDepth, fontSizePx, color)
 
   override fun sameContent(other: MarkdownSegment): Boolean =
     other is CodeSegment && code == other.code && language == other.language
@@ -214,9 +216,9 @@ internal class ListMarkerSpan
 private fun CharSequence.plainText(includeImageAlt: Boolean, selection: TextView? = null): CharSequence {
   if (this !is Spanned) return this
   val images = getSpans(0, length, MarkdownImageSpan::class.java)
-  val codes = getSpans(0, length, BackgroundColorSpan::class.java)
+  val omissions = getSpans(0, length, CitationTextOmission::class.java)
   val markers = getSpans(0, length, ListMarkerSpan::class.java)
-  if (images.isEmpty() && codes.isEmpty() && markers.isEmpty()) return this
+  if (images.isEmpty() && omissions.isEmpty() && markers.isEmpty()) return this
   val label = SpannableStringBuilder(this)
   if (selection != null) Selection.setSelection(label, selection.selectionStart, selection.selectionEnd)
   for (marker in markers) label.delete(label.getSpanStart(marker), label.getSpanEnd(marker))
@@ -224,12 +226,10 @@ private fun CharSequence.plainText(includeImageAlt: Boolean, selection: TextView
     val alt = if (includeImageAlt) image.alt.trim().ifEmpty { "image" } else ""
     label.replace(label.getSpanStart(image), label.getSpanEnd(image), alt)
   }
-  for (code in codes) {
-    val start = label.getSpanStart(code)
-    val end = label.getSpanEnd(code)
-    if (end - start >= 2 && label[start] == ' ' && label[end - 1] == ' ') {
-      label.delete(end - 1, end).delete(start, start + 1)
-    }
+  for (omission in omissions) {
+    val start = label.getSpanStart(omission)
+    val end = label.getSpanEnd(omission)
+    if (start >= 0 && end > start) label.delete(start, end)
   }
   return label
 }
@@ -240,11 +240,12 @@ private fun CharSequence.cellLabel(includeImageAlt: Boolean = true): String? {
 
 internal class TableSegment(
   private val source: String,
-  private val rows: List<List<CharSequence>>,
+  val rows: List<List<CharSequence>>,
   private val alignments: List<Layout.Alignment>,
   override val quoteDepth: Int,
   private val tableStyle: MarkdownStyle,
   private val density: Float,
+  val citedCell: CitedTableCell? = null,
 ) : MarkdownSegment() {
   fun citationText(): String = rows.asSequence()
     .flatMap { it.asSequence().take(alignments.size) }
@@ -296,6 +297,9 @@ internal class TableSegment(
     TableGrid(widths, heights, cells, border, padH, padV)
   }
 
+  fun withCitedRows(next: List<List<CharSequence>>, cell: CitedTableCell?) =
+    TableSegment(source, next, alignments, quoteDepth, tableStyle, density, cell)
+
   override fun sameContent(other: MarkdownSegment): Boolean =
     other is TableSegment && source == other.source
 }
@@ -311,7 +315,9 @@ private const val HEADER_ICON_SCALE = 1.08f
 private const val COPIED_MS = 1200L
 
 /** `missingImages`: drawn with a placeholder for an image that was not loaded yet. */
-internal class RenderedDocument(val segments: List<MarkdownSegment>, val missingImages: Boolean)
+internal class RenderedDocument(val segments: List<MarkdownSegment>, val missingImages: Boolean) {
+  val tableCount = segments.count { it is TableSegment }
+}
 
 /** What a document's views tell the hybrid view; one instance per document view. */
 internal class MarkdownCallbacks {
@@ -320,6 +326,8 @@ internal class MarkdownCallbacks {
   var onLinkClick: ((String) -> Unit)? = null
   var onLinkLongClick: ((url: String, anchor: View, x: Float, y: Float) -> Unit)? = null
   var onImageClick: ((String) -> Unit)? = null
+  var tableCiteLabel = ""
+  var onTableCite: ((MarkdownTableSelection) -> Unit)? = null
   var onTextLongClick: ((view: MarkdownTextView, segment: TextSegment, style: MarkdownStyle, x: Float, y: Float) -> Unit)? =
     null
 
@@ -587,6 +595,9 @@ private class TableGridView(context: Context) : View(context) {
     }
   var tableStyle: MarkdownStyle? = null
   var callbacks: MarkdownCallbacks? = null
+  var tableIndex = 0
+  var tableCount = 0
+  val selection = MarkdownTableSelectionView(this, ::cellAt)
   private val radius = BLOCK_RADIUS_DP * resources.displayMetrics.density
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val stroke = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -641,6 +652,11 @@ private class TableGridView(context: Context) : View(context) {
     setMeasuredDimension(grid?.width ?: 0, grid?.height ?: 0)
   }
 
+  override fun onDetachedFromWindow() {
+    selection.clear()
+    super.onDetachedFromWindow()
+  }
+
   override fun onDraw(canvas: Canvas) {
     val shown = grid ?: return
     val style = tableStyle ?: return
@@ -679,10 +695,12 @@ private class TableGridView(context: Context) : View(context) {
     }
     box.set(half, half, width - half, height - half)
     canvas.drawRoundRect(box, radius, radius, stroke)
+    selection.draw(canvas)
   }
 
-  private fun urlAt(x: Float, y: Float): String? {
+  private fun cellAt(x: Float, y: Float): MarkdownTableCell? {
     val shown = grid ?: return null
+    if (x < 0 || y < 0) return null
     var top = 0
     for (row in shown.rowHeights.indices) {
       val bottom = top + shown.rowHeights[row]
@@ -692,7 +710,8 @@ private class TableGridView(context: Context) : View(context) {
           val right = left + shown.columnWidths[column]
           if (x < right) {
             val cell = shown.cells[row][column] ?: return null
-            return linkAt(cell, (x - left - shown.padH).toInt(), (y - top - shown.padV).toInt())
+            val border = (shown.border / 2f).roundToInt()
+            return MarkdownTableCell(row, column, left + border + shown.padH, top + border + shown.padV, cell)
           }
           left = right
         }
@@ -704,11 +723,18 @@ private class TableGridView(context: Context) : View(context) {
   }
 
   override fun onTouchEvent(event: MotionEvent): Boolean {
+    val handlers = callbacks
+    val shown = grid
+    if (handlers?.onTableCite != null && shown != null) {
+      return selection.onTouch(event, shown, handlers, tableIndex, tableCount)
+    }
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         downX = event.x
         downY = event.y
-        activeUrl = urlAt(event.x, event.y)
+        activeUrl = cellAt(event.x, event.y)?.let { cell ->
+          linkAt(cell.layout, (event.x - cell.left).toInt(), (event.y - cell.top).toInt())
+        }
         return activeUrl != null
       }
       MotionEvent.ACTION_MOVE -> {
@@ -732,16 +758,29 @@ internal class TableView(context: Context) : ViewGroup(context) {
   private val gridView = TableGridView(context)
   private val scrollView = BlockScrollView(context)
   private var segment: TableSegment? = null
+  private var revealCell: CitedTableCell? = null
 
   init {
     scrollView.addView(gridView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
     addView(scrollView)
   }
 
-  fun bind(next: TableSegment, style: MarkdownStyle, callbacks: MarkdownCallbacks) {
+  fun bind(
+    next: TableSegment,
+    style: MarkdownStyle,
+    callbacks: MarkdownCallbacks,
+    tableIndex: Int,
+    tableCount: Int,
+  ) {
+    if (segment !== next || gridView.tableIndex != tableIndex || gridView.tableCount != tableCount ||
+      gridView.callbacks !== callbacks
+    ) clearSelection()
     gridView.callbacks = callbacks
+    gridView.tableIndex = tableIndex
+    gridView.tableCount = tableCount
     if (segment === next && gridView.tableStyle === style) return
     segment = next
+    revealCell = next.citedCell
     gridView.tableStyle = style
     gridView.grid = next.grid
     gridView.requestLayout()
@@ -750,7 +789,9 @@ internal class TableView(context: Context) : ViewGroup(context) {
     requestLayout()
   }
 
+  fun clearSelection() = gridView.selection.clear()
   fun unbind() {
+    clearSelection()
     segment = null
     gridView.grid = null
     gridView.callbacks = null
@@ -773,6 +814,19 @@ internal class TableView(context: Context) : ViewGroup(context) {
 
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
     scrollView.layout(0, 0, r - l, b - t)
+    val cell = revealCell ?: return
+    val shown = segment ?: return
+    val grid = shown.grid
+    revealCell = null
+    scrollView.scrollTo(grid.columnWidths.take(cell.column).sum(), 0)
+    val top = grid.rowHeights.take(cell.row).sum()
+    val bottom = top + grid.rowHeights[cell.row]
+    // Let the timeline finish placing the message before scrolling inside it.
+    postOnAnimation {
+      if (segment === shown && isAttachedToWindow) {
+        requestRectangleOnScreen(Rect(0, top, width, bottom), false)
+      }
+    }
   }
 }
 
@@ -914,8 +968,10 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
     val next = document.segments
     val sameStyle = shownStyle === style
     shownStyle = style
+    var tableIndex = 0
     for (index in next.indices) {
       val segment = next[index]
+      val tableNumber = if (segment is TableSegment) tableIndex++ else -1
       var child: View? = getChildAt(index)
       if (child != null && !matches(child, segment)) {
         // Everything from here on is another kind of block: start over from this index.
@@ -933,7 +989,7 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
       when (segment) {
         is TextSegment -> (child as MarkdownTextView).bind(segment, style, callbacks)
         is CodeSegment -> (child as CodeBlockView).bind(segment, style)
-        is TableSegment -> (child as TableView).bind(segment, style, callbacks)
+        is TableSegment -> (child as TableView).bind(segment, style, callbacks, tableNumber, document.tableCount)
       }
     }
     for (stale in childCount - 1 downTo next.size) recycle(stale)
@@ -960,6 +1016,7 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
 
   private fun recycle(index: Int) {
     val view = getChildAt(index)
+    if (view is TableView) view.clearSelection()
     removeViewInLayout(view)
     when (view) {
       is MarkdownTextView -> if (textPool.size < POOL_LIMIT) {
@@ -972,6 +1029,10 @@ internal class MarkdownContainerView(context: Context) : ViewGroup(context) {
         tablePool.addLast(view)
       }
     }
+  }
+
+  fun clearTableSelections() {
+    for (index in 0 until childCount) (getChildAt(index) as? TableView)?.clearSelection()
   }
 
   fun invalidateMeasureCache() {

@@ -17,6 +17,7 @@ import { platformFetch } from "../platform/globals.ts";
 import { t3Platform } from "../platform/native.ts";
 import { markStartupPhase, startupTraceIsActive } from "../platform/startupTrace.ts";
 import * as NitroWebSocket from "../platform/webSocket.ts";
+import { builtInTailnet } from "../features/device/builtInTailnet.ts";
 import * as BackgroundActivity from "./backgroundActivity.ts";
 import * as ConnectionPlatform from "./platform.ts";
 import * as Relay from "./relay.ts";
@@ -158,6 +159,7 @@ export const serverConfigOptions = {
   providerCatalogDigests: true,
   providerStatusDeltas: true,
   modelCapabilityProfiles: true,
+  slurmJobStatus: true,
 } as const;
 
 const layerClientState = ClientState.layer();
@@ -179,6 +181,7 @@ const layerConnection = layerClientState.pipe(
       ...serverConfigOptions,
       directWebSocketHeaders: true,
       pingInterval: "10 seconds",
+      builtInTailnet,
       onInitialConfig: () => markStartupPhase("Initial server config decoded"),
     }),
   ),

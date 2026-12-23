@@ -1,0 +1,178 @@
+import { useAtomValue } from "@effect/atom-react";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+  type ServerSettingsPatch,
+} from "@t3tools/contracts";
+import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
+import {
+  IDLE_THREAD_PROVIDERS,
+  idleThreadModePatch,
+  idleThreadState,
+  MAX_IDLE_MINUTES,
+  machineIdlePolicy,
+} from "@t3tools/shared/threadCachePolicy";
+import { msg } from "gt-i18n";
+import { View } from "nitro-ui-renderer";
+
+import { useMessages } from "../../i18n/messages.ts";
+import { appAtomRegistry } from "../../state/registry.ts";
+import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
+import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
+import { prompt } from "../../ui/uikit.ts";
+import { ChoiceRow } from "./controls.tsx";
+import { settingsTargetsAtom } from "./EnvironmentPicker.tsx";
+import {
+  IDLE_CONTEXT_THOUSANDS_MAX,
+  NITRO_IDLE_MODES,
+  parseIdleNumber,
+} from "./forkMachineIdle.ts";
+
+/**
+ * apps/mobile's MachineIdleSettings: one machine-wide rule for idle threads (when you return, before cache expiry or never) with each provider's idle time and compaction threshold. Older servers receive only compatible modes; read-only without the settings-write scope.
+ */
+export function ForkMachineIdleSettings(props: {
+  readonly environmentId: EnvironmentId;
+  /** Names the machine when Settings lists several. */
+  readonly machineLabel?: string;
+}) {
+  const { environmentId } = props;
+  const m = useMessages();
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  if (config == null) return null;
+  const settings = config.settings;
+  const policy = machineIdlePolicy(settings);
+  const machine = { settings, capabilities: config.environment.capabilities };
+  const state = idleThreadState(machine);
+  const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
+  const save = (patch: ServerSettingsPatch) => {
+    if (!canWrite) return;
+    void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
+      environmentId,
+      input: { patch },
+    });
+  };
+  const editNumber = async (input: {
+    readonly title: string;
+    readonly value: number;
+    readonly max: number;
+    readonly onSave: (value: number) => void;
+  }) => {
+    const raw = await prompt({
+      title: input.title,
+      initialValue: String(input.value),
+      confirmText: m(msg("Save")),
+    });
+    const value = raw === undefined ? null : parseIdleNumber(raw, input.max);
+    if (value !== null && value !== input.value) input.onSave(value);
+  };
+  const title = m(msg("Compact idle threads"));
+  const claudeOnly = m(
+    msg(
+      "This machine covers large idle Claude threads only. “Never” is unavailable while a Claude account has another setting.",
+    ),
+  );
+  const description = {
+    beforeCacheExpires: hasPolicy
+      ? m(
+          msg(
+            "Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.",
+          ),
+        )
+      : claudeOnly,
+    onReturn: hasPolicy
+      ? m(msg("Offer to compact a large idle Claude thread when you come back to it."))
+      : claudeOnly,
+    off: m(msg("Never compact an idle thread automatically.")),
+    legacy: m(
+      msg(
+        "Older settings still apply on this machine, for some threads or only for Claude. Choose again to replace them. If “Never” is unavailable, change the Claude account’s own setting first.",
+      ),
+    ),
+    warm: m(msg("“Keep warm” is being removed. Choose another setting.")),
+  }[state];
+  return (
+    <View layout={{ gap: 28 }}>
+      <GroupedSection
+        title={props.machineLabel === undefined ? title : `${title} · ${props.machineLabel}`}
+        footer={description}
+      >
+        {NITRO_IDLE_MODES.map((value) => {
+          const patch = idleThreadModePatch(machine, value);
+          return (
+            <ChoiceRow
+              key={value}
+              title={idleCompactionModeLabel(value, m)}
+              selected={state === value}
+              disabled={!canWrite || patch === null}
+              onPress={() => {
+                if (patch !== null && state !== value) save(patch);
+              }}
+            />
+          );
+        })}
+      </GroupedSection>
+      {hasPolicy && state === "beforeCacheExpires"
+        ? IDLE_THREAD_PROVIDERS.map(({ driver, label }) => {
+            const idleTitle = m(msg("Idle time (min)"));
+            const contextTitle = m(msg("Minimum context (k tokens)"));
+            const contextThousands = policy[driver].minContextTokens / 1_000;
+            return (
+              <GroupedSection key={driver} title={label}>
+                <GroupedRow
+                  title={idleTitle}
+                  detail={String(policy[driver].idleMinutes)}
+                  disabled={!canWrite}
+                  onPress={() =>
+                    void editNumber({
+                      title: m(msg`${{ provider: label }} · ${{ setting: idleTitle }}`),
+                      value: policy[driver].idleMinutes,
+                      max: MAX_IDLE_MINUTES[driver],
+                      onSave: (idleMinutes) =>
+                        save({ machineIdlePolicy: { [driver]: { idleMinutes } } }),
+                    })
+                  }
+                />
+                {state === "beforeCacheExpires" ? (
+                  <GroupedRow
+                    title={contextTitle}
+                    detail={String(contextThousands)}
+                    disabled={!canWrite}
+                    onPress={() =>
+                      void editNumber({
+                        title: m(msg`${{ provider: label }} · ${{ setting: contextTitle }}`),
+                        value: contextThousands,
+                        max: IDLE_CONTEXT_THOUSANDS_MAX,
+                        onSave: (value) =>
+                          save({
+                            machineIdlePolicy: { [driver]: { minContextTokens: value * 1_000 } },
+                          }),
+                      })
+                    }
+                  />
+                ) : null}
+              </GroupedSection>
+            );
+          })
+        : null}
+    </View>
+  );
+}
+
+/** One idle section per environment Settings shows; mounted beside the Providers list. */
+export function ForkMachineIdleSections() {
+  const targets = useAtomValue(settingsTargetsAtom);
+  return (
+    <>
+      {targets.map((target) => (
+        <ForkMachineIdleSettings
+          key={target.environmentId}
+          environmentId={target.environmentId}
+          {...(targets.length > 1 ? { machineLabel: target.label } : {})}
+        />
+      ))}
+    </>
+  );
+}

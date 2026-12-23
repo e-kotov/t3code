@@ -146,6 +146,8 @@ import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
 import { Composer, insertComposerCitation, useComposerQuoteLocked } from "./Composer.tsx";
+import { ForkThreadCacheHud } from "./ForkCacheHud.tsx";
+import { createCitationReveal, useCitationJump } from "./ForkCitationJump.tsx";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { forkMayShowInProgressReplyTime } from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
@@ -1238,6 +1240,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const composerAccessory = useMemo(
     () => (
       <>
+        {shell ? <ForkThreadCacheHud thread={shell} threadRef={threadRef} /> : null}
         {shell && missingWorkspace ? (
           <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
         ) : null}
@@ -1408,6 +1411,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               gap: 6,
             }}
           >
+            <ForkThreadCacheHud thread={shell} threadRef={threadRef} readOnly />
             <ThreadHandoffCard thread={shell} />
             <ChildThreadApprovals threadRef={threadRef} />
             <ProviderSubagentBar
@@ -1453,6 +1457,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               gap: 6,
             }}
           >
+            <ForkThreadCacheHud thread={shell} threadRef={threadRef} readOnly />
             <ThreadHandoffCard thread={shell} />
           </View>
         ) : (
@@ -1656,6 +1661,10 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     syncWorktreeSetupDetails(worktreeSetupProps);
   }, [worktreeSetupProps]);
 
+  const citationJump = useCitationJump(threadRef);
+  const citationId = citationJump?.id;
+  const citedMessageId = citationJump?.citation.messageId ?? null;
+  const [revealCitation] = useState(() => createCitationReveal(threadRef, foldExpansion));
   const prewarmedEntriesRef = useRef<{
     readonly environmentId: string;
     readonly threadId: string;
@@ -1685,7 +1694,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       feedCache,
       {
         toolCallVisibility,
-        revealedMessageId: null,
+        revealedMessageId: citedMessageId,
         windowsHost,
         hasSubagents,
         environmentId,
@@ -1695,6 +1704,13 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       locale,
     );
     foldExpansion.syncPresentedFolds(presented);
+    const anchorCitedRow = revealCitation(
+      citationId,
+      citedMessageId,
+      feed,
+      presented,
+      !syncingMessages && !historyLoading && items.length > 0,
+    );
     const unsettledRunId = threadFeedRunIsUnsettled(latestRun) ? latestRun.runId : null;
     const failedRunIds = failedFeedRunIds(feed, latestRun, feedCache);
     const lastAnswerByRun = new Map<RunId, string>();
@@ -1905,6 +1921,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         void waitForScrollIdle().then(() => {
           if (!cancelled) {
             rows.replaceData(listed);
+            anchorCitedRow?.();
             schedulePrewarm();
           }
         });
@@ -1915,6 +1932,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       }
       rows.replaceData(listed);
     }
+    anchorCitedRow?.();
     schedulePrewarm();
     return () => {
       cancelled = true;
@@ -1922,6 +1940,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     };
   }, [
     activeWorkStartedAt,
+    citationId,
+    citedMessageId,
     embedWidth,
     environmentId,
     expandedGroups,
@@ -1946,6 +1966,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     pendingGuestMessages,
     preparingWorktree,
     projection,
+    revealCitation,
     rows,
     runlessWorkStartedAt,
     setupTurnStarted,
@@ -2016,13 +2037,18 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     [canQuote, cwd, environmentId, foldExpansion, openAgents, threadId, threadRef],
   );
 
+  const citationAnchor = citationJump?.anchor;
   const timeline = useMemo(
     () => (
       <List
         dataSource={rows}
         renderers={renderers}
         estimatedItemSize={140}
-        {...(openAnchorKey ? { anchorItem: { type: "user-message", key: openAnchorKey } } : {})}
+        {...(citationAnchor
+          ? { anchorItem: citationAnchor }
+          : openAnchorKey
+            ? { anchorItem: { type: "user-message", key: openAnchorKey } }
+            : {})}
         // UIKit insets top/bottom safe area; KeyboardInset covers the composer up to its top edge.
         contentPadding={{
           left: contentSidesLeft,
@@ -2033,7 +2059,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         layout={{ flex: 1 }}
       />
     ),
-    [rows, openAnchorKey, contentSidesLeft, contentSidesRight],
+    [rows, openAnchorKey, contentSidesLeft, contentSidesRight, citationAnchor],
   );
 
   const showEmptyPlaceholder =

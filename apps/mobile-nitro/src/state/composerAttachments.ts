@@ -52,6 +52,12 @@ import { discardAttachmentFiles } from "./attachmentCache.ts";
 import { assetEnvironment } from "./assets.ts";
 import { readComposerDraft, setNewChatTarget } from "./composerDrafts.ts";
 import { environmentPresentations } from "./environments.ts";
+import {
+  isSharedDraftFile,
+  createSharedDraftPersistence,
+  mergeUnseenDraftAttachments,
+  suspendedDraftUploadsAtom,
+} from "./forkSharedDraftFiles.ts";
 import { readPreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import {
@@ -301,7 +307,13 @@ const uploadAttachment = Effect.fn("ComposerAttachments.upload")(function* (
 // like apps/mobile's composer upload worker; a send joins the running upload.
 const uploadRequestsAtom = Atom.make((get) => {
   const disconnected = new Set<EnvironmentId>();
-  const drafts = [...Object.values(get(draftsAtom)), ...get(unsentAttachmentsAtom)];
+  const suspended = get(suspendedDraftUploadsAtom);
+  const drafts = [
+    ...Object.entries(get(draftsAtom))
+      .filter(([key]) => !suspended.has(key))
+      .map(([, draft]) => draft),
+    ...get(unsentAttachmentsAtom),
+  ];
   const requests = drafts.flatMap(({ environmentId, attachments }): UploadRequest[] => {
     // The session and prepared connection outlive a dropped socket (Android closes it while a
     // system picker covers the app), and an upload started before the reconnect fails to mint.
@@ -316,7 +328,10 @@ const uploadRequestsAtom = Atom.make((get) => {
       Option.isSome(get(environmentSession.preparedConnectionValueAtom(environmentId)));
     if (!connected) disconnected.add(environmentId);
     return attachments
-      .filter((attachment) => !connected || canUpload(attachment, config))
+      .filter(
+        (attachment) =>
+          !isSharedDraftFile(attachment) && (!connected || canUpload(attachment, config)),
+      )
       .map((attachment) => ({ environmentId, attachment }));
   });
   return { requests, disconnected };
@@ -360,21 +375,42 @@ function setLiveDraft(
 ) {
   uploads();
   const { [key]: _previous, ...rest } = appAtomRegistry.get(draftsAtom);
-  appAtomRegistry.set(
-    draftsAtom,
-    attachments.length === 0 ? rest : { ...rest, [key]: { environmentId, attachments } },
-  );
+  const drafts =
+    attachments.length === 0 ? rest : { ...rest, [key]: { environmentId, attachments } };
+  appAtomRegistry.set(draftsAtom, drafts);
 }
+
+const sharedPersistence = createSharedDraftPersistence({
+  read: () => appAtomRegistry.get(draftsAtom),
+  restore: setLiveDraft,
+});
+export const loadSharedDraftFiles = sharedPersistence.load;
+export const flushSharedDraftFiles = sharedPersistence.flush;
+export { suspendDraftAttachmentUploads } from "./forkSharedDraftFiles.ts";
 
 function setDraft(
   key: string,
   environmentId: EnvironmentId,
   attachments: ReadonlyArray<DraftAttachment>,
 ) {
+  const previous = readDraftAttachments(key);
   setLiveDraft(key, environmentId, attachments);
+  if (previous.some(isSharedDraftFile) || attachments.some(isSharedDraftFile)) {
+    void flushSharedDraftFiles().catch(() => undefined);
+  }
   // An unsent new chat saves its files with its picks, including imports that finish after it closed.
-  const { newChat, newChatPicks } = readComposerDraft(key);
-  if (newChat && newChatPicks) setNewChatTarget(newChat, { ...newChatPicks, attachments });
+  const { newChat, newChatPicks, newChatFromCache } = readComposerDraft(key);
+  if (newChat && newChatPicks) {
+    setNewChatTarget(newChat, {
+      ...newChatPicks,
+      attachments: mergeUnseenDraftAttachments(
+        previous,
+        attachments,
+        newChatPicks.attachments,
+        newChatFromCache === true,
+      ),
+    });
+  }
 }
 
 export function readDraftAttachments(key: string): ReadonlyArray<DraftAttachment> {
@@ -427,6 +463,20 @@ export function restoreDraftAttachments(
   ]);
 }
 
+/** Removes entries whose cached files are now held by another draft. */
+export function detachDraftAttachments(
+  key: string,
+  environmentId: EnvironmentId,
+  attachments: ReadonlyArray<DraftAttachment>,
+): void {
+  const ids = new Set(attachments.map((attachment) => attachment.id));
+  setDraft(
+    key,
+    environmentId,
+    readDraftAttachments(key).filter((attachment) => !ids.has(attachment.id)),
+  );
+}
+
 /**
  * Takes `attachments` out of the draft for a send, keeping their uploads until `release`, so a
  * failed send puts them back ({@linkcode restoreDraftAttachments}) without uploading again.
@@ -437,6 +487,7 @@ export function takeDraftAttachments(
   attachments: ReadonlyArray<DraftAttachment>,
 ): () => void {
   const releases = attachments.map((attachment) => uploads().hold({ environmentId, attachment }));
+  const releaseShared = sharedPersistence.hold(key, environmentId, attachments);
   const ids = new Set(attachments.map((attachment) => attachment.id));
   // Keep the saved files until the outbox write succeeds and resetNewChat retires the draft.
   setLiveDraft(
@@ -448,6 +499,7 @@ export function takeDraftAttachments(
   return () =>
     queueMicrotask(() => {
       for (const release of releases) release();
+      releaseShared();
     });
 }
 
@@ -939,10 +991,17 @@ async function importSharedAttachments(
     readonly key: string;
     readonly environmentId: EnvironmentId;
     readonly fileURLs: ReadonlyArray<string>;
+    readonly attachmentId?: string;
   },
   isCurrent: () => boolean,
 ): Promise<{ readonly addedCount: number; readonly warnings: ReadonlyArray<string> }> {
   if (input.fileURLs.length === 0) return { addedCount: 0, warnings: [] };
+  if (input.attachmentId !== undefined) {
+    if (input.fileURLs.length !== 1) throw new Error("A shared attachment id requires one file");
+    if (readDraftAttachments(input.key).some(({ id }) => id === input.attachmentId)) {
+      return { addedCount: 0, warnings: [] };
+    }
+  }
   const remaining = PROVIDER_SEND_TURN_MAX_ATTACHMENTS - readDraftAttachments(input.key).length;
   if (remaining <= 0) {
     return { addedCount: 0, warnings: [mNow(ATTACHMENT_LIMIT_MESSAGE)] };
@@ -996,7 +1055,7 @@ async function importSharedAttachments(
                 ? fileAttachmentTooLargeMessage(picked.name, fileLimit, mNow)
                 : null;
     if (problem === null) {
-      accepted.push({ ...picked, kind, id: randomUUID() });
+      accepted.push({ ...picked, kind, id: input.attachmentId ?? randomUUID() });
     } else {
       rejected.push(picked);
       if (!warnings.includes(problem)) warnings.push(problem);
@@ -1004,7 +1063,12 @@ async function importSharedAttachments(
   }
   discardAttachmentFiles(rejected);
   if (accepted.length > 0) {
-    setDraft(input.key, input.environmentId, [...readDraftAttachments(input.key), ...accepted]);
+    const existing = readDraftAttachments(input.key);
+    if (input.attachmentId !== undefined && existing.some(({ id }) => id === input.attachmentId)) {
+      discardAttachmentFiles(accepted);
+      return { addedCount: 0, warnings };
+    }
+    setDraft(input.key, input.environmentId, [...existing, ...accepted]);
   }
   return { addedCount: accepted.length, warnings };
 }

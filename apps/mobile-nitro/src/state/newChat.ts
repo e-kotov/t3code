@@ -26,6 +26,7 @@ import { m as mNow } from "../i18n/messages.ts";
 import { randomUUID } from "../platform/native.ts";
 import {
   type DraftAttachment,
+  loadSharedDraftFiles,
   draftAttachmentsAtom,
   readDraftAttachments,
   restoreDraftAttachments,
@@ -34,10 +35,14 @@ import {
   type ComposerDraft,
   composerDraftsAtom,
   forgetNewChatTarget,
+  readComposerDraft,
   waitForComposerDraftsLoaded,
 } from "./composerDrafts.ts";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { readNewChatSeed } from "./newThreadProject.ts";
+import { isSharedDraftFile } from "./forkSharedDraftFiles.ts";
+import { moveSharedNewChatDestination, retireRecoveredSharedDraft } from "./forkSharedDraftMove.ts";
+import { forgetSharedNewChat, readSharedNewChat } from "./forkSharedNewChat.ts";
 import { readPreferences, savePreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
@@ -47,6 +52,7 @@ import {
   pendingTasksAtom as queuedTasksAtom,
   startThreadOutbox,
   threadPendingMessageAtom,
+  threadOutboxAtom,
 } from "./threadOutbox.ts";
 import { composerSettingsAtom, environmentProjects, environmentThreadShells } from "./threads.ts";
 
@@ -69,6 +75,10 @@ export type NewChatDraft = {
   readonly repositories: ReadonlyArray<string> | null;
   /** A pull request the thread starts from, in its own worktree at the PR's head. */
   readonly pullRequestReference?: string;
+  /** A referenced thread's existing checkout. */
+  readonly referenceWorktree?:
+    | { readonly path: string; readonly branch: string | null }
+    | undefined;
 };
 
 const freshDraft = (previous?: NewChatDraft): NewChatDraft => ({
@@ -172,14 +182,34 @@ export async function restoreUnsentNewChats(): Promise<void> {
     waitForComposerDraftsLoaded(),
     waitForReviewCommentsLoaded(),
   ]);
-  if (!outboxReady || appAtomRegistry.get(unsentNewChatsReadyAtom)) return;
+  if (!outboxReady) return;
+  const restoreNormal = !appAtomRegistry.get(unsentNewChatsReadyAtom);
+  const sharesReady = loadSharedDraftFiles().then(
+    () => true,
+    () => false,
+  );
+  const shareCleanup: Array<{ ref: ScopedThreadRef; sent: ReadonlySet<string> }> = [];
   const drafts = appAtomRegistry.get(composerDraftsAtom);
   for (const [key, { newChat, newChatPicks, newChatFromCache }] of Object.entries(drafts)) {
     if (!newChatFromCache || !newChat) continue;
     if (appAtomRegistry.get(creationStartedAtom(newChat))) {
-      forgetNewChatTarget(key);
+      const queued = appAtomRegistry
+        .get(threadOutboxAtom)
+        .find(
+          (chat) =>
+            chat.environmentId === newChat.environmentId && chat.threadId === newChat.threadId,
+        );
+      const sent = (queued?.attachments ?? newChatPicks?.attachments ?? []).filter(
+        isSharedDraftFile,
+      );
+      if (sent.length > 0 || readSharedNewChat(newChat) !== null) {
+        shareCleanup.push({ ref: newChat, sent: new Set(sent.map(({ id }) => id)) });
+      } else {
+        forgetNewChatTarget(key);
+      }
       continue;
     }
+    if (!restoreNormal) continue;
     if (!newChatPicks) continue;
     const { attachments, ...picks } = newChatPicks;
     // A composer opened before the file was read keeps what was picked in it since.
@@ -187,11 +217,17 @@ export async function restoreUnsentNewChats(): Promise<void> {
     if (Object.keys(appAtomRegistry.get(settings)).length === 0) {
       appAtomRegistry.set(settings, picks);
     }
-    if (readDraftAttachments(key).length === 0) {
-      restoreDraftAttachments(key, newChat.environmentId, attachments);
-    }
+    const liveIds = new Set(readDraftAttachments(key).map(({ id }) => id));
+    // The local share loader can have restored only the shared subset.
+    const missing = attachments.filter(({ id }) => !liveIds.has(id));
+    if (missing.length > 0) restoreDraftAttachments(key, newChat.environmentId, missing);
   }
+  // Ordinary unsent work is ready regardless of the Android share cache. Unresolved
+  // sent-share metadata remains available so the next active-app restore can retry.
   appAtomRegistry.set(unsentNewChatsReadyAtom, true);
+  if (await sharesReady) {
+    for (const { ref, sent } of shareCleanup) await retireRecoveredSharedDraft(ref, sent);
+  }
 }
 
 const sending = new Map<ThreadId, Promise<unknown>>();
@@ -214,7 +250,12 @@ export function newChatSent(threadId: ThreadId): Promise<void> {
 }
 
 /** Opens a draft: reuses the last project when `useLastProjectForNewThreads` is enabled. */
-export function beginNewChat(): void {
+export function beginNewChat(options?: { readonly restoreShared?: boolean }): void {
+  const savedShare = options?.restoreShared === true ? readSharedNewChat() : null;
+  if (savedShare !== null) {
+    restoreSharedNewChat(savedShare, savedShare.projectId);
+    return;
+  }
   const preferences = readPreferences();
   const previous = appAtomRegistry.get(newChatDraftAtom);
   const remembered = preferences.lastThreadProject;
@@ -233,6 +274,24 @@ export function beginNewChat(): void {
       projectId: seed?.projectId ?? null,
     }),
   });
+}
+
+export function restoreSharedNewChat(ref: ScopedThreadRef, projectId: ProjectId | null): void {
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  if (draft?.threadId === ref.threadId && draft.environmentId === ref.environmentId) {
+    if (draft.projectId !== projectId)
+      updateNewChat({ projectId, baseBranch: null, repositories: null });
+    return;
+  }
+  const saved = readComposerDraft(`${ref.environmentId}:${ref.threadId}`).newChat;
+  appAtomRegistry.set(
+    newChatDraftAtom,
+    saved?.environmentId === ref.environmentId &&
+      saved.threadId === ref.threadId &&
+      saved.projectId === projectId
+      ? saved
+      : { ...freshDraft(), ...ref, projectId },
+  );
 }
 
 /** Opens a draft on the pull request's project, to run in the PR's worktree. */
@@ -255,7 +314,7 @@ export function beginNewChatFromPullRequest(input: {
 export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): void {
   const current = appAtomRegistry.get(newChatDraftAtom);
   if (current === null) return;
-  const { pullRequestReference, ...rest } = current;
+  const { pullRequestReference, referenceWorktree, ...rest } = current;
   // A pull request belongs to the project it was opened on.
   const sameProject =
     (patch.environmentId === undefined || patch.environmentId === current.environmentId) &&
@@ -263,8 +322,25 @@ export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): v
   appAtomRegistry.set(newChatDraftAtom, {
     ...rest,
     ...(sameProject && pullRequestReference !== undefined ? { pullRequestReference } : {}),
+    ...(sameProject && patch.workspaceMode === undefined && referenceWorktree !== undefined
+      ? { referenceWorktree }
+      : {}),
     ...patch,
   });
+}
+
+/** Move a shared draft durably before switching the composer's machine key. */
+export function selectNewChatDestination(
+  patch: Partial<Omit<NewChatDraft, "threadId">> & {
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId | null;
+  },
+): Promise<boolean> {
+  return moveSharedNewChatDestination(
+    () => appAtomRegistry.get(newChatDraftAtom),
+    updateNewChat,
+    patch,
+  );
 }
 
 export function projectSettingsOf(config: ServerConfig | null, project: EnvironmentProject | null) {
@@ -365,11 +441,17 @@ export async function startNewChat(input: {
       ? settings.runtimeMode
       : defaultNewThreadRuntimeMode(config, project);
   const canWorktree = input.isGitRepo !== false || input.tracksGitRepositories;
-  const workspaceMode = canWorktree
-    ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))
-    : "local";
+  const reference = draft.referenceWorktree;
+  const workspaceMode =
+    canWorktree && reference === undefined
+      ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))
+      : "local";
   const branch =
-    workspaceMode === "worktree" ? (draft.baseBranch ?? input.currentBranch) : input.currentBranch;
+    reference !== undefined
+      ? reference.branch
+      : workspaceMode === "worktree"
+        ? (draft.baseBranch ?? input.currentBranch)
+        : input.currentBranch;
   const startFromOrigin =
     input.isGitRepo !== false &&
     (draft.startFromOrigin ?? projectSettingsOf(config, project).newWorktreesStartFromOrigin);
@@ -400,6 +482,7 @@ export async function startNewChat(input: {
     projectId: project.id,
     projectTitle: project.title,
     projectCwd: project.workspaceRoot,
+    ...(reference === undefined ? {} : { worktreePath: reference.path }),
     workspaceMode,
     branch,
     startFromOrigin,
@@ -420,6 +503,7 @@ export async function startNewChat(input: {
     };
   }
   if (!appAtomRegistry.get(unsentNewChatsReadyAtom)) void restoreUnsentNewChats();
+  await forgetSharedNewChat({ environmentId, threadId: draft.threadId }).catch(() => undefined);
   armLiveActivityForLocalWork({
     environmentId,
     threadTitle: title,

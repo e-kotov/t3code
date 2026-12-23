@@ -45,7 +45,9 @@ class T3AgentNotificationsModule : Module() {
     }
 
     Function("updateDirectNotificationConnections") { connectionsJson: String, scheme: String ->
-      appContext.reactContext?.let { DirectNotificationService.updateConnections(it, connectionsJson, scheme) }
+      appContext.reactContext?.let {
+        DirectNotificationService.updateConnections(it, connectionsJson, scheme, AgentNotifications::postDirectAlert)
+      }
     }
 
     Function("directNotificationStatus") {
