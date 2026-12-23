@@ -123,6 +123,7 @@ catalog:
 overrides:
   "blume@2.2.7>astro": 7.3.5
   "blume@2.2.7>@astrojs/node": 11.1.15
+  "blume@2.2.7>@astrojs/react": 7.1.9
   "@alchemy.run/cloudflare-runtime@2.0.0-beta.85>unenv": 2.0.0-rc.24
   # Pin every patched package, including transitive dependencies, so lockfile-free
   # release installs cannot drift past the patch. Update these with patchedDependencies.
