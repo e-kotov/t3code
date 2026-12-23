@@ -51,8 +51,6 @@ const withAccount = (idleCompaction: "off" | "onReturn") =>
     },
     {},
   );
-const ACCOUNT_NOTICE =
-  "A Claude account on this machine has its own idle setting and keeps it. To use “Never”, change that account’s setting first.";
 
 function view(
   target: IdleThreadMachineTarget,
@@ -191,16 +189,28 @@ it("returns a machine from Never without waking its older thread settings", asyn
 });
 
 it.each([
-  ["off", "Older settings", "When you return", "onReturn"],
-  ["onReturn", "When you return", "Before the cache expires (beta)", "beforeCacheExpires"],
+  [
+    "off",
+    "Older settings",
+    /change the Claude account’s own setting/,
+    "When you return",
+    "onReturn",
+  ],
+  [
+    "onReturn",
+    "When you return",
+    /Each Claude provider can override this/,
+    "Before the cache expires (beta)",
+    "beforeCacheExpires",
+  ],
 ] as const)(
   "disables Never under global %s while a Claude account ignores it",
-  async (global, shown, choice, idleCompaction) => {
+  async (global, shown, reason, choice, idleCompaction) => {
     const { element, onSave } = view(withAccount(global));
     await using screen = await render(element);
     const mode = screen.getByRole("combobox", { name: "Compact idle threads" });
     await expect.element(mode).toHaveTextContent(shown);
-    await expect.element(screen.getByText(ACCOUNT_NOTICE)).toBeVisible();
+    await expect.element(screen.getByText(reason)).toBeVisible();
     await mode.click();
     await expect
       .element(page.getByRole("option", { name: "Never" }))

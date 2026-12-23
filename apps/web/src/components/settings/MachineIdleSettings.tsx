@@ -136,18 +136,16 @@ export function IdleThreadSettings(props: {
   // Servers without machine policies have one mode, for Claude only and without numbers.
   const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
   const canReturn = idleThreadModePatch(machine, "onReturn") !== null;
-  const accountNotice = claudeAccountPreventsNever(machine)
-    ? gt`A Claude account on this machine has its own idle setting and keeps it. To use “Never”, change that account’s setting first.`
-    : undefined;
+  const upstream = gt`When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.`;
   const description = {
     beforeCacheExpires: hasPolicy
       ? gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
-      : gt`Compact a large idle Claude thread once, shortly before its prompt cache should expire.`,
-    onReturn: gt`Offer to compact a large idle Claude thread when you come back to it.`,
+      : upstream,
+    onReturn: hasPolicy
+      ? gt`Offer to compact a large idle Claude thread when you come back to it.`
+      : upstream,
     off: gt`Never compact an idle thread automatically.`,
-    legacy:
-      accountNotice ??
-      gt`Older settings still apply on this machine, for some threads or only for Claude. Choose again to replace them.`,
+    legacy: gt`Older settings still apply on this machine, for some threads or only for Claude. Choose again to replace them. If “Never” is unavailable, change the Claude account’s own setting first.`,
     warm: gt`“Keep warm” is being removed. Choose another setting.`,
   }[state];
   const label = (value: string | null) =>
@@ -164,11 +162,7 @@ export function IdleThreadSettings(props: {
         settingKeys={hasPolicy ? ["machineIdlePolicy"] : ["idleCompaction", "compactIdleThreads"]}
         description={description}
         status={
-          !canReturn
-            ? gt`Update T3 Code on this machine to use “When you return”.`
-            : state === "legacy"
-              ? undefined
-              : accountNotice
+          canReturn ? undefined : gt`Update T3 Code on this machine to use “When you return”.`
         }
         control={
           <Select

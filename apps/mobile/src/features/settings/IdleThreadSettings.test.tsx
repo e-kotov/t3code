@@ -78,8 +78,6 @@ const withAccount = (idleCompaction: "off" | "onReturn") =>
     },
     {},
   );
-const ACCOUNT_NOTICE =
-  "A Claude account on this machine has its own idle setting and keeps it. To use “Never”, change that account’s setting first.";
 
 function setup(target: IdleThreadMachineTarget, others: ReadonlyArray<IdleThreadMachineTarget>) {
   const onSave = vi.fn(async (_id: EnvironmentId, _patch: ServerSettingsPatch) => true);
@@ -137,14 +135,20 @@ it("returns a machine from Never without waking its older thread settings", asyn
 });
 
 it.each([
-  ["off", undefined, "When you return", "onReturn"],
-  ["onReturn", "When you return", "Before the cache expires (beta)", "beforeCacheExpires"],
+  ["off", undefined, "change the Claude account’s own setting", "When you return", "onReturn"],
+  [
+    "onReturn",
+    "When you return",
+    "“Never” is unavailable",
+    "Before the cache expires (beta)",
+    "beforeCacheExpires",
+  ],
 ] as const)(
   "disables Never under global %s while a Claude account ignores it",
-  async (global, selected, choice, idleCompaction) => {
+  async (global, selected, reason, choice, idleCompaction) => {
     using screen = setup(withAccount(global), []);
     expect(screen.host.querySelector('[aria-checked="true"]')?.textContent).toBe(selected);
-    expect(screen.host.textContent).toContain(ACCOUNT_NOTICE);
+    expect(screen.host.textContent).toContain(reason);
     await expect(screen.press("Never")).rejects.toThrow("Cannot press Never");
     await screen.press(choice);
     expect(screen.onSave.mock.calls).toEqual([["Older", { idleCompaction }]]);
