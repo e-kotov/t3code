@@ -1,4 +1,4 @@
-import type { Path } from "effect/Path";
+import type * as Path from "effect/Path";
 import * as ChildProcess from "effect/process/ChildProcess";
 
 export const FORK_HISTORY_SWIPE_RESOURCE = {
@@ -7,7 +7,7 @@ export const FORK_HISTORY_SWIPE_RESOURCE = {
 } as const;
 
 export function forkSwipeBuildCommand(
-  path: Path,
+  path: Path.Path,
   repoRoot: string,
   resources: string,
   arch: string,
