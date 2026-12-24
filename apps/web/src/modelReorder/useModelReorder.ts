@@ -103,9 +103,14 @@ export function useModelReorder({
     readonly order: ReadonlyArray<string>;
     readonly replaces: string;
   } | null>(null);
-  const cancelRef = useRef<(() => void) | null>(null);
+  const activeRef = useRef<{ readonly listId: string; readonly cancel: () => void } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends an active drag in the commit that replaces or unmounts its list, before a release could save its order to the next one
-  useLayoutEffect(() => () => cancelRef.current?.(), [listId]);
+  useLayoutEffect(
+    () => () => {
+      if (activeRef.current?.listId === listId) activeRef.current.cancel();
+    },
+    [listId],
+  );
 
   const saved = rows.map((row) => row.key);
   const savedSignature = JSON.stringify(saved);
@@ -129,7 +134,7 @@ export function useModelReorder({
     const view = handle.ownerDocument.defaultView;
     const group = handle.dataset.modelReorderGroup;
     const list = view && scrollParent(handle, view);
-    if (event.button !== 0 || cancelRef.current || !view || !list || group === undefined) return;
+    if (event.button !== 0 || activeRef.current || !view || !list || group === undefined) return;
 
     const { pointerId, clientY: startY } = event;
     const listeners = new AbortController();
@@ -168,13 +173,13 @@ export function useModelReorder({
     const finish = (save: boolean) => {
       listeners.abort();
       view.cancelAnimationFrame(frame);
-      cancelRef.current = null;
+      activeRef.current = null;
       if (!dragging) return;
       setDrag(null);
       if (save) commit(next);
       else swallowPendingRelease(view, pointerId);
     };
-    cancelRef.current = () => finish(false);
+    activeRef.current = { listId, cancel: () => finish(false) };
 
     const options = { capture: true, signal: listeners.signal };
     view.addEventListener(
