@@ -34,7 +34,8 @@ export function readPastedComposerClipboard(
   preserveT3Context = false,
 ) {
   const plain = readPastedPlainText(clipboardData);
-  if (!plain || (plainTextOnly && !preserveT3Context)) return { text: plain, context: null, hasCopiedContext: false };
+  if (!plain || (plainTextOnly && !preserveT3Context))
+    return { text: plain, context: null, hasCopiedContext: false };
   const html = clipboardData.getData("text/html");
   const text = plainTextOnly ? plain : restorePastedMarkdownLinks(plain, html);
   const copied =

@@ -69,7 +69,8 @@ jobs:
         run: |
           git checkout -q -- .
           status=0
-          for config in $(git ls-files '*/tsconfig.json' ':!.repos' ':!apps/marketing'); do
+          # Upstream's CI does not typecheck evals.
+          for config in $(git ls-files '*/tsconfig.json' ':!.repos' ':!apps/marketing' ':!evals'); do
             package=$(dirname "$config")
             [ -f "$package/package.json" ] || continue
             echo "::group::$package"
@@ -81,7 +82,7 @@ jobs:
         if: "!cancelled()"
         run: |
           git diff --name-only --diff-filter=AM -z "$UPSTREAM_SHA" HEAD -- '*.ts' '*.tsx' '*.mjs' '*.cjs' |
-            xargs -0 -r vp lint
+            xargs -0 -r vp exec effect-tsgo vp lint
       - name: Find unused code
         if: "!cancelled()"
         run: vp run knip:check

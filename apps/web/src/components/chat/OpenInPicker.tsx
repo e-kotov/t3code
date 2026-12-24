@@ -6,8 +6,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { FORK_OPEN_IN_OPTIONS } from "./forkOpenInOptions";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import {
-  EditorId, } from "@t3tools/contracts/editor";
+import { EditorId } from "@t3tools/contracts/editor";
 import { T, useGT, useMessages } from "gt-react";
 import { memo, use, useRef } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";

@@ -4788,7 +4788,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     onExpandTurn: (runId) =>
       setInteractionState((current) => ({
         ...current,
-        expandedTurnIds: new Set([...current.expandedTurnIds, runId]),
+        runFolds: expandRunFold(current.runFolds, runId),
       })),
   });
   const gapSeamsByRow = useMemo(

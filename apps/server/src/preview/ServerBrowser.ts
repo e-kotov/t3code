@@ -3751,7 +3751,7 @@ const make = Effect.gen(function* () {
           await resolveDialog(tab, {
             accept: false,
             authChallengeId: stoppedDialog.authChallengeId,
-          }).catch(constVoid);
+          }).catch(Function.constVoid);
         }
         // Stopping a committed document need not emit Playwright's load or requestfailed events.
         settleStoppedNavigation(tab, generation);

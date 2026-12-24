@@ -1068,6 +1068,7 @@ function ChatsContent() {
       m,
     ],
   );
+  const items = ForkHome.useItems(fork, upstreamItems, selectedThreadKey);
   const jumpRows = useMemo(
     () => items.filter((entry) => entry.type === "list-thread" || entry.type === "list-pending"),
     [items],
@@ -1091,7 +1092,6 @@ function ChatsContent() {
     [jumpHintsVisible, focused, jumpRows],
   );
 
-  const items = ForkHome.useItems(fork, upstreamItems, selectedThreadKey);
   const visibleThreads = useMemo(
     () => items.flatMap((item) => (item.type === "list-thread" ? [item.item.thread] : [])),
     [items],

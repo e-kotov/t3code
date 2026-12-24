@@ -16,6 +16,7 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
+import * as ServerConfig from "../config.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -93,6 +94,9 @@ const service = (saved: Ref.Ref<ReadonlyArray<ScheduledTaskUpsertInput>>) =>
   OrchestratorMcpService.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-scheduled-model-" }).pipe(
+          Layer.provide(NodeServices.layer),
+        ),
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
@@ -288,6 +292,9 @@ const liveHarness = (
               defaultModelSelection: null,
             } as never),
         }),
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-scheduled-model-" }).pipe(
+          Layer.provide(NodeServices.layer),
+        ),
         secretsLayer,
         Layer.mock(RemoteDelegation.RemoteDelegation)({}),
         scheduledTaskLayer,

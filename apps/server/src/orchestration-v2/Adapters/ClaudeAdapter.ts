@@ -174,10 +174,7 @@ import type {
   ProviderUserInputAnswers,
 } from "@t3tools/contracts/providerPolicy";
 import type { ProviderRuntimeModeLimitReason } from "@t3tools/contracts/server";
-import {
-  type AgentFeedbackMode,
-  ClaudeSettings,
-} from "@t3tools/contracts/settings";
+import { type AgentFeedbackMode, ClaudeSettings } from "@t3tools/contracts/settings";
 
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure note filter.

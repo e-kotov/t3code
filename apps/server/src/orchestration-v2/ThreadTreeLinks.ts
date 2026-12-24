@@ -17,7 +17,6 @@ import type { ProjectionRecordFilter, ProjectionRecords } from "./ProjectionStor
 import { launchedTarget } from "./threadReferenceExtraction.ts";
 import * as ThreadReferenceIndex from "./ThreadReferenceIndex.ts";
 
-
 type Records = Pick<OrchestrationV2ThreadProjection, "thread" | "subagents" | "turnItems">;
 
 /** The thread management service, or the projection store it reads in tests. */

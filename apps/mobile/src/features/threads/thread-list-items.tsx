@@ -1,7 +1,6 @@
 import { useNewThreadReferenceMenu } from "./useNewThreadReferenceMenu";
 import { useThreadCachePolicyMenu } from "./ThreadCachePolicyControl";
 import { threadRowCacheNode } from "./ForkThreadRowCache";
-import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import {
   threadGroupRowLayout,
   type ThreadGroupRow,

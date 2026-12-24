@@ -81,6 +81,8 @@ export function bindNativeHistorySwipe(bridge: Bridge, feedback: Feedback): () =
 
     let swipe = (contact.gesture ??= {
       kind: "pending",
+      // Native swipes come from a trackpad, never from a mouse wheel's notches.
+      notchesOnly: false,
       path: [],
       y: event.clientY,
       sumX: 0,

@@ -2,8 +2,6 @@ import * as Schema from "effect/Schema";
 import { PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { buildGramRemoteOpenUrl, FORK_EDITORS } from "./fork/forkEditors.ts";
 import { CustomLaunchEditorInput } from "./fork/customEditors.ts";
-export { CustomEditorCommand, CustomEditorUrlInput } from "./fork/customEditors.ts";
-export { buildCustomEditorUrl, customEditorArguments } from "./fork/customEditorTemplates.ts";
 
 export const EditorLaunchStyle = Schema.Literals(["direct-path", "goto", "line-column"]);
 export type EditorLaunchStyle = typeof EditorLaunchStyle.Type;
