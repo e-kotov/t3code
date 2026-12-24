@@ -5,7 +5,7 @@ import type {
   OrchestrationV2RunAttempt,
   OrchestrationV2TurnItem,
   OrchestrationV2UserMessageInputIntent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as ForkTimelineVisibility from "./forkTimelineVisibility.ts";
 
 export function withPreviousProviderTurnUsage(

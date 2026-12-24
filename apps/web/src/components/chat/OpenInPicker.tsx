@@ -4,7 +4,10 @@ import { configuredEditorLabel } from "../../forkEditorLabels";
 import { configuredOpenInOptions, reportEditorOpenFailure } from "./configuredOpenInOptions";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { FORK_OPEN_IN_OPTIONS } from "./forkOpenInOptions";
-import { AuthOrchestrationOperateScope, EditorId, type EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
+  EditorId, } from "@t3tools/contracts/editor";
 import { T, useGT, useMessages } from "gt-react";
 import { memo, use, useRef } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
