@@ -5,7 +5,7 @@
       Validate scripts/fork-features.json: every feature names existing tests and every
       fork-owned test belongs to a feature. Require README's feature list to match it. With
       --before (the fork main a sync started from), every file the fork owned there must still
-      exist in --rev.
+      exist in --rev, or have moved to another fork-owned path with most of its content.
   approval --before REV [--rev REV]
       Print why an automated resolution needs Egor's approval before it reaches main: it changed
       fork-owned tests or guard files, or it shrank fork mounts in upstream files. Empty if none.
@@ -54,6 +54,15 @@ def fork_owned(rev):
     if rev is None:
         owned.update(git("ls-files", "--others", "--exclude-standard").splitlines())
     return owned
+
+
+def moved(before, rev):
+    """Fork-owned files Git recognizes at a new fork-owned path, by old path."""
+    rows = git("diff", "--name-status", "--find-renames=70%", "-l0", "--diff-filter=R", before,
+               *([rev] if rev else []))
+    owned = fork_owned(rev)
+    pairs = (row.split("\t")[1:] for row in rows.splitlines())
+    return {old: new for old, new in pairs if new in owned}
 
 
 def exists(rev, path):
@@ -114,7 +123,8 @@ def check(rev, before):
     elif readme_with(readme, features) != readme:
         errors.append(f"{README} feature list is stale: run python3 scripts/fork-feature-guard.py readme --write")
     if before:
-        lost = sorted(path for path in fork_owned(before) if not exists(rev, path))
+        lost = [path for path in fork_owned(before) if not exists(rev, path)]
+        lost = sorted(set(lost) - set(moved(before, rev))) if lost else []
         if lost:
             errors.append("fork-owned files from " + before + " are missing; restore them "
                           "(retiring a feature is Egor's decision):\n  " + "\n  ".join(lost))
