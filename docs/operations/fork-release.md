@@ -205,6 +205,12 @@ ARM64 APK. Upstream's app config is unchanged. Each build prints ccache hit/miss
 its job summary. Compiler contents and source inputs are validated by ccache,
 including when a fallback key restores an older entry.
 
+Only `release-fork.yml` saves Gradle caches. Every other fork check restores them with
+`cache-read-only: true`, and `scripts/fork-prune-actions-caches.test.py` enforces it: a second
+3 GB set from checks on `main` uses up the repository's 10 GB, and GitHub can then evict the
+caches the next release needs. The same test rejects `cache: true` on `setup-vp`, which saves
+another 1.3 GB package store per pull request; use `./.github/actions/setup-ci-deps`.
+
 An evicted cache set made one release about 11 minutes slower, so caches that can
 never be restored again should not crowd out `main`'s. `fork-actions-cache-prune.yml`
 runs `scripts/fork-prune-actions-caches.py` weekly and lists the only caches it may
