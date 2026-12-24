@@ -10,6 +10,24 @@ import { lazy, Suspense, useState } from "react";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useEnvironmentConnected, useEnvironmentLabel } from "../../state/environments";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import type { MarkdownExtensions } from "../../markdown/wordsHast";
+
+const assistantExtensions = new WeakMap<MarkdownExtensions, MarkdownExtensions>();
+const otherExtensions = new WeakMap<MarkdownExtensions, MarkdownExtensions>();
+
+/** Preserve parse-cache identity and enable references only for actual assistant messages. */
+export function machineRefsExtensions(
+  extensions: MarkdownExtensions,
+  enabled: boolean,
+): MarkdownExtensions {
+  if (Boolean(extensions.machineFileReferences) === enabled) return extensions;
+  const cache = enabled ? assistantExtensions : otherExtensions;
+  const cached = cache.get(extensions);
+  if (cached) return cached;
+  const result = { ...extensions, machineFileReferences: enabled };
+  cache.set(extensions, result);
+  return result;
+}
 
 const ForkMachinePdfBrowseDialog = lazy(() =>
   import("./ForkMachinePdfBrowseDialog").then((module) => ({

@@ -252,7 +252,7 @@ import {
 import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 import { parseMachineFileReference } from "@t3tools/shared/forkMachineFileReference";
-import { ForkMachineFileReference } from "./chat/ForkMachineFileReference";
+import { ForkMachineFileReference, machineRefsExtensions } from "./chat/ForkMachineFileReference";
 import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
 import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
@@ -763,6 +763,7 @@ function useChatMarkdownState(
     environmentId: explicitEnvironmentId,
     onTaskListChange,
     isStreaming = false,
+    streamingId,
     previewMarkdownFences = false,
     skills = EMPTY_MARKDOWN_SKILLS,
     onUseArtifactTemplate,
@@ -1362,6 +1363,7 @@ function useChatMarkdownState(
     workspaceMutationId,
     inlineCodeFileLinkMetaByText,
     inline,
+    machineRefs: !!(streamingId && threadRef && previewMarkdownFences && !inline),
     mathEnabled,
     isStreaming,
     previewMarkdownFences,
@@ -1443,12 +1445,13 @@ function MarkdownCode({
     imageBaseDir,
     inlineCodeFileLinkMetaByText,
     fileLinkChip,
+    machineRefs,
     windowsDrivePaths,
   } = use(ChatMarkdownRendererContext);
   const insideLink = use(MarkdownLinkContext);
   if (node?.properties?.dataInlineCode != null) {
     const codeText = nodeToPlainText(children);
-    const reference = parseMachineFileReference(codeText.trim());
+    const reference = machineRefs ? parseMachineFileReference(codeText.trim()) : null;
     if (reference && !insideLink) return <ForkMachineFileReference reference={reference} />;
     const fileLinkMeta =
       inlineCodeFileLinkMetaByText.get(codeText.trim()) ??
@@ -2366,11 +2369,7 @@ function parseOptions(
   if (!byFlags) markdownOptions.set(extensions, (byFlags = new Map()));
   const key = `${+flags.math}${+flags.breaks}${+flags.escapeHtml}${+flags.insights}${+flags.speechOffsets}`;
   let options = byFlags.get(key);
-  if (!options)
-    byFlags.set(
-      key,
-      (options = { ...flags, extensions: { ...extensions, machineFileReferences: true } }),
-    );
+  if (!options) byFlags.set(key, (options = { ...flags, extensions }));
   return options;
 }
 
@@ -2449,7 +2448,7 @@ function markdownIslandOptions(state: ChatMarkdownComponentState): MarkdownIslan
         case "code": {
           if (node.properties.dataInlineCode == null) return false;
           const codeText = hastPlainTextDeep(node);
-          if (parseMachineFileReference(codeText.trim())) return true;
+          if (state.machineRefs && parseMachineFileReference(codeText.trim())) return true;
           return (
             (inlineCodeFileLinkMetaByText.get(codeText.trim()) ??
               resolveInlineCodeFileLinkMeta(codeText, cwd, imageBaseDir ?? cwd, homeDirectory)) !=
@@ -2600,7 +2599,7 @@ function ChatMarkdown({
   const bindMarkdownRef = (node: HTMLElement | null) => {
     markdownRef.current = node;
   };
-  const markdown = parseOptions(extensions, {
+  const markdown = parseOptions(machineRefsExtensions(extensions, componentState.machineRefs), {
     math: componentState.mathEnabled,
     breaks: lineBreaks,
     escapeHtml: !parseRawHtml,

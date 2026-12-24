@@ -67,14 +67,13 @@ function BrowseProjectPdfs(props: { readonly target: ProjectTarget; readonly onB
     },
     80,
   );
-  const paths = selectedProjectPdfs(
-    search.entries,
-    search.isPending ||
-      search.searchedQuery !== query.trim() ||
-      search.searchedTarget.environmentId !== target.environmentId ||
-      search.searchedTarget.cwd !== target.workspaceRoot ||
-      !!search.error,
-  );
+  const searchIsCurrent =
+    !search.isPending &&
+    search.searchedQuery === query.trim() &&
+    search.searchedTarget.environmentId === target.environmentId &&
+    search.searchedTarget.cwd === target.workspaceRoot &&
+    !search.error;
+  const paths = selectedProjectPdfs(search.entries, !searchIsCurrent);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 p-4">
       <div className="flex shrink-0 items-center gap-2">
@@ -110,7 +109,11 @@ function BrowseProjectPdfs(props: { readonly target: ProjectTarget; readonly onB
                 <span className="min-w-0 break-all text-start whitespace-normal">{path}</span>
               </Button>
             ))}
-            {!search.isPending && !search.error && query.trim() && paths.length === 0 ? (
+            {searchIsCurrent && search.truncated ? (
+              <p className="p-2 text-sm text-muted-foreground">
+                {m(msg("More matches available. Refine your search."))}
+              </p>
+            ) : searchIsCurrent && query.trim() && paths.length === 0 ? (
               <p className="p-2 text-sm text-muted-foreground">{m(msg("No matching files."))}</p>
             ) : null}
           </div>

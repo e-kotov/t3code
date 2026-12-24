@@ -41,7 +41,11 @@ const project = {
 
 // Hydrate real client atoms with one destination project and a local PDF fixture. The
 // only available grant is for a server-returned, relative selection on the destination.
-function registryFor(options: { readonly connected: boolean; readonly allowed: boolean }) {
+function registryFor(options: {
+  readonly connected: boolean;
+  readonly allowed: boolean;
+  readonly truncated?: boolean;
+}) {
   const connection = {
     phase: options.connected ? "connected" : "offline",
     error: null,
@@ -101,7 +105,10 @@ function registryFor(options: { readonly connected: boolean; readonly allowed: b
     Atom.initialValue(preparedStreamAtom, AsyncResult.success(prepared), { skipInitialRun: true }),
     Atom.initialValue(
       searchAtom,
-      AsyncResult.success({ entries: [{ path, kind: "file" }], truncated: false }),
+      AsyncResult.success({
+        entries: [{ path: options.truncated ? "draft.txt" : path, kind: "file" }],
+        truncated: options.truncated ?? false,
+      }),
       { skipInitialRun: true },
     ),
     Atom.initialValue(
@@ -191,4 +198,25 @@ it.each([
   await expect
     .element(page.getByRole("button", { name: /Destination project/ }))
     .not.toBeInTheDocument();
+});
+
+it("asks to refine a truncated search rather than reporting no PDFs", async () => {
+  using stack = new DisposableStack();
+  const registry = stack.adopt(
+    registryFor({ connected: true, allowed: true, truncated: true }),
+    (value) => value.dispose(),
+  );
+  await using _screen = await render(
+    <RegistryContext value={registry}>
+      <ForkMachinePdfBrowseDialog
+        environmentId={destinationId}
+        machineLabel="Destination"
+        onClose={() => undefined}
+      />
+    </RegistryContext>,
+  );
+  await page.getByRole("button", { name: /Destination project/ }).click();
+  await page.getByRole("textbox", { name: "Search files…" }).fill("draft");
+  await expect.element(page.getByText("More matches available. Refine your search.")).toBeVisible();
+  await expect.element(page.getByText("No matching files.")).not.toBeInTheDocument();
 });
