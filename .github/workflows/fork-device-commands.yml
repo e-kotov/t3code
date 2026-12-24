@@ -57,7 +57,7 @@ jobs:
         run: |
           status=0
           for package in packages/contracts apps/desktop apps/web apps/mobile; do
-            (cd "$package" && vp run typecheck) || status=1
+            (cd "$package" && vp exec effect-tsgo tsrs --noEmit --pretty false) || status=1
           done
           exit "$status"
       - name: Focused tests
@@ -68,7 +68,7 @@ jobs:
           (cd apps/web && vp test run --project unit src/deviceCommands/deviceCommands.logic.test.ts)
       - name: Lint feature code
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: vp lint apps/desktop/src/deviceUtilities apps/web/src/deviceUtilities apps/mobile/src/features/device-utilities packages/contracts/src/fork/deviceUtilities.ts packages/contracts/src/fork/deviceUtilities.test.ts apps/desktop/src/deviceCommands apps/web/src/deviceCommands apps/web/src/routes/settings.commands.tsx apps/mobile/src/features/device-commands packages/contracts/src/fork/deviceCommands.ts packages/contracts/src/fork/deviceCommands.test.ts
+        run: vp exec effect-tsgo vp lint apps/desktop/src/deviceUtilities apps/web/src/deviceUtilities apps/mobile/src/features/device-utilities packages/contracts/src/fork/deviceUtilities.ts packages/contracts/src/fork/deviceUtilities.test.ts apps/desktop/src/deviceCommands apps/web/src/deviceCommands apps/web/src/routes/settings.commands.tsx apps/mobile/src/features/device-commands packages/contracts/src/fork/deviceCommands.ts packages/contracts/src/fork/deviceCommands.test.ts
       - uses: actions/setup-java@v4
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         with:
