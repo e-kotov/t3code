@@ -29,9 +29,9 @@ jobs:
       - name: Lint, types and format
         run: |
           status=0
+          vp fmt apps/web/src/modelReorder apps/web/src/components/chat/HeaderContextLabels.app.browser.test.tsx apps/web/src/components/chat/ModelListRow.tsx apps/web/src/components/chat/ModelPickerContent.tsx apps/web/src/components/settings/ProviderModelsSection.tsx apps/web/src/components/settings/ProviderSettingsPanel.tsx scripts/fork-features.json
+          git diff --exit-code || status=1
           vp run check apps/web/src/modelReorder apps/web/src/components/chat/HeaderContextLabels.app.browser.test.tsx apps/web/src/components/chat/ModelListRow.tsx apps/web/src/components/chat/ModelPickerContent.tsx apps/web/src/components/settings/ProviderModelsSection.tsx apps/web/src/components/settings/ProviderSettingsPanel.tsx || status=1
-          vp fmt apps/web/src/modelReorder apps/web/src/components/chat apps/web/src/components/settings scripts/fork-features.json
-          git diff
           exit "$status"
   catalogs:
     if: github.repository == 'e-kotov/t3code'

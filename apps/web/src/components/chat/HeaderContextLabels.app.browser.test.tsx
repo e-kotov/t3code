@@ -133,7 +133,9 @@ async function openFavorites(name: string, codexModels: ReadonlyArray<string>) {
     patches,
     trigger,
     handleOf: (model: string) =>
-      page.getByRole("option", { name: model }).getByRole("button", { name: "Drag to reorder" }),
+      page
+        .getByRole("option", { name: new RegExp(`^${model}`) })
+        .getByRole("button", { name: "Drag to reorder" }),
     /** Top to bottom: a virtualized list doesn't keep its rows in DOM order. */
     order: () =>
       options
@@ -168,7 +170,10 @@ it("drags a favorite above another provider's in the model picker", async () => 
 });
 
 it("scrolls a long list of favorites while one is dragged past its edge", async () => {
-  const models = Array.from({ length: 24 }, (_, index) => `model-${String(index).padStart(2, "0")}`);
+  const models = Array.from(
+    { length: 24 },
+    (_, index) => `model-${String(index).padStart(2, "0")}`,
+  );
   await using picker = await openFavorites("reorder-long", models);
   const handle = picker.handleOf("model-00").element();
   const { left, top } = handle.getBoundingClientRect();
