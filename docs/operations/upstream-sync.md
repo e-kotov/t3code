@@ -30,6 +30,7 @@ they are not tied to upstream stable releases.
    import that the typecheck rejects).
    Finally `fork-import-check.py` lists imports that no longer resolve. Upstream can move or remove
    a module without touching the fork files that use it, and Git reports no conflict for that.
+
 2. `tidy` formats the files mergiraf resolved, which it leaves unformatted, and commits the route
    tree that `scripts/fork-route-tree.mjs` regenerated with the web build's TanStack generator, so
    the fork's route files are listed again.

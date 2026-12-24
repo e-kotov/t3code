@@ -170,7 +170,8 @@ class ForkMergeTests(unittest.TestCase):
 
     def test_imports_merge_by_name(self):
         """Upstream regroups imports while the fork adds one: nothing disagrees."""
-        body = "\nexport const x = [a, b];\n"
+        # Untouched lines between the edits, so only the imports can conflict.
+        body = "\nexport const x = [a, b];\n\nexport const y = 1;\n\n"
         base = 'import { a, b, gone } from "pkg";\n' + body
         fork = 'import { a, b, f, gone } from "pkg";\nimport { g } from "./fork.ts";\n' + body + "f(g);\n"
         upstream = 'import { a } from "pkg/a";\nimport { b } from "pkg/b";\n' + body.replace("[a", "[1, a")
