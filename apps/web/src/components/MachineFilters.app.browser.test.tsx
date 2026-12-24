@@ -120,7 +120,7 @@ function machine(
   };
 }
 
-async function mount() {
+async function mount(machineScope: EnvironmentId | null = null) {
   const stack = new AsyncDisposableStack();
   try {
     machines.primaryOffline = false;
@@ -130,7 +130,10 @@ async function mount() {
       machine(GWDG, "GWDG", "reconnecting"),
       machine(HUB, "hub", "connected"),
     ];
-    useUiStateStore.setState({ sidebarEnvironmentScopeId: null, sidebarProjectScopeKeys: [] });
+    useUiStateStore.setState({
+      sidebarEnvironmentScopeId: machineScope,
+      sidebarProjectScopeKeys: [],
+    });
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
       onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -207,6 +210,18 @@ it("toggles machine filters with Shift-click and Shift+Enter without closing the
   expect(useUiStateStore.getState().sidebarEnvironmentScopeId).toBeNull();
   await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
 });
+
+it.skipIf(import.meta.env.VITE_MACHINE_FILTER_CAPTURE === "before")(
+  "adds an opened thread's machine to the filter instead of clearing it",
+  async () => {
+    await using _screen = await mount(HUB);
+    await expect.element(page.getByTestId("sidebar-row-card").first()).toBeVisible();
+    const { sidebarEnvironmentScopeId, sidebarProjectScopeKeys } = useUiStateStore.getState();
+    expect(sidebarEnvironmentScopeId).toEqual([HUB, ENVIRONMENT_ID]);
+    // Only the machine filter hid the thread, so no project filter appears.
+    expect(sidebarProjectScopeKeys).toEqual([]);
+  },
+);
 
 it("shows reconnecting machines and Slurm time remaining when adding a project", async () => {
   await using screen = await mount();
