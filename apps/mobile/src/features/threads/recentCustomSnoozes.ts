@@ -69,14 +69,12 @@ export function resolveThreadListSnoozeMenuSelection(
     void history.remember(preset.snoozedUntil, input.now);
     return { _tag: "selected", preset } as const;
   }
-  return resolveUpstreamSelection(
-    {
-      ...input,
-      presets: input.presets,
-      displayedPresets: input.displayedPresets.filter(
-        (choice): choice is SnoozePreset => !choice.id.startsWith("recent:"),
-      ),
-      resolve: m,
-    },
-  );
+  return resolveUpstreamSelection({
+    ...input,
+    presets: input.presets,
+    displayedPresets: input.displayedPresets.filter(
+      (choice): choice is SnoozePreset => !choice.id.startsWith("recent:"),
+    ),
+    resolve: m,
+  });
 }

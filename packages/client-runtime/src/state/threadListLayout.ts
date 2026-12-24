@@ -1436,7 +1436,8 @@ export function buildThreadListItems(input: {
       loaded === null || shape.variant === "folder"
         ? { threads: listed, outlines: null, headings: [], ends: null, activeIds: null }
         : layoutThreadGroupSection({
-            threads: input.conversationSortOrder === undefined ? listed : adjacentGroupMembers(listed),
+            threads:
+              input.conversationSortOrder === undefined ? listed : adjacentGroupMembers(listed),
             groupIcons,
             loaded,
             section,

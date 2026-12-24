@@ -6089,11 +6089,7 @@
   "76747360ea361c41": ["Det gick inte att spara på ", ["machines"], "."],
   "cdcbda0353b19a4b": "Dina andra anslutna datorer använder också de här inställningarna.",
   "5735167603d45c88": ["Annorlunda på ", ["machines"], "."],
-  "7a18df31c4a9b294": [
-    "På ",
-    ["machines"],
-    " gäller detta bara Claude och dina värden används inte."
-  ],
+  "7a18df31c4a9b294": ["På ", ["machines"], " gäller detta bara Claude och dina värden används inte."],
   "cf63fa281bd01eac": "Använd på alla datorer",
   "4a086cfde236d77b": "Komprimerar senast två minuter innan cachen går ut.",
   "f64fb7d060dcc850": "Rapporterar inte när cachen går ut, så tiden är en uppskattning.",
@@ -7422,11 +7418,7 @@
   "6a7a03b5118b4c0d": "Utilities",
   "50551f3fb177e730": "Built-in Tailscale",
   "1a8fedf810196e8b": "Phone",
-  "c47d41350b871612": [
-    "The prompt exceeds the ",
-    ["value1"],
-    "-character limit. Shorten the quote, comment or prompt and try again."
-  ],
+  "c47d41350b871612": ["The prompt exceeds the ", ["value1"], "-character limit. Shorten the quote, comment or prompt and try again."],
   "44fc188c9bce0fe2": "Prompt too long",
   "911ec348d954e948": "Reconnect this environment to load the cited response.",
   "8e06d80b7e887a9a": ["Compaction failed: ", ["value1"]],
@@ -7456,21 +7448,7 @@
   "ef2783d57ce18184": "Not signed in.",
   "61b4a0b8472bbfa1": "Waiting for approval in the Tailscale admin console.",
   "83e7ea0286bd21b9": "this phone",
-  "519a1e1b853e896c": [
-    "Connected as ",
-    ["name"],
-    ["address"],
-    ". ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " open connection"],
-        "other": [["count"], " open connections"]
-      }
-    ],
-    "."
-  ],
+  "519a1e1b853e896c": ["Connected as ", ["name"], ["address"], ". ", ["count", "plural", { "one": [["count"], " open connection"], "other": [["count"], " open connections"] }], "."],
   "80485ed05a5baeb2": "Built-in Tailscale is not part of this app build.",
   "6532e9cbf1212f26": "Built-in Tailscale signs in as its own device. It stays active for phone sharing and direct notifications; otherwise it stops when T3 is in the background or after five idle minutes. Phone sharing exposes only this phone's T3 server to your tailnet and requires T3 pairing.",
   "8e460e355fb1e9a3": "Unreadable reply from built-in Tailscale.",
@@ -7525,18 +7503,8 @@
   "aed253778387beae": ["Last check: ", ["time"]],
   "f9f3f5a213e56730": "Never",
   "31d277bab0f20c35": " · advisory",
-  "7356724dc4a51377": [
-    "Run on this phone through Termux → ",
-    ["target"],
-    "\nAffects: shared service (other devices may be affected)\n",
-    ["command"]
-  ],
-  "4517751feec6e5ed": [
-    "Run on this phone through Termux → ",
-    ["target"],
-    "\nAffects: this device\n",
-    ["command"]
-  ],
+  "7356724dc4a51377": ["Run on this phone through Termux → ", ["target"], "\nAffects: shared service (other devices may be affected)\n", ["command"]],
+  "4517751feec6e5ed": ["Run on this phone through Termux → ", ["target"], "\nAffects: this device\n", ["command"]],
   "4605a31dfcb91138": "Hide output",
   "0dcfbdad2e634c7e": "Check and action output",
   "6ce2c1c20e510075": ["Action: ", ["result"]],
@@ -7631,13 +7599,7 @@
   "1918be479246ac15": ["Move ", ["machine"], " machine group down"],
   "2ba37dca2b85bbe0": ["Expand ", ["machine"], " machine group"],
   "cef821c19e4b3a70": ["Collapse ", ["machine"], " machine group"],
-  "a73d1afb544e1287": [
-    "Slurm job ",
-    ["value1"],
-    ": ",
-    ["value2"],
-    ". Scheduled walltime remaining."
-  ],
+  "a73d1afb544e1287": ["Slurm job ", ["value1"], ": ", ["value2"], ". Scheduled walltime remaining."],
   "ab4fc7641962556f": "Could not queue compaction",
   "f70dcd91536eb023": "Context window",
   "353f06a88a38cba6": "Compact now",

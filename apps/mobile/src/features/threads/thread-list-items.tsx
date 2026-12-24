@@ -887,12 +887,15 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       setCustomSnoozeOpen(true);
       return;
     }
-    const selection = resolveThreadListSnoozeMenuSelection({
-      event,
-      displayedPresets: props.snoozePresets ?? [],
-      now: new Date(),
-      presets: props.snoozePresetSettings,
-    }, m);
+    const selection = resolveThreadListSnoozeMenuSelection(
+      {
+        event,
+        displayedPresets: props.snoozePresets ?? [],
+        now: new Date(),
+        presets: props.snoozePresetSettings,
+      },
+      m,
+    );
     if (selection._tag === "selected") run({ snoozedUntil: selection.preset.snoozedUntil });
     else if (selection._tag === "expired") {
       Dialog.alert(
@@ -2166,12 +2169,15 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         setCustomSnoozeOpen(true);
         return;
       }
-      const snoozeSelection = resolveThreadListSnoozeMenuSelection({
-        event: nativeEvent.event,
-        displayedPresets: snoozePresets,
-        now: new Date(),
-        presets: props.snoozePresets,
-      }, m);
+      const snoozeSelection = resolveThreadListSnoozeMenuSelection(
+        {
+          event: nativeEvent.event,
+          displayedPresets: snoozePresets,
+          now: new Date(),
+          presets: props.snoozePresets,
+        },
+        m,
+      );
       if (snoozeSelection._tag === "selected") {
         handleSnooze(snoozeSelection.preset.snoozedUntil);
       } else if (snoozeSelection._tag === "expired") {

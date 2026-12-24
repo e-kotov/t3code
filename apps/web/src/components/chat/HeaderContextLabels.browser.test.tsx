@@ -189,8 +189,9 @@ function header(environmentId = REMOTE) {
           activeThreadTitle="Header indicators"
           isServerThread={false}
           activeProject={null}
-          parentThreadLink={null}
-          onOpenThread={() => {}}
+          originTitle={null}
+          originDescription={null}
+          onOpenOrigin={() => {}}
           rightPanelOpen={false}
           onNewThreadInProject={() => {}}
         />

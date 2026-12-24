@@ -106,7 +106,11 @@ import { ConversationListHeader } from "./ConversationListHeader";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { useOpenThreadPullRequests } from "../threads/use-open-thread-pull-requests";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
-import { isThreadListRowItem, threadListRowsAreEqual, type ThreadListRowItem } from "../threads/threadList";
+import {
+  isThreadListRowItem,
+  threadListRowsAreEqual,
+  type ThreadListRowItem,
+} from "../threads/threadList";
 import {
   insertThreadListShelfSpacer,
   ThreadListShelfSpacer,

@@ -27,7 +27,10 @@ export type ThreadListRowItem =
   | SharedThreadListRowItem<PendingNewTask>
   | ThreadListV2MachineHeaderListItem;
 
-export function threadListRowsAreEqual(previous: ThreadListRowItem, item: ThreadListRowItem): boolean {
+export function threadListRowsAreEqual(
+  previous: ThreadListRowItem,
+  item: ThreadListRowItem,
+): boolean {
   if (item.type === "v2-machine-header") return machineHeadersAreEqual(previous, item);
   return previous.type !== "v2-machine-header" && sharedThreadListRowsAreEqual(previous, item);
 }

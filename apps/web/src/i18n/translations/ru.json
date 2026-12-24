@@ -13397,18 +13397,10 @@
   "fdba899b783391cd": ["Connection to ", ["label"], " failed"],
   "f98288aec3463c07": [["label"], " requires a compatible client"],
   "4376112dda53b407": [["label"], " is not connected"],
-  "9c9268ec1c46d275": [
-    "The browser stream is not arriving. If this is an agent browser handoff, you can open it in a separate window over SSH through ",
-    ["value0"],
-    "."
-  ],
+  "9c9268ec1c46d275": ["The browser stream is not arriving. If this is an agent browser handoff, you can open it in a separate window over SSH through ", ["value0"], "."],
   "e0fb17c0d4243823": ["The browser stream is not arriving. ", ["value0"]],
   "1a2ee51a8aa88969": "Opening the browser handoff over SSH…",
-  "0f018e9d9dafeadc": [
-    "The handoff is open in a separate window over SSH through ",
-    ["host"],
-    ". Stay on the requested page, then release it to the agent here."
-  ],
+  "0f018e9d9dafeadc": ["The handoff is open in a separate window over SSH through ", ["host"], ". Stay on the requested page, then release it to the agent here."],
   "fa7bebb2226a6d7e": "The handoff is open in a separate window over SSH. Stay on the requested page, then release it to the agent here.",
   "52b8b9942a2eedb1": "The SSH viewer could not be opened.",
   "529f00c513daf299": "T3 could not authorize the SSH viewer over this connection. Reconnect to the environment and try again.",
@@ -13424,37 +13416,15 @@
   "a268e357888f8a99": "Warm: On",
   "3451445f67b51aa4": "Warm: Off",
   "b7e0bbe9d6a4b296": "this server",
-  "7e22181bb7e23e48": [
-    "Warming is enabled for some hot conversations on ",
-    ["machineLabel"],
-    "; enable it for all"
-  ],
+  "7e22181bb7e23e48": ["Warming is enabled for some hot conversations on ", ["machineLabel"], "; enable it for all"],
   "8c8b79baaeb63b9f": ["Disable warming for all hot conversations on ", ["machineLabel"]],
   "85bb59c345c0d9be": ["Enable warming for all hot conversations on ", ["machineLabel"]],
   "54e78db078762281": "Warm all: Mixed",
   "76160da4f08f3418": "Warm all: On",
   "df3a32a893126143": "Warm all: Off",
   "2e2488fdb89aa2c7": "Warm prompt cache",
-  "6ed3e460916c5ad4": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · платные запросы"
-  ],
-  "a8dbbebfaa3443c2": [
-    "Slurm job ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ": ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    ". Scheduled walltime remaining."
-  ],
+  "6ed3e460916c5ad4": [{ "i": 1, "v": "v" }, " · платные запросы"],
+  "a8dbbebfaa3443c2": ["Slurm job ", { "i": 1, "v": "v" }, ": ", { "i": 2, "v": "v" }, ". Scheduled walltime remaining."],
   "77b412babfa42110": "All machines",
   "43a56beffcb9a5f0": ["Filter threads by project or machine", ["value1"]],
   "364bc122645b5d5b": "Search projects or machines",
@@ -13465,13 +13435,7 @@
   "11209102b0200115": "Warming on",
   "4f99b373c9337667": "Warming off",
   "c9e3477b854b55f0": ["Idle cache policy: ", ["label"]],
-  "2977f7a80653b2b3": [
-    "Idle cache policy: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "2977f7a80653b2b3": ["Idle cache policy: ", { "i": 1, "v": "v" }],
   "a56763934abb03ce": "Idle cache policy",
   "868ae64de04a02d0": "Unknown machine",
   "8db2a451ea5ff764": ["Thread, ", ["title"], ", on ", ["label"]],
@@ -13514,38 +13478,8 @@
   "845f7dcbbc941059": ["Run \"", ["value0"], "\"?\n", ["value1"]],
   "ac78e5cdcad56e94": ["Could not run ", ["value0"]],
   "0ee964b191f3e9f0": ["Run: ", ["value0"]],
-  "ec6b9638249b99bf": [
-    ["name"],
-    "?\nRun on this device → ",
-    ["target"],
-    "\nAffects: ",
-    [
-      "scope",
-      "select",
-      {
-        "other": "this device",
-        "shared": "shared service (other devices may be affected)"
-      }
-    ],
-    "\n",
-    ["command"]
-  ],
-  "3aef99bfcab2c44c": [
-    [
-      "status",
-      "select",
-      {
-        "down": "down",
-        "healthy": "healthy",
-        "inactive": "inactive",
-        "mixed": "mixed",
-        "other": [["status"]],
-        "stale": "stale",
-        "unknown": "unknown",
-        "warning": "warning"
-      }
-    ]
-  ],
+  "ec6b9638249b99bf": [["name"], "?\nRun on this device → ", ["target"], "\nAffects: ", ["scope", "select", { "other": "this device", "shared": "shared service (other devices may be affected)" }], "\n", ["command"]],
+  "3aef99bfcab2c44c": [["status", "select", { "down": "down", "healthy": "healthy", "inactive": "inactive", "mixed": "mixed", "other": [["status"]], "stale": "stale", "unknown": "unknown", "warning": "warning" }]],
   "aed253778387beae": ["Last check: ", ["time"]],
   "16c4e11b361ecead": [["name"], " · advisory"],
   "0eff30dd28cf238a": "Action: running; awaiting fresh check",
@@ -13553,53 +13487,10 @@
   "bf79bb1ff49d5085": "Action: completed; health checked separately",
   "3820ff2a8d553b15": ["Action: failed (", ["code"], ")"],
   "98766e54ad2d4470": "No output.",
-  "aa34508e3d65b67c": [
-    ["count"],
-    " ",
-    [
-      "status",
-      "select",
-      {
-        "down": "down",
-        "healthy": "healthy",
-        "inactive": "inactive",
-        "other": [["status"]],
-        "stale": "stale",
-        "unknown": "unknown",
-        "warning": "warning"
-      }
-    ]
-  ],
-  "5f705ac70e46c3b0": [
-    "Utilities, ",
-    [
-      "aggregate",
-      "select",
-      {
-        "down": "down",
-        "healthy": "healthy",
-        "inactive": "inactive",
-        "mixed": "mixed",
-        "other": [["aggregate"]],
-        "stale": "stale",
-        "unknown": "unknown",
-        "warning": "warning"
-      }
-    ],
-    [
-      "hasStatuses",
-      "select",
-      {
-        "other": "",
-        "yes": [", ", ["down"], " down"]
-      }
-    ]
-  ],
+  "aa34508e3d65b67c": [["count"], " ", ["status", "select", { "down": "down", "healthy": "healthy", "inactive": "inactive", "other": [["status"]], "stale": "stale", "unknown": "unknown", "warning": "warning" }]],
+  "5f705ac70e46c3b0": ["Utilities, ", ["aggregate", "select", { "down": "down", "healthy": "healthy", "inactive": "inactive", "mixed": "mixed", "other": [["aggregate"]], "stale": "stale", "unknown": "unknown", "warning": "warning" }], ["hasStatuses", "select", { "other": "", "yes": [", ", ["down"], " down"] }]],
   "6a7a03b5118b4c0d": "Утилиты",
-  "b3b75f5b0912c755": [
-    ["count"],
-    " services loaded. Polling runs while the app is visible; expired observations become unknown. Disabled or inactive services do not affect overall health."
-  ],
+  "b3b75f5b0912c755": [["count"], " services loaded. Polling runs while the app is visible; expired observations become unknown. Disabled or inactive services do not affect overall health."],
   "baca3af0dd7e07cc": "Last started",
   "7661703b2d0b4101": "Last restarted",
   "73c5fa4f8d45e40a": "Check and action output",
@@ -13615,58 +13506,12 @@
   "b0adec6ac11ebd43": [
     "Usage remaining: ",
     ["summary"],
-    [
-      "partial",
-      "select",
-      {
-        "other": "",
-        "yes": ". Partial report"
-      }
-    ],
-    [
-      "disconnected",
-      "select",
-      {
-        "other": "",
-        "yes": [
-          ". ",
-          ["names"],
-          " ",
-          [
-            "count",
-            "plural",
-            {
-              "one": "is",
-              "other": "are"
-            }
-          ],
-          " not connected"
-        ]
-      }
-    ],
-    [
-      "auth",
-      "select",
-      {
-        "other": "",
-        "yes": ". Session sign-in unconfirmed"
-      }
-    ],
+    ["partial", "select", { "other": "", "yes": ". Partial report" }],
+    ["disconnected", "select", { "other": "", "yes": [". ", ["names"], " ", ["count", "plural", { "one": "is", "other": "are" }], " not connected"] }],
+    ["auth", "select", { "other": "", "yes": ". Session sign-in unconfirmed" }],
     ". Open full usage"
   ],
-  "dfc340231ca3bef5": [
-    ["names"],
-    " ",
-    [
-      "count",
-      "plural",
-      {
-        "one": "is not connected; its",
-        "other": "are not connected; their"
-      }
-    ],
-    " values may be out of date."
-  ],
+  "dfc340231ca3bef5": [["names"], " ", ["count", "plural", { "one": "is not connected; its", "other": "are not connected; their" }], " values may be out of date."],
   "7e9f4d39cc93f812": [["count"], " accounts · pooled"],
   "cd2f5f0abbbcaa90": "Quota remaining",
   "148aff0f3889ca5d": "All authenticated harnesses · click opens Usage",
@@ -13682,20 +13527,8 @@
   "4fe719052d3f3808": "Percentages compare OpenAI-reported lifetime consumption for the current Codex task and its subagents with a current full allowance. Balance credits show debits or adjustments.",
   "2a352e40df5fc54c": "Estimates can arrive late. This is not usage during only the current week.",
   "2b76d16b4b0f1a82": ["Machine: ", ["label"], ". ", ["status"]],
-  "7f35ac1aa04f67bc": [
-    "New thread on ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "fc698e726e196cd4": [
-    "Open connection settings for ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "7f35ac1aa04f67bc": ["New thread on ", { "i": 1, "v": "v" }],
+  "fc698e726e196cd4": ["Open connection settings for ", { "i": 1, "v": "v" }],
   "29dcdbe9a6c52e10": "No editors enabled. Configure them in Settings → Integrations.",
   "af09ff3954363f0e": "Could not open editor",
   "557b329093c02900": "Not reported yet",
@@ -13725,11 +13558,7 @@
   "c68ff1dedda65658": "Choose which editors appear in Open in. These preferences are saved in this app or browser profile; commands are kept separately for each environment.",
   "56b0f2711d51cbc6": "Editor configuration target",
   "a23c02863d8aa9f4": "Links open an editor on this device and connect to the project over SSH. Browsers cannot detect installed editors; choose Always show for the ones you use. Automatic falls back to VS Code when detection is unavailable.",
-  "e8e486a68fc3b453": [
-    "Used when opening projects locally on ",
-    ["targetLabel"],
-    ". Remote connections use this device’s editor links instead."
-  ],
+  "e8e486a68fc3b453": ["Used when opening projects locally on ", ["targetLabel"], ". Remote connections use this device’s editor links instead."],
   "fafa92652894ebb3": "Default editor",
   "ed0e83be5c4c238b": "Show",
   "9fb2f256aef5ad0b": ["Open an editor on ", ["targetLabel"], " over SSH."],
@@ -13740,60 +13569,10 @@
   "52a965a86313be72": "Reset editors",
   "52adfd3e213e312d": "Custom editor",
   "aada2dcdf4ed3edd": "Remote URL template",
-  "2116713c708a224d": [
-    "Use ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " and ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    ". For a path in a query parameter, use ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    ". Optional: ",
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " and",
-    " ",
-    {
-      "i": 5,
-      "v": "v"
-    },
-    ". Values are URL encoded."
-  ],
+  "2116713c708a224d": ["Use ", { "i": 1, "v": "v" }, " and ", { "i": 2, "v": "v" }, ". For a path in a query parameter, use ", { "i": 3, "v": "v" }, ". Optional: ", { "i": 4, "v": "v" }, " and", " ", { "i": 5, "v": "v" }, ". Values are URL encoded."],
   "7fb21b372f627651": "Executable",
   "6c3e4dd0114bc890": "Arguments (one per line)",
-  "6f1f0812fe64d267": [
-    "Use ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    ", and ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    ". Do not add shell quotes around arguments. If ",
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " is omitted, it is appended."
-  ],
+  "6f1f0812fe64d267": ["Use ", { "i": 1, "v": "v" }, ", ", { "i": 2, "v": "v" }, ", and ", { "i": 3, "v": "v" }, ". Do not add shell quotes around arguments. If ", { "i": 4, "v": "v" }, " is omitted, it is appended."],
   "c9f97477186e9c13": "Save editor",
   "37ff8e66a4ca5843": "Only for the desktop app. Browsers show PDFs in their own viewer if they have one.",
   "399a7a0ce4fd4f5d": "PDF files",
@@ -13838,29 +13617,10 @@
   "ebd3f90f1b3fff2f": "Usage popup hover delay in milliseconds",
   "d985888a5bcb582c": "ms",
   "63f2b409ee038e69": "Enter an editor name.",
-  "59f8e601058a5e00": [
-    "Use an app URL with ",
-    ["host"],
-    " and ",
-    ["path"],
-    " (or ",
-    ["pathQuery"],
-    "), for example myeditor://ssh/",
-    ["host"],
-    ["path"],
-    "."
-  ],
+  "59f8e601058a5e00": ["Use an app URL with ", ["host"], " and ", ["path"], " (or ", ["pathQuery"], "), for example myeditor://ssh/", ["host"], ["path"], "."],
   "800c5a6821a39358": "Enter an executable name or absolute path.",
   "0fe2743cebec7480": "Commands and arguments cannot contain null characters.",
-  "552b4956f305c631": [
-    "Supported argument placeholders: ",
-    ["path"],
-    ", ",
-    ["line"],
-    ", ",
-    ["column"],
-    "."
-  ],
+  "552b4956f305c631": ["Supported argument placeholders: ", ["path"], ", ", ["line"], ", ", ["column"], "."],
   "3c05cd73b9e8ef6d": "PDF copies",
   "49b97e21dc820175": "Device commands",
   "5c229524a8f9ef13": "Browser proxy",
@@ -13881,13 +13641,7 @@
   "16f7f71dd7c713b0": "Group conversations",
   "3b24f7c3569b5c23": "By machine",
   "aad507377c5c848e": "By project",
-  "386c27e411f0ef18": [
-    {
-      "t": "Checkbox",
-      "i": 1
-    },
-    "Working only"
-  ],
+  "386c27e411f0ef18": [{ "t": "Checkbox", "i": 1 }, "Working only"],
   "6dac4493495429e1": "Show Working above main list",
   "54ff0bafaf69d858": "Thread tree",
   "a490a15b51336867": "Thread tree",
@@ -13903,40 +13657,10 @@
   "f6e250466a2a2054": "Threads",
   "d485c8c9d995af1d": "Threads that refer to this one",
   "105ca6908550295c": "Threads this one refers to",
-  "555b6cd70adc9a09": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " message"],
-        "other": [["count"], " messages"]
-      }
-    ]
-  ],
-  "1e93646c5fd0c0e8": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["linked ", ["count"], " time"],
-        "other": ["linked ", ["count"], " times"]
-      }
-    ]
-  ],
-  "16b76098ba1dd453": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["read ", ["count"], " time"],
-        "other": ["read ", ["count"], " times"]
-      }
-    ]
-  ],
-  "441ac5f5fad29ff3": [
-    ["label"],
-    " is still reading its history, so older references may be missing."
-  ],
+  "555b6cd70adc9a09": [["count", "plural", { "one": [["count"], " message"], "other": [["count"], " messages"] }]],
+  "1e93646c5fd0c0e8": [["count", "plural", { "one": ["linked ", ["count"], " time"], "other": ["linked ", ["count"], " times"] }]],
+  "16b76098ba1dd453": [["count", "plural", { "one": ["read ", ["count"], " time"], "other": ["read ", ["count"], " times"] }]],
+  "441ac5f5fad29ff3": [["label"], " is still reading its history, so older references may be missing."],
   "0f9d0c9a8540749c": ["References from ", ["label"], " could not be read."],
   "2d5a16f06a0a0ce8": [["label"], " runs an older version that does not record references."],
   "c73f21314f0b5e2b": "References",

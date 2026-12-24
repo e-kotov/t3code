@@ -62,7 +62,14 @@ const sentBy = <E>(
   program: (
     analytics: AnalyticsService.AnalyticsService["Service"],
   ) => Effect.Effect<void, E, never>,
-  { env = {}, policy, settings = {}, statuses = [204], holdFirstSend, production = false }: Harness = {},
+  {
+    env = {},
+    policy,
+    settings = {},
+    statuses = [204],
+    holdFirstSend,
+    production = false,
+  }: Harness = {},
 ) =>
   Effect.gen(function* () {
     const requests: Array<HttpClientRequest.HttpClientRequest> = [];
@@ -79,7 +86,10 @@ const sentBy = <E>(
       Effect.provide(
         (production
           ? AnalyticsService.layer
-          : Layer.effect(AnalyticsService.AnalyticsService, AnalyticsService.makeWithTelemetryConfig(Config.succeed(true)))
+          : Layer.effect(
+              AnalyticsService.AnalyticsService,
+              AnalyticsService.makeWithTelemetryConfig(Config.succeed(true)),
+            )
         ).pipe(
           Layer.provide(
             Layer.mergeAll(
@@ -135,7 +145,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
             assert.isFalse(yield* analytics.record("provider.turn.completed", TURN));
             yield* analytics.flush;
           }),
-        { production: true, settings: { telemetryTier: "full" }, env: { T3CODE_TELEMETRY_ENABLED: "1" } },
+        {
+          production: true,
+          settings: { telemetryTier: "full" },
+          env: { T3CODE_TELEMETRY_ENABLED: "1" },
+        },
       );
       assert.deepEqual(batches, []);
     }),
