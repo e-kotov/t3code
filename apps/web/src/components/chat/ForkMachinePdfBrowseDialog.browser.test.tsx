@@ -77,141 +77,145 @@ function registryFor(options: {
 }) {
   const searches: Array<{ environmentId: EnvironmentId; input: ProjectSearchEntriesInput }> = [];
   const grants: Array<{ environmentId: EnvironmentId; input: AssetCreateUrlInput }> = [];
-  const supervisors = new Map<
-    EnvironmentId,
-    EnvironmentSupervisor.EnvironmentSupervisor["Service"]
-  >();
-  const entries = new Map<EnvironmentId, ConnectionCatalogEntry>();
-  for (const [environmentId, label] of [
-    [sourceId, "Source"],
-    [destinationId, "Destination"],
-  ] as const) {
-    const target = new BearerConnectionTarget({
-      environmentId,
-      label,
-      connectionId: environmentId,
-    });
-    entries.set(environmentId, { target, profile: Option.none(), enabled: true });
-    const connected = environmentId === sourceId || options.connected;
-    const connection: SupervisorConnectionState = {
-      ...AVAILABLE_CONNECTION_STATE,
-      desired: true,
-      network: "online",
-      phase: connected ? "connected" : "offline",
-      generation: 1,
-    };
-    const prepared: PreparedConnection = {
-      environmentId,
-      label,
-      httpBaseUrl: window.location.origin,
-      socketUrl: window.location.origin.replace(/^http/, "ws") + "/ws",
-      httpAuthorization: { _tag: "Bearer", token: environmentId },
-      target,
-    };
-    const session = {
-      client: {
-        [WS_METHODS.projectsSearchEntries]: (input: ProjectSearchEntriesInput) =>
-          Effect.sync(() => {
-            searches.push({ environmentId, input });
-            if (environmentId === destinationId && !options.allowed)
-              throw new Error("Destination fixture denies file reads");
-            if (
-              environmentId !== destinationId ||
-              input.cwd !== cwd ||
-              input.query !== (options.query ?? "draft") ||
-              input.limit !== 80 ||
-              input.kind !== "file"
-            ) {
-              return { entries: [], truncated: false };
-            }
-            return {
-              entries: options.truncated
-                ? [{ path: "draft.txt", kind: "file" as const }]
-                : [
-                    { path: alternatePath, kind: "file" as const },
-                    { path, kind: "file" as const },
-                  ],
-              truncated: options.truncated ?? false,
-            };
+  const registryLayer = Layer.effect(
+    EnvironmentRegistry.EnvironmentRegistry,
+    Effect.gen(function* () {
+      const supervisors = new Map<
+        EnvironmentId,
+        EnvironmentSupervisor.EnvironmentSupervisor["Service"]
+      >();
+      const entries = new Map<EnvironmentId, ConnectionCatalogEntry>();
+      for (const [environmentId, label] of [
+        [sourceId, "Source"],
+        [destinationId, "Destination"],
+      ] as const) {
+        const target = new BearerConnectionTarget({
+          environmentId,
+          label,
+          connectionId: environmentId,
+        });
+        entries.set(environmentId, { target, profile: Option.none(), enabled: true });
+        const connected = environmentId === sourceId || options.connected;
+        const connection: SupervisorConnectionState = {
+          ...AVAILABLE_CONNECTION_STATE,
+          desired: true,
+          network: "online",
+          phase: connected ? "connected" : "offline",
+          generation: 1,
+        };
+        const prepared: PreparedConnection = {
+          environmentId,
+          label,
+          httpBaseUrl: window.location.origin,
+          socketUrl: window.location.origin.replace(/^http/, "ws") + "/ws",
+          httpAuthorization: { _tag: "Bearer", token: environmentId },
+          target,
+        };
+        const session = {
+          client: {
+            [WS_METHODS.projectsSearchEntries]: (input: ProjectSearchEntriesInput) =>
+              Effect.sync(() => {
+                searches.push({ environmentId, input });
+                if (environmentId === destinationId && !options.allowed)
+                  throw new Error("Destination fixture denies file reads");
+                if (
+                  environmentId !== destinationId ||
+                  input.cwd !== cwd ||
+                  input.query !== (options.query ?? "draft") ||
+                  input.limit !== 80 ||
+                  input.kind !== "file"
+                ) {
+                  return { entries: [], truncated: false };
+                }
+                return {
+                  entries: options.truncated
+                    ? [{ path: "draft.txt", kind: "file" as const }]
+                    : [
+                        { path: alternatePath, kind: "file" as const },
+                        { path, kind: "file" as const },
+                      ],
+                  truncated: options.truncated ?? false,
+                };
+              }),
+            [WS_METHODS.assetsCreateUrl]: (input: AssetCreateUrlInput) =>
+              Effect.sync(() => {
+                grants.push({ environmentId, input });
+                if (environmentId === destinationId && !options.allowed)
+                  throw new Error("Destination fixture denies file reads");
+                const resource = input.resource;
+                if (resource._tag !== "draft-workspace-file")
+                  throw new Error("Unexpected fixture resource");
+                const selected =
+                  environmentId === destinationId && resource.cwd === cwd && resource.path === path;
+                const other =
+                  (environmentId === sourceId &&
+                    resource.cwd === sourceCwd &&
+                    resource.path === path) ||
+                  (environmentId === destinationId &&
+                    resource.cwd === cwd &&
+                    resource.path === alternatePath);
+                if (!selected && !other) throw new Error("Unexpected fixture file");
+                return {
+                  relativeUrl: selected ? fixture.href : sourceFixture.href,
+                  expiresAt: 4_102_444_800_000,
+                };
+              }),
+          },
+          initialConfig: Effect.never,
+          subscribeServerConfig: () => Stream.never,
+          ready: Effect.void,
+          probe: Effect.void,
+          inboundFrames: Effect.succeed(0),
+          awaitingReply: Effect.succeed(false),
+          closed: Effect.never,
+        } as unknown as RpcSession;
+        supervisors.set(
+          environmentId,
+          EnvironmentSupervisor.EnvironmentSupervisor.of({
+            target,
+            state: yield* SubscriptionRef.make(connection),
+            session: yield* SubscriptionRef.make(
+              connected ? Option.some(session) : Option.none<RpcSession>(),
+            ),
+            prepared: yield* SubscriptionRef.make(
+              connected ? Option.some(prepared) : Option.none<PreparedConnection>(),
+            ),
+            connect: Effect.void,
+            disconnect: Effect.void,
+            retryNow: Effect.void,
           }),
-        [WS_METHODS.assetsCreateUrl]: (input: AssetCreateUrlInput) =>
-          Effect.sync(() => {
-            grants.push({ environmentId, input });
-            if (environmentId === destinationId && !options.allowed)
-              throw new Error("Destination fixture denies file reads");
-            const resource = input.resource;
-            if (resource._tag !== "draft-workspace-file")
-              throw new Error("Unexpected fixture resource");
-            const selected =
-              environmentId === destinationId && resource.cwd === cwd && resource.path === path;
-            const other =
-              (environmentId === sourceId &&
-                resource.cwd === sourceCwd &&
-                resource.path === path) ||
-              (environmentId === destinationId &&
-                resource.cwd === cwd &&
-                resource.path === alternatePath);
-            if (!selected && !other) throw new Error("Unexpected fixture file");
-            return {
-              relativeUrl: selected ? fixture.href : sourceFixture.href,
-              expiresAt: 4_102_444_800_000,
-            };
-          }),
-      },
-      initialConfig: Effect.never,
-      subscribeServerConfig: () => Stream.never,
-      ready: Effect.void,
-      probe: Effect.void,
-      inboundFrames: Effect.succeed(0),
-      awaitingReply: Effect.succeed(false),
-      closed: Effect.never,
-    } as unknown as RpcSession;
-    supervisors.set(
-      environmentId,
-      EnvironmentSupervisor.EnvironmentSupervisor.of({
-        target,
-        state: Effect.runSync(SubscriptionRef.make(connection)),
-        session: Effect.runSync(
-          SubscriptionRef.make(connected ? Option.some(session) : Option.none<RpcSession>()),
-        ),
-        prepared: Effect.runSync(
-          SubscriptionRef.make(
-            connected ? Option.some(prepared) : Option.none<PreparedConnection>(),
-          ),
-        ),
-        connect: Effect.void,
-        disconnect: Effect.void,
-        retryNow: Effect.void,
-      }),
-    );
-  }
-  const run: EnvironmentRegistry.EnvironmentRegistry["Service"]["run"] = (id, effect) => {
-    const supervisor = supervisors.get(id);
-    return supervisor
-      ? Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor)
-      : Effect.fail(new EnvironmentRegistry.EnvironmentNotRegisteredError({ environmentId: id }));
-  };
-  const followStream: EnvironmentRegistry.EnvironmentRegistry["Service"]["followStream"] = (
-    id,
-    stream,
-  ) => {
-    const supervisor = supervisors.get(id);
-    return supervisor
-      ? Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor)
-      : Stream.empty;
-  };
-  const registryService = EnvironmentRegistry.EnvironmentRegistry.of({
-    entries: Effect.runSync(
-      SubscriptionRef.make<ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>>(entries),
-    ),
-    networkStatus: Effect.runSync(SubscriptionRef.make("online" as const)),
-    run,
-    followStream,
-    stateChanges: (id: EnvironmentId) => {
-      const supervisor = supervisors.get(id);
-      return supervisor ? SubscriptionRef.changes(supervisor.state) : Stream.empty;
-    },
-  } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
+        );
+      }
+      const run: EnvironmentRegistry.EnvironmentRegistry["Service"]["run"] = (id, effect) => {
+        const supervisor = supervisors.get(id);
+        return supervisor
+          ? Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor)
+          : Effect.fail(
+              new EnvironmentRegistry.EnvironmentNotRegisteredError({ environmentId: id }),
+            );
+      };
+      const followStream: EnvironmentRegistry.EnvironmentRegistry["Service"]["followStream"] = (
+        id,
+        stream,
+      ) => {
+        const supervisor = supervisors.get(id);
+        return supervisor
+          ? Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor)
+          : Stream.empty;
+      };
+      return EnvironmentRegistry.EnvironmentRegistry.of({
+        entries:
+          yield* SubscriptionRef.make<ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>>(entries),
+        networkStatus: yield* SubscriptionRef.make("online" as const),
+        run,
+        followStream,
+        stateChanges: (id: EnvironmentId) => {
+          const supervisor = supervisors.get(id);
+          return supervisor ? SubscriptionRef.changes(supervisor.state) : Stream.empty;
+        },
+      } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
+    }),
+  );
   const shellService = EnvironmentShells.EnvironmentShells.of({
     changes: (id) =>
       Stream.concat(
@@ -258,7 +262,7 @@ function registryFor(options: {
     return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json(session)));
   });
   const layer = Layer.mergeAll(
-    Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, registryService),
+    registryLayer,
     Layer.succeed(EnvironmentShells.EnvironmentShells, shellService),
     Layer.succeed(HttpClient.HttpClient, authClient),
     AssetUrlMinter.layer,
