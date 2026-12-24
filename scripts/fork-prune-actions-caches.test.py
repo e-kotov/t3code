@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import unittest
@@ -109,6 +110,21 @@ class PruneActionsCachesTest(unittest.TestCase):
             with self.subTest(name):
                 code, calls = self.run_main(two, delete_error=error)
                 self.assertEqual((code, len(self.deletes(calls))), (1, 1))
+
+    def test_only_the_release_saves_gradle_caches(self):
+        github = Path(__file__).resolve().parent.parent / ".github"
+        files = [*github.glob("workflows/fork-*.yml"), *github.glob("actions/fork-*/action.yml")]
+        steps = 0
+        for path in files:
+            # Each step ends where the next list item starts.
+            for step in re.split(r"\n(?= *- )", path.read_text(encoding="utf-8")):
+                if "gradle/actions/setup-gradle@" not in step:
+                    continue
+                steps += 1
+                self.assertRegex(step, r"(?m)^ +cache-read-only: true$",
+                                 f"{path.name}: set `cache-read-only: true` on setup-gradle. Only "
+                                 "release-fork.yml may save Gradle caches, or they evict each other.")
+        self.assertGreater(steps, 0)
 
 
 if __name__ == "__main__":
