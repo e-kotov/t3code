@@ -15,7 +15,6 @@ import {
 } from "./browserLinkTarget";
 import { isBrowserSettingsReadError, openUrlInPreview } from "./openFileInPreview";
 import { useOpenInSystemBrowser } from "./useOpenInSystemBrowser";
-
 import { reportBrowserProxyFailure } from "./browserProxyFailure";
 
 const NO_MODIFIER = { metaKey: false, ctrlKey: false } as const;

@@ -4,11 +4,7 @@ import {
   THREAD_LIST_SETTLED_PAGE_COUNT,
   threadGroupHeadingPermissions,
 } from "@t3tools/client-runtime/state/thread-list";
-import {
-  WorkingSidebarRow as ThreadListRow,
-  WorkingSidebarHeader as ThreadListWorkingShelfHeader,
-} from "../threads/WorkingSidebarRows";
-import { hasWorkingDivider } from "../threads/workingSidebarList";
+import { threadListRowsAreEqual } from "../threads/threadList";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -77,10 +73,7 @@ import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-lis
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
-import {
-  useConversationScrollAnchor as useThreadListScrollAnchor,
-  useConversationThreadListV2 as useThreadList,
-} from "../threads/useConversationThreadListV2";
+import { useConversationThreadListV2 as useThreadList } from "../threads/useConversationThreadListV2";
 import { useThreadListProjectFolders, useThreadListSnoozePresets } from "../threads/useThreadList";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { useThreadListNow } from "../threads/use-thread-list-now";
@@ -97,6 +90,10 @@ import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
 import {
+  WorkingSidebarRow as ThreadListRow,
+  WorkingSidebarHeader as ThreadListWorkingShelfHeader,
+} from "../threads/WorkingSidebarRows";
+import {
   renderThreadListProjectFolderRow,
   ThreadListGroupHeader,
   ThreadListPendingRow,
@@ -104,21 +101,17 @@ import {
   ThreadListShowMoreRow,
   ThreadListSnoozedShelfHeader,
 } from "../threads/thread-list-items";
-import { ConversationListHeader } from "./ConversationListHeader";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { useOpenThreadPullRequests } from "../threads/use-open-thread-pull-requests";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
-import {
-  isThreadListRowItem,
-  threadListRowsAreEqual,
-  type ThreadListRowItem,
-} from "../threads/threadList";
+import { isThreadListRowItem, type ThreadListRowItem } from "../threads/threadList";
 import {
   insertThreadListShelfSpacer,
   ThreadListShelfSpacer,
   useThreadListShelfAnchor,
   type ThreadListShelfSpacerItem,
 } from "../threads/thread-list-shelf-anchor";
+import { useConversationScrollAnchor as useThreadListScrollAnchor } from "../threads/useConversationThreadListV2";
 import { useThreadListShelfPreferences } from "../threads/use-thread-list-shelf-preferences";
 import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import {
@@ -134,18 +127,11 @@ import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "./thread-sw
 import { FabTopContext, useFabScroll } from "./FabScrollContext";
 import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePreferencesProvider";
 import { holdLaunchSplashForHomeRows, settleLaunchSplashHomeRows } from "./home-launch-splash";
-import { ConversationThreadListFilters as ThreadListFilters } from "./ConversationThreadListFilters";
-import * as ActiveCounts from "./mobileNonSettledCounts";
-import { renderMachineGroupHeader } from "../threads/MachineGroupHeader";
-import { useConversationMachineOrder } from "../threads/useConversationMachineOrder";
-import {
-  countMobileWorkingThreads,
-  type ConversationListControls,
-} from "./conversationListOptions";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
+import { ConversationThreadListFilters as ThreadListFilters } from "./ConversationThreadListFilters";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
@@ -153,6 +139,15 @@ import {
   useThreadListSelection,
   type BulkThreadListHandlers,
 } from "../threads/ThreadListSelectionBar";
+import { hasWorkingDivider } from "../threads/workingSidebarList";
+import { ConversationListHeader } from "./ConversationListHeader";
+import * as ActiveCounts from "./mobileNonSettledCounts";
+import { renderMachineGroupHeader } from "../threads/MachineGroupHeader";
+import { useConversationMachineOrder } from "../threads/useConversationMachineOrder";
+import {
+  countMobileWorkingThreads,
+  type ConversationListControls,
+} from "./conversationListOptions";
 
 interface HomeScreenProps extends ConversationListControls {
   /** Whether this list is the one on screen; see `useHomeRouteVisible`. */

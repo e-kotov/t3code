@@ -33,6 +33,7 @@ import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../l
 import * as MobileDatabase from "./mobile-database";
 import * as MobileSecureStorage from "./mobile-secure-storage";
 import { MobileStorageDecodeError, MobileStorageEncodeError } from "./mobile-storage";
+import { type ForkPreferences, sanitizeForkPreferences } from "./forkPreferences";
 
 const PREFERENCES_KEY = "t3code.preferences";
 const PREFERENCES_FALLBACK_KEY = "t3code.preferences.fallback";
@@ -128,7 +129,7 @@ const ThreadProject = Schema.Struct({
 });
 const isThreadProject = Schema.is(ThreadProject);
 
-export interface Preferences {
+export interface Preferences extends ForkPreferences {
   readonly readAloud?: ReadAloudSettings;
   readonly navigationTabOrder?: readonly string[];
   readonly hiddenNavigationTabs?: readonly string[];
@@ -163,8 +164,6 @@ export interface Preferences {
   readonly connectionTracesEnabled?: boolean;
   readonly connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
   readonly collapsedProjectGroups?: readonly string[];
-  readonly conversationMachineOrder?: readonly string[];
-  readonly workingSidebarFirst?: boolean;
   /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
   readonly connectDevicesSeenThrough?: Readonly<Record<string, number>>;
   readonly hostPressureDismissals?: HostPressureDismissals;
@@ -295,8 +294,6 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     connectionTracesEnabled?: boolean;
     connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
     collapsedProjectGroups?: readonly string[];
-    conversationMachineOrder?: readonly string[];
-    workingSidebarFirst?: boolean;
     connectDevicesSeenThrough?: Readonly<Record<string, number>>;
     hostPressureDismissals?: HostPressureDismissals;
     dismissedStoreUpdate?: string;
@@ -442,13 +439,6 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (Array.isArray(parsed.collapsedProjectGroups)) {
     preferences.collapsedProjectGroups = parsed.collapsedProjectGroups.filter(
       (key): key is string => typeof key === "string",
-    );
-  }
-  if (typeof parsed.workingSidebarFirst === "boolean")
-    preferences.workingSidebarFirst = parsed.workingSidebarFirst;
-  if (Array.isArray(parsed.conversationMachineOrder)) {
-    preferences.conversationMachineOrder = parsed.conversationMachineOrder.filter(
-      (id): id is string => typeof id === "string",
     );
   }
   if (
@@ -605,7 +595,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (Array.isArray(parsed.issueSavedViews)) {
     preferences.issueSavedViews = parsed.issueSavedViews.filter(isIssueSavedView);
   }
-  return preferences;
+  return { ...preferences, ...sanitizeForkPreferences(parsed) };
 }
 
 const make = Effect.fn("MobilePreferencesStore.make")(function* () {

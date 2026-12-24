@@ -1,7 +1,6 @@
 import { copyFile, removeStaleCopies } from "./methods/copyFile.ts";
 import { startFileDrag } from "./methods/fileDrag.ts";
 import * as Effect from "effect/Effect";
-import { openCustomEditor } from "./methods/customEditors.ts";
 
 import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
 import {
@@ -103,7 +102,7 @@ import {
   uninstallCliCommand,
   addCliCommandToPath,
 } from "./methods/cliCommand.ts";
-
+import { openCustomEditor } from "./methods/customEditors.ts";
 import * as DeviceCommandsIpc from "../deviceCommands/deviceCommandsIpc.ts";
 import { installViewerFallback } from "../betterWrightViewerFallback/viewerFallbackIpc.ts";
 import { installPdfOpenWith } from "../pdfOpenWith/pdfOpenWithIpc.ts";

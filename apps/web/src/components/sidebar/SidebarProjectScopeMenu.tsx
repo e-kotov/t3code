@@ -3,7 +3,6 @@ import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-groupi
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
-import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 import { part, plural, T, useGT } from "gt-react";
 import { FolderIcon, FolderPlusIcon, SettingsIcon } from "lucide-react";
 import {
@@ -37,6 +36,7 @@ import {
   ComboboxTrigger,
 } from "../ui/combobox";
 import { TooltipScrollDismissArea } from "../ui/tooltip";
+import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 import { selectedScopeItem } from "./sidebarConversationIntegration";
 import {
   ForkScopeFolderIcon,

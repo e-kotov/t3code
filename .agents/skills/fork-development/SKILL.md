@@ -26,14 +26,25 @@ This checkout is Egor Kotov's fork. Upstream will not merge fork features, and
   fork edits; your change should not grow it beyond the mount lines. If a feature needs a
   large edit inside an upstream file, extract the fork part into a new file first.
 
+- Shapes that keep merging cleanly:
+  - Contract modules go in `packages/contracts/src/fork/` and are imported as
+    `@t3tools/contracts/fork/<name>`; the export is already there. Never re-export them from an
+    upstream module.
+  - To replace what an upstream function does, keep it whole and add a branch that calls fork code
+    (`NonBlockingSpawner.ts`). Do not delete or rewrite its body.
+  - To extend a list or type, add one spread or `extends` of a fork-owned value
+    (`forkPreferences.ts`), not entries among upstream's.
+  - To change a number upstream maintains, store the difference in a fork file
+    (`forkAgentContextBudget.ts`).
+  - New fork tests go in fork-owned test files, not at the end of an upstream test file.
+  - Leave upstream's import block as it is and add fork imports after it.
+- Run `python3 scripts/fork-import-check.py` after a merge or a move. It needs no install.
 - Reducing automatic upstream merge conflicts is a requirement for every fork change. Reuse
   upstream APIs and components through small adapters; do not copy their private internals.
 - Keep fork installation, platform support and signing guidance in `docs/user/fork-install.md`.
   The README is a short fork-owned entry point; link to the upstream README rather than
   maintaining or rewriting a second copy of upstream's installation instructions.
 - Share fork behavior across clients when practical, with platform storage and UI adapters.
-  Keep fork imports alongside the relevant integration rather than repeatedly editing the
-  beginning of an upstream import block.
 
 ## Tests
 
@@ -113,7 +124,7 @@ store afterwards.
 
 ## Resolving a blocked upstream sync
 
-When the daily run fails with conflicts, merge locally (`git fetch upstream`, then `bash scripts/fork-merge-upstream.sh upstream/main "Merge upstream main"`) and keep both sides' intent; `rerere` is enabled, so resolutions are reused. The helper takes upstream's generated `routeTree.gen.ts` (the workflow regenerates it) and, when `mergiraf` is installed, tries it on the remaining files. What is left needs judgment: an upstream refactor of the code a fork mount touches. Check auto-merged fork mounts too: a clean merge can still drop a fork entry from a list upstream restructured.
+When the daily run fails with conflicts, merge locally (`git fetch upstream`, then `bash scripts/fork-merge-upstream.sh upstream/main "Merge upstream main"`) and keep both sides' intent; `rerere` is enabled, so resolutions are reused. The helper takes upstream's generated `routeTree.gen.ts` (the workflow regenerates it), merges translation catalogs by entry and imports by name, and, when `mergiraf` is installed, tries it on the remaining files. Read what it prints: files to check for order, files upstream deleted, and imports that no longer resolve. What is left needs judgment: an upstream refactor of the code a fork mount touches. Check auto-merged fork mounts too: a clean merge can still drop a fork entry from a list upstream restructured.
 Do not install dependencies for this: Egor keeps no `node_modules` on the Mac. Resolve the
 merge on a `sync/<name>` branch created from `origin/main`, commit with `VP_GIT_HOOKS=0`,
 push that branch and open a PR to `e-kotov/t3code` main. Follow the same review/skip-label

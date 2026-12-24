@@ -4,20 +4,7 @@ import {
   THREAD_LIST_SETTLED_PAGE_COUNT,
   threadGroupHeadingPermissions,
 } from "@t3tools/client-runtime/state/thread-list";
-import {
-  WorkingSidebarRow as ThreadListRow,
-  WorkingSidebarHeader as ThreadListWorkingShelfHeader,
-} from "./WorkingSidebarRows";
-import { hasWorkingDivider } from "./workingSidebarList";
-import {
-  countMobileWorkingThreads,
-  isConversationListCustomized,
-} from "../home/conversationListOptions";
-import { useMobileNonSettledCounts, withEnvironmentCounts } from "../home/mobileNonSettledCounts";
-import { CacheWarmingEnvironmentControl } from "./CacheWarmingControls";
-import { resolveCacheWarmingEnvironmentId } from "./cacheWarmingTarget";
-import { renderMachineGroupHeader } from "./MachineGroupHeader";
-import { useConversationMachineOrder } from "./useConversationMachineOrder";
+import { threadListRowsAreEqual } from "./threadList";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
@@ -74,10 +61,7 @@ import {
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { useWorkspaceState } from "../../state/workspace";
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
-import {
-  useConversationScrollAnchor as useThreadListScrollAnchor,
-  useConversationThreadListV2 as useThreadList,
-} from "./useConversationThreadListV2";
+import { useConversationThreadListV2 as useThreadList } from "./useConversationThreadListV2";
 import { useThreadListProjectFolders, useThreadListSnoozePresets } from "./useThreadList";
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
@@ -85,7 +69,6 @@ import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { requestThreadMessageJump } from "./threadMessageJump";
 import { useThreadListSearchMatches } from "./useThreadListSearchMatches";
 import { useHomeListOptions } from "../home/home-list-options";
-import { useMachineFilterEnvironments } from "../home/useMachineFilterEnvironments";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import {
   buildHomeListFilterMenuItems,
@@ -106,6 +89,10 @@ import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColumn";
 import { useThreadRowLayout, useThreadSwipes } from "./thread-row-layout";
 import {
+  WorkingSidebarRow as ThreadListRow,
+  WorkingSidebarHeader as ThreadListWorkingShelfHeader,
+} from "./WorkingSidebarRows";
+import {
   renderThreadListProjectFolderRow,
   ThreadListGroupHeader,
   ThreadListPendingRow,
@@ -117,19 +104,31 @@ import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import { ThreadPrDemandProvider } from "../../state/thread-pr-demand";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
-import { isThreadListRowItem, threadListRowsAreEqual, type ThreadListRowItem } from "./threadList";
+import { isThreadListRowItem, type ThreadListRowItem } from "./threadList";
 import {
   insertThreadListShelfSpacer,
   ThreadListShelfSpacer,
   useThreadListShelfAnchor,
   type ThreadListShelfSpacerItem,
 } from "./thread-list-shelf-anchor";
+import { useConversationScrollAnchor as useThreadListScrollAnchor } from "./useConversationThreadListV2";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { RecentSearchList } from "../home/RecentSearchList";
 import { useRememberThreadSearch } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
+import { hasWorkingDivider } from "./workingSidebarList";
+import {
+  countMobileWorkingThreads,
+  isConversationListCustomized,
+} from "../home/conversationListOptions";
+import { useMobileNonSettledCounts, withEnvironmentCounts } from "../home/mobileNonSettledCounts";
+import { CacheWarmingEnvironmentControl } from "./CacheWarmingControls";
+import { resolveCacheWarmingEnvironmentId } from "./cacheWarmingTarget";
+import { renderMachineGroupHeader } from "./MachineGroupHeader";
+import { useConversationMachineOrder } from "./useConversationMachineOrder";
+import { useMachineFilterEnvironments } from "../home/useMachineFilterEnvironments";
 
 type SidebarListItem =
   | ThreadListRowItem

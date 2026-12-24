@@ -12,14 +12,24 @@ they are not tied to upstream stable releases.
 1. `merge` merges upstream `main` into fork `main`. If upstream is already contained, it stops.
    `fork-merge-upstream.sh` preserves the fork-owned README, including when upstream edits
    would otherwise merge cleanly; upstream documentation remains linked from the fork landing
-   page. A conflicted `apps/web/src/routeTree.gen.ts` takes upstream's version. Other conflicts
-   go to [mergiraf](https://mergiraf.org) (pinned in the workflow), a syntax-aware merge driver
+   page. A conflicted `apps/web/src/routeTree.gen.ts` takes upstream's version. Then, in order:
+   - A file the fork deleted stays deleted when upstream edits it. A file upstream deleted and the
+     fork had edited blocks the sync: move the fork part to a fork-owned file.
+   - `fork-merge-catalogs.py` merges translation catalogs entry by entry.
+   - `fork-merge-imports.py` merges the code below the imports, then takes each name that code
+     uses from the module either side imports it from. A name both sides moved blocks.
+   - `fork-merge-additions.py` runs last and keeps both sides where each only added whole lines at
+     one place. Check the order in the files the merge commit names.
+
+   What the first three leave goes to [mergiraf](https://mergiraf.org) (pinned in the workflow), a syntax-aware merge driver
    that resolves, for example, both sides adding imports or list entries at the same place.
    It replaces a file only when it resolves every conflict in it; anything else keeps Git's
    markers and blocks the sync. The merge commit message and run summary name each file
    mergiraf resolved. Its results are not reviewed by a person: the checks below decide.
    Replaying the 2026-10-27 sync, it resolved 7 of 15 files, one of them wrongly (a duplicate
    import that the typecheck rejects).
+   Finally `fork-import-check.py` lists imports that no longer resolve. Upstream can move or remove
+   a module without touching the fork files that use it, and Git reports no conflict for that.
 2. `tidy` formats the files mergiraf resolved, which it leaves unformatted, and commits the route
    tree that `scripts/fork-route-tree.mjs` regenerated with the web build's TanStack generator, so
    the fork's route files are listed again.
@@ -157,6 +167,11 @@ The runner never promotes uncommitted formatter changes.
 
 Keep fork logic in fork-owned files with small mount points in upstream files; this keeps
 future conflicts small. See `.agents/skills/fork-development/SKILL.md` for the branch and PR rules.
+
+`Fork sync check` (`fork-sync-check.yml`) runs on every push to a `sync/**` branch and answers in
+minutes: conflict markers, unresolved imports, types, lint and unused code. If formatting, the
+route tree or a translation catalog needs a change, it uploads `fork-sync-fixups`; apply it with
+`git apply`, review it and push. The long suites run once the pull request is open.
 
 ## Guards for fork development
 

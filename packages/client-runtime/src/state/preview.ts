@@ -13,7 +13,6 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
-
 import { openWithBrowserProxy } from "../rpc/browserProxy.ts";
 
 const idleHtmlPreviewTheme = Atom.make(null);
