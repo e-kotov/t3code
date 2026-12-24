@@ -123,7 +123,7 @@ it("opens an external review from chat and shows its comment form in the complet
       clientY: rect.y + rect.height / 2,
     };
     row.dispatchEvent(new PointerEvent("pointerdown", options));
-    document.dispatchEvent(new PointerEvent("pointerup", options));
+    row.dispatchEvent(new PointerEvent("pointerup", options));
   });
   const input = app.getByRole("textbox", { name: "Comment on lines L2" });
   await expect.element(input).toBeVisible();
@@ -142,7 +142,11 @@ it("opens an external review from chat and shows its comment form in the complet
 });
 
 it("comments on rendered Markdown opened from the chat", async () => {
-  await using opened = await openFromChat("/outside/guide.md", "# Guide\n\nClarify the limit.\n");
+  // A triple click selects up to the next paragraph, so the file needs one.
+  await using opened = await openFromChat(
+    "/outside/guide.md",
+    "# Guide\n\nClarify the limit.\n\nThen ship it.\n",
+  );
   const phrase = page.getByRole("dialog").getByText("Clarify the limit.", { exact: true });
   await expect.element(phrase).toBeVisible();
   await userEvent.tripleClick(phrase);
