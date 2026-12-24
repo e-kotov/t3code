@@ -29,7 +29,7 @@ jobs:
       - name: Lint, types and format
         run: |
           status=0
-          vp run check apps/web/src/modelReorder apps/web/src/components/chat/ModelListRow.tsx apps/web/src/components/chat/ModelPickerContent.tsx apps/web/src/components/settings/ProviderModelsSection.tsx apps/web/src/components/settings/ProviderSettingsPanel.tsx || status=1
+          vp run check apps/web/src/modelReorder apps/web/src/components/chat/HeaderContextLabels.app.browser.test.tsx apps/web/src/components/chat/ModelListRow.tsx apps/web/src/components/chat/ModelPickerContent.tsx apps/web/src/components/settings/ProviderModelsSection.tsx apps/web/src/components/settings/ProviderSettingsPanel.tsx || status=1
           vp fmt apps/web/src/modelReorder apps/web/src/components/chat apps/web/src/components/settings scripts/fork-features.json
           git diff
           exit "$status"
@@ -95,7 +95,7 @@ jobs:
           vp test run
           apps/web/src/modelReorder/modelReorder.logic.test.ts
           apps/web/src/modelReorder/modelReorder.browser.test.tsx
-          apps/web/src/modelReorder/tmpEvidence.browser.test.tsx
+          apps/web/src/components/chat/HeaderContextLabels.app.browser.test.tsx
           apps/web/src/components/settings/ProviderModelsSection.browser.test.tsx
           apps/web/src/components/settings/ProviderSettingsPanel.environment.browser.test.tsx
           apps/web/src/components/chat/ProviderModelPicker.composition.browser.test.tsx

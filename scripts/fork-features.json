@@ -473,7 +473,8 @@
       "summary": "models reordered by dragging in provider settings, and in the model picker (favorites included) while Cmd or Ctrl is held, with Enable all and Disable all limited to the models a filter matches",
       "tests": [
         "apps/web/src/modelReorder/modelReorder.logic.test.ts",
-        "apps/web/src/modelReorder/modelReorder.browser.test.tsx"
+        "apps/web/src/modelReorder/modelReorder.browser.test.tsx",
+        "apps/web/src/components/chat/HeaderContextLabels.app.browser.test.tsx"
       ]
     },
     {

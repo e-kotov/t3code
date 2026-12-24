@@ -6,7 +6,7 @@ import { moveKey, neighborInGroup, sortByKeys } from "./modelReorder.logic";
 
 const DRAG_THRESHOLD_PX = 4;
 const SCROLL_EDGE_PX = 24;
-const SCROLL_STEP_PX = 8;
+const MAX_SCROLL_STEP_PX = 24;
 
 export interface ReorderRow {
   readonly key: string;
@@ -134,8 +134,12 @@ export function useModelReorder({
     };
     const tick = () => {
       const bounds = list.getBoundingClientRect();
-      if (pointerY < bounds.top + SCROLL_EDGE_PX) list.scrollTop -= SCROLL_STEP_PX;
-      else if (pointerY > bounds.bottom - SCROLL_EDGE_PX) list.scrollTop += SCROLL_STEP_PX;
+      const above = bounds.top + SCROLL_EDGE_PX - pointerY;
+      const below = pointerY - (bounds.bottom - SCROLL_EDGE_PX);
+      // The further past the edge, the faster it scrolls.
+      const step = Math.min(MAX_SCROLL_STEP_PX, 2 + Math.max(above, below) / 4);
+      if (above > 0) list.scrollTop -= step;
+      else if (below > 0) list.scrollTop += step;
       follow();
       frame = view.requestAnimationFrame(tick);
     };
