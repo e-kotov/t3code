@@ -140,7 +140,16 @@ function settings(props: Partial<ComponentProps<typeof ProviderModelsSection>>) 
 const DIR = "../../../../.t3/model-reorder";
 const press = (type: string, target: EventTarget, y: number, x: number) =>
   target.dispatchEvent(
-    new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientX: x, clientY: y, ctrlKey: true, metaKey: true }),
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      button: 0,
+      clientX: x,
+      clientY: y,
+      ctrlKey: true,
+      metaKey: true,
+    }),
   );
 
 it("captures the picker", async () => {
@@ -154,7 +163,10 @@ it("captures the picker", async () => {
   const handles = page.getByRole("button", { name: "Drag to reorder" });
   await vi.waitFor(() => expect(handles.elements()).toHaveLength(3));
   await page.screenshot({ path: `${DIR}/picker-2-held.png` });
-  const boxes = handles.elements().map((handle) => ({ handle, box: handle.getBoundingClientRect() })).toSorted((a, b) => a.box.top - b.box.top);
+  const boxes = handles
+    .elements()
+    .map((handle) => ({ handle, box: handle.getBoundingClientRect() }))
+    .toSorted((a, b) => a.box.top - b.box.top);
   const from = boxes[2]!;
   const to = boxes[0]!;
   press("pointerdown", from.handle, from.box.top + 8, from.box.left + 8);
@@ -172,14 +184,18 @@ it("captures the picker", async () => {
 it("captures settings", async () => {
   await page.viewport(900, 420);
   await using screen = await render(
-    <div style={{ width: 760, padding: 16 }}>{settings({ favoriteModels: ["Sol", "Opus"], hiddenModels: ["Luna"] })}</div>,
+    <div style={{ width: 760, padding: 16 }}>
+      {settings({ favoriteModels: ["Sol", "Opus"], hiddenModels: ["Luna"] })}
+    </div>,
   );
   const at = (name: string) => screen.getByRole("button", { name }).element();
   const from = at("Reorder Terra, position 4").getBoundingClientRect();
   const to = at("Reorder Astra, position 1").getBoundingClientRect();
   press("pointerdown", at("Reorder Terra, position 4"), from.top + 8, from.left + 8);
   press("pointermove", window, to.top + 8, to.left + 8);
-  await expect.element(screen.getByRole("button", { name: "Reorder Terra, position 1" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Reorder Terra, position 1" }))
+    .toBeVisible();
   await page.screenshot({ path: `${DIR}/settings-1.png` });
   press("pointerup", window, to.top + 8, to.left + 8);
   await userEvent.fill(screen.getByRole("textbox", { name: "Filter models" }), "ast");

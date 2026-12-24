@@ -152,7 +152,7 @@ it("keeps a dragged favorite under the pointer while a long list scrolls", async
     target.dispatchEvent(
       new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX, clientY }),
     );
-  const first = page.getByRole("option", { name: /^m0,/ }).getByRole("button", {
+  const first = page.getByRole("option", { name: /^m0 / }).getByRole("button", {
     name: "Drag to reorder",
   });
   const { left, top } = first.element().getBoundingClientRect();
