@@ -58,7 +58,7 @@ def fork_owned(rev):
 
 def moved(before, rev):
     """Fork-owned files Git recognizes at a new fork-owned path, by old path."""
-    rows = git("diff", "--name-status", "--find-renames=70%", "-l0", "--diff-filter=R", before,
+    rows = git("diff", "--name-status", "--find-renames=50%", "-l0", "--diff-filter=R", before,
                *([rev] if rev else []))
     owned = fork_owned(rev)
     pairs = (row.split("\t")[1:] for row in rows.splitlines())
