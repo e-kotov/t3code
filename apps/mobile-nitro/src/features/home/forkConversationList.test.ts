@@ -445,6 +445,7 @@ const row = (shell: EnvironmentThreadShell, extra: RowExtra = {}): Item => ({
   snoozeWakeLabelText: undefined,
   hasQueuedMessages: false,
   showTrailingDivider: false,
+  reorderSupported: true,
   canMoveUp: true,
   canMoveDown: true,
   ...extra,

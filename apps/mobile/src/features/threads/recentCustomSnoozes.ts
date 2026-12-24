@@ -12,7 +12,7 @@ import {
   createRecentCustomSnoozeStore,
   recentCustomSnoozes,
 } from "@t3tools/shared/recentCustomSnoozes";
-import { resolveThreadListSnoozeMenuSelection as resolveUpstreamSelection } from "./threadList";
+import { resolveThreadListSnoozeMenuSelection as resolveUpstreamSelection } from "@t3tools/client-runtime/state/thread-list";
 
 const history = createRecentCustomSnoozeStore({
   getItem: SecureStore.getItemAsync,
@@ -69,14 +69,12 @@ export function resolveThreadListSnoozeMenuSelection(
     void history.remember(preset.snoozedUntil, input.now);
     return { _tag: "selected", preset } as const;
   }
-  return resolveUpstreamSelection(
-    {
-      ...input,
-      presets: input.presets,
-      displayedPresets: input.displayedPresets.filter(
-        (choice): choice is SnoozePreset => !choice.id.startsWith("recent:"),
-      ),
-    },
-    m,
-  );
+  return resolveUpstreamSelection({
+    ...input,
+    presets: input.presets,
+    displayedPresets: input.displayedPresets.filter(
+      (choice): choice is SnoozePreset => !choice.id.startsWith("recent:"),
+    ),
+    resolve: m,
+  });
 }

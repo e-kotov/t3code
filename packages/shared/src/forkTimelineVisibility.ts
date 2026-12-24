@@ -6,8 +6,9 @@ import type {
 } from "@t3tools/contracts";
 import { isIdleMaintenanceMessageId } from "./threadCachePolicy.ts";
 
-type TimelineRun = Pick<OrchestrationV2Run, "status"> &
-  Partial<Pick<OrchestrationV2Run, "startedAt">>;
+type TimelineRun = Pick<OrchestrationV2Run, "status"> & {
+  readonly startedAt?: OrchestrationV2Run["startedAt"] | string;
+};
 type TimelineTurnItem = Pick<OrchestrationV2TurnItem, "type"> & {
   readonly inputIntent?: OrchestrationV2UserMessageInputIntent;
   readonly messageId?: MessageId;
