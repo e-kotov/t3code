@@ -164,20 +164,29 @@ class ForkMergeTests(unittest.TestCase):
                     self.assertEqual((root / "other.txt").read_text(), solved)
 
     def test_a_step_that_crashes_resolves_nothing(self):
-        with tempfile.TemporaryDirectory() as tools, tempfile.TemporaryDirectory() as tmp:
-            for script in HELPER.parent.glob("fork-merge-*"):
-                shutil.copy(script, tools)
-            Path(tools, "fork-merge-catalogs.py").write_text("raise SystemExit(3)\n")
-            stand_in = Path(tools, "mergiraf")
-            stand_in.write_text("#!/bin/sh\necho solved\n")
-            stand_in.chmod(0o755)
-            root = Path(tmp)
-            git = self.diverge(root, {"x.txt": "one\n"}, {"x.txt": "two\n"}, {"x.txt": "three\n"})
-            result = subprocess.run(["bash", str(Path(tools, HELPER.name)), "upstream", "merge"], cwd=root,
-                                    capture_output=True, text=True,
-                                    env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"})
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertEqual(git("diff", "--name-only", "--diff-filter=U"), "x.txt")
+        """After a crash no later step may solve a file, not even one it would solve on its own."""
+        kept, code = 'import { k } from "./k.ts";\n', "\nexport const x = 1;\n"
+        # The import and additions steps each solve x.ts; the stand-in for mergiraf solves anything.
+        sides = [{"x.ts": kept + added + code, "x.txt": text} for added, text in (
+            ("", "one\n"), ('import { f } from "./f.ts";\n', "two\n"), ('import { u } from "./u.ts";\n', "three\n"))]
+        for crashing in ("fork-merge-catalogs.py", "fork-merge-imports.py"):
+            with self.subTest(crashing), tempfile.TemporaryDirectory() as tools, tempfile.TemporaryDirectory() as tmp:
+                for script in HELPER.parent.glob("fork-merge-*"):
+                    shutil.copy(script, tools)
+                Path(tools, crashing).write_text("raise SystemExit(3)\n")
+                stand_in = Path(tools, "mergiraf")
+                stand_in.write_text("#!/bin/sh\necho solved\n")
+                stand_in.chmod(0o755)
+                root = Path(tmp)
+                git = self.diverge(root, *sides)
+                result = subprocess.run(["bash", str(Path(tools, HELPER.name)), "upstream", "merge"], cwd=root,
+                                        capture_output=True, text=True,
+                                        env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"})
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertEqual(git("diff", "--name-only", "--diff-filter=U").splitlines(), ["x.ts", "x.txt"])
+                for path in ("x.ts", "x.txt"):
+                    self.assertIn("<<<<<<<", (root / path).read_text())
+                    self.assertIn(f"not resolved automatically: {path}", result.stdout)
 
     def merge(self, root):
         return subprocess.run(["bash", str(HELPER), "upstream", "merge"], cwd=root, capture_output=True, text=True)
