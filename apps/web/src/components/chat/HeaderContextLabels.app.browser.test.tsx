@@ -182,7 +182,6 @@ it("drops a drag when a shortcut switches the provider tab, and saves nothing", 
     );
     await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
     await vi.waitFor(() => expect(picker.order()).toEqual(["alpha", "beta", "gamma"]));
-    await userEvent.hover(page.getByRole("option", { name: /^beta/ }));
   } finally {
     await commands.pointerUp();
   }
@@ -194,6 +193,32 @@ it("drops a drag when a shortcut switches the provider tab, and saves nothing", 
       { setProviderModelOrder: { provider: "codex", modelOrder: ["beta", "alpha", "gamma"] } },
     ]),
   );
+  expect(picker.trigger.textContent).toBe(chosen);
+});
+
+it.each([
+  { ending: "dropped", keys: "" },
+  { ending: "cancelled with Escape", keys: "{Escape}" },
+])("doesn't pick a model when its drag is $ending over its own row", async ({ ending, keys }) => {
+  await using picker = await openFavorites(`reorder-own-row-${ending.length}`, ["alpha", "beta"]);
+  const chosen = picker.trigger.textContent;
+
+  await userEvent.hover(picker.handleOf("beta"));
+  await commands.pointerDown();
+  try {
+    // Off the handle and far enough to drag, but not to trade places.
+    await userEvent.hover(page.getByRole("option", { name: /^beta/ }), {
+      position: { x: 40, y: 4 },
+    });
+    await vi.waitFor(() => expect(document.querySelector("[data-reordering]")).not.toBeNull());
+    if (keys) await userEvent.keyboard(keys);
+  } finally {
+    await commands.pointerUp();
+  }
+
+  await vi.waitFor(() => expect(document.querySelector("[data-reordering]")).toBeNull());
+  await userEvent.dragAndDrop(picker.handleOf("beta"), picker.handleOf("alpha"));
+  await vi.waitFor(() => expect(picker.order()).toEqual(["beta", "alpha", "Claude Opus 4.6"]));
   expect(picker.trigger.textContent).toBe(chosen);
 });
 

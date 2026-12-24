@@ -48,7 +48,7 @@ function visibleHandles(list: HTMLElement, group: string) {
     .toSorted((left, right) => left.center - right.center);
 }
 
-/** The release would otherwise pick the model under the pointer. */
+/** A release over the dragged model's own row would otherwise click it, which picks it. */
 function swallowRelease(view: Window) {
   const swallow = (event: Event) => {
     event.preventDefault();
@@ -62,7 +62,7 @@ function swallowRelease(view: Window) {
   }, 0);
 }
 
-/** After a cancelled drag the button is still down, and its release would pick a model too. */
+/** After a cancelled drag the button is still down, and its release would do the same. */
 function swallowPendingRelease(view: Window, pointerId: number) {
   const waiting = new AbortController();
   const options = { capture: true, signal: waiting.signal };
