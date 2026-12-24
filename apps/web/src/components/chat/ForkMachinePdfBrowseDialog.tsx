@@ -111,7 +111,7 @@ function BrowseProjectPdfs(props: { readonly target: ProjectTarget; readonly onB
             ))}
             {searchIsCurrent && search.truncated ? (
               <p className="p-2 text-sm text-muted-foreground">
-                {m(msg("More matches available. Refine your search."))}
+                <T>More matches available. Refine your search.</T>
               </p>
             ) : searchIsCurrent && query.trim() && paths.length === 0 ? (
               <p className="p-2 text-sm text-muted-foreground">{m(msg("No matching files."))}</p>
