@@ -1,3 +1,8 @@
+import type { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  type ProviderInstanceConfig,
+  ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
 import {
   DEFAULT_SERVER_SETTINGS,
   globalIdleCompaction,
@@ -6,13 +11,9 @@ import {
   resolveIdleCompaction,
   withIdleCompaction,
   type IdleCompactionMode,
-  type MessageId,
-  type ProviderInstanceConfig,
-  ProviderInstanceId,
   type ServerSettings,
   type ServerSettingsPatch,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { COMPACTION_SUGGESTION_MIN_TOKENS } from "./claudeCompaction.ts";
 
 export type ThreadCachePolicy = ServerSettings["threadCachePolicies"][ThreadId];

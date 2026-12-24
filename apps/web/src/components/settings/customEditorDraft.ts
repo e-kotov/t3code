@@ -1,7 +1,7 @@
 import { msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { mSource as m } from "gt-react";
-import { buildCustomEditorUrl } from "@t3tools/contracts";
+import { buildCustomEditorUrl } from "@t3tools/contracts/fork/customEditorTemplates";
 import type { CustomEditor } from "../../forkEditorPreferences";
 
 export function validateCustomEditor(

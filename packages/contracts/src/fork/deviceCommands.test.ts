@@ -12,12 +12,12 @@ const decodeDocument = Schema.decodeUnknownSync(DeviceCommandsDocument);
 describe("device commands contract", () => {
   it("fills defaults for commands saved with only the required fields", () => {
     const decoded = decodeDocument({
-      commands: [{ id: "up", name: "GWDG up", command: "gwdg-agent up" }],
+      commands: [{ id: "up", name: "Cluster up", command: "cluster-agent up" }],
     });
     expect(decoded.commands[0]).toEqual({
       id: "up",
-      name: "GWDG up",
-      command: "gwdg-agent up",
+      name: "Cluster up",
+      command: "cluster-agent up",
       icon: "terminal",
       confirm: false,
       showInCommandPalette: true,
@@ -27,7 +27,7 @@ describe("device commands contract", () => {
   it("rejects a command without text", () => {
     expect(() =>
       decodeDocument({
-        commands: [{ id: "up", name: "GWDG up", command: "  " }],
+        commands: [{ id: "up", name: "Cluster up", command: "  " }],
       }),
     ).toThrow();
   });

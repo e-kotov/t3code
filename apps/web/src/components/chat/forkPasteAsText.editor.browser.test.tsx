@@ -1,8 +1,6 @@
-import {
-  ComposerContextId,
-  EnvironmentId,
-  type ComposerContextClipboardFragment,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
+import type { ComposerContextClipboardFragment } from "@t3tools/contracts/composerContextClipboard";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,

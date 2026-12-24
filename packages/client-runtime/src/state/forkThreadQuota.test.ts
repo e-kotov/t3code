@@ -1,9 +1,12 @@
-import { EnvironmentId, ThreadId, type ForkThreadQuota } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ForkThreadQuota } from "@t3tools/contracts/fork/forkThreadQuota";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { minuteTick } from "../clock.ts";
 import { PrimaryConnectionTarget, type PreparedConnection } from "../connection/model.ts";

@@ -1,13 +1,12 @@
 import { createMemoryHistory } from "@tanstack/react-router";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
   type ServerSettingsPatch,
-  ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+  DEFAULT_CLIENT_SETTINGS,
+} from "@t3tools/contracts/settings";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

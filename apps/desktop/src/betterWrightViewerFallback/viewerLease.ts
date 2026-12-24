@@ -2,7 +2,7 @@ import {
   BETTERWRIGHT_VIEWER_FALLBACK_COMPLETE_MESSAGE,
   BetterWrightViewerFallbackCloseCode,
   type BetterWrightViewerLease,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/betterWrightViewerFallback";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 

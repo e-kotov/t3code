@@ -1,4 +1,8 @@
-import type { ForkPdfOpenWithBridge, PdfReaderApp, PdfReaderApps } from "@t3tools/contracts";
+import type {
+  ForkPdfOpenWithBridge,
+  PdfReaderApp,
+  PdfReaderApps,
+} from "@t3tools/contracts/fork/forkPdfOpenWith";
 import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 import { useLocalStorage } from "~/hooks/useLocalStorage";

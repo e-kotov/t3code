@@ -1,9 +1,6 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
-import {
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type EnvironmentId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
 import {
   detectPastedSecret,
   type pastedSecretsInEdit,

@@ -1,10 +1,7 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ServerConfig,
-  type ServerConfig as ServerConfigType,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { ServerConfig, type ServerConfig as ServerConfigType } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

@@ -1,7 +1,7 @@
 import { mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { collectLimitNotices } from "@t3tools/shared/usageLimitsCopy";
-import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts";
+import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
 import {
   collectHttpQuotaSources,
   collectLimitAccounts,

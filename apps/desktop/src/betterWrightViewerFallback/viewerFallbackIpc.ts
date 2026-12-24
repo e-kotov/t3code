@@ -5,15 +5,15 @@ import {
 import {
   type BetterWrightViewerFallbackAvailability,
   BetterWrightViewerFallbackOpenInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/betterWrightViewerFallback";
 import * as NetService from "@t3tools/shared/Net";
 import * as SshAuth from "@t3tools/ssh/auth";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 
 import * as DesktopConnectionCatalogStore from "../app/DesktopConnectionCatalogStore.ts";

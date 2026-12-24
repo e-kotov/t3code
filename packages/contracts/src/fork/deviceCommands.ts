@@ -2,7 +2,7 @@ import type { DeviceUtilitiesBridge } from "./deviceUtilities.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { NonNegativeInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
 
 /**
  * Device commands are user-defined shell commands that run on the device the

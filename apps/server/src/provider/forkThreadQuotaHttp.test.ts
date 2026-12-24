@@ -1,19 +1,21 @@
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import type { AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthSessionId,
   EnvironmentHttpApi,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
-  type AuthEnvironmentScope,
-  ForkThreadQuota as QuotaReading,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
+import { ForkThreadQuota as QuotaReading } from "@t3tools/contracts/fork/forkThreadQuota";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-import { HttpRouter, HttpPlatform, Etag } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpPlatform from "effect/http/HttpPlatform";
+import * as Etag from "effect/http/Etag";
 import * as Quota from "./ForkThreadQuota.ts";
 import * as Routes from "./forkThreadQuotaHttp.ts";
 

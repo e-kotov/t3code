@@ -1,4 +1,4 @@
-import { ComposerContextRecord } from "@t3tools/contracts";
+import { ComposerContextRecord } from "@t3tools/contracts/composerContext";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";

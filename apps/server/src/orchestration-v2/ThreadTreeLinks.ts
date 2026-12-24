@@ -1,13 +1,15 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ThreadTreeLinkKind,
+  GetThreadTreeLinksInput,
+  ThreadTreeLinks,
+  ThreadTreeLinkTarget,
+} from "@t3tools/contracts/fork/threadTree";
 import {
   OrchestrationV2GetThreadProjectionError,
-  type EnvironmentId,
   type OrchestrationV2ThreadProjection,
-  type ThreadId,
-  type ThreadTreeLinkKind,
-  type GetThreadTreeLinksInput,
-  type ThreadTreeLinks,
-  type ThreadTreeLinkTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+export { THREAD_TREE_LINKS_WS_METHOD } from "@t3tools/contracts/fork/threadTree";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
@@ -15,7 +17,6 @@ import type { ProjectionRecordFilter, ProjectionRecords } from "./ProjectionStor
 import { launchedTarget } from "./threadReferenceExtraction.ts";
 import * as ThreadReferenceIndex from "./ThreadReferenceIndex.ts";
 
-export { THREAD_TREE_LINKS_WS_METHOD } from "@t3tools/contracts";
 
 type Records = Pick<OrchestrationV2ThreadProjection, "thread" | "subagents" | "turnItems">;
 

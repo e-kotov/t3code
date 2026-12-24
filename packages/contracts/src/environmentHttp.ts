@@ -13,7 +13,7 @@ import {
 } from "./readAloud.ts";
 import { BrowserLinkTarget } from "./settings.ts";
 import * as Context from "effect/Context";
-import { ForkThreadQuota } from "./forkThreadQuota.ts";
+import { ForkThreadQuota } from "./fork/forkThreadQuota.ts";
 import type * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as HttpApi from "effect/http-api/HttpApi";

@@ -6,7 +6,7 @@ import {
   utilityTime,
   type UtilityService,
   type UtilitySnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/deviceUtilities";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";

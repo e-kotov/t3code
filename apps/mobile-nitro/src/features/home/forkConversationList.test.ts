@@ -6,7 +6,8 @@ import {
   type ThreadListRowItem,
 } from "@t3tools/client-runtime/state/thread-list";
 import { previewThreads } from "@t3tools/client-runtime/thread-row-preview-threads";
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "@effect/vitest";
 
 import {

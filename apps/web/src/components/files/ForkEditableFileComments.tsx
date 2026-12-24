@@ -1,5 +1,5 @@
 import { type SelectedLineRange, uniformLineEndings } from "@pierre/diffs";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { isFileQuoteReviewComment } from "@t3tools/shared/reviewCommentFormat";
 import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 

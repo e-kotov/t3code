@@ -1,4 +1,4 @@
-import type { ManagedPolicyDocument } from "@t3tools/contracts";
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import { expect, it } from "vite-plus/test";
 import { managedUpdateRefusal } from "./forkManagedUpdates.ts";
 

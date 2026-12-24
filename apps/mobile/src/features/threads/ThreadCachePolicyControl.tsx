@@ -3,7 +3,7 @@ import { useId } from "react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import {
   CACHE_CHIP_PATH,
   CACHE_CHIP_CLIPS,

@@ -1,7 +1,8 @@
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { expect, it, vi } from "vite-plus/test";
 import { makeThreadShellFixture } from "../../test-fixtures";
 import { useMachineGroupCollapse } from "./machineGroupCollapse";

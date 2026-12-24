@@ -1,7 +1,7 @@
 import {
   automationDestinationSettings,
   automationDestinationSettingsPatch,
-} from "./automationDestinationSettings.ts";
+} from "./fork/automationDestinationSettings.ts";
 import { ReadAloudPreference } from "./readAloud.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
@@ -30,9 +30,9 @@ import {
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
-import { threadCachePolicySettings, threadCachePolicyPatch } from "./threadCachePolicy.ts";
-import { usagePopupSettings } from "./usagePopupSettings.ts";
-import { settleNavigationSettings } from "./settleNavigationSettings.ts";
+import { threadCachePolicySettings, threadCachePolicyPatch } from "./fork/threadCachePolicy.ts";
+import { usagePopupSettings } from "./fork/usagePopupSettings.ts";
+import { settleNavigationSettings } from "./fork/settleNavigationSettings.ts";
 import { canonicalJsonDigest } from "./canonicalDigest.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { UsageModelFilter } from "./usage.ts";
@@ -71,7 +71,7 @@ import {
   ProviderDriverKind,
 } from "./providerInstance.ts";
 import { PullRequestMergeMethod } from "./pullRequest.ts";
-import { SIDEBAR_CONVERSATION_SORT_ORDER_VALUES } from "./sidebarConversationSettings.ts";
+import { SIDEBAR_CONVERSATION_SORT_ORDER_VALUES } from "./fork/sidebarConversationSettings.ts";
 import {
   CloudSpeechModelId,
   SpeechAcceleration,
@@ -113,7 +113,7 @@ const DEFAULT_SIDEBAR_CONVERSATION_SORT_ORDER: SidebarConversationSortOrder = "u
 export const SidebarConversationGrouping = Schema.Literals(["none", "machine", "project", "both"]);
 export type SidebarConversationGrouping = typeof SidebarConversationGrouping.Type;
 const DEFAULT_SIDEBAR_CONVERSATION_GROUPING: SidebarConversationGrouping = "none";
-export * from "./sidebarGrouping.ts";
+export * from "./fork/sidebarGrouping.ts";
 
 export const SidebarProjectGroupingMode = Schema.Literals([
   "repository",
@@ -1529,7 +1529,7 @@ export const StorageCleanupSettings = Schema.Struct({
 });
 export type StorageCleanupSettings = typeof StorageCleanupSettings.Type;
 
-import { browserProxySettingsFields, browserProxyPatchFields } from "./browserProxy.ts";
+import { browserProxySettingsFields, browserProxyPatchFields } from "./fork/browserProxy.ts";
 export const DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT = 500;
 export const MAX_WORKFLOW_SKIPPED_RUNS_KEPT = 10_000;
 const WorkflowSkippedRunsKept = Schema.Int.check(

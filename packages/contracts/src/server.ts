@@ -44,7 +44,7 @@ import {
   TelemetryTier,
   decodeSparseServerSettings,
 } from "./settings.ts";
-import { SlurmJobStatus, SlurmJobStatusUpdated } from "./slurmJob.ts";
+import { SlurmJobStatus, SlurmJobStatusUpdated } from "./fork/slurmJob.ts";
 import { DesktopUpdateChannelSchema } from "./ipc.ts";
 
 const KeybindingsMalformedConfigIssue = Schema.Struct({

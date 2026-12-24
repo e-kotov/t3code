@@ -19,7 +19,7 @@ on:
       - "apps/web/src/state/threadTree.ts"
       - "apps/web/src/i18n/translations/**"
       - "packages/client-runtime/src/state/threadTree*"
-      - "packages/contracts/src/threadTree.ts"
+      - "packages/contracts/src/fork/threadTree.ts"
       - "scripts/fork-footprint-budget.json"
   push:
     branches: [main]

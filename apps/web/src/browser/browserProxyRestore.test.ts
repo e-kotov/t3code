@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { type PreviewSessionSnapshot } from "@t3tools/contracts";
+import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
 import { browserProxyRestoreInput } from "./browserProxyRestore";
 
 it("restores the recorded route and runtime even after defaults change", () => {

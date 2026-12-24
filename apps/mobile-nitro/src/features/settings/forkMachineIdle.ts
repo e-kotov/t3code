@@ -1,4 +1,4 @@
-import type { IdleCompactionMode } from "@t3tools/contracts";
+import type { IdleCompactionMode } from "@t3tools/contracts/settings";
 
 export const NITRO_IDLE_MODES = [
   "onReturn",

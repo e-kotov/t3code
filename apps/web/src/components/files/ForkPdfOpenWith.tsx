@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthFilesystemReadScope,
-  type EnvironmentId,
   PDF_OPEN_WITH_MAX_BYTES,
   type PdfReaderApp,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/forkPdfOpenWith";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, SquareArrowOutUpRightIcon } from "lucide-react";
 import { useState } from "react";

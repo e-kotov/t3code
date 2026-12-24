@@ -4,8 +4,8 @@ import {
   BETTERWRIGHT_VIEWER_FALLBACK_SOCKET_PATH,
   BetterWrightViewerFallbackCloseCode,
   BetterWrightViewerLease,
-  type DesktopSshEnvironmentTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/betterWrightViewerFallback";
+import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 import { baseSshArgs } from "@t3tools/ssh/command";
 import * as Schema from "effect/Schema";
 

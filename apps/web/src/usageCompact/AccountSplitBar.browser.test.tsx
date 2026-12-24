@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { LimitAccount } from "@t3tools/shared/usageLimits";
 import { render } from "../../test/render";
 import { CompactUsageControl } from "./CompactUsageControl";

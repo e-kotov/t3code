@@ -3,7 +3,7 @@ import {
   utilityAggregate,
   utilityStatuses,
   type DeviceUtilitiesBridge,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/deviceUtilities";
 import * as Schema from "effect/Schema";
 import { useEffect } from "react";
 import { create } from "zustand";

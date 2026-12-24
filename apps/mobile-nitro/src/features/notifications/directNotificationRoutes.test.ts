@@ -4,11 +4,11 @@ import {
   BearerConnectionTarget,
   DpopConnectionCredential,
 } from "@t3tools/client-runtime/connection";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 

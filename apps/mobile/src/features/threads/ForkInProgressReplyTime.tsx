@@ -4,7 +4,8 @@ import {
   formatForkReplyTiming,
   forkReplyTimingDescription,
 } from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
-import type { OrchestrationV2ProjectedTurnItem, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { useMessages } from "gt-react-native";
 import { environmentThreadDetails } from "../../state/threads";
 import { AppText as Text } from "../../components/ui/AppText";

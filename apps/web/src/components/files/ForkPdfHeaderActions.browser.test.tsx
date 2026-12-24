@@ -1,5 +1,6 @@
-import { EnvironmentId, type ForkPdfOpenWithBridge } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ForkPdfOpenWithBridge } from "@t3tools/contracts/fork/forkPdfOpenWith";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";

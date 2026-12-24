@@ -6,7 +6,7 @@ import {
   type UtilityDisplayStatus,
   type UtilitySnapshot,
   type UtilityAction,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/deviceUtilities";
 import { ChevronRightIcon, SquareTerminalIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";

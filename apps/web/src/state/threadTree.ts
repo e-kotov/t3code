@@ -1,17 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  THREAD_TREE_LINKS_WS_METHOD,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { THREAD_TREE_LINKS_WS_METHOD } from "@t3tools/contracts/fork/threadTree";
 import { createEnvironmentRpcQueryAtomFamily } from "@t3tools/client-runtime/state/runtime";
 import {
   mergeThreadReferences,
   type MergedThreadReferences,
   type ThreadReferenceAnswer,
 } from "@t3tools/client-runtime/state/thread-tree";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentSummaries } from "./presentation";

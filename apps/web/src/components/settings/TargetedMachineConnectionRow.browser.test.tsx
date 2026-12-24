@@ -1,6 +1,6 @@
 import { BearerConnectionTarget } from "@t3tools/client-runtime/connection";
 import * as Option from "effect/Option";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { expect, it, vi } from "vite-plus/test";
 import { render } from "../../../test/render";

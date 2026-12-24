@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
-import type { DeviceCommand } from "@t3tools/contracts";
+import type { DeviceCommand } from "@t3tools/contracts/fork/deviceCommands";
 import { Linking, PermissionsAndroid, Platform } from "react-native";
 import { decodeTermuxState } from "./termuxCommands.logic";
 

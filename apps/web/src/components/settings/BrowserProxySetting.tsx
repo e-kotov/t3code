@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { normalizeBrowserProxyUrl } from "@t3tools/contracts";
+import { normalizeBrowserProxyUrl } from "@t3tools/contracts/fork/browserProxy";
 import { useState } from "react";
 
 import { DraftInput } from "../ui/draft-input";

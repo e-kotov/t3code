@@ -4,11 +4,11 @@ import {
   formatModelSelectionEffort,
 } from "@t3tools/client-runtime/state/thread-execution";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/models";
 import { environmentThreadDetails } from "../../state/threads";
 import { useThreadSelection } from "../../state/use-thread-selection";
-import type { ServerConfig } from "@t3tools/contracts";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ComponentProps } from "react";
 import { CacheHud } from "./CacheHud";

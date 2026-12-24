@@ -6,7 +6,7 @@ import {
   EditorId,
   LaunchEditorInput,
   REMOTE_CAPABLE_EDITOR_IDS,
-} from "./editor.ts";
+} from "../editor.ts";
 
 const decodeEditorId = Schema.decodeUnknownSync(EditorId);
 const decodeLaunchEditorInput = Schema.decodeUnknownSync(LaunchEditorInput);
@@ -25,11 +25,11 @@ describe("fork editor contracts", () => {
     expect(
       buildRemoteOpenUrl({
         editor: "positron",
-        host: "gwdg",
-        absolutePath: "/home/ek/my project/#results",
+        host: "buildhost",
+        absolutePath: "/home/me/my project/#results",
       }),
     ).toBe(
-      "positron://vscode-remote/ssh-remote+gwdg/home/ek/my%20project/%23results?windowId=_blank",
+      "positron://vscode-remote/ssh-remote+buildhost/home/me/my%20project/%23results?windowId=_blank",
     );
   });
 
@@ -38,11 +38,11 @@ describe("fork editor contracts", () => {
       buildRemoteOpenUrl({
         editor: "gram",
         host: "my host",
-        absolutePath: "/home/ek/my project/#results",
+        absolutePath: "/home/me/my project/#results",
       }),
-    ).toBe("gram://ssh/my%20host/home/ek/my%20project/%23results");
-    expect(buildRemoteOpenUrl({ editor: "gram", host: "gwdg", absolutePath: "repo" })).toBe(
-      "gram://ssh/gwdg/repo",
+    ).toBe("gram://ssh/my%20host/home/me/my%20project/%23results");
+    expect(buildRemoteOpenUrl({ editor: "gram", host: "buildhost", absolutePath: "repo" })).toBe(
+      "gram://ssh/buildhost/repo",
     );
   });
 });

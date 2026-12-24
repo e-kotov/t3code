@@ -1,5 +1,5 @@
 import { it, expect } from "@effect/vitest";
-import { CommandId, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { CommandId, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import { vi } from "vite-plus/test";
 import { recoverRejectedCompactAction } from "./forkCompactActionRecovery";

@@ -1,4 +1,5 @@
-import { type ServerProvider, type ProviderDriverKind } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 import { threadSupportsProviderHandoff } from "@t3tools/client-runtime/state/thread-workflows";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";

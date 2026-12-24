@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { NonNegativeInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
 
 export const UTILITY_OUTPUT_LIMIT = 32_768;
 export const UTILITY_CONFIG_LIMIT = 65_536;

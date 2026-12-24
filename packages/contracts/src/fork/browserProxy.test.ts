@@ -2,8 +2,8 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import { BrowserProxySettings, BrowserProxyUrl, normalizeBrowserProxyUrl } from "./browserProxy.ts";
-import { PreviewAutomationOpenInput } from "./previewAutomation.ts";
-import { ClientSettingsSchema, ServerSettings, ServerSettingsPatch } from "./settings.ts";
+import { PreviewAutomationOpenInput } from "../previewAutomation.ts";
+import { ClientSettingsSchema, ServerSettings, ServerSettingsPatch } from "../settings.ts";
 
 const decodeProxyUrl = Schema.decodeSync(BrowserProxyUrl);
 const decodeProxySettings = Schema.decodeSync(BrowserProxySettings);

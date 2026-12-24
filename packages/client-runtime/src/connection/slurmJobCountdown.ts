@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/global-date, effecttsgo/global-timers -- Synchronous React external-store timing, outside an Effect runtime.
-import type { SlurmJobStatus } from "@t3tools/contracts";
+import type { SlurmJobStatus } from "@t3tools/contracts/fork/slurmJob";
 
 interface ReceiptClock {
   readonly wall: number;

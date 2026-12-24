@@ -1,6 +1,7 @@
 import { useGT, useMessages } from "gt-react";
 import { useSyncExternalStore } from "react";
-import type { OrchestrationV2CacheHud, ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useNowAfter } from "../../hooks/useDeadline";

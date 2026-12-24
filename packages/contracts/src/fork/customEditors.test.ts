@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
-import { LaunchEditorInput } from "./editor.ts";
+import { LaunchEditorInput } from "../editor.ts";
 const decodeLaunchEditorInput = Schema.decodeUnknownSync(LaunchEditorInput);
 import { buildCustomEditorUrl, customEditorArguments } from "./customEditorTemplates.ts";
 
@@ -53,20 +53,20 @@ it("preserves spaces, quotes, Unicode and shell metacharacters as literal argv v
 describe("custom SSH URL templates", () => {
   it("encodes path segments and query values without losing line positions", () => {
     expect(
-      buildCustomEditorUrl("gram://ssh/{host}{path}", "gwdg", "/my project/#results:3:2"),
-    ).toBe("gram://ssh/gwdg/my%20project/%23results");
+      buildCustomEditorUrl("gram://ssh/{host}{path}", "buildhost", "/my project/#results:3:2"),
+    ).toBe("gram://ssh/buildhost/my%20project/%23results");
     expect(
       buildCustomEditorUrl(
         "myeditor://ssh/{host}?path={pathQuery}&line={line}&column={column}",
-        "gwdg",
+        "buildhost",
         "/my project/#results:3:2",
       ),
-    ).toBe("myeditor://ssh/gwdg?path=%2Fmy%20project%2F%23results&line=3&column=2");
+    ).toBe("myeditor://ssh/buildhost?path=%2Fmy%20project%2F%23results&line=3&column=2");
   });
   it.each(["file", "javascript", "data", "shell", "http", "https", "ms-settings"])(
     "rejects %s links",
     (scheme) => {
-      expect(buildCustomEditorUrl(`${scheme}://{host}{path}`, "gwdg", "/a")).toBeUndefined();
+      expect(buildCustomEditorUrl(`${scheme}://{host}{path}`, "buildhost", "/a")).toBeUndefined();
     },
   );
   it.each(["user@host", "host:22", "host/path", "host?query", "host\n"])(
@@ -82,6 +82,6 @@ describe("custom SSH URL templates", () => {
     "{scheme}://ssh/{host}{path}",
     "myeditor://ssh/{host}{path}/{unknown}",
   ])("rejects invalid templates: %s", (template) => {
-    expect(buildCustomEditorUrl(template, "gwdg", "/a")).toBeUndefined();
+    expect(buildCustomEditorUrl(template, "buildhost", "/a")).toBeUndefined();
   });
 });

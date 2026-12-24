@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 import { settleNavigationPatch } from "./settleNavigationSettings.ts";
-import { ClientSettingsSchema } from "./settings.ts";
+import { ClientSettingsSchema } from "../settings.ts";
 
 const decodeSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const decodePatch = Schema.decodeUnknownSync(Schema.Struct(settleNavigationPatch));

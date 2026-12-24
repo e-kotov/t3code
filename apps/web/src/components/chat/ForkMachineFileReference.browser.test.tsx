@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { createRef, type ComponentProps } from "react";
 import type { LegendListRef } from "@legendapp/list/react";
 import "~/index.css";

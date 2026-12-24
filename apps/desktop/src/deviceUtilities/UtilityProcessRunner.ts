@@ -1,6 +1,9 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Native subprocess boundary; owns only process groups captured at spawn.
 // oxlint-disable effecttsgo/global-timers -- Native process deadlines must survive renderer suspension.
-import { UTILITY_OUTPUT_LIMIT, type UtilityExecution } from "@t3tools/contracts";
+import {
+  UTILITY_OUTPUT_LIMIT,
+  type UtilityExecution,
+} from "@t3tools/contracts/fork/deviceUtilities";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeStringDecoder from "node:string_decoder";

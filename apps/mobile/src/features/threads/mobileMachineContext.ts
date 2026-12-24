@@ -1,6 +1,6 @@
 import type { MessageResolver } from "../../i18n/messages";
 import { mSource, msg } from "gt-react-native";
-import type { EnvironmentMachineKind } from "@t3tools/contracts";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 
 import {
   compareMachineOrder,

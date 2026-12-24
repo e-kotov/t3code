@@ -1,5 +1,5 @@
 import { getMessages, msg } from "gt-react";
-import { BrowserProxyError } from "@t3tools/contracts";
+import { BrowserProxyError } from "@t3tools/contracts/fork/browserProxy";
 import { browserProxyTargetError } from "@t3tools/shared/browserProxy";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";

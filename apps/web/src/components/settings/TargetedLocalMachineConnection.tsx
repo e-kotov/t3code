@@ -1,6 +1,6 @@
 import { useSearch } from "@tanstack/react-router";
 import { connectionStatusText } from "@t3tools/client-runtime/connection";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import { useEnvironments } from "../../state/environments";
 import { MachinePickerIndicators } from "../MachinePickerIndicators";

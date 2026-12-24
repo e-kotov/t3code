@@ -10,14 +10,16 @@ import {
   selectSidebarConversationSortOrder,
   type SidebarConversationSortCriterion,
 } from "@t3tools/client-runtime/state/thread-sort";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import {
   isSidebarMachineGrouping,
   toggleSidebarGroupingDimension,
-  type EnvironmentId,
-  type ScopedProjectRef,
-  type SidebarConversationGrouping,
-  type SidebarConversationSortOrder,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/sidebarGrouping";
+import type {
+  SidebarConversationGrouping,
+  SidebarConversationSortOrder,
+} from "@t3tools/contracts/settings";
 
 /** Fork conversation sort and machine grouping, held with the Home list options. */
 export interface ConversationListOptions {

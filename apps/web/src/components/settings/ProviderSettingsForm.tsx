@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type ArgumentRow, commandArgumentsEqual } from "@t3tools/client-runtime/argument-rows";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { serverEnvironment } from "../../state/server";
 import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
 import {

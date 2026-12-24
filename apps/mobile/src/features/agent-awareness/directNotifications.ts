@@ -5,7 +5,7 @@ import { AppState, Platform } from "react-native";
 import {
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import type { SavedRemoteConnection } from "../../lib/connection";

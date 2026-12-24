@@ -1,6 +1,6 @@
 import type { MessageResolver } from "../../i18n/messages";
 import { mSource as m } from "gt-react";
-import type { ForkThreadQuota } from "@t3tools/contracts";
+import type { ForkThreadQuota } from "@t3tools/contracts/fork/forkThreadQuota";
 import { expect, it } from "vite-plus/test";
 import { quotaAmountText } from "./forkThreadQuotaText";
 

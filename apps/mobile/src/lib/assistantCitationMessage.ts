@@ -1,6 +1,6 @@
 import type { MessageResolver } from "../i18n/messages";
 import { mSource, msg } from "gt-react-native";
-import type { AssistantCitation } from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import type { ThreadContentPresentation } from "../features/threads/threadContentPresentation";
 
 import { threadFeedEntryMatchesSource } from "@t3tools/client-runtime/work-log/thread-feed";

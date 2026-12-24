@@ -7,7 +7,7 @@ import type {
 import {
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
 import * as Option from "effect/Option";
 
 export function directNotificationRoute(

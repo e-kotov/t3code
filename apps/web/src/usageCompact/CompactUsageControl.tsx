@@ -7,7 +7,7 @@ import {
   useMessages,
   T,
 } from "gt-react";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { GaugeIcon } from "lucide-react";
 import { useState } from "react";

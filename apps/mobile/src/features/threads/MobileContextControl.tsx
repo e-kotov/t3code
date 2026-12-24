@@ -1,6 +1,7 @@
 import { useGT } from "gt-react-native";
-import { AuthOrchestrationOperateScope, CommandId, MessageId } from "@t3tools/contracts";
-import type { OrchestrationV2CacheHud } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { CommandId, MessageId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { presentCacheHud } from "@t3tools/shared/cacheHud";
 import { Pressable } from "react-native";

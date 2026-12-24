@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { BetterWrightViewerFallbackState } from "@t3tools/contracts";
+import type {
+  BetterWrightViewerFallbackState,
+} from "@t3tools/contracts/fork/betterWrightViewerFallback";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

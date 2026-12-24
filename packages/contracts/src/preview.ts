@@ -173,7 +173,7 @@ export const PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE = 4503;
 /** The server's browser cannot start (not installed, still installing, unsupported). Preceded by an `unavailable` message with its reason. */
 export const PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE = 4500;
 
-import { BrowserProxyError, browserProxyTabFields } from "./browserProxy.ts";
+import { BrowserProxyError, browserProxyTabFields } from "./fork/browserProxy.ts";
 
 export const PreviewSessionSnapshot = Schema.Struct({
   ...browserProxyTabFields,

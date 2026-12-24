@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ChatAttachmentId, ComposerContextId } from "@t3tools/contracts";
+import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
 import * as Schema from "effect/Schema";
 
 import { composerContextSendBlockReason, uploadedComposerContext } from "../../lib/composerContext";

@@ -15,7 +15,7 @@ import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
-import type { DeviceCommandsBridge } from "./deviceCommands.ts";
+import type { DeviceCommandsBridge } from "./fork/deviceCommands.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
 
 import type {
@@ -1265,7 +1265,7 @@ export interface DesktopBridge {
   cancelProviderAuthCallback: (authorizationUrl: string) => Promise<void>;
   startFileDrag: (input: { environmentId: EnvironmentId; path: string }) => Promise<boolean>;
   openExternal: (url: string) => Promise<boolean>;
-  openCustomEditor?: (input: import("./customEditors.ts").CustomEditorUrlInput) => Promise<boolean>;
+  openCustomEditor?: (input: import("./fork/customEditors.ts").CustomEditorUrlInput) => Promise<boolean>;
   /** Reads http(s) media in the main process, outside renderer CORS and CSP; null on network failure. */
   readMedia: (url: string) => Promise<DesktopMediaRead | null>;
   /** Writes a PNG from the main process; the renderer's clipboard rejects writes while the window is unfocused. */
@@ -1306,9 +1306,9 @@ export interface DesktopBridge {
   installUpdate: (expectedVersion?: string) => Promise<DesktopUpdateActionResult>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
   deviceCommands?: DeviceCommandsBridge;
-  betterWrightViewerFallback?: import("./betterWrightViewerFallback.ts").BetterWrightViewerFallbackBridge;
-  forkPdfOpenWith?: import("./forkPdfOpenWith.ts").ForkPdfOpenWithBridge;
-  forkHistorySwipe?: import("./forkHistorySwipe.ts").ForkHistorySwipeBridge;
+  betterWrightViewerFallback?: import("./fork/betterWrightViewerFallback.ts").BetterWrightViewerFallbackBridge;
+  forkPdfOpenWith?: import("./fork/forkPdfOpenWith.ts").ForkPdfOpenWithBridge;
+  forkHistorySwipe?: import("./fork/forkHistorySwipe.ts").ForkHistorySwipeBridge;
   cliCommand: {
     getState: () => Promise<DesktopCliCommandState>;
     install: () => Promise<DesktopCliCommandState>;

@@ -5,7 +5,7 @@ import {
   machineGroupConnectionStatus,
   type EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useCallback, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { environmentPresentations } from "../../state/presentation";

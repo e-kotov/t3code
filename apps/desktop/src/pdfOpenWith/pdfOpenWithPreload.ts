@@ -1,4 +1,4 @@
-import type { ForkPdfOpenWithBridge } from "@t3tools/contracts";
+import type { ForkPdfOpenWithBridge } from "@t3tools/contracts/fork/forkPdfOpenWith";
 import type { IpcRenderer } from "electron";
 
 import * as Channels from "./pdfOpenWithChannels.ts";

@@ -1,5 +1,5 @@
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
-import type { ModelSelection } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { getModelSelectionBooleanOptionValue } from "@t3tools/shared/model";
 import { providerModelsFromSettings } from "@t3tools/provider-core/server/snapshotProbe";
 

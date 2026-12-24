@@ -1,4 +1,4 @@
-import type { OrchestrationV2CacheHud } from "@t3tools/contracts";
+import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
 import { createCacheHudClock, createCacheHudSnapshot } from "@t3tools/shared/cacheHud";
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { Text } from "nitro-ui-renderer";

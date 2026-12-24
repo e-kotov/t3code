@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { UsageLimitSourceId } from "@t3tools/contracts";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";

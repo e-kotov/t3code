@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
-import { ProviderInstanceId } from "./providerInstance.ts";
+import { TrimmedNonEmptyString } from "../baseSchemas.ts";
+import { ProviderInstanceId } from "../providerInstance.ts";
 
 export const scheduledTaskMcpTarget = <Options extends Schema.Top>(options: Options) =>
   Schema.optional(

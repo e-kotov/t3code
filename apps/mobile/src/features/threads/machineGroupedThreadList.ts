@@ -6,11 +6,9 @@ import {
   machineGroupThreadVisible,
   type MachineGroupSection,
 } from "@t3tools/client-runtime/state/machine-group-collapse";
-import {
-  isSidebarMachineGrouping,
-  type EnvironmentMachineKind,
-  type SidebarConversationGrouping,
-} from "@t3tools/contracts";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
+import { isSidebarMachineGrouping } from "@t3tools/contracts/fork/sidebarGrouping";
+import type { SidebarConversationGrouping } from "@t3tools/contracts/settings";
 
 import {
   compareMachineOrder,

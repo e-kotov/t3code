@@ -2,12 +2,8 @@ import * as NodeSqlite from "node:sqlite";
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  ProviderThreadId,
-} from "@t3tools/contracts";
+import { ThreadId, ProviderThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -15,7 +11,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as Settings from "../serverSettings.ts";

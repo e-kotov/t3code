@@ -10,7 +10,7 @@ import {
   RECENT_CUSTOM_SNOOZES_KEY,
   recentCustomSnoozes,
 } from "@t3tools/shared/recentCustomSnoozes";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
   resolveSnoozePresets as resolveUpstreamPresets,

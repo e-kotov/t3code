@@ -4,8 +4,8 @@ import {
   type ReferenceThread,
   type StartReferencedThread,
 } from "./threadReferenceContextMenu";
-import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts";
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts/ipc";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {

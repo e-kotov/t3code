@@ -1,15 +1,14 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
-  EnvironmentId,
-  OrchestrationV2AppThread,
-  ScopedThreadRef,
-  ThreadId,
   ThreadReference,
   ThreadReferenceKind,
   ThreadReferences,
   ThreadTreeLinkKind,
   ThreadTreeLinks,
   ThreadTreeLinkTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/threadTree";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 
 import { scopedThreadKey } from "../environment/scoped.ts";
 

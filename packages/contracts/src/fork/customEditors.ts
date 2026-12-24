@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { PositiveInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
 
 export const CustomEditorCommand = Schema.Struct({
   name: TrimmedNonEmptyString,

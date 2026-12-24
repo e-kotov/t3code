@@ -1,9 +1,6 @@
-import type {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderQuotaPlanOverride,
-  ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import type { ProviderQuotaPlanOverride } from "@t3tools/contracts/fork/forkQuotaPlan";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 
 export interface ForkLimitPresentationTargetExtras {
   readonly _tag?: string | undefined;

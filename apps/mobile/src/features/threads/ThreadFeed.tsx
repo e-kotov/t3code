@@ -1,4 +1,7 @@
-import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@t3tools/contracts";
+import {
+  ASSISTANT_CITATION_MAX_TEXT_LENGTH,
+  type AssistantCitation,
+} from "@t3tools/contracts/assistantCitations";
 import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
 import { withAssistantCitationPassage } from "./AssistantCitationPassage";
 import { useAtomValue } from "@effect/atom-react";

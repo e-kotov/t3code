@@ -1,6 +1,5 @@
 import { AssetCreateUrlInput } from "@t3tools/contracts/assets";
 import {
-  THREAD_TREE_LINKS_WS_METHOD,
   authScopeRequiredResponse,
   AuthAccessReadScope,
   AuthSettingsWriteScope,
@@ -19,6 +18,7 @@ import {
   EnvironmentAuthorizationError,
   type AuthEnvironmentScope,
 } from "@t3tools/contracts/auth";
+import { THREAD_TREE_LINKS_WS_METHOD } from "@t3tools/contracts/fork/threadTree";
 import {
   CLIENT_GUARDED_RPC_SCOPES,
   clientRpcRequiredScopes,

@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
-import { ServerConfig, ServerConfigStreamEvent } from "./server.ts";
+import { ServerConfig, ServerConfigStreamEvent } from "../server.ts";
 import { SlurmJobStatus } from "./slurmJob.ts";
 
 const status = {

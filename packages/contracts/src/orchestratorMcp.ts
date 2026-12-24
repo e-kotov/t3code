@@ -28,7 +28,7 @@ import {
   ScheduledTaskSchedule,
   ScheduledTaskUpsertSchedule,
 } from "./scheduledTask.ts";
-import { scheduledTaskMcpTarget } from "./scheduledTaskMcpTarget.ts";
+import { scheduledTaskMcpTarget } from "./fork/scheduledTaskMcpTarget.ts";
 import { ProviderInteractionMode, ProviderRequestKind, RuntimeMode } from "./providerPolicy.ts";
 import { PullRequestState } from "./pullRequest.ts";
 import {

@@ -1,14 +1,9 @@
 import { expect, it, vi } from "vite-plus/test";
-import {
-  AuthSettingsWriteScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProviderInstanceId,
-  ProjectId,
-  ThreadId,
-  type ContextMenuItem,
-  type ContextMenuSource,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts/ipc";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 
 const state = vi.hoisted(() => ({
   selected: null as string | null,

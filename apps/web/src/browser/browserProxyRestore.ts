@@ -1,4 +1,4 @@
-import type { PreviewSessionSnapshot } from "@t3tools/contracts";
+import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
 
 export function browserProxyRestoreInput(snapshot: PreviewSessionSnapshot) {
   return {

@@ -6,7 +6,7 @@ import {
   isSidebarMachineGrouping,
   isSidebarProjectGrouping,
   toggleSidebarGroupingDimension,
-} from "./settings.ts";
+} from "../settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 

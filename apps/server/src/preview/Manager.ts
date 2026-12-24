@@ -28,7 +28,7 @@ import * as PubSub from "effect/PubSub";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SynchronizedRef from "effect/SynchronizedRef";
-import { browserProxyTabOptions } from "@t3tools/contracts";
+import { browserProxyTabOptions } from "@t3tools/contracts/fork/browserProxy";
 
 export class PreviewManager extends Context.Service<
   PreviewManager,

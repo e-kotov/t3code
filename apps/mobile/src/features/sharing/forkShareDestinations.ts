@@ -1,5 +1,5 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
 import { forkShareSubmissionKeys, forkShareSubmissionLocksAtom } from "./forkShareSubmissionLock";

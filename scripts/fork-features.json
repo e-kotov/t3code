@@ -108,7 +108,7 @@
         "packages/client-runtime/src/connection/slurmJobCountdown.test.ts",
         "packages/client-runtime/src/state/slurmJobProjection.test.ts",
         "packages/client-runtime/src/rpc/slurmSessionSubscription.test.ts",
-        "packages/contracts/src/slurmJob.test.ts",
+        "packages/contracts/src/fork/slurmJob.test.ts",
         "apps/web/src/components/chat/HeaderMachineSlurmTime.app.browser.test.tsx"
       ]
     },
@@ -120,7 +120,7 @@
         "apps/mobile-nitro/src/features/home/forkConversationList.test.ts",
         "packages/client-runtime/src/state/machineGroupCollapse.test.ts",
         "packages/client-runtime/src/connection/machineGroupStatus.test.ts",
-        "packages/contracts/src/sidebarGrouping.test.ts",
+        "packages/contracts/src/fork/sidebarGrouping.test.ts",
         "apps/web/src/components/sidebar/sidebarConversationGroups.test.ts",
         "apps/web/src/components/sidebar/MachineGroupFolding.app.browser.test.tsx",
         "apps/web/src/components/sidebar/sidebarMachineScope.test.ts",
@@ -175,7 +175,7 @@
         "apps/server/src/preview/BrowserProxyContexts.test.ts",
         "apps/server/src/preview/BrowserProxySettings.test.ts",
         "apps/server/src/preview/browserProxyOpen.test.ts",
-        "packages/contracts/src/browserProxy.test.ts",
+        "packages/contracts/src/fork/browserProxy.test.ts",
         "packages/client-runtime/src/rpc/browserProxy.test.ts",
         "apps/web/src/browser/browserProxyRestore.test.ts",
         "apps/web/src/browser/useOpenLink.proxy.test.ts",
@@ -234,7 +234,7 @@
         "packages/client-runtime/src/scheduledTaskSearch.test.ts",
         "apps/server/src/mcp/automationDestination.test.ts",
         "apps/server/src/mcp/scheduledTaskExecution.test.ts",
-        "packages/contracts/src/automationDestinationSettings.test.ts",
+        "packages/contracts/src/fork/automationDestinationSettings.test.ts",
         "apps/server/src/telemetry/automationDestinationDimension.test.ts",
         "apps/server/src/scheduledTasks/scheduledTaskCreationReplay.test.ts"
       ]
@@ -247,7 +247,7 @@
       "tests": [
         "apps/desktop/src/deviceCommands/DeviceCommandsRunner.test.ts",
         "apps/desktop/src/deviceCommands/deviceCommandsFile.test.ts",
-        "packages/contracts/src/deviceCommands.test.ts",
+        "packages/contracts/src/fork/deviceCommands.test.ts",
         "apps/web/src/deviceCommands/deviceCommands.logic.test.ts",
         "apps/web/src/components/CommandPaletteDeviceCommands.browser.test.tsx",
         "apps/mobile/src/features/device-commands/termuxCommands.logic.test.ts",
@@ -264,7 +264,7 @@
         "apps/mobile-nitro/src/navigation/appLinks.test.ts",
         "apps/desktop/src/deviceUtilities/DeviceUtilitiesRuntime.test.ts",
         "apps/desktop/src/deviceUtilities/UtilityProcessRunner.test.ts",
-        "packages/contracts/src/deviceUtilities.test.ts",
+        "packages/contracts/src/fork/deviceUtilities.test.ts",
         "apps/mobile/src/features/device-commands/utilitiesRoute.test.ts",
         "apps/mobile/src/features/device-commands/DeviceCommandsScreen.test.tsx",
         "apps/mobile/modules/t3-termux-command/android/src/test/java/expo/modules/t3termuxcommand/DeviceUtilitiesTest.kt"
@@ -371,8 +371,8 @@
         "apps/desktop/src/ipc/methods/customEditors.test.ts",
         "apps/server/src/process/customEditorLaunch.test.ts",
         "apps/server/src/process/forkEditors.test.ts",
-        "packages/contracts/src/customEditors.test.ts",
-        "packages/contracts/src/forkEditors.test.ts",
+        "packages/contracts/src/fork/customEditors.test.ts",
+        "packages/contracts/src/fork/forkEditors.test.ts",
         "apps/web/src/forkEditorLabels.test.ts",
         "apps/web/src/forkEditorPreferences.test.ts",
         "apps/web/src/forkLocalEditorActions.browser.test.ts",
@@ -434,7 +434,7 @@
       "summary": "settling the open thread stays on it by default, or opens a new chat or the next thread",
       "tests": [
         "apps/web/src/settleAndAdvance.test.ts",
-        "packages/contracts/src/settleNavigationSettings.test.ts",
+        "packages/contracts/src/fork/settleNavigationSettings.test.ts",
         "apps/web/src/components/sidebar/settleNavigation.logic.test.ts",
         "apps/web/src/components/sidebar/settleNavigation.app.browser.test.tsx",
         "apps/web/src/components/sidebar/settleNavigationNext.app.browser.test.tsx",
@@ -504,7 +504,7 @@
       "readme": false,
       "tests": [
         "infra/task-cache/src/Cleanup.test.ts",
-        "apps/server/src/process/NonBlockingSpawner.test.ts",
+        "apps/server/src/process/forkSpawnerPreflight.test.ts",
         "apps/server/src/process/forkIsolatedAccess.test.ts",
         "apps/server/src/process/forkHungMount.test.ts",
         "scripts/fork-process-helper-shutdown.test.py",

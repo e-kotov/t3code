@@ -1,6 +1,6 @@
 import { useMessages } from "gt-react";
 import { machineGroupConnectionStatus } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { useEnvironmentPresentation } from "../state/presentation";
 import {

@@ -1,4 +1,4 @@
-import type { ProjectEntry } from "@t3tools/contracts";
+import type { ProjectEntry } from "@t3tools/contracts/project";
 import { fileBasename } from "@t3tools/shared/path";
 
 /** A bounded basename suggestion only; never supply the authored directory or truncate the name. */

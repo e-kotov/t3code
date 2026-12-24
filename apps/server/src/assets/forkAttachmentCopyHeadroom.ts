@@ -1,4 +1,7 @@
-import { PROVIDER_SEND_TURN_MAX_FILE_BYTES, type ChatAttachment } from "@t3tools/contracts";
+import {
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  type ChatAttachment,
+} from "@t3tools/contracts/chatAttachment";
 import * as Effect from "effect/Effect";
 // oxlint-disable effecttsgo/node-builtin-import -- Uses the native filesystem API to publish attachments without replacing existing files.
 import * as NodePath from "node:path";

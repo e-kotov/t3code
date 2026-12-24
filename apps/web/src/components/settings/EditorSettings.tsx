@@ -1,6 +1,6 @@
 import { T, Var, msg, useGT, useMessages } from "gt-react";
 import { randomUUID } from "../../lib/utils";
-import { EDITORS, REMOTE_CAPABLE_EDITOR_IDS } from "@t3tools/contracts";
+import { EDITORS, REMOTE_CAPABLE_EDITOR_IDS } from "@t3tools/contracts/editor";
 import { useState } from "react";
 import { useEnvironments } from "../../state/environments";
 import { useRemoteCapableEditors } from "../../remoteOpen";

@@ -2,7 +2,7 @@ import {
   BrowserProxyError,
   isProtectedBrowserAsset,
   normalizeBrowserProxyUrl,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/browserProxy";
 
 import { isPrivateNetworkHost } from "./hostClassification.ts";
 

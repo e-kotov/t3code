@@ -2,7 +2,7 @@ import { CredentialStore } from "@t3tools/client-runtime/connection";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Platform } from "nitro-ui-core";
 import { useSyncExternalStore } from "react";
 

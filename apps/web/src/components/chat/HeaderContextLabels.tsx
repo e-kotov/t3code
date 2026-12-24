@@ -1,7 +1,8 @@
 import { useGT, useMessages, T, Var } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import { connectionStatusText } from "@t3tools/client-runtime/connection";
-import { resolveEnvironmentMachineKind, type ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
 
 import { cn } from "../../lib/utils";

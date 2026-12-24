@@ -96,7 +96,7 @@ import { grantPreviewPermissions, pagePainting, presentAsChrome } from "./Server
 import { BrowserProxyContexts as ServerBrowserContexts } from "./BrowserProxyContexts.ts";
 import { acquireBrowserProxyPage, closeProtectedBrowserPopup } from "./BrowserProxyPage.ts";
 import * as BetterWrightHandoff from "./BetterWrightHandoff.ts";
-import { browserProxyRequestReuse } from "@t3tools/contracts";
+import { browserProxyRequestReuse } from "@t3tools/contracts/fork/browserProxy";
 import {
   browserProxyOpenInput,
   resolveBrowserProxyOpen,

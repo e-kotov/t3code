@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { serverEnvironment } from "~/state/server";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import {
   cacheHudSupportsWarming,
   cacheHudUsageWindows,

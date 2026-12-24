@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
-import { ServerSettings, ServerSettingsPatch } from "./settings.ts";
+import { ServerSettings, ServerSettingsPatch } from "../settings.ts";
 
 const decodeSettings = Schema.decodeSync(ServerSettings);
 const decodePatch = Schema.decodeSync(ServerSettingsPatch);

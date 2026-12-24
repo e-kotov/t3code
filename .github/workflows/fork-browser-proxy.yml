@@ -19,7 +19,7 @@ on:
       - "apps/web/src/browser/*roxy*"
       - "apps/web/src/components/settings/BrowserProxySetting.tsx"
       - "apps/web/src/components/ChatMarkdown*"
-      - "packages/contracts/src/browserProxy*"
+      - "packages/contracts/src/fork/browserProxy*"
       - "packages/shared/src/browserProxy*"
       - "apps/web/src/components/preview/PreviewView*"
       - "evals/mcp-tool-use/cases/browser-proxy.ndjson"
@@ -66,7 +66,7 @@ jobs:
           }
           trap restore EXIT
           for source in "${sources[@]}"; do git show "6efea0ea2179bac74f65f54565c15aa5c580fb60:$source" > "$source"; done
-          if vp test run apps/server/src/preview/BrowserProxyContexts.test.ts apps/server/src/preview/browserProxyOpen.test.ts packages/contracts/src/browserProxy.test.ts apps/web/src/browser/useOpenLink.proxy.test.ts -t 'waits for all route deletion|releases idle route browsers|does not reuse a tab|keeps local and signed|stores defaults only|keeps an explicitly selected tab|does not open the system browser' --reporter=json --outputFile="$RUNNER_TEMP/proxy-regressions.json"; then
+          if vp test run apps/server/src/preview/BrowserProxyContexts.test.ts apps/server/src/preview/browserProxyOpen.test.ts packages/contracts/src/fork/browserProxy.test.ts apps/web/src/browser/useOpenLink.proxy.test.ts -t 'waits for all route deletion|releases idle route browsers|does not reuse a tab|keeps local and signed|stores defaults only|keeps an explicitly selected tab|does not open the system browser' --reporter=json --outputFile="$RUNNER_TEMP/proxy-regressions.json"; then
             echo 'The seven regressions must fail on the reviewed revision.'
             exit 1
           fi
@@ -103,7 +103,7 @@ jobs:
       - name: Prove private-target routing and address-bar regressions
         if: github.event_name == 'workflow_dispatch' && inputs.regression_proofs
         run: |
-          sources=(packages/contracts/src/browserProxy.ts apps/server/src/preview/BrowserProxyManager.ts apps/server/src/preview/BrowserProxyLaunch.ts apps/web/src/components/preview/PreviewView.tsx)
+          sources=(packages/contracts/src/fork/browserProxy.ts apps/server/src/preview/BrowserProxyManager.ts apps/server/src/preview/BrowserProxyLaunch.ts apps/web/src/components/preview/PreviewView.tsx)
           for index in "${!sources[@]}"; do cp "${sources[$index]}" "$RUNNER_TEMP/private-source-$index"; done
           restore() {
             for index in "${!sources[@]}"; do cp "$RUNNER_TEMP/private-source-$index" "${sources[$index]}"; done

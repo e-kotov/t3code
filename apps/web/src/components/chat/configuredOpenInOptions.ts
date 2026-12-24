@@ -5,7 +5,7 @@ import type { Icon } from "../Icons";
 import { toastManager } from "../ui/toast";
 import type { configuredEditorEntries } from "../../forkEditorPreferences";
 import type { useConfiguredEditors } from "../../useConfiguredEditors";
-import type { EditorId } from "@t3tools/contracts";
+import type { EditorId } from "@t3tools/contracts/editor";
 
 /** Picker options in configured order; `resolveBuiltIns` is the upstream platform list. */
 export function configuredOpenInOptions(

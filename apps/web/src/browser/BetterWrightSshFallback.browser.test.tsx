@@ -1,10 +1,10 @@
 import type { PreviewStreamEvents } from "@t3tools/client-runtime/preview/server-browser-stream";
-import {
-  type BetterWrightViewerFallbackAvailability,
-  type BetterWrightViewerFallbackBridge,
-  type BetterWrightViewerFallbackState,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  BetterWrightViewerFallbackAvailability,
+  BetterWrightViewerFallbackBridge,
+  BetterWrightViewerFallbackState,
+} from "@t3tools/contracts/fork/betterWrightViewerFallback";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

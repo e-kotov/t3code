@@ -2,7 +2,7 @@ import {
   isSidebarMachineGrouping,
   type SidebarConversationGrouping,
 } from "@t3tools/contracts/settings";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { scopeThreadRef, scopedThreadKey } from "../environment/scoped.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 

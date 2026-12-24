@@ -2,7 +2,9 @@ import { expect, it, vi } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../test/render";
 import { CompactUsageControl } from "./CompactUsageControl";
-import { EnvironmentId, ProviderDriverKind, UsageLimitSourceId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import type { LimitAccount } from "@t3tools/shared/usageLimits";
 import { compactUsageReport } from "./usageCompactReport";
 // Layout assertions below need the app styles; without them nothing truncates.

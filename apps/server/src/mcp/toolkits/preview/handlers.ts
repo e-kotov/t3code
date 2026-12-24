@@ -36,7 +36,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
 import { PreviewSnapshotToolkit, PreviewStandardToolkit, PreviewToolkit } from "./tools.ts";
 
-import { browserProxyRequestReuse } from "@t3tools/contracts";
+import { browserProxyRequestReuse } from "@t3tools/contracts/fork/browserProxy";
 
 /** Whether a preview the agent
  * said nothing about surfaces is the user's `browserAutoShowFloatingPreview`

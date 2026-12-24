@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { CacheWarmingEnvironmentControl } from "../threads/CacheWarmingControls";
 import { resolveCacheWarmingEnvironmentId } from "../threads/cacheWarmingTarget";

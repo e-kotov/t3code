@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 import { render } from "../../test/render";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { RECENT_CUSTOM_SNOOZES_KEY } from "@t3tools/shared/recentCustomSnoozes";
 import { Menu, MenuPopup, MenuTrigger } from "./ui/menu";
 import { RecentCustomSnoozeMenuItems } from "./recentCustomSnoozes";

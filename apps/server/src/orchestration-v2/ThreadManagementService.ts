@@ -1,4 +1,11 @@
+import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
 import {
+  type ChatAttachment,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+} from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  ProviderThreadId,
   CommandId,
   MessageId,
   ProjectId,
@@ -10,12 +17,6 @@ import {
   type ScheduledTaskId,
   type TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
-import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
-import {
-  type ChatAttachment,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@t3tools/contracts/chatAttachment";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2SearchThreadResult,
@@ -36,7 +37,6 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadTranscript,
   type OrchestrationV2TurnItem,
-  ProviderThreadId,
   isCompactionCommandMessage,
   isDelegatedAppThread,
   isListedThreadLineage,

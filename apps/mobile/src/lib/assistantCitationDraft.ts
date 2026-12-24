@@ -1,5 +1,5 @@
 import { mSource, msg, type M } from "gt-react-native";
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import type { ComposerDraftInsertion } from "../state/use-composer-drafts";
 

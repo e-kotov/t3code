@@ -152,7 +152,7 @@ export interface ThreadLaunchInput {
   readonly delegatedFrom?: OrchestrationV2DelegatedFrom;
   /** The thread whose agent asked for this launch. */
   readonly launchedFrom?: OrchestrationV2ThreadReference;
-  readonly launchedBy?: import("@t3tools/contracts").OrchestrationV2LinkedSender;
+  readonly launchedBy?: import("@t3tools/contracts/orchestrationV2").OrchestrationV2LinkedSender;
   /** The workflow run this thread is an agent step of. */
   readonly workflowRun?: OrchestrationV2WorkflowOrigin;
 }

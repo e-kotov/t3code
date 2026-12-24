@@ -3,7 +3,7 @@ import {
   type EnvironmentConnectionPhase,
   type EnvironmentPresentation,
 } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import type { ColorValue } from "react-native";
 import { formatFilterOptionSubtitle, formatFilterOptionTitle } from "./mobileNonSettledCounts";

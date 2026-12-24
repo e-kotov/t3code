@@ -1,4 +1,5 @@
-import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { readEnvironment } from "~/state/environments";
 import { canForwardPorts, readForwardLocality } from "~/state/portForwards";

@@ -5,13 +5,15 @@ import {
   latestDeviceCommandRuns,
   reorderDeviceCommand,
   sameDeviceCommands,
-  utilityServiceObservation,
-  utilityTime,
   type DeviceCommand,
   type DeviceCommandRun,
+} from "@t3tools/contracts/fork/deviceCommands";
+import {
+  utilityServiceObservation,
+  utilityTime,
   type UtilityService,
   type UtilitySnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/deviceUtilities";
 import { msg } from "gt-i18n";
 import { useEffect, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";

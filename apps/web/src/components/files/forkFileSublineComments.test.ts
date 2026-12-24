@@ -1,4 +1,7 @@
-import { ComposerContextRecord, type ReviewCommentContextRecord } from "@t3tools/contracts";
+import {
+  ComposerContextRecord,
+  type ReviewCommentContextRecord,
+} from "@t3tools/contracts/composerContext";
 import { createAssistantTextSelector } from "@t3tools/shared/assistantCitations";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";

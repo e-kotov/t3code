@@ -1,9 +1,9 @@
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 
-import { EnvironmentAuthorizationError } from "./auth.ts";
-import { EnvironmentId, NonNegativeInt, ThreadId } from "./baseSchemas.ts";
-import { OrchestrationV2GetThreadProjectionError } from "./orchestrationV2.ts";
+import { EnvironmentAuthorizationError } from "../auth.ts";
+import { EnvironmentId, NonNegativeInt, ThreadId } from "../baseSchemas.ts";
+import { OrchestrationV2GetThreadProjectionError } from "../orchestrationV2.ts";
 
 export const THREAD_TREE_LINKS_WS_METHOD = "orchestration.getThreadTreeLinks" as const;
 

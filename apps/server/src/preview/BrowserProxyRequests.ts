@@ -1,4 +1,4 @@
-import { isProtectedBrowserAsset } from "@t3tools/contracts";
+import { isProtectedBrowserAsset } from "@t3tools/contracts/fork/browserProxy";
 import type { BrowserContext } from "playwright-core";
 
 export async function guardBrowserProxyRequests(context: BrowserContext) {

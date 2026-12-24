@@ -1,12 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { EnvironmentId,
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
   PreviewAutomationOpenInput,
-  ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+  type PreviewAutomationRequest,
+} from "@t3tools/contracts/previewAutomation";
 import { PreviewTabId } from "@t3tools/contracts/preview";
-import type { PreviewAutomationRequest } from "@t3tools/contracts/previewAutomation";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

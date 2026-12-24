@@ -3,7 +3,7 @@ import {
   utilityAggregate,
   utilityStatuses,
   type UtilitySnapshot as Snapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/deviceUtilities";
 import * as Schema from "effect/Schema";
 import { requireOptionalNativeModule } from "expo";
 import { AppState, Platform } from "react-native";

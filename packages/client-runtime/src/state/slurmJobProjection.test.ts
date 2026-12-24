@@ -1,4 +1,5 @@
-import type { ServerConfig, SlurmJobStatus } from "@t3tools/contracts";
+import type { SlurmJobStatus } from "@t3tools/contracts/fork/slurmJob";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { slurmJobCountdownLabel } from "../connection/slurmJobCountdown.ts";

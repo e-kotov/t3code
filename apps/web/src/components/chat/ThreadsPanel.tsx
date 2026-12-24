@@ -1,11 +1,9 @@
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { visibleThreadReferences } from "@t3tools/client-runtime/state/thread-tree";
-import type {
-  EnvironmentId,
-  OrchestrationV2RunStatus,
-  ScopedThreadRef,
-  ThreadReference,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadReference } from "@t3tools/contracts/fork/threadTree";
+import type { OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT } from "gt-react";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";

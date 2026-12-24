@@ -3,7 +3,8 @@ import {
   makeScheduledTaskSearchAtom,
   scheduledTaskSearchInputAtom,
 } from "@t3tools/client-runtime/scheduled-task-search";
-import type { EnvironmentId, ScheduledTask } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { useGT } from "gt-react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { useId, useRef } from "react";

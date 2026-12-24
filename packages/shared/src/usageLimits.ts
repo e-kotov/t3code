@@ -2,9 +2,9 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ProviderQuotaPlanOverride } from "@t3tools/contracts/fork/forkQuotaPlan";
 import type {
   UsageLimitsReport,
-  ProviderQuotaPlanOverride,
   ProviderConsumeResetCreditInput,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,

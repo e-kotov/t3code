@@ -6,7 +6,7 @@ import {
 } from "../../lib/assistantCitationPassage";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { useIsFocused } from "@react-navigation/native";
-import { RunId } from "@t3tools/contracts";
+import { RunId } from "@t3tools/contracts/baseSchemas";
 import {
   useContext,
   useEffect,

@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { ForwardCompatibleOptional, ThreadId } from "./baseSchemas.ts";
+import { ForwardCompatibleOptional, ThreadId } from "../baseSchemas.ts";
 
 const ThreadCachePolicy = Schema.Literals(["default", "warm", "compact", "off"]);
 

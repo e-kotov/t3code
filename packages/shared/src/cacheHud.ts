@@ -1,16 +1,17 @@
+import type { ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
-  ModelSelection,
   OrchestrationV2CacheHud,
   OrchestrationV2ProviderTurnTokenUsage,
   OrchestrationV2ThreadProjection,
-  ProviderDriverKind,
-  ProviderThreadId,
-  ServerProvider,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ThreadTokenUsageSnapshot } from "@t3tools/contracts/providerRuntime";
+import type {
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-  ThreadId,
-  ThreadTokenUsageSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
 
 import { antigravityModelUsagePool, antigravityWindowUsagePool } from "./antigravityUsagePool.ts";

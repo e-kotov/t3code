@@ -2,7 +2,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useIsFocused } from "@react-navigation/native";
 import { AppState, View } from "react-native";
-import type { OrchestrationV2CacheHud } from "@t3tools/contracts";
+import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
 import {
   type cacheHudQuotaForModel,
   createCacheHudClock,

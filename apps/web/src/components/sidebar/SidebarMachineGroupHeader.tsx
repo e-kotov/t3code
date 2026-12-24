@@ -2,7 +2,7 @@ import { useGT } from "gt-react";
 import { sidebarListItemId } from "../Sidebar.logic";
 import { SortableSidebarMarker } from "./SidebarListMarkers";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   ArrowDownIcon,
   ArrowUpIcon,

@@ -1,11 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import {
-  MessageId,
-  ProviderThreadId,
-  RunAttemptId,
-  RunId,
-  type OrchestrationV2Run,
-} from "@t3tools/contracts";
+import { MessageId, ProviderThreadId, RunAttemptId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { failureNoteRuns } from "./ForkFailureNoteRuns.ts";
 import { previousTurnInterruptedOnFailure } from "./RestartBackgroundNote.ts";

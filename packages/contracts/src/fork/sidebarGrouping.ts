@@ -1,4 +1,4 @@
-import type { SidebarConversationGrouping } from "./settings.ts";
+import type { SidebarConversationGrouping } from "../settings.ts";
 
 export function isSidebarMachineGrouping(grouping: SidebarConversationGrouping): boolean {
   return grouping === "machine" || grouping === "both";

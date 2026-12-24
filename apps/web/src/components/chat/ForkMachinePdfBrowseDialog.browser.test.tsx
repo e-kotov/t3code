@@ -11,20 +11,16 @@ import {
 import type { RpcSession } from "@t3tools/client-runtime/rpc";
 import { AssetUrlMinter } from "@t3tools/client-runtime/state/assets";
 import { EMPTY_SHELL_STATE, EnvironmentShells } from "@t3tools/client-runtime/state/shell";
-import {
-  AuthFilesystemReadScope,
-  type AuthSessionState,
-  type AssetCreateUrlInput,
-  type OrchestrationProjectShell,
-  type ProjectSearchEntriesInput,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { AssetCreateUrlInput } from "@t3tools/contracts/assets";
+import { AuthFilesystemReadScope, type AuthSessionState } from "@t3tools/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { ProjectSearchEntriesInput } from "@t3tools/contracts/project";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { formatMachineFileReference } from "@t3tools/shared/forkMachineFileReference";
 import * as Effect from "effect/Effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -32,7 +28,8 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import { GlobalWorkerOptions } from "pdfjs-dist";
 import workerSource from "pdfjs-dist/build/pdf.worker.min.mjs?raw";
 import "../files/pdfDocument";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "../../../test/render";

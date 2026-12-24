@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  EnvironmentId,
-  ThreadId,
-  type ThreadReference,
-  type ThreadTreeLinks,
-  type ThreadTreeLinkTarget,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ThreadReference,
+  ThreadTreeLinks,
+  ThreadTreeLinkTarget,
+} from "@t3tools/contracts/fork/threadTree";
 
 import {
   mergeThreadReferences,

@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@t3tools/contracts";
+import type { DesktopBridge } from "@t3tools/contracts/ipc";
 import type { Page } from "playwright-core";
 
 export async function requireMacHistorySwipeMonitor(page: Page): Promise<void> {

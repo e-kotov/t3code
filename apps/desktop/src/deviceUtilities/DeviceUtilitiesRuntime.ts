@@ -7,7 +7,7 @@ import {
   type UtilityExecution,
   type UtilityService,
   type UtilitySnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/deviceUtilities";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import { UtilityProcessRunner } from "./UtilityProcessRunner.ts";

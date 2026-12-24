@@ -1,8 +1,8 @@
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
-  ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   formatQuotaWeight,
   QUOTA_PLAN_CUSTOM_PRESET,

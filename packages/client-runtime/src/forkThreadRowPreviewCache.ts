@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type OrchestrationV2CacheHud } from "@t3tools/contracts";
+import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import type { PreviewStatus } from "./threadRowPreviewThreads.ts";
