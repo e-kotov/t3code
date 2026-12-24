@@ -76,6 +76,7 @@ import {
 } from "../../providerInstances";
 import { providerModelKey, sortProviderModelItems } from "@t3tools/client-runtime/model-ordering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
+import { useModelPickerReorder } from "../../modelReorder/useModelPickerReorder";
 
 type ModelPickerItem = {
   slug: string;
@@ -704,7 +705,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const showSidebar = !isSearching && sidebarInstanceEntries.length > 0;
   const instanceOrder = instanceEntries.map((entry) => entry.instanceId);
 
-  const filteredModels = (() => {
+  const sortedModels = (() => {
     let result = flatModels;
 
     if (searchQuery.trim()) {
@@ -740,6 +741,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       instanceOrder: selectedInstanceId === "favorites" ? instanceOrder : [],
     });
   })();
+  const { models: filteredModels, rowProps: reorderRowProps } = useModelPickerReorder(
+    sortedModels,
+    props.environmentId,
+    selectedInstanceId,
+    favoritesSet,
+    isSearching,
+  );
 
   const legacySection = (() => {
     if (isSearching || selectedInstanceId === "favorites") {
@@ -911,6 +919,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     modelJumpLabelByKey,
     activeModelKey,
     selectedModelKeySet,
+    reorderRowProps,
   };
 
   const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -1256,6 +1265,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
                     disabledReason={disabledReason}
                     onToggleFavorite={toggleFavorite}
+                    {...reorderRowProps(model)}
                   />
                 );
               }}
