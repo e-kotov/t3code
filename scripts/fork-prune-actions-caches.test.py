@@ -111,13 +111,17 @@ class PruneActionsCachesTest(unittest.TestCase):
                 code, calls = self.run_main(two, delete_error=error)
                 self.assertEqual((code, len(self.deletes(calls))), (1, 1))
 
-    def test_only_the_release_saves_gradle_caches(self):
+    def test_fork_checks_do_not_crowd_out_the_release_caches(self):
         github = Path(__file__).resolve().parent.parent / ".github"
         files = [*github.glob("workflows/fork-*.yml"), *github.glob("actions/fork-*/action.yml")]
         steps = 0
         for path in files:
             # Each step ends where the next list item starts.
             for step in re.split(r"\n(?= *- )", path.read_text(encoding="utf-8")):
+                self.assertFalse(
+                    "voidzero-dev/setup-vp@" in step and re.search(r"(?m)^ +cache: true$", step),
+                    f"{path.name}: use ./.github/actions/setup-ci-deps. setup-vp's own cache saves "
+                    "another 1.3 GB package store for every pull request.")
                 if "gradle/actions/setup-gradle@" not in step:
                     continue
                 steps += 1
