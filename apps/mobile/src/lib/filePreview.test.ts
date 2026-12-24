@@ -198,7 +198,21 @@ vi.mock("../state/session", () => ({
   usePreparedConnection: () => ({ _tag: "Some", value: { httpBaseUrl: "https://example.com" } }),
 }));
 vi.mock("../state/atom-registry", () => ({ appAtomRegistry: {} }));
-vi.mock("../state/threads", () => ({ environmentThreadShells: {}, threadEnvironment: {} }));
+vi.mock("../state/threads", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const { EMPTY_THREAD_HISTORY_META } =
+    await import("@t3tools/client-runtime/state/thread-history-merge");
+  const noThread = Atom.make(null);
+  const emptyHistory = Atom.make(EMPTY_THREAD_HISTORY_META);
+  return {
+    environmentThreadShells: {},
+    threadEnvironment: {},
+    environmentThreadDetails: {
+      quietThreadAtom: () => noThread,
+      historyAtom: () => emptyHistory,
+    },
+  };
+});
 vi.mock("../features/threads/useThreadChipIcons", () => ({ useThreadChipIcons: () => new Map() }));
 vi.mock("../state/entities", () => ({
   useLiveThreadLinkLabels: (text: string) => text,

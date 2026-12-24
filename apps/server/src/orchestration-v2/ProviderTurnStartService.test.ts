@@ -1553,6 +1553,29 @@ function makeLocalCommandHarness(input: {
       projection.runs.find((candidate) => candidate.id === id),
     ),
   );
+  // These fixtures are small enough that the bounded history never omits a tool row.
+  type HistoryReader = ProjectionStore.ProjectionStoreV2Shape["getHandoffItems"];
+  const getHandoffItems: HistoryReader = (id, runIds) =>
+    Effect.sync(() =>
+      (id === parentThreadId ? parentRecords : projection).turnItems.filter(
+        (item) => runIds === undefined || runIds.includes(item.runId),
+      ),
+    );
+  const fixtureHistory: HistoryReader = (_id, runIds) => {
+    if (input.recoveryAfterRollback === true) {
+      const items = recoveryHistoryItems.filter(
+        (item) => runIds === undefined || runIds.includes(item.runId),
+      );
+      return Effect.succeed(items);
+    }
+    if (input.sideChat !== undefined || input.previousTurn !== undefined) return Effect.succeed([]);
+    return Effect.fail(
+      new ProjectionStore.ProjectionStoreReadError({
+        threadId,
+        cause: input.historyReadFailureAfterFallback,
+      }),
+    );
+  };
   const recreatedBeforeDispatch = { pending: input.recreatedBeforeDispatch === true };
   const hasPendingSetup = vi.fn(() => Effect.sync(() => recreatedBeforeDispatch.pending));
   const pendingSetup = vi.fn(() =>
@@ -1634,12 +1657,8 @@ function makeLocalCommandHarness(input: {
           getForkSourceRunIds: () => Effect.succeed(parentRecords.runs.map((run) => run.id)),
           getThreadRecords,
           getTurnStartContext,
-          getHandoffItems: (id, runIds) =>
-            Effect.sync(() =>
-              (id === parentThreadId ? parentRecords : projection).turnItems.filter(
-                (item) => runIds === undefined || runIds.includes(item.runId),
-              ),
-            ),
+          getHandoffItems,
+          getBoundedHandoffItems: getHandoffItems,
           sumTurnStartHistory: (id, cost) =>
             Effect.sync(() =>
               (id === parentThreadId ? parentRecords : projection).turnItems.reduce(
@@ -1660,17 +1679,8 @@ function makeLocalCommandHarness(input: {
           getInheritedBackgroundTurnItems,
           getThread,
           getRun,
-          getTurnStartHistory: () =>
-            input.recoveryAfterRollback === true
-              ? Effect.succeed(recoveryHistoryItems)
-              : input.sideChat !== undefined || input.previousTurn !== undefined
-                ? Effect.succeed([])
-                : Effect.fail(
-                    new ProjectionStore.ProjectionStoreReadError({
-                      threadId,
-                      cause: input.historyReadFailureAfterFallback,
-                    }),
-                  ),
+          getTurnStartHistory: fixtureHistory,
+          getProviderSwitchHistory: fixtureHistory,
         }),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
           holdForTurnStart: (_input, effect) => effect,
