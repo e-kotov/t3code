@@ -663,6 +663,5 @@ export const makeWithTelemetryConfig = Effect.fn("AnalyticsService.make")(functi
   });
 });
 
-/** @public */
-export const make = makeWithTelemetryConfig(ForkTelemetryPolicy.enabled);
+const make = makeWithTelemetryConfig(ForkTelemetryPolicy.enabled);
 export const layer = Layer.effect(AnalyticsService, make);
