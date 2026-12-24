@@ -8,12 +8,12 @@ import { forkVitestSteps } from "./fork-vitest-batches.ts";
 const browserFile = (index: number) =>
   `apps/web/src/fixture${String(index).padStart(3, "0")}.browser.test.tsx`;
 
-function plan(files: ReadonlyArray<string>) {
+function plan(files: ReadonlyArray<string>, shard?: string) {
   const commands: Array<{ name: string; args: ReadonlyArray<string> }> = [];
   const steps = forkVitestSteps(files, (name, args) => {
     commands.push({ name, args });
     return { name, run: Effect.succeed({ ok: true, output: "" }) };
-  });
+  }, shard);
   return { commands, steps };
 }
 
@@ -59,6 +59,20 @@ describe("fork browser process batches", () => {
       first.commands.flatMap(({ args }) => args.slice(3)).toSorted(),
       selected.toSorted(),
     );
+  });
+
+  it("splits the batches over shards that together run each one once", () => {
+    const files = [
+      ...Array.from({ length: 200 }, (_, index) => `apps/server/src/fixture-${index}.test.ts`),
+      ...Array.from({ length: 41 }, (_, index) => browserFile(index)),
+    ];
+    const names = (shard?: string) => plan(files, shard).steps.map(({ name }) => name);
+    const shards = [1, 2, 3].map((index) => names(`${index}/3`));
+    assert.isTrue(shards.every((shard) => shard.length > 0));
+    assert.deepStrictEqual(shards.flat().toSorted(), names().toSorted());
+    for (const shard of ["0/3", "4/3", "1", "a/b"]) {
+      assert.throws(() => plan(files, shard), /Invalid test shard/);
+    }
   });
 
   it("rejects substring-ambiguous filters before launching any command", () => {
