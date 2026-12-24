@@ -24,6 +24,7 @@ import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { CustomModelEditor } from "./CustomModelEditor";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import * as Reorder from "../../modelReorder/SettingsModelReorder";
 
 function nextHiddenModelsForBulkToggle(
   models: ReadonlyArray<Pick<ServerProviderModel, "slug" | "isCustom">>,
@@ -94,11 +95,12 @@ export function ProviderModelsSection({
   const [heldPlacements, setHeldPlacements] = useState<ReadonlyMap<string, boolean>>(
     () => new Map(),
   );
-  const listing = listProviderModels(
+  const savedListing = listProviderModels(
     { models, hiddenModels, favoriteModels, modelOrder },
     heldPlacements,
     filter,
   );
+  const { listing, reorder } = Reorder.useSettingsModelReorder(savedListing, onModelOrderChange);
   const {
     rows,
     shown,
@@ -122,7 +124,8 @@ export function ProviderModelsSection({
   });
 
   // Not from the listing: the editor's option-array cache needs it derived after the effect.
-  const builtInModels = models.filter((model) => !model.isCustom);
+  const allBuiltInModels = models.filter((model) => !model.isCustom);
+  const builtInModels = Reorder.bulkToggleModels(allBuiltInModels, listing);
   const allBuiltInModelsHidden =
     builtInModels.length > 0 && builtInModels.every((model) => hiddenModels.includes(model.slug));
 
@@ -272,12 +275,13 @@ export function ProviderModelsSection({
               onClick={() => {
                 setHeldPlacements(new Map());
                 onHiddenModelsChange(
-                  nextHiddenModelsForBulkToggle(models, hiddenModels),
+                  nextHiddenModelsForBulkToggle(builtInModels, hiddenModels),
                   builtInModels.map((model) => model.slug),
                 );
               }}
             >
               {allBuiltInModelsHidden ? gt`Enable all` : gt`Disable all`}
+              {isFiltering ? ` (${builtInModels.length})` : null}
             </Button>
           ) : null}
           <span className="text-xs text-muted-foreground">
@@ -298,7 +302,8 @@ export function ProviderModelsSection({
           </Button>
         ) : null}
       </div>
-      <div
+      <Reorder.ModelReorderList
+        reorder={reorder}
         ref={listRef}
         className="mt-2 -mx-2 max-h-64 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1"
       >
@@ -332,7 +337,7 @@ export function ProviderModelsSection({
                   instanceId={instanceId}
                   driverKind={driverKind}
                   entry={editingEntry}
-                  builtInModels={builtInModels}
+                  builtInModels={allBuiltInModels}
                   onSave={(next) => void handleSaveEdit(next)}
                   onDraftChange={() => {
                     editAttemptRef.current += 1;
@@ -346,7 +351,7 @@ export function ProviderModelsSection({
             </div>
           );
         })}
-      </div>
+      </Reorder.ModelReorderList>
 
       {!supportsCustomModels(driverKind) || !canManageCustomModels ? null : isAdding ? (
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -501,7 +506,8 @@ const ProviderModelRow = memo(function ProviderModelRow({
         ) : null}
       </span>
       <span className="flex shrink-0 items-center justify-end gap-0.5">
-        {!isHidden && !isFiltering ? (
+        <Reorder.SettingsReorderHandle model={model} disabled={!canWritePreferences} />
+        {Reorder.SHOW_MOVE_BUTTONS && !isHidden && !isFiltering ? (
           <>
             <SharedTooltipTrigger
               render={

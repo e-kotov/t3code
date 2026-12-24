@@ -1,0 +1,232 @@
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { type PointerEvent as ReactPointerEvent, useLayoutEffect, useRef, useState } from "react";
+
+import { useStableCallback } from "../hooks/useStableCallback";
+import { moveKey, neighborInGroup, sortByKeys } from "./modelReorder.logic";
+
+const DRAG_THRESHOLD_PX = 4;
+const SCROLL_EDGE_PX = 24;
+const MAX_SCROLL_STEP_PX = 24;
+
+export interface ReorderRow {
+  readonly key: string;
+  /** Rows only trade places within their group. */
+  readonly group: string;
+}
+
+/** What a handle calls, stable across renders so memoized rows can take it. */
+export type StartModelReorder = (event: ReactPointerEvent<HTMLElement>, key: string) => void;
+export type StepModelReorder = (key: string, direction: -1 | 1) => void;
+
+/** The save's result, or undefined when nothing was sent. */
+type SaveOrder = (
+  order: ReadonlyArray<string>,
+) => void | Promise<AsyncResult.AsyncResult<unknown, unknown> | undefined>;
+
+function scrollParent(element: HTMLElement, view: Window): HTMLElement | null {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    const { overflowY } = view.getComputedStyle(parent);
+    if (overflowY === "auto" || overflowY === "scroll") return parent;
+  }
+  return null;
+}
+
+/** The group's handles inside the visible part of the list, top to bottom. */
+function visibleHandles(list: HTMLElement, group: string) {
+  const bounds = list.getBoundingClientRect();
+  return [
+    ...list.querySelectorAll<HTMLElement>(`[data-model-reorder-group="${CSS.escape(group)}"]`),
+  ]
+    .flatMap((handle) => {
+      const { top, bottom } = handle.getBoundingClientRect();
+      const key = handle.dataset.modelReorderKey;
+      const center = (top + bottom) / 2;
+      return key !== undefined && center >= bounds.top && center <= bounds.bottom
+        ? [{ key, center }]
+        : [];
+    })
+    .toSorted((left, right) => left.center - right.center);
+}
+
+/** A release over the dragged model's own row would otherwise click it, which picks it. */
+function swallowRelease(view: Window) {
+  const swallow = (event: Event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  view.addEventListener("mouseup", swallow, true);
+  view.addEventListener("click", swallow, true);
+  view.setTimeout(() => {
+    view.removeEventListener("mouseup", swallow, true);
+    view.removeEventListener("click", swallow, true);
+  }, 0);
+}
+
+/** After a cancelled drag the button is still down, and its release would do the same. */
+function swallowPendingRelease(view: Window, pointerId: number) {
+  const waiting = new AbortController();
+  const options = { capture: true, signal: waiting.signal };
+  view.addEventListener(
+    "pointerup",
+    (up) => {
+      if (up.pointerId !== pointerId) return;
+      waiting.abort();
+      swallowRelease(view);
+    },
+    options,
+  );
+  // A new press means that release happened outside the window.
+  view.addEventListener("pointerdown", () => waiting.abort(), options);
+}
+
+/**
+ * Drag and keyboard reordering for a list of models. Rows move while the pointer does, so it
+ * works in a virtualized list, where a transform on a recycled row would not.
+ */
+export function useModelReorder({
+  listId,
+  rows,
+  onReorder,
+}: {
+  /** Names what `rows` and `onReorder` belong to. A drag ends unsaved when it changes. */
+  readonly listId: string;
+  readonly rows: ReadonlyArray<ReorderRow>;
+  readonly onReorder: SaveOrder;
+}) {
+  const [drag, setDrag] = useState<{
+    readonly key: string;
+    readonly order: ReadonlyArray<string>;
+  } | null>(null);
+  // A dropped order shows until the saved one changes, so rows don't jump back over a slow link.
+  const [dropped, setDropped] = useState<{
+    readonly listId: string;
+    readonly order: ReadonlyArray<string>;
+    readonly replaces: string;
+  } | null>(null);
+  const activeRef = useRef<{ readonly listId: string; readonly cancel: () => void } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends an active drag in the commit that replaces or unmounts its list, before a release could save its order to the next one
+  useLayoutEffect(
+    () => () => {
+      if (activeRef.current?.listId === listId) activeRef.current.cancel();
+    },
+    [listId],
+  );
+
+  const saved = rows.map((row) => row.key);
+  const savedSignature = JSON.stringify(saved);
+  const settled =
+    dropped?.listId === listId && dropped.replaces === savedSignature ? dropped.order : saved;
+  const order = drag?.order ?? settled;
+
+  const commit = useStableCallback((next: ReadonlyArray<string>) => {
+    const arranged = sortByKeys(saved, (key) => key, next);
+    if (arranged.every((key, index) => key === settled[index])) return;
+    const entry = { listId, order: arranged, replaces: savedSignature };
+    setDropped(entry);
+    void Promise.resolve(onReorder(arranged)).then((result) => {
+      if (result && AsyncResult.isSuccess(result)) return;
+      setDropped((current) => (current === entry ? null : current));
+    });
+  });
+
+  const start: StartModelReorder = useStableCallback((event, key) => {
+    const handle = event.currentTarget;
+    const view = handle.ownerDocument.defaultView;
+    const group = handle.dataset.modelReorderGroup;
+    const list = view && scrollParent(handle, view);
+    if (event.button !== 0 || activeRef.current || !view || !list || group === undefined) return;
+
+    const { pointerId, clientY: startY } = event;
+    const listeners = new AbortController();
+    let pointerY = startY;
+    let dragging = false;
+    let frame = 0;
+    let next = order;
+
+    const follow = () => {
+      const handles = visibleHandles(list, group);
+      const shown = new Set(handles.map((row) => row.key));
+      const expected = next.filter((candidate) => shown.has(candidate));
+      // The last move isn't on screen yet, so the positions belong to the old order.
+      if (handles.some((row, index) => row.key !== expected[index])) return;
+      const bounds = list.getBoundingClientRect();
+      const y = Math.min(Math.max(pointerY, bounds.top), bounds.bottom);
+      let nearest = handles[0];
+      for (const row of handles) {
+        if (nearest && Math.abs(row.center - y) < Math.abs(nearest.center - y)) nearest = row;
+      }
+      if (!nearest || nearest.key === key) return;
+      next = moveKey(next, key, nearest.key);
+      setDrag({ key, order: next });
+    };
+    const tick = () => {
+      const bounds = list.getBoundingClientRect();
+      const above = bounds.top + SCROLL_EDGE_PX - pointerY;
+      const below = pointerY - (bounds.bottom - SCROLL_EDGE_PX);
+      // The further past the edge, the faster it scrolls.
+      const step = Math.min(MAX_SCROLL_STEP_PX, 2 + Math.max(above, below) / 4);
+      if (above > 0) list.scrollTop -= step;
+      else if (below > 0) list.scrollTop += step;
+      follow();
+      frame = view.requestAnimationFrame(tick);
+    };
+    const finish = (save: boolean) => {
+      listeners.abort();
+      view.cancelAnimationFrame(frame);
+      activeRef.current = null;
+      if (!dragging) return;
+      setDrag(null);
+      if (save) commit(next);
+      else swallowPendingRelease(view, pointerId);
+    };
+    activeRef.current = { listId, cancel: () => finish(false) };
+
+    const options = { capture: true, signal: listeners.signal };
+    view.addEventListener(
+      "pointermove",
+      (move) => {
+        if (move.pointerId !== pointerId) return;
+        pointerY = move.clientY;
+        if (dragging || Math.abs(pointerY - startY) < DRAG_THRESHOLD_PX) return;
+        dragging = true;
+        setDrag({ key, order: next });
+        frame = view.requestAnimationFrame(tick);
+      },
+      options,
+    );
+    view.addEventListener(
+      "pointerup",
+      (up) => {
+        if (up.pointerId !== pointerId) return;
+        if (dragging) {
+          pointerY = up.clientY;
+          follow();
+          swallowRelease(view);
+        }
+        finish(true);
+      },
+      options,
+    );
+    view.addEventListener("pointercancel", () => finish(false), options);
+    view.addEventListener("blur", () => finish(false), { signal: listeners.signal });
+    view.addEventListener(
+      "keydown",
+      (press) => {
+        if (press.key !== "Escape") return;
+        // Escape ends the drag, not the picker or dialog around it.
+        press.preventDefault();
+        press.stopImmediatePropagation();
+        finish(false);
+      },
+      options,
+    );
+  });
+
+  const step: StepModelReorder = useStableCallback((key, direction) => {
+    const groups = new Map(rows.map((row) => [row.key, row.group] as const));
+    const target = neighborInGroup(order, groups, key, direction);
+    if (target !== null) commit(moveKey(order, key, target));
+  });
+
+  return { order, draggingKey: drag?.key ?? null, start, step };
+}

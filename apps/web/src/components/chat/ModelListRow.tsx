@@ -11,6 +11,7 @@ import { cn } from "~/lib/utils";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { PickerReorderHandle, type PickerReorderProps } from "~/modelReorder/ModelReorderHandle";
 
 export const ModelListRow = memo(function ModelListRow(props: {
   index: number;
@@ -35,6 +36,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
   jumpLabel?: string | null;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
+  reorderGroup: PickerReorderProps["reorderGroup"];
+  reordering: PickerReorderProps["reordering"];
+  onReorderStart: PickerReorderProps["onReorderStart"];
 }) {
   const gt = useGT();
   const model = {
@@ -105,6 +109,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        <PickerReorderHandle {...props} />
         <SharedTooltipTrigger
           render={
             <Button

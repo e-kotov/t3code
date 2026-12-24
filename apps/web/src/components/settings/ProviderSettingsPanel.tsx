@@ -1330,7 +1330,7 @@ function ProviderInstanceRow({
         });
       }}
       onModelOrderChange={(nextOrder) => {
-        void actions.updateModelPreferences({
+        return actions.updateModelPreferences({
           setProviderModelOrder: { provider: instanceId, modelOrder: nextOrder },
         });
       }}

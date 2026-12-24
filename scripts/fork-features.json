@@ -468,6 +468,16 @@
       ]
     },
     {
+      "id": "model-reorder",
+      "group": "Everyday tools",
+      "summary": "models reordered by dragging in provider settings, and in the model picker (favorites included) while Cmd or Ctrl is held, with Enable all and Disable all limited to the models a filter matches",
+      "tests": [
+        "apps/web/src/modelReorder/modelReorder.logic.test.ts",
+        "apps/web/src/modelReorder/modelReorder.browser.test.tsx",
+        "apps/web/src/components/chat/HeaderContextLabels.app.browser.test.tsx"
+      ]
+    },
+    {
       "id": "sidebar-project-shortcut",
       "group": "Everyday tools",
       "summary": "a keyboard shortcut (Option+Command+F, Ctrl+Alt+F elsewhere) that filters the sidebar to the open thread's project or clears that filter",
