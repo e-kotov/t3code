@@ -10,10 +10,14 @@ const browserFile = (index: number) =>
 
 function plan(files: ReadonlyArray<string>, shard?: string) {
   const commands: Array<{ name: string; args: ReadonlyArray<string> }> = [];
-  const steps = forkVitestSteps(files, (name, args) => {
-    commands.push({ name, args });
-    return { name, run: Effect.succeed({ ok: true, output: "" }) };
-  }, shard);
+  const steps = forkVitestSteps(
+    files,
+    (name, args) => {
+      commands.push({ name, args });
+      return { name, run: Effect.succeed({ ok: true, output: "" }) };
+    },
+    shard,
+  );
   return { commands, steps };
 }
 
