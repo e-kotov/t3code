@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # README is the fork's landing page and the web route tree is generated; other paths use Git's
 # merge. Translation catalogs then merge by entry and imports by name, and mergiraf's syntax-aware
-# resolution gets what is left when it is installed. The fork checks gate the
-# result, and the merge commit names every file mergiraf resolved.
+# resolution gets what is left when it is installed. A file one of those steps refuses is a real
+# disagreement: no later step may touch it. The fork checks gate the result, and the merge commit
+# names every file mergiraf resolved.
 set -euo pipefail
 upstream=${1:?upstream ref required}
 message=${2:?merge message required}
@@ -40,16 +41,28 @@ if git diff --name-only --diff-filter=U | grep -qxF "$route_tree"; then
   git add -- "$route_tree"
   notes+=("Took upstream's $route_tree; the sync regenerates it from the route files.")
 fi
-catalogs=$(python3 "$here/fork-merge-catalogs.py") || true
-[ -z "$catalogs" ] || notes+=("$catalogs")
+review=$(mktemp)
+result=$(mktemp)
+trap 'rm -f "$review" "$result"' EXIT
+# Runs one step on the conflicted files. A step that crashes has judged nothing, so everything
+# still in conflict is left for review.
+merge_step() {
+  local note
+  if note=$(python3 "$here/$1" "$review"); then
+    [ -z "$note" ] || notes+=("$note")
+  else
+    echo "$1 failed. The files still in conflict are left for review." >&2
+    git -c core.quotePath=false diff --name-only --diff-filter=U >>"$review"
+  fi
+}
+merge_step fork-merge-catalogs.py
 # Before mergiraf, which merges import lists by position and can attach a name to the wrong module.
-imports=$(python3 "$here/fork-merge-imports.py") || true
-[ -z "$imports" ] || notes+=("$imports")
+merge_step fork-merge-imports.py
 if command -v mergiraf >/dev/null; then
   solved=()
-  result=$(mktemp)
   while IFS= read -r -d '' file; do
     case " ${upstream_deleted[*]-} " in *" $file "*) continue ;; esac
+    if grep -qxF -- "$file" "$review"; then continue; fi
     # Files it cannot fully solve keep Git's markers, so rerere and a person see the usual conflict.
     if mergiraf solve --stdout -- "$file" >"$result" 2>/dev/null &&
       [ -s "$result" ] && ! grep -qE '^(<{7}|>{7})( |$)' "$result"; then
@@ -58,14 +71,16 @@ if command -v mergiraf >/dev/null; then
       solved+=("$file")
     fi
   done < <(git diff --name-only --diff-filter=U -z)
-  rm -f "$result"
   if [ ${#solved[@]} -gt 0 ]; then
     notes+=("Resolved by mergiraf $(mergiraf --version | awk '{print $2}'): ${solved[*]}")
   fi
 fi
-additions=$(python3 "$here/fork-merge-additions.py") || true
-[ -z "$additions" ] || notes+=("$additions")
+merge_step fork-merge-additions.py
 for note in ${notes[@]+"${notes[@]}"}; do echo "$note"; done
+while IFS= read -r file; do
+  case " ${upstream_deleted[*]-} " in *" $file "*) continue ;; esac
+  echo "Left for review, not resolved automatically: $file"
+done < <(sort -u "$review")
 for file in ${upstream_deleted[@]+"${upstream_deleted[@]}"}; do
   echo "$file: upstream deleted it and the fork had edited it. Move the fork part to a fork-owned file, then 'git rm' it."
 done

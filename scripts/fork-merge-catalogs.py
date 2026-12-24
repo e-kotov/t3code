@@ -4,9 +4,11 @@
 A catalog maps a source-text hash to its translation, so entry order carries no meaning and two
 sides adding entries at the same line do not disagree. Git and mergiraf see text and conflict on
 nearly every sync. This keeps upstream's file and adds, changes or removes only what the fork did.
-An entry both sides translated differently is a real conflict: the file is left alone.
+An entry both sides translated differently is a real conflict: the file is left alone and listed
+for review.
 
-    fork-merge-catalogs.py            resolve every conflicted catalog in the index
+    fork-merge-catalogs.py REVIEW     resolve every conflicted catalog it can; append the paths it
+                                      refuses to the file REVIEW, for no later step to resolve
 """
 import json
 import re
@@ -70,18 +72,28 @@ def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
-def main():
-    solved, failed = [], False
-    for path in git("diff", "--name-only", "--diff-filter=U").splitlines():
+def main(review):
+    solved = []
+
+    def refuse(path, reason):
+        print(f"{path}: left for review, {reason}", file=sys.stderr)
+        with open(review, "a", encoding="utf-8") as file:
+            file.write(path + "\n")
+
+    for path in filter(None, git("diff", "--name-only", "--diff-filter=U", "-z").split("\0")):
         if not CATALOG.match(path):
             continue
         stages = {line.split()[2] for line in git("ls-files", "-u", "--", path).splitlines()}
         if stages != {"1", "2", "3"}:
+            refuse(path, "one side added or deleted the whole file")
             continue
-        text, clashes = merge(*(git("show", f":{stage}:{path}") for stage in (1, 2, 3)))
+        try:
+            text, clashes = merge(*(git("show", f":{stage}:{path}") for stage in (1, 2, 3)))
+        except ValueError as error:
+            refuse(path, f"it cannot be read as a catalog: {error}")
+            continue
         if text is None:
-            failed = True
-            print(f"{path}: both sides changed {', '.join(clashes)}", file=sys.stderr)
+            refuse(path, f"both sides changed {', '.join(clashes)}")
             continue
         with open(path, "w", encoding="utf-8") as file:
             file.write(text)
@@ -89,8 +101,7 @@ def main():
         solved.append(path)
     if solved:
         print(f"Merged translation catalogs by entry: {' '.join(solved)}")
-    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main(sys.argv[1])

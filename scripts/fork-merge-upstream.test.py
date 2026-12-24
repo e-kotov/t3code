@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the fork merge policy against real Git merges in isolated repositories."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,6 +9,9 @@ import tempfile
 import unittest
 
 HELPER = Path(__file__).with_name("fork-merge-upstream.sh").resolve()
+# CI sets FORK_REQUIRE_MERGIRAF where it installs mergiraf, so these tests cannot be skipped there.
+needs_mergiraf = unittest.skipUnless(
+    shutil.which("mergiraf") or os.environ.get("FORK_REQUIRE_MERGIRAF"), "mergiraf is not installed")
 
 
 class ForkMergeTests(unittest.TestCase):
@@ -103,21 +107,77 @@ class ForkMergeTests(unittest.TestCase):
             self.assertEqual((root / tree).read_text(), "upstream routes\n")
             self.assertIn("regenerates it", git("log", "-1", "--format=%B"))
 
-    @unittest.skipUnless(shutil.which("mergiraf"), "mergiraf is not installed")
-    def test_mergiraf_resolves_adjacent_imports(self):
-        base = 'import { a } from "./a";\nimport { b } from "./b";\n\nexport const x = a + b;\n'
-        fork = base.replace('"./a";\n', '"./a";\nimport { f } from "./f";\n')
-        upstream = base.replace('"./a";\n', '"./a";\nimport { u } from "./u";\n')
+    @needs_mergiraf
+    def test_mergiraf_resolves_what_no_other_step_covers(self):
+        manifest = lambda **names: json.dumps({"dependencies": {"a": "1", **names}, "private": True}, indent=2) + "\n"
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            git = self.diverge(root, {"source.ts": base}, {"source.ts": fork}, {"source.ts": upstream})
-            subprocess.run(["bash", str(HELPER), "upstream", "merge"], cwd=root, check=True, capture_output=True)
-            merged = (root / "source.ts").read_text()
-            self.assertIn('import { f } from "./f";', merged)
-            self.assertIn('import { u } from "./u";', merged)
-            self.assertNotIn("<<<<<<<", merged)
-            self.assertIn("Resolved by mergiraf", git("log", "-1", "--format=%B"))
-            self.assertIn("source.ts", git("log", "-1", "--format=%B"))
+            git = self.diverge(root, {"package.json": manifest()}, {"package.json": manifest(f="1")},
+                               {"package.json": manifest(u="1")})
+            result = self.merge(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads((root / "package.json").read_text())["dependencies"], {"a": "1", "f": "1", "u": "1"})
+            self.assertRegex(git("log", "-1", "--format=%B"), "Resolved by mergiraf [^:]+: package.json")
+
+    @needs_mergiraf
+    def test_mergiraf_never_gets_a_refused_file(self):
+        """On its own mergiraf keeps both imports of one name and calls the file solved."""
+        self.refused_files_stay_in_conflict(os.environ)
+
+    def test_no_later_step_resolves_a_refused_file(self):
+        """The same with a stand-in for mergiraf that solves whatever it is given."""
+        with tempfile.TemporaryDirectory() as tools:
+            stand_in = Path(tools, "mergiraf")
+            stand_in.write_text('#!/bin/sh\n[ "$1" = --version ] && echo "mergiraf 0" || echo solved\n')
+            stand_in.chmod(0o755)
+            self.refused_files_stay_in_conflict({**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"}, "solved\n")
+
+    def refused_files_stay_in_conflict(self, environment, solved=None):
+        code = "\nexport const x = 1;\n"
+        kept = 'import { k } from "./k.ts";\n'
+        cases = {
+            "an entry translated twice": (
+                self.CATALOG, self.catalog(a="A"), self.catalog(a="fork"), self.catalog(a="upstream")),
+            "a catalog that is not one": (self.CATALOG, "{\n}\n", "{\n  fork\n}\n", "{\n  upstream\n}\n"),
+            "one new name from two modules": (
+                "x.ts", kept + code, kept + 'import { a } from "./fork.ts";\n' + code + "a();\n",
+                kept + 'import { a } from "./upstream.ts";\n' + code),
+            "an import removed and moved": (
+                "x.ts", kept + 'import { a } from "one";\n' + code, kept + 'import { a } from "./fork.ts";\n' + code,
+                kept + code),
+            "a module loaded for its effects": (
+                "x.ts", kept + code, 'import "./effects.ts";\n' + kept + code, 'import { u } from "./u.ts";\n' + kept + code),
+        }
+        for name, (path, base, fork, upstream) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                git = self.diverge(root, {path: base, "other.txt": "one\n"}, {path: fork, "other.txt": "two\n"},
+                                   {path: upstream, "other.txt": "three\n"})
+                result = subprocess.run(["bash", str(HELPER), "upstream", "merge"], cwd=root, capture_output=True,
+                                        text=True, env=environment)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(path, git("diff", "--name-only", "--diff-filter=U").splitlines())
+                self.assertIn("<<<<<<<", (root / path).read_text())
+                self.assertIn(f"not resolved automatically: {path}", result.stdout)
+                if solved:
+                    # The stand-in did run, on the file nobody refused.
+                    self.assertEqual((root / "other.txt").read_text(), solved)
+
+    def test_a_step_that_crashes_resolves_nothing(self):
+        with tempfile.TemporaryDirectory() as tools, tempfile.TemporaryDirectory() as tmp:
+            for script in HELPER.parent.glob("fork-merge-*"):
+                shutil.copy(script, tools)
+            Path(tools, "fork-merge-catalogs.py").write_text("raise SystemExit(3)\n")
+            stand_in = Path(tools, "mergiraf")
+            stand_in.write_text("#!/bin/sh\necho solved\n")
+            stand_in.chmod(0o755)
+            root = Path(tmp)
+            git = self.diverge(root, {"x.txt": "one\n"}, {"x.txt": "two\n"}, {"x.txt": "three\n"})
+            result = subprocess.run(["bash", str(Path(tools, HELPER.name)), "upstream", "merge"], cwd=root,
+                                    capture_output=True, text=True,
+                                    env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"})
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertEqual(git("diff", "--name-only", "--diff-filter=U"), "x.txt")
 
     def merge(self, root):
         return subprocess.run(["bash", str(HELPER), "upstream", "merge"], cwd=root, capture_output=True, text=True)
@@ -194,6 +254,36 @@ class ForkMergeTests(unittest.TestCase):
                                {"x.ts": 'import { a } from "two";\n' + body})
             self.assertEqual(self.merge(root).returncode, 1)
             self.assertEqual(git("diff", "--name-only", "--diff-filter=U"), "x.ts")
+
+    def test_imports_keep_what_no_side_removed(self):
+        """An unused name can be there to load its module, and `type` decides whether it loads."""
+        code = "\nexport const x = 1;\n\nexport const y = 2;\n"
+        kept = 'import { k } from "./k.ts";\n'
+        cases = {
+            # (base imports, fork imports, upstream imports, merged imports)
+            "unused on both sides": (
+                kept, kept + 'import { f } from "./f.ts";\n', kept + 'import { u } from "./u.ts";\n',
+                kept + 'import { u } from "./u.ts";\nimport { f } from "./f.ts";\n'),
+            "one default under two names": (
+                kept, kept + 'import Fork from "./d.ts";\n', kept + 'import Upstream from "./d.ts";\n',
+                kept + 'import Upstream from "./d.ts";\nimport Fork from "./d.ts";\n'),
+            "two defaults and a name": (
+                kept, kept + 'import Fork, { f } from "./d.ts";\n', kept + 'import Upstream, { u } from "./d.ts";\n',
+                kept + 'import Fork from "./d.ts";\nimport Upstream, { u, f } from "./d.ts";\n'),
+            "a type that loads its module": (
+                kept, kept + 'import { type F } from "./f.ts";\n', kept + 'import type { U } from "./u.ts";\n',
+                kept + 'import type { U } from "./u.ts";\nimport { type F } from "./f.ts";\n'),
+            "removed by upstream": (
+                kept + 'import { a } from "./a.ts";\n', kept + 'import { a } from "./a.ts";\nimport { f } from "./f.ts";\n',
+                kept, kept + 'import { f } from "./f.ts";\n'),
+        }
+        for name, (base, fork, upstream, merged) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self.diverge(root, {"x.ts": base + code}, {"x.ts": fork + code}, {"x.ts": upstream + code})
+                result = self.merge(root)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual((root / "x.ts").read_text(), merged + code)
 
     def test_unresolved_import_after_a_clean_merge_is_reported(self):
         package = json.dumps({"name": "@t3tools/lib", "exports": {"./a": "./a.ts"}})

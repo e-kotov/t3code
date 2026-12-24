@@ -2,11 +2,13 @@
 """Resolve the import blocks of conflicted TypeScript files by name instead of by line.
 
 Both sides add imports at the same places, and upstream regroups them often, so import blocks
-conflict on most syncs although nothing disagrees. The code below the imports is merged first.
-Then the imports follow from it: every name that code uses, from the module either side takes it
-from. When both sides changed where one name comes from, the file is left alone.
+conflict on most syncs although nothing disagrees. Each imported name gets its own three-way merge:
+an import goes only when a side removed it and nothing still needs it. Importing a module can be
+the point even when its name looks unused, so being unused is never a reason to drop one.
+Whatever stays ambiguous is left alone and listed for review.
 
-    fork-merge-imports.py     rewrite every conflicted .ts/.tsx file whose imports it can settle
+    fork-merge-imports.py REVIEW     settle every conflicted .ts/.tsx file it can; append the paths
+                                     it refuses to the file REVIEW, for no later step to resolve
 
 A file whose code still conflicts keeps Git's markers there, under settled imports.
 """
@@ -23,6 +25,8 @@ IMPORT = re.compile(
     r"\s*from\s*\"(?P<module>[^\"]+)\"(?P<with>\s+with\s+\{[^}]*\})?;[ \t]*\n"
 )
 BARE = re.compile(r"import\s+\"[^\"]+\";[ \t]*\n")
+# An import, or the end of one, below a conflict marker: the conflict reaches the import block.
+IMPORT_LINE = re.compile(r"^(?:import\b|\} from )", re.M)
 GAP = re.compile(r"(?:[ \t]*\n|//[^\n]*\n|/\*.*?\*/[ \t]*\n)", re.S)
 
 
@@ -60,6 +64,8 @@ def split(text):
         else:
             if "//" in (match["names"] or "") or "/*" in (match["names"] or ""):
                 raise Unsupported("a comment inside an import")
+            if not any(named(match)):
+                raise Unsupported(f"an import of no names from {match['module']}")
             for local, binding in named(match):
                 if local in bindings:
                     raise Unsupported(f"{local} is imported twice")
@@ -74,8 +80,13 @@ def split(text):
 
 
 def named(match):
+    """Each local name with (module, attributes, export, how).
+
+    `how` is "value", "type" for a statement that is erased, or "inline" for a type inside a
+    statement that still loads its module.
+    """
     source = (match["module"], match["with"] or "")
-    whole = bool(match["type"])
+    whole = "type" if match["type"] else "value"
     if match["default"]:
         yield match["default"], (*source, "default", whole)
     if match["space"]:
@@ -83,70 +94,90 @@ def named(match):
     for item in (match["names"] or "").split(","):
         item = item.strip()
         if item:
-            only_type = whole or re.match(r"type\s+(?!as\b)", item) is not None
-            name, _, local = re.sub(r"^type\s+(?!as\b)", "", item).partition(" as ")
-            yield (local or name).strip(), (*source, "=" + name.strip(), only_type)
+            inline = re.match(r"type\s+(?!as\b)", item)
+            name, _, local = item[inline.end() if inline else 0 :].partition(" as ")
+            how = "inline" if inline and whole == "value" else whole
+            yield (local or name).strip(), (*source, "=" + name.strip(), how)
 
 
-def used(name, code):
-    return re.search(rf"(?<![\w$.]){re.escape(name)}(?![\w$])", code) or re.search(
-        rf"\.\.\.{re.escape(name)}(?![\w$])", code
-    )
+def uses(name, code):
+    return len(re.findall(rf"(?:(?<![\w$.])|(?<=\.\.\.)){re.escape(name)}(?![\w$])", code))
 
 
-def settle(base, ours, theirs, code):
-    """The bindings `code` needs. Raises when both sides moved one name to different places."""
+def pick(mine, other, before):
+    """The side that changed, or None when both did."""
+    if mine == other or other == before:
+        return mine
+    return other if mine == before else None
+
+
+def settle(base, ours, theirs, code, our_code, their_code):
+    """The three-way merge of each import. Raises when the sides disagree about one."""
     result = {}
     for local in [*theirs, *(name for name in ours if name not in theirs)]:
-        if not used(local, code):
-            continue
         mine, other, before = ours.get(local), theirs.get(local), base.get(local)
         if mine is None or other is None:
-            result[local] = mine or other
-        elif mine[:3] == other[:3]:
-            # A value import serves types too, so it wins over a type import.
-            result[local] = (*other[:3], mine[3] and other[3])
-        elif before is not None and mine[:3] == before[:3]:
-            result[local] = other
-        elif before is not None and other[:3] == before[:3]:
-            result[local] = mine
-        else:
+            kept = mine or other
+            if before is not None:
+                # One side removed it. Only code the other side brings can still need it.
+                left = uses(local, our_code if mine is None else their_code)
+                if uses(local, code) > left:
+                    if left:
+                        raise Unsupported(f"one side replaced the import of {local}, the other uses it")
+                elif kept == before:
+                    continue
+                else:
+                    raise Unsupported(f"one side removed the import of {local}, the other changed it")
+            result[local] = kept
+            continue
+        place = pick(mine[:3], other[:3], before and before[:3])
+        if place is None:
             raise Unsupported(f"{local} comes from {mine[0]} and from {other[0]}")
+        how = pick(mine[3], other[3], before and before[3])
+        if how is None:
+            if before is not None:
+                raise Unsupported(f"both sides changed whether {local} is a type import")
+            # Both added it. The stronger import serves the other side too.
+            how = next(kind for kind in ("value", "inline", "type") if kind in (mine[3], other[3]))
+        elif mine[3] != other[3] and before is not None and before[3] == "value":
+            changed = our_code if mine[3] != "value" else their_code
+            if uses(local, code) > uses(local, changed):
+                raise Unsupported(f"{local} became a type import, the other side still uses it")
+        result[local] = (*place, how)
     return result
 
 
 def render(bindings):
-    """One statement per module in first-use order, laid out as the formatter would."""
+    """The statements for these names, one per module where the syntax allows, as formatted."""
     modules = {}
-    for local, (module, attributes, kind, only_type) in bindings.items():
-        # A namespace cannot share a statement with names.
-        key = (module, attributes, local if kind == "*" else "")
-        modules.setdefault(key, []).append((local, kind, only_type))
+    for local, (module, attributes, kind, how) in bindings.items():
+        modules.setdefault((module, attributes), []).append((local, kind, how))
     text = ""
-    for (module, attributes, space), items in modules.items():
-        whole = all(only_type for _, _, only_type in items)
-        default = next((local for local, kind, _ in items if kind == "default"), None)
-        names = [
-            ("" if whole or not only_type else "type ")
-            + (kind[1:] if kind[1:] == local else f"{kind[1:]} as {local}")
-            for local, kind, only_type in items
-            if kind.startswith("=")
-        ]
-        if whole and default and names:
-            raise Unsupported(f"type imports of a default and names from {module}")
-        head = "import type " if whole else "import "
+    for (module, attributes), items in modules.items():
         tail = f' from "{module}"{attributes};\n'
-        lead = f"{default}, " if default and names else default or ""
-        if space:
-            text += f"{head}* as {space}{tail}"
-        elif names:
-            line = f"{head}{lead}{{ {', '.join(names)} }}{tail}"
-            # The formatter never breaks a single name.
-            if len(line) > 101 and len(names) > 1:
-                line = f"{head}{lead}{{\n" + "".join(f"  {name},\n" for name in names) + f"}}{tail}"
-            text += line
-        else:
-            text += f"{head}{lead}{tail}"
+        names = [(local, kind[1:], how) for local, kind, how in items if kind.startswith("=")]
+        shared = ""
+        for local, kind, how in items:
+            if kind == "default" and how == "value" and names and not shared:
+                # Only one default fits in a statement with names, and only if it is a value.
+                shared = local
+            elif not kind.startswith("="):
+                star = "* as " if kind == "*" else ""
+                text += f"import {'type ' if how == 'type' else ''}{star}{local}{tail}"
+        if not names:
+            continue
+        whole = not shared and all(how == "type" for _, _, how in names)
+        listed = [
+            ("" if whole or how == "value" else "type ")
+            + (name if name == local else f"{name} as {local}")
+            for local, name, how in names
+        ]
+        head = "import type " if whole else f"import {shared}, " if shared else "import "
+        line = f"{head}{{ {', '.join(listed)} }}{tail}"
+        # The formatter never breaks a single name.
+        if len(line) > 101 and len(listed) > 1:
+            line = f"{head}{{\n" + "".join(f"  {name},\n" for name in listed) + f"}}{tail}"
+        text += line
     return text
 
 
@@ -173,7 +204,6 @@ def layout(bindings, before, statements, bare):
             text += lead + written
         elif group:
             text += lead + render(group)
-    text += "".join(line for line in bare if line not in [written for _, written, _ in statements])
     return text + render({k: v for k, v in bindings.items() if k not in placed})
 
 
@@ -193,21 +223,35 @@ def three_way(base, ours, theirs):
     return result.stdout, result.returncode
 
 
+def loads(statements):
+    """What each import made only for its effects loads after."""
+    modules = [re.search(r"\"([^\"]+)\"", written)[1] for _, written, _ in statements]
+    return {
+        module: set(modules[:index])
+        for index, (module, (_, _, locals_)) in enumerate(zip(modules, statements))
+        if locals_ is None
+    }
+
+
 def merge(base_text, ours_text, theirs_text):
     """(text, number of conflicts left in the code)."""
-    _, base, base_bare, _, base_code, _ = split(base_text)
-    our_preamble, ours, our_bare, our_notes, our_code, _ = split(ours_text)
+    base_preamble, base, base_bare, _, base_code, base_statements = split(base_text)
+    our_preamble, ours, our_bare, our_notes, our_code, our_statements = split(ours_text)
     preamble, theirs, bare, notes, their_code, statements = split(theirs_text)
     if notes or our_notes:
         raise Unsupported("comments between imports")
+    # The result follows upstream's order, so the fork must not rely on its own.
+    before = loads(base_statements)
+    for module, earlier in loads(our_statements).items():
+        if earlier != before.get(module):
+            raise Unsupported(f'the fork changed when "{module}" is loaded for its effects')
     if our_preamble != preamble:
-        preamble, conflicts = three_way(split(base_text)[0], our_preamble, preamble)
+        preamble, conflicts = three_way(base_preamble, our_preamble, preamble)
         if conflicts:
             raise Unsupported("both sides changed the file header")
     code, conflicts = three_way(base_code, our_code, their_code)
-    bindings = settle(base, ours, theirs, code)
+    bindings = settle(base, ours, theirs, code, our_code, their_code)
     bare = [line for line in bare if line in our_bare or line not in base_bare]
-    bare += [line for line in our_bare if line not in base_bare and line not in bare]
     return preamble + layout(bindings, theirs, statements, bare) + code, conflicts
 
 
@@ -215,16 +259,29 @@ def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
-def main():
+def main(review):
     solved, partly = [], []
-    for path in git("diff", "--name-only", "--diff-filter=U").splitlines():
+
+    def refuse(path, reason):
+        print(f"{path}: left for review, {reason}", file=sys.stderr)
+        with open(review, "a", encoding="utf-8") as file:
+            file.write(path + "\n")
+
+    for path in filter(None, git("diff", "--name-only", "--diff-filter=U", "-z").split("\0")):
+        if not path.endswith((".ts", ".tsx")):
+            continue
         stages = {line.split()[2] for line in git("ls-files", "-u", "--", path).splitlines()}
-        if not path.endswith((".ts", ".tsx")) or stages != {"1", "2", "3"}:
+        if stages != {"1", "2", "3"}:
+            refuse(path, "one side added or deleted the whole file")
             continue
         try:
             text, conflicts = merge(*(git("show", f":{stage}:{path}") for stage in (1, 2, 3)))
         except Unsupported as reason:
-            print(f"{path}: imports left as they are, {reason}", file=sys.stderr)
+            current = Path(path).read_text(encoding="utf-8")
+            marker = re.search(r"^<{7} ", current, re.M)
+            # Imports that Git merged without a conflict leave only code for the next step.
+            if marker is None or IMPORT_LINE.search(current, marker.start()):
+                refuse(path, reason)
             continue
         Path(path).write_text(text, encoding="utf-8")
         if conflicts:
@@ -239,4 +296,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1])

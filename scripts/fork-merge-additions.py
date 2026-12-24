@@ -7,10 +7,12 @@ addition stays first. Both sides must be whole statements or entries (balanced b
 line in common; anything else keeps its markers. The merge commit names every file, because an
 order that matters needs a reader.
 
-    fork-merge-additions.py     resolve such hunks in every conflicted text file
+    fork-merge-additions.py REVIEW     resolve such hunks in every conflicted text file that the
+                                       file REVIEW does not list
 """
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 HUNK = re.compile(
@@ -42,14 +44,15 @@ def union(match):
     return theirs + ours if balanced(ours) and balanced(theirs) else match[0]
 
 
-def main():
+def main(review):
     def git(*args):
         return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
     touched = []
-    for name in git("diff", "--name-only", "--diff-filter=U").splitlines():
+    refused = set(Path(review).read_text(encoding="utf-8").splitlines())
+    for name in filter(None, git("diff", "--name-only", "--diff-filter=U", "-z").split("\0")):
         path = Path(name)
-        if name.endswith(SKIP) or not path.is_file():
+        if name in refused or name.endswith(SKIP) or not path.is_file():
             continue
         before = path.read_text(encoding="utf-8")
         after = HUNK.sub(union, before)
@@ -64,4 +67,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1])

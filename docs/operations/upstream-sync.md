@@ -16,12 +16,17 @@ they are not tied to upstream stable releases.
    - A file the fork deleted stays deleted when upstream edits it. A file upstream deleted and the
      fork had edited blocks the sync: move the fork part to a fork-owned file.
    - `fork-merge-catalogs.py` merges translation catalogs entry by entry.
-   - `fork-merge-imports.py` merges the code below the imports, then takes each name that code
-     uses from the module either side imports it from. A name both sides moved blocks.
+   - `fork-merge-imports.py` merges the code below the imports, then each imported name on its
+     own. It drops an import only when a side removed it, never because it looks unused: importing
+     a module can be the point. A name both sides moved, or one moved and the other removed, blocks.
+     So does a fork import whose load order matters (`import "./effects.ts"`).
    - `fork-merge-additions.py` runs last and keeps both sides where each only added whole lines at
      one place. Check the order in the files the merge commit names.
 
-   What the first three leave goes to [mergiraf](https://mergiraf.org) (pinned in the workflow), a syntax-aware merge driver
+   A file that the catalog or import step refuses is a real disagreement. No later step touches it,
+   and the output lists it as left for review. If a step crashes, everything still in conflict is.
+
+   What the first three leave goes to [mergiraf](https://mergiraf.org) (pinned in `.github/actions/setup-mergiraf`), a syntax-aware merge driver
    that resolves, for example, both sides adding imports or list entries at the same place.
    It replaces a file only when it resolves every conflict in it; anything else keeps Git's
    markers and blocks the sync. The merge commit message and run summary name each file
