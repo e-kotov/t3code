@@ -1,4 +1,4 @@
-import { mSource, useGT, useMessages, type M } from "gt-react-native";
+import { mSource, msg, useMessages, type M } from "gt-react-native";
 import { useMemo, useSyncExternalStore } from "react";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import * as SecureStore from "expo-secure-store";
@@ -26,31 +26,41 @@ export function resolveCustomSnooze(input: CustomSnoozeInput, now: Date) {
   return result;
 }
 
+/** The presets as of `minute`, then the user's recent custom times. */
+export function snoozeChoices(
+  minute: string,
+  presets: ReadonlyArray<SnoozePresetSetting> | undefined,
+  m: M,
+  stored = history.getSnapshot(),
+  resolved?: ReadonlyArray<SnoozePreset>,
+): ReadonlyArray<Choice> {
+  const now = new Date(minute);
+  return [
+    ...(resolved ?? resolveSnoozePresets(now, presets ? { presets } : {}, m)),
+    ...recentCustomSnoozes(stored, now).map((snoozedUntil) => ({
+      id: `recent:${snoozedUntil}`,
+      label: m(msg`Recent: ${{ value1: new Date(snoozedUntil).toLocaleDateString() }}`),
+      whenLabel: new Date(snoozedUntil).toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+      snoozedUntil,
+    })),
+  ];
+}
+
 export function useSnoozePresets(
   enabled: boolean,
   minute: string,
   presets?: ReadonlyArray<SnoozePresetSetting>,
   resolved?: ReadonlyArray<SnoozePreset>,
 ): ReadonlyArray<Choice> {
-  const gt = useGT();
   const m = useMessages();
   const stored = useSyncExternalStore(history.subscribe, history.getSnapshot, history.getSnapshot);
-  return useMemo(() => {
-    if (!enabled) return [];
-    const now = new Date(minute);
-    return [
-      ...(resolved ?? resolveSnoozePresets(now, presets ? { presets } : {}, m)),
-      ...recentCustomSnoozes(stored, now).map((snoozedUntil) => ({
-        id: `recent:${snoozedUntil}`,
-        label: gt`Recent: ${{ value1: new Date(snoozedUntil).toLocaleDateString() }}`,
-        whenLabel: new Date(snoozedUntil).toLocaleTimeString([], {
-          hour: "numeric",
-          minute: "2-digit",
-        }),
-        snoozedUntil,
-      })),
-    ];
-  }, [enabled, stored, minute, presets, resolved, m, gt]);
+  return useMemo(
+    () => (enabled ? snoozeChoices(minute, presets, m, stored, resolved) : []),
+    [enabled, stored, minute, presets, resolved, m],
+  );
 }
 
 export function resolveThreadListSnoozeMenuSelection(

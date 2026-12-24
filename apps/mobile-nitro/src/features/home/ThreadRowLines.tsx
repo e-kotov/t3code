@@ -1,3 +1,4 @@
+import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ThreadRowProviderInstance } from "@t3tools/client-runtime/state/thread-provider-instance";
 import {
@@ -12,7 +13,6 @@ import {
   splitSearchText,
   type SearchTextPart,
 } from "@t3tools/shared/paletteSearch";
-import { renderThreadRowCacheNode, type ThreadRowCacheHud } from "./ForkThreadRowCacheItem.tsx";
 import type { ReactNode } from "react";
 import { Platform } from "nitro-ui-core";
 import { Text, View } from "nitro-ui-renderer";
@@ -22,21 +22,11 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon, type ProjectFaviconSource } from "../../ui/ProjectFavicon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import { ProviderIcon, ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
+import { renderThreadRowCacheNode, type ThreadRowCacheHud } from "./ForkThreadRowCacheItem.tsx";
 
 const TITLE_LINE_HEIGHT = 23;
 const METADATA_LINE_HEIGHT = 17;
 const PROJECT_ICON_SIZE = 20;
-
-const MACHINE_SYMBOLS: Record<EnvironmentMachineKind, string> = {
-  server: "server.rack",
-  cloud: "cloud",
-  linux: "terminal",
-  desktop: "desktopcomputer",
-  laptop: "laptopcomputer",
-  "mac-mini": "macmini",
-  "mac-studio": "macstudio",
-  phone: "iphone",
-};
 
 // One object per shape, so a re-rendered row hands the native view the layout it already has.
 const lineLayouts = new Map<number, ReturnType<typeof makeLineLayout>>();

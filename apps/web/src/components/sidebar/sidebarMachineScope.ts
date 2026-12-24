@@ -65,6 +65,32 @@ export function resolveSidebarProjectScopeForMachines(
   };
 }
 
+/**
+ * The machine filter that shows an opened thread it would hide: its machine is added, and the rest
+ * stays filtered. A thread whose project the sidebar does not offer shows only without a filter.
+ */
+export function widenSidebarMachineScope(
+  ids: readonly EnvironmentId[],
+  hiddenThread: { readonly environmentId: EnvironmentId } | null,
+  hasProject: boolean,
+): readonly EnvironmentId[] {
+  if (hiddenThread === null || ids.length === 0) return ids;
+  if (!hasProject) return [];
+  return ids.includes(hiddenThread.environmentId) ? ids : [...ids, hiddenThread.environmentId];
+}
+
+/** Adds an opened thread's project, unless only the machine filter hides the thread. */
+export function widenSidebarProjectScope(
+  keys: readonly string[],
+  chosenGroups: ReadonlyArray<{ readonly projectKey: string }>,
+  projectKey: string,
+): readonly string[] {
+  // Without a chosen project all of them show, so adding one would hide the others.
+  return chosenGroups.length === 0 || chosenGroups.some((group) => group.projectKey === projectKey)
+    ? keys
+    : [...keys, projectKey];
+}
+
 /** Provider fallback must not escape the user's selected or hidden-machine scope. */
 export function scopedProviderFallbackProjects<T extends { environmentId: EnvironmentId }>(
   projects: readonly T[],

@@ -1,7 +1,12 @@
+import { mSource } from "gt-react-native";
 import { expect, it, vi } from "vite-plus/test";
 import * as SecureStore from "expo-secure-store";
 import { resolveSnoozePresets } from "@t3tools/client-runtime/state/thread-settled";
-import { resolveCustomSnooze, resolveThreadListSnoozeMenuSelection } from "./recentCustomSnoozes";
+import {
+  resolveCustomSnooze,
+  resolveThreadListSnoozeMenuSelection,
+  snoozeChoices,
+} from "./recentCustomSnoozes";
 
 vi.mock("expo-secure-store", () => ({
   getItemAsync: vi.fn(async () => null),
@@ -17,6 +22,9 @@ it("remembers only custom date choices and handles recent versus built-in menu s
   const date = resolveCustomSnooze({ mode: "date", date: "2026-10-24", time: "15:47" }, now);
   expect(date).toBe(new Date(2026, 9, 24, 15, 47).toISOString());
   expect(JSON.parse(await persisted.promise)).toEqual([date]);
+  // The menu a screen reader opens is built on demand, and offers the recent time too.
+  const offered = snoozeChoices(now.toISOString(), undefined, mSource);
+  expect(offered.map((choice) => choice.id)).toContain(`recent:${date}`);
   resolveCustomSnooze({ mode: "duration", amount: "2", unit: "hours" }, now);
   resolveCustomSnooze({ mode: "date", date: "invalid", time: "15:47" }, now);
   expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(1);
