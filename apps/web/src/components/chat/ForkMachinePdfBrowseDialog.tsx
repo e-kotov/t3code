@@ -168,10 +168,7 @@ export function ForkMachinePdfBrowseDialog(props: {
           <DialogTitle className="me-10">
             {props.machineLabel} · {gt`PDF files`}
           </DialogTitle>
-          <p
-            className="me-10 line-clamp-2 break-all font-mono text-sm text-muted-foreground"
-            title={props.referencePath}
-          >
+          <p className="me-10 max-h-20 overflow-y-auto break-all font-mono text-muted-foreground">
             {props.referencePath}
           </p>
         </DialogHeader>
