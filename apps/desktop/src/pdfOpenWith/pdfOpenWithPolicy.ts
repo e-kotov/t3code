@@ -1,4 +1,7 @@
-import { PDF_OPEN_WITH_MAX_BYTES, type PdfOpenWithInput } from "@t3tools/contracts";
+import {
+  PDF_OPEN_WITH_MAX_BYTES,
+  type PdfOpenWithInput,
+} from "@t3tools/contracts/fork/forkPdfOpenWith";
 
 export type PdfOpenWithDecision =
   | { readonly _tag: "Allowed" }

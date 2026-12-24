@@ -1,11 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { formatModelSelectionEffort } from "@t3tools/client-runtime/state/thread-execution";
-import {
-  AuthOrchestrationOperateScope,
-  type OrchestrationV2CacheHud,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
 import {
   cacheHudQuotaForModel,
   createCacheHudClock,

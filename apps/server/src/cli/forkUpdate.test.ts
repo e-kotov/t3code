@@ -2,7 +2,8 @@ import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { cliReleaseIndexPageUrl } from "@t3tools/shared/forkCliRelease";
 import * as Effect from "effect/Effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { resolveNewestVersion } from "./update.ts";
 
 it.effect("finds EK releases through authenticated fork pagination", () =>

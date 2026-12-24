@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { getGT, initializeGT, type GT } from "gt-react-native/testing";
 import en from "../../i18n/translations/en.json";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { makeThreadShellFixture } from "../../test-fixtures";
 import { useNewThreadReferenceMenu } from "./useNewThreadReferenceMenu";
 

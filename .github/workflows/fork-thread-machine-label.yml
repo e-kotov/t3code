@@ -9,6 +9,11 @@ on:
       - "apps/web/src/components/ThreadContextChip.tsx"
       - "apps/web/src/components/chat/MarkdownThreadLink*"
   workflow_dispatch:
+    inputs:
+      regression_proofs:
+        description: Run historical before-fix regression proofs for this PR
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -69,6 +74,7 @@ jobs:
       - uses: ./.github/actions/setup-ci-deps
       - uses: ./.github/actions/setup-fork-chromium
       - name: Prove the machine-name regression on the pre-fix implementation
+        if: github.event_name == 'workflow_dispatch' && inputs.regression_proofs
         env:
           PRE_FIX: bc11d50474b318cbe05af35a4689642efe70d796
         run: |

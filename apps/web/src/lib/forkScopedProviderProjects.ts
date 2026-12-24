@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { scopedProviderFallbackProjects } from "../components/sidebar/sidebarMachineScope";
 import { useUiStateStore } from "../uiStateStore";
 

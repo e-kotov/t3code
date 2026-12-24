@@ -1,11 +1,11 @@
 import type { MachineGroupSection } from "@t3tools/client-runtime/state/machine-group-collapse";
 import { sortSidebarConversations } from "@t3tools/client-runtime/state/thread-sort";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type {
-  EnvironmentMachineKind,
   SidebarConversationGrouping,
   SidebarConversationSortOrder,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 
 /** Fork conversation sort options accepted by `buildThreadListItems`. */
 export interface ConversationShelfSortInput {

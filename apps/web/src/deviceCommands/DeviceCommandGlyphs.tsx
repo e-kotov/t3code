@@ -1,5 +1,5 @@
 import { msg } from "gt-react";
-import type { DeviceCommandIcon } from "@t3tools/contracts";
+import type { DeviceCommandIcon } from "@t3tools/contracts/fork/deviceCommands";
 import {
   PlayIcon,
   PlugIcon,

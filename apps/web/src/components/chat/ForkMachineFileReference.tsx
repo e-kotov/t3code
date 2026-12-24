@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { fileDisplayName } from "@t3tools/shared/path";
 import {
   formatMachineFileReference,

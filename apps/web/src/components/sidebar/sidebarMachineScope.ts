@@ -1,4 +1,5 @@
-import { EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { resolveSidebarProjectScope } from "../../sidebarProjectGrouping";
 
 export type SidebarMachineScope = string | readonly string[] | null;

@@ -1,4 +1,5 @@
-import type { EnvironmentId, IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
   copyIdleThreadSettingsPatch,

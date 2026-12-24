@@ -1,7 +1,7 @@
 import { T } from "gt-react-native";
 import { useGT } from "gt-react-native";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";

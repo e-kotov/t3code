@@ -1,4 +1,4 @@
-import { normalizeBrowserProxyUrl } from "@t3tools/contracts";
+import { normalizeBrowserProxyUrl } from "@t3tools/contracts/fork/browserProxy";
 
 export function browserProxyLaunchOptions(proxyUrl?: string) {
   const server = normalizeBrowserProxyUrl(proxyUrl ?? "");

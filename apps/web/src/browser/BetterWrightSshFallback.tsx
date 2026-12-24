@@ -1,10 +1,10 @@
 import { T, useGT, useMessages, msg, type M } from "gt-react";
-import {
-  AuthPreviewOperateScope,
-  type BetterWrightViewerFallbackAvailability,
-  type BetterWrightViewerFallbackState,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  BetterWrightViewerFallbackAvailability,
+  BetterWrightViewerFallbackState,
+} from "@t3tools/contracts/fork/betterWrightViewerFallback";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";

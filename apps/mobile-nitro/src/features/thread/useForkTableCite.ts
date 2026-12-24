@@ -1,9 +1,9 @@
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   type AssistantCitation,
-  type MessageId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assistantCitations";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { useMemo } from "react";

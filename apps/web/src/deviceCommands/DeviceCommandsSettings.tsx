@@ -1,5 +1,8 @@
 import { useGT, useMessages, T } from "gt-react";
-import { DEVICE_COMMANDS_MAX_COUNT, type DeviceCommand } from "@t3tools/contracts";
+import {
+  DEVICE_COMMANDS_MAX_COUNT,
+  type DeviceCommand,
+} from "@t3tools/contracts/fork/deviceCommands";
 import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 

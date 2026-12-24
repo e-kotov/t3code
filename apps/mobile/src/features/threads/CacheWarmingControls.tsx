@@ -1,12 +1,12 @@
 import { useNowAfter, useNowMinuteMs } from "../../lib/clock";
 import { useGT, T } from "gt-react-native";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { serverEnvironment } from "../../state/server";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Pressable, View } from "react-native";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { useEnvironmentScope } from "../../state/session";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {

@@ -1,7 +1,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { MobileContextControl } from "./MobileContextControl";
 
 const mocks = vi.hoisted(() => ({ enqueue: vi.fn(), allowed: true }));

@@ -1,4 +1,4 @@
-import { decodeTermuxState, type DeviceCommand } from "@t3tools/contracts";
+import { decodeTermuxState, type DeviceCommand } from "@t3tools/contracts/fork/deviceCommands";
 
 import { t3Platform } from "../../platform/native.ts";
 import { deviceNative } from "./deviceNative.ts";

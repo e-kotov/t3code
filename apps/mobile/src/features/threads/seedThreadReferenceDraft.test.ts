@@ -1,11 +1,6 @@
 import { beforeEach, expect, it, vi } from "vite-plus/test";
-import {
-  ComposerContextId,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type ThreadContextRecord,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ComposerContextId, type ThreadContextRecord } from "@t3tools/contracts/composerContext";
 import { seedThreadReferenceDraft } from "./seedThreadReferenceDraft";
 
 const state = vi.hoisted(() => ({

@@ -11,7 +11,8 @@ import {
   toggleCollapsedMachineGroup,
 } from "@t3tools/client-runtime/state/machine-group-collapse";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { AuthSettingsWriteScope, EnvironmentId } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   cacheWarmingState,
   hotCacheThreadIds,

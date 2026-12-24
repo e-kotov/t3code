@@ -1,5 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

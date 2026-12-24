@@ -1,5 +1,6 @@
 import { T, useGT } from "gt-react";
-import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { BotIcon, CircleDashedIcon } from "lucide-react";
 
 import { useEnvironmentPresentation } from "~/state/presentation";

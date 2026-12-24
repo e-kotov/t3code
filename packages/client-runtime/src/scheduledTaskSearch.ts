@@ -1,6 +1,7 @@
-import type { EnvironmentId, ProjectId, ScheduledTask } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentProject } from "./state/models.ts";
 

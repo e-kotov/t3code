@@ -15,7 +15,7 @@ import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
-import type { DeviceCommandsBridge } from "./deviceCommands.ts";
+import type { DeviceCommandsBridge } from "./fork/deviceCommands.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
 
 import type {
@@ -1110,6 +1110,27 @@ export const DesktopMediaReadSchema = Schema.Struct({
 });
 export type DesktopMediaRead = typeof DesktopMediaReadSchema.Type;
 
+export const DesktopCopyFileInputSchema = Schema.Struct({
+  /** Where `path` is; both are null for media that is not a file of an environment. */
+  environmentId: Schema.NullOr(Schema.String),
+  path: Schema.NullOr(Schema.String),
+  /** Serves the same file, for one that is not on this computer. */
+  url: Schema.String,
+  name: Schema.String,
+});
+export type DesktopCopyFileInput = typeof DesktopCopyFileInputSchema.Type;
+
+/** `superseded`: a newer copy took over the clipboard before this one finished. */
+export const DesktopCopyFileResultSchema = Schema.Literals([
+  "copied",
+  "superseded",
+  "fetch-failed",
+  "web-page",
+  "write-failed",
+  "clipboard-failed",
+]);
+export type DesktopCopyFileResult = typeof DesktopCopyFileResultSchema.Type;
+
 /** `value` is the resolved locale from `prepare` and the transcript from `transcribe`. */
 export const DesktopAppleSpeechResultSchema = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true), value: Schema.String }),
@@ -1244,11 +1265,15 @@ export interface DesktopBridge {
   cancelProviderAuthCallback: (authorizationUrl: string) => Promise<void>;
   startFileDrag: (input: { environmentId: EnvironmentId; path: string }) => Promise<boolean>;
   openExternal: (url: string) => Promise<boolean>;
-  openCustomEditor?: (input: import("./customEditors.ts").CustomEditorUrlInput) => Promise<boolean>;
+  openCustomEditor?: (
+    input: import("./fork/customEditors.ts").CustomEditorUrlInput,
+  ) => Promise<boolean>;
   /** Reads http(s) media in the main process, outside renderer CORS and CSP; null on network failure. */
   readMedia: (url: string) => Promise<DesktopMediaRead | null>;
   /** Writes a PNG from the main process; the renderer's clipboard rejects writes while the window is unfocused. */
   writeClipboardPng: (png: Uint8Array) => Promise<void>;
+  /** Puts a file itself on the OS clipboard; absent in desktop versions without it. */
+  copyFile?: (input: DesktopCopyFileInput) => Promise<DesktopCopyFileResult>;
   /** Consumes a native Ctrl+V in a WSL desktop window when Chromium supplied no paste data. */
   takeWslImagePaste?: () => Promise<Uint8Array | null>;
   openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;
@@ -1283,9 +1308,9 @@ export interface DesktopBridge {
   installUpdate: (expectedVersion?: string) => Promise<DesktopUpdateActionResult>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
   deviceCommands?: DeviceCommandsBridge;
-  betterWrightViewerFallback?: import("./betterWrightViewerFallback.ts").BetterWrightViewerFallbackBridge;
-  forkPdfOpenWith?: import("./forkPdfOpenWith.ts").ForkPdfOpenWithBridge;
-  forkHistorySwipe?: import("./forkHistorySwipe.ts").ForkHistorySwipeBridge;
+  betterWrightViewerFallback?: import("./fork/betterWrightViewerFallback.ts").BetterWrightViewerFallbackBridge;
+  forkPdfOpenWith?: import("./fork/forkPdfOpenWith.ts").ForkPdfOpenWithBridge;
+  forkHistorySwipe?: import("./fork/forkHistorySwipe.ts").ForkHistorySwipeBridge;
   cliCommand: {
     getState: () => Promise<DesktopCliCommandState>;
     install: () => Promise<DesktopCliCommandState>;
@@ -1413,7 +1438,9 @@ export interface DesktopPreviewBridge {
   setShown: (tabId: string, shown: boolean) => Promise<void>;
   /** Tells the tab's server whether its webview is drawn at full detail for a capture. */
   setCaptureDrawn: (tabId: string, drawn: boolean) => Promise<void>;
+  /** Closes DevTools when they are already open. */
   openDevTools: (tabId: string) => Promise<void>;
+  closeDevTools: (tabId: string) => Promise<void>;
   clearCookies: (environmentId: EnvironmentId, profileId?: string) => Promise<void>;
   clearCache: (environmentId: EnvironmentId, profileId?: string) => Promise<void>;
   getPreviewConfig: (

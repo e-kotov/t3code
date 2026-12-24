@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type OrchestrationV2CacheHud } from "@t3tools/contracts";
+import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";

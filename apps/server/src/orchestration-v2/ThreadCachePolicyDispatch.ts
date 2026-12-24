@@ -1,12 +1,9 @@
+import { CommandId, MessageId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   IDLE_COMPACTION_TEXT,
-  MessageId,
-  type RunId,
-  type ThreadId,
   type OrchestrationV2Command,
-  type ServerSettings as Settings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ServerSettings as Settings } from "@t3tools/contracts/settings";
 import {
   cacheWarmingEnabled,
   MACHINE_IDLE_COMPACTION_MESSAGE_PREFIX,

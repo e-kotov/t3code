@@ -1,9 +1,5 @@
-import {
-  CommandId,
-  MessageId,
-  type OrchestrationV2ThreadShell,
-  type RunId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, type RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import {
   isNeonCacheModel,
   cacheWarmingEnabled,

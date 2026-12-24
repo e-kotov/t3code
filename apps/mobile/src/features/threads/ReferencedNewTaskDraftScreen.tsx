@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import type { ThreadContextRecord } from "@t3tools/contracts";
+import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
 import { useEffect, useRef, type ComponentProps } from "react";
 import * as Dialog from "../../components/ui/Dialog";
 import { NewTaskDraftScreen } from "./NewTaskDraftScreen";

@@ -1,4 +1,4 @@
-import { EDITORS } from "@t3tools/contracts";
+import { EDITORS } from "@t3tools/contracts/editor";
 import { mSource, type M } from "gt-react";
 import { editorLabelForPlatform } from "./editorLabels";
 

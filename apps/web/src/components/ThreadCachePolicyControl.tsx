@@ -1,12 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, T, Var } from "gt-react";
 import { useId, useState } from "react";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderInstanceId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   CACHE_CHIP_PATH,
   CACHE_CHIP_CLIPS,

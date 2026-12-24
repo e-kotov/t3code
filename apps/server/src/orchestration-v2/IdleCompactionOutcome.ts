@@ -1,4 +1,4 @@
-import { idleCompactionOf } from "@t3tools/contracts";
+import { idleCompactionOf } from "@t3tools/contracts/orchestrationV2";
 import { isIdleMaintenanceMessageId } from "@t3tools/shared/threadCachePolicy";
 import {
   ProviderAdapterTurnStartError,

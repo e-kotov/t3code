@@ -1,4 +1,6 @@
-import { BrowserProxyError, type PreviewOpenInput, WS_METHODS } from "@t3tools/contracts";
+import { BrowserProxyError } from "@t3tools/contracts/fork/browserProxy";
+import type { PreviewOpenInput } from "@t3tools/contracts/preview";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   browserProxyTargetError,
   isDirectBrowserTarget,

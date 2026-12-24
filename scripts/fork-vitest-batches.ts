@@ -12,6 +12,7 @@ const LARGE_UNIT_BATCH_WORKERS = 1;
 export function forkVitestSteps<R>(
   tests: ReadonlyArray<string>,
   command: (name: string, args: ReadonlyArray<string>) => Step<R>,
+  shard = process.env.FORK_VITEST_SHARD,
 ): Array<Step<R>> {
   // Mirrors apps/web/vite.config.ts's browser include, not every file named "browser".
   // Render-metrics scenarios are a separate opt-in project, not check:changed tests.
@@ -93,5 +94,12 @@ export function forkVitestSteps<R>(
       files,
     );
   }
-  return steps;
+  return shard ? steps.filter(inShard(shard)) : steps;
+}
+
+/** `2/10` keeps every tenth batch from the second; the ten shards together run each batch once. */
+function inShard(shard: string) {
+  const [, index, count] = /^(\d+)\/(\d+)$/.exec(shard)?.map(Number) ?? [];
+  if (!index || !count || index > count) throw new Error(`Invalid test shard: ${shard}`);
+  return (_step: unknown, position: number) => position % count === index - 1;
 }

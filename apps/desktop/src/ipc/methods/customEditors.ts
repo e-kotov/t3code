@@ -1,4 +1,5 @@
-import { buildCustomEditorUrl, CustomEditorUrlInput } from "@t3tools/contracts";
+import { buildCustomEditorUrl } from "@t3tools/contracts/fork/customEditorTemplates";
+import { CustomEditorUrlInput } from "@t3tools/contracts/fork/customEditors";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Electron from "electron";

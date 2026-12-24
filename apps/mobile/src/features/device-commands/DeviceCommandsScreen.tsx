@@ -8,7 +8,7 @@ import {
   DEVICE_COMMANDS_MAX_COUNT,
   type DeviceCommand,
   type DeviceCommandRun,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/deviceCommands";
 import { use, useCallback, useEffect, useState } from "react";
 import {
   Alert,

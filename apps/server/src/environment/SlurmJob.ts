@@ -1,4 +1,5 @@
-import type { ServerConfigStreamEvent, SlurmJobStatus } from "@t3tools/contracts";
+import type { SlurmJobStatus } from "@t3tools/contracts/fork/slurmJob";
+import type { ServerConfigStreamEvent } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

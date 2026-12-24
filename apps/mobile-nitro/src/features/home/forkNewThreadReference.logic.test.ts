@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 
 import { newThreadReferenceDraft } from "./forkNewThreadReference.logic.ts";

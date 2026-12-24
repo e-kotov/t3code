@@ -143,6 +143,17 @@ export const access = (path: string, mode: number, cwd?: string): Promise<void> 
     }
   });
 
+/** The errno error of `access`, or undefined when it passes, as NonBlockingSpawner reports it. */
+export const failure = (
+  path: string,
+  mode: number,
+  cwd?: string,
+): Promise<NodeJS.ErrnoException | undefined> =>
+  access(path, mode, cwd).then(
+    () => undefined,
+    (error: NodeJS.ErrnoException) => error,
+  );
+
 /** Distinguishes helper/transport failures from native access errno results. */
 export const isUnavailable = (error: unknown): boolean =>
   typeof error === "object" &&

@@ -1,6 +1,6 @@
 import { useMessages } from "gt-react-native";
 import { machineGroupConnectionStatus } from "@t3tools/client-runtime/connection";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { View } from "react-native";
 
 import { useEnvironmentPresentation } from "../../state/presentation";

@@ -1,0 +1,120 @@
+name: Fork sync check
+
+# A first answer on an upstream merge in minutes, before the long suites. It looks only at what the
+# fork owns or edits, since upstream's own files passed upstream's CI, and it uploads the changes
+# the formatter and the generators would make, so nobody needs a local install to apply them.
+on:
+  push:
+    branches: ["sync/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-sync-check-${{ github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  NODE_OPTIONS: --max-old-space-size=6144
+  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+jobs:
+  check:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout without vendored gitlinks
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch -q --no-tags origin main:refs/remotes/origin/main "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+          git fetch -q --no-tags https://github.com/pingdotgg/t3code.git main:refs/remotes/upstream/main
+          echo "UPSTREAM_SHA=$(git merge-base HEAD refs/remotes/upstream/main)" >> "$GITHUB_ENV"
+      - name: Check for conflict markers and imports that no longer resolve
+        run: |
+          status=0
+          if git grep -nE '^(<{7}|>{7}|\|{7})( |$)' -- ':!*.md' ':!*.test.*'; then status=1; fi
+          python3 scripts/fork-import-check.py || status=1
+          exit $status
+      - uses: ./.github/actions/setup-ci-deps
+        if: "!cancelled()"
+      - name: Regenerate and format
+        id: fixups
+        if: "!cancelled()"
+        run: |
+          node scripts/fork-route-tree.mjs || echo "::warning::The route tree was not regenerated."
+          for app in web mobile desktop; do
+            (cd "apps/$app" && node node_modules/gt/bin/main.js generate) ||
+              echo "::warning::The $app catalog was not regenerated."
+          done
+          git diff --name-only --diff-filter=AM -z "$UPSTREAM_SHA" HEAD |
+            xargs -0 -r vp fmt --no-error-on-unmatched-pattern
+          git diff --binary > "$RUNNER_TEMP/fork-sync-fixups.patch"
+          if [ -s "$RUNNER_TEMP/fork-sync-fixups.patch" ]; then
+            git diff --stat
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: "!cancelled() && steps.fixups.outputs.changed == 'true'"
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: fork-sync-fixups
+          path: ${{ runner.temp }}/fork-sync-fixups.patch
+          retention-days: 7
+      - name: Typecheck every package
+        if: "!cancelled()"
+        run: |
+          git checkout -q -- .
+          status=0
+          # Upstream's CI does not typecheck evals.
+          for config in $(git ls-files '*/tsconfig.json' ':!.repos' ':!apps/marketing' ':!evals'); do
+            package=$(dirname "$config")
+            [ -f "$package/package.json" ] || continue
+            echo "::group::$package"
+            (cd "$package" && vp exec effect-tsgo tsrs --noEmit --pretty false) || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+      - name: Lint the files the fork owns or edits
+        if: "!cancelled()"
+        run: |
+          git diff --name-only --diff-filter=AM -z "$UPSTREAM_SHA" HEAD -- '*.ts' '*.tsx' '*.mjs' '*.cjs' |
+            xargs -0 -r vp exec effect-tsgo vp lint
+      - name: Find unused code
+        if: "!cancelled()"
+        run: vp run knip:check
+      - name: Require the generated and formatted result to be committed
+        if: "!cancelled() && steps.fixups.outputs.changed == 'true'"
+        run: |
+          echo "::error::Apply the fork-sync-fixups artifact with 'git apply', review it and push."
+          exit 1
+
+  # The changed-file suite takes over an hour in one job. The shards run every batch once.
+  tests:
+    name: tests ${{ matrix.shard }}/10
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      VITEST_MAX_WORKERS: "1"
+      CHECK_CHANGED_TIMEOUT: "1800"
+      FORK_VITEST_SHARD: ${{ matrix.shard }}/10
+    steps:
+      - name: Checkout without vendored gitlinks
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch -q --no-tags origin main:refs/remotes/origin/main "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+      - uses: ./.github/actions/setup-ci-deps
+      - uses: ./.github/actions/setup-fork-chromium
+      - name: Check changed code, this shard's tests
+        run: vp run check:changed origin/main

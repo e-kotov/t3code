@@ -1,16 +1,13 @@
 import { it } from "@effect/vitest";
-import {
-  BrowserProxyError,
-  EnvironmentId,
-  ThreadId,
-  WS_METHODS,
-  type ServerConfig,
-  type PreviewSessionSnapshot,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { BrowserProxyError } from "@t3tools/contracts/fork/browserProxy";
+import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { RpcClientError } from "effect/rpc";
+import * as RpcClientError from "effect/rpc/RpcClientError";
 import { expect } from "vite-plus/test";
 
 import { BearerConnectionTarget } from "../connection/model.ts";

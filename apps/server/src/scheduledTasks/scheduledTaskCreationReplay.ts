@@ -1,4 +1,4 @@
-import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 
 export type ScheduledTaskServiceUpsertInput = ScheduledTaskUpsertInput & {
   readonly keepExistingOnReplay?: boolean;

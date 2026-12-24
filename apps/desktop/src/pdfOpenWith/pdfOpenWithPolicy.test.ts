@@ -1,4 +1,4 @@
-import { PDF_OPEN_WITH_MAX_BYTES } from "@t3tools/contracts";
+import { PDF_OPEN_WITH_MAX_BYTES } from "@t3tools/contracts/fork/forkPdfOpenWith";
 import { describe, expect, it } from "vite-plus/test";
 
 import { decidePdfOpenWith } from "./pdfOpenWithPolicy.ts";

@@ -1,4 +1,5 @@
-import type { ModelSelection, OrchestrationV2ProviderTurnTokenUsage } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2ProviderTurnTokenUsage } from "@t3tools/contracts/orchestrationV2";
 
 import { piRecordNumber } from "./rpc.ts";
 

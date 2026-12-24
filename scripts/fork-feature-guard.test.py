@@ -55,6 +55,17 @@ class FeatureGuardTest(unittest.TestCase):
             main = commit()
             guard("check", "--rev", main)
 
+            # A fork file may move; a file that is gone or rewritten beyond recognition is lost.
+            body = "".join(f"line {n}\n" for n in range(20))
+            (root / "feature.ts").write_text(body)
+            placed = commit()
+            (root / "fork").mkdir()
+            (root / "feature.ts").rename(root / "fork/feature.ts")
+            guard("check", "--before", placed, "--rev", commit())
+            (root / "fork/feature.ts").write_text("something else\n")
+            self.assertIn("feature.ts", guard("check", "--before", placed, "--rev", commit(), success=False))
+            git("reset", "-q", "--hard", main)
+
             # An unregistered fork test fails, also before it is committed.
             (root / "other.test.ts").write_text("expect(other).toBe(true)\n")
             self.assertIn("belong to no feature in scripts/fork-features.json:\n  other.test.ts",

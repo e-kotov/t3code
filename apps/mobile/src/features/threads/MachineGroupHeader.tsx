@@ -1,5 +1,6 @@
 import { useGT } from "gt-react-native";
-import { EnvironmentId, type EnvironmentMachineKind } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import { memo, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 

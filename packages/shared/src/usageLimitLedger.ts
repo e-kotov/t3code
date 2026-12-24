@@ -1,5 +1,5 @@
 import { mSource, msg, type M } from "gt-i18n";
-import type { ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import {
   antigravityWindowGroup,
   displayLimitWindows,

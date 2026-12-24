@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type OrchestrationV2CacheHud } from "@t3tools/contracts";
+import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { cacheHudQuotaForModel } from "@t3tools/shared/cacheHud";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

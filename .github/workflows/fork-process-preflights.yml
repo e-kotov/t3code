@@ -53,6 +53,7 @@ jobs:
         run: |
           vp test run \
             apps/server/src/processRunner.test.ts \
+            apps/server/src/process/forkSpawnerPreflight.test.ts \
             apps/server/src/process/NonBlockingSpawner.test.ts \
             apps/server/src/process/forkIsolatedAccess.test.ts \
             apps/server/src/process/forkHungMount.test.ts

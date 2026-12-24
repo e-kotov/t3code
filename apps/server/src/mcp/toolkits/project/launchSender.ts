@@ -1,4 +1,5 @@
-import type { EnvironmentId, OrchestrationV2LinkedSender, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2LinkedSender } from "@t3tools/contracts/orchestrationV2";
 
 /**
  * Names the thread that launched a thread on its first message. A linked environment's agent has

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 

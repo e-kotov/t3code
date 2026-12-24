@@ -1,9 +1,6 @@
-import {
-  EnvironmentId,
-  ThreadId,
-  type ScopedThreadRef,
-  type ThreadTreeLinkTarget,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadTreeLinkTarget } from "@t3tools/contracts/fork/threadTree";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import {
   hasThreadLinks,

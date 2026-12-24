@@ -1,7 +1,7 @@
 import type {
   BetterWrightViewerFallbackBridge,
   BetterWrightViewerFallbackState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/betterWrightViewerFallback";
 import type { IpcRenderer, IpcRendererEvent } from "electron";
 
 import * as Channels from "./viewerFallbackChannels.ts";

@@ -1,10 +1,6 @@
-import {
-  MessageId,
-  resolveProjectProviderInstanceEnabled,
-  scheduledTaskThreadMode,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { scheduledTaskThreadMode } from "@t3tools/contracts/scheduledTask";
+import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
 import { resolveThreadIdleCompaction } from "@t3tools/shared/threadCachePolicy";
 import { watchThreadCachePolicies } from "./ThreadCachePolicyService.ts";
 import * as DateTime from "effect/DateTime";
@@ -22,6 +18,7 @@ import { dispatchIdleCompaction } from "./ThreadCachePolicyDispatch.ts";
 import { idleCompactionWindow } from "./IdleCompaction.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 
 // Keep the fork's explicit machine policy separate from the provider's scheduled Claude policy.
 export const make = Effect.gen(function* () {
@@ -30,6 +27,7 @@ export const make = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const backgroundCompactions = yield* BackgroundCompactions;
+  const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
 
   /** When the scheduled task that sent this run fires again in the same session, or null. */
   const nextScheduledRunMs = Effect.fn("IdleCompactionService.nextScheduledRunMs")(function* (
@@ -140,11 +138,13 @@ export const make = Effect.gen(function* () {
         const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
         const window = idleCompactionWindow(records, nowMs, current.machineIdlePolicy);
         if (window?.runId !== run.id) return;
-        // The next task would miss the cache. An unfinished checkpoint still owns the
-        // thread; retain the normal before-expiry timer when that policy is enabled.
+        // The next task would miss the cache, unless this run's own native background work is
+        // still running. An unfinished checkpoint still owns the thread; retain the normal
+        // before-expiry timer when that policy is enabled.
         const compactNow =
           nextRunMs !== null &&
           nextRunMs > window.endMs &&
+          !window.hasNativeBackgroundWork &&
           (latestRun?.checkpointId ||
             !(yield* orchestrator.hasUnsettledCheckpointCapture(threadId)));
         if (!compactNow && recordsMode !== "beforeCacheExpires") return;
@@ -167,6 +167,23 @@ export const make = Effect.gen(function* () {
             .settled(records.thread.activeProviderThreadId)
             .pipe(Effect.timeoutOption(Duration.millis(window.endMs - nowMs)));
           if (Option.isNone(waited) || waited.value) continue;
+        }
+        // An owed wake is about to start its own run; a /compact now would get ahead of it.
+        if (window.hasNativeBackgroundWork) {
+          const providerThread = records.providerThreads.find(
+            (candidate) => candidate.id === records.thread.activeProviderThreadId,
+          );
+          const session =
+            providerThread?.providerSessionId == null
+              ? Option.none()
+              : yield* providerSessions.get(providerThread.providerSessionId);
+          if (
+            providerThread !== undefined &&
+            Option.isSome(session) &&
+            session.value.owesBackgroundWake !== undefined &&
+            (yield* session.value.owesBackgroundWake(providerThread))
+          )
+            return;
         }
         const submission = yield* dispatchIdleCompaction(
           orchestrator,

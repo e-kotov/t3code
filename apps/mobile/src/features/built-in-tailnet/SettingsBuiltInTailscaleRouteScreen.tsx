@@ -2,7 +2,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { mSource, T, useGT, msg, plural, part, useMessages } from "gt-react-native";
 import { useIsFocused } from "@react-navigation/native";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect, useState } from "react";
 import { Alert, Linking } from "react-native";
 

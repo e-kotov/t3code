@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@t3tools/contracts";
+import type { DesktopBridge } from "@t3tools/contracts/ipc";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { fakeTimers, render, stubGlobal } from "../../../test/render";
@@ -25,6 +25,7 @@ function mockBridge(available = true) {
   return {
     globals: stubGlobal("desktopBridge", {
       forkHistorySwipe,
+      getWindowZoomFactor: () => 1,
       onTrackpadScrollBegin: () => () => undefined,
       onTrackpadScrollEnd: (listener: () => void) => {
         receiveScrollEnd = listener;

@@ -1,4 +1,7 @@
-import type { DeviceCommandRun, DeviceCommandsBridge } from "@t3tools/contracts";
+import type {
+  DeviceCommandRun,
+  DeviceCommandsBridge,
+} from "@t3tools/contracts/fork/deviceCommands";
 import type { IpcRenderer, IpcRendererEvent } from "electron";
 
 import * as Channels from "./deviceCommandsChannels.ts";

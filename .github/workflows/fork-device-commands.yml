@@ -11,7 +11,7 @@ on:
       - "apps/desktop/src/deviceUtilities/**"
       - "apps/web/src/deviceUtilities/**"
       - "apps/mobile/src/features/device-utilities/**"
-      - "packages/contracts/src/deviceUtilities*"
+      - "packages/contracts/src/fork/deviceUtilities*"
       - "apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/UtilityNavigationIcon.kt"
       - "apps/desktop/src/preload.ts"
       - "apps/desktop/src/ipc/DesktopIpcHandlers.ts"
@@ -23,7 +23,7 @@ on:
       - "apps/mobile/modules/t3-termux-command/**"
       - "apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3WorkspaceNavigationModule.kt"
       - "apps/mobile/src/features/layout/workspace/**"
-      - "packages/contracts/src/deviceCommands*"
+      - "packages/contracts/src/fork/deviceCommands*"
       - "packages/contracts/src/ipc.ts"
 
 permissions:
@@ -63,12 +63,12 @@ jobs:
       - name: Focused tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
-          vp test run packages/contracts/src/deviceUtilities.test.ts packages/contracts/src/deviceCommands.test.ts apps/mobile/src/features/device-commands/termuxCommands.logic.test.ts apps/mobile/src/features/layout/workspace/workspace-tabs-state.test.ts
+          vp test run packages/contracts/src/fork/deviceUtilities.test.ts packages/contracts/src/fork/deviceCommands.test.ts apps/mobile/src/features/device-commands/termuxCommands.logic.test.ts apps/mobile/src/features/layout/workspace/workspace-tabs-state.test.ts
           (cd apps/desktop && vp test run src/deviceCommands/DeviceCommandsRunner.test.ts src/deviceCommands/deviceCommandsFile.test.ts src/deviceUtilities/DeviceUtilitiesRuntime.test.ts src/deviceUtilities/UtilityProcessRunner.test.ts)
           (cd apps/web && vp test run --project unit src/deviceCommands/deviceCommands.logic.test.ts)
       - name: Lint feature code
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: vp lint apps/desktop/src/deviceUtilities apps/web/src/deviceUtilities apps/mobile/src/features/device-utilities packages/contracts/src/deviceUtilities.ts packages/contracts/src/deviceUtilities.test.ts apps/desktop/src/deviceCommands apps/web/src/deviceCommands apps/web/src/routes/settings.commands.tsx apps/mobile/src/features/device-commands packages/contracts/src/deviceCommands.ts packages/contracts/src/deviceCommands.test.ts
+        run: vp lint apps/desktop/src/deviceUtilities apps/web/src/deviceUtilities apps/mobile/src/features/device-utilities packages/contracts/src/fork/deviceUtilities.ts packages/contracts/src/fork/deviceUtilities.test.ts apps/desktop/src/deviceCommands apps/web/src/deviceCommands apps/web/src/routes/settings.commands.tsx apps/mobile/src/features/device-commands packages/contracts/src/fork/deviceCommands.ts packages/contracts/src/fork/deviceCommands.test.ts
       - uses: actions/setup-java@v4
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         with:

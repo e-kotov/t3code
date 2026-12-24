@@ -1,13 +1,12 @@
 import { expect, it } from "vite-plus/test";
+import { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   DEFAULT_SERVER_SETTINGS,
-  MessageId,
-  ProviderInstanceId,
   resolveIdleCompaction,
   ServerSettings,
   ServerSettingsPatch,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { applyServerSettingsPatch } from "./serverSettings.ts";
 import {

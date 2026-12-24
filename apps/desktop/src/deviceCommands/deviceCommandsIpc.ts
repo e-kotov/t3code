@@ -5,7 +5,7 @@ import {
   DeviceCommandsDocument,
   DeviceCommandsState,
   DeviceCommandStopInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/deviceCommands";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

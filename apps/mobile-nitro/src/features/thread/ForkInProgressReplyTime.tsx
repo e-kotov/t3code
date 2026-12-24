@@ -5,9 +5,10 @@ import {
   createForkReplyTimingAtoms,
   formatForkReplyTiming,
 } from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
-import type { OrchestrationV2ProjectedTurnItem, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";

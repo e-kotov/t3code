@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@t3tools/contracts";
+import type { DesktopBridge } from "@t3tools/contracts/ipc";
 import type { IpcRenderer, IpcRendererEvent } from "electron";
 import {
   FORK_HISTORY_SWIPE_AVAILABLE,

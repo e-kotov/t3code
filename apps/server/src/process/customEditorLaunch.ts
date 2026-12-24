@@ -1,4 +1,5 @@
-import { customEditorArguments, type LaunchEditorInput } from "@t3tools/contracts";
+import type { LaunchEditorInput } from "@t3tools/contracts/editor";
+import { customEditorArguments } from "@t3tools/contracts/fork/customEditorTemplates";
 
 export function customEditorLaunch(input: LaunchEditorInput) {
   if (input.editor !== "custom") return undefined;

@@ -1,8 +1,8 @@
-import {
-  browserProxyRequestReuse,
-  type PreviewAutomationOpenInput,
-  type PreviewAutomationRequest,
-} from "@t3tools/contracts";
+import { browserProxyRequestReuse } from "@t3tools/contracts/fork/browserProxy";
+import type {
+  PreviewAutomationOpenInput,
+  PreviewAutomationRequest,
+} from "@t3tools/contracts/previewAutomation";
 import { browserProxyTargetError, resolveBrowserProxyRoute } from "@t3tools/shared/browserProxy";
 import { BrowserControlInterrupted } from "./SessionControl.ts";
 

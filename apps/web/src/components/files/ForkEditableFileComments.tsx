@@ -1,5 +1,5 @@
 import { type SelectedLineRange, uniformLineEndings } from "@pierre/diffs";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { isFileQuoteReviewComment } from "@t3tools/shared/reviewCommentFormat";
 import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 
@@ -7,9 +7,10 @@ import { ForkFileCommentAnnotation } from "./ForkFileCommentAnnotation";
 import type { FileCommentInput } from "./forkFileCommentInput";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
-import type {
-  FileCommentAnnotationEntry,
-  FileCommentLineAnnotation,
+import {
+  type FileCommentAnnotationEntry,
+  type FileCommentLineAnnotation,
+  restoreFileCommentAnnotations,
 } from "./fileCommentAnnotations";
 import {
   carryQuotedFileComment,
@@ -109,7 +110,10 @@ export function useForkEditableFileComments(
     contents,
   );
   const [annotationState, setLineAnnotations] = useState<FileCommentLineAnnotation[]>(() =>
-    withPromptCommentAnnotations([], comments),
+    withPromptCommentAnnotations(
+      restoreFileCommentAnnotations(comments, relativePath, contents),
+      comments,
+    ),
   );
   // Comments whose lines an edit deleted: the editor dropped their annotations, as upstream does.
   const [detachedIds, setDetachedIds] = useState<ReadonlySet<string>>(() => new Set());

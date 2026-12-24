@@ -1,11 +1,11 @@
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
 import type {
-  MessageId,
   OrchestrationV2ProviderTurn,
   OrchestrationV2Run,
   OrchestrationV2RunAttempt,
   OrchestrationV2TurnItem,
   OrchestrationV2UserMessageInputIntent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as ForkTimelineVisibility from "./forkTimelineVisibility.ts";
 
 export function withPreviousProviderTurnUsage(

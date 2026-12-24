@@ -15,7 +15,7 @@ on:
       - "apps/web/src/browser/BetterWrightSshFallback*"
       - "apps/web/src/browser/betterWrightSshFallback*"
       - "apps/web/src/browser/ServerBrowserSurface*"
-      - "packages/contracts/src/betterWrightViewerFallback.ts"
+      - "packages/contracts/src/fork/betterWrightViewerFallback.ts"
       - "packages/contracts/src/ipc.ts"
       - "packages/ssh/src/command.ts"
       - "packages/ssh/src/tunnel.ts"

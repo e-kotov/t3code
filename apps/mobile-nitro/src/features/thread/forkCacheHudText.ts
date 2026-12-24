@@ -1,4 +1,5 @@
-import type { OrchestrationV2CacheHud, ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import { presentCacheHud } from "@t3tools/shared/cacheHud";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { mSource, msg, type M } from "gt-i18n";

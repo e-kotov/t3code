@@ -1,4 +1,4 @@
-import { UsageLimitSourceId } from "@t3tools/contracts";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { act, render } from "../../test/render";

@@ -1,14 +1,13 @@
 import {
   AuthOrchestrationOperateScope,
-  buildRemoteOpenUrl,
-  buildCustomEditorUrl,
   EnvironmentAuthorizationError,
-  type EditorId,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { buildRemoteOpenUrl, type EditorId } from "@t3tools/contracts/editor";
+import { buildCustomEditorUrl } from "@t3tools/contracts/fork/customEditorTemplates";
 import { mapAtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { usePreferredEditor } from "./editorPreferences";
 import {
   configuredEditorEntries,

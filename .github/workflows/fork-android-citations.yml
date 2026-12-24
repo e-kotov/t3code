@@ -2,6 +2,11 @@ name: Fork Android citations
 
 on:
   workflow_dispatch:
+    inputs:
+      regression_proofs:
+        description: Run historical before-fix regression proofs for this PR
+        type: boolean
+        default: false
   push:
     branches: [main, "sync/android-citation-context-*"]
     paths: &citation_paths
@@ -58,6 +63,7 @@ jobs:
         run: python3 scripts/fork-footprint-budget.py
       - uses: ./.github/actions/setup-ci-deps
       - name: Prove the draft safety regressions on the upstream editor
+        if: github.event_name == 'workflow_dispatch' && inputs.regression_proofs
         run: |
           source=apps/mobile/src/components/ComposerEditor.tsx
           upstream=066be300053f47889e1f076c363297832633e760

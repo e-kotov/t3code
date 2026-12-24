@@ -5,7 +5,7 @@ import {
   finishedDeviceCommandStatus,
   type DeviceCommand,
   type DeviceCommandRun,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/deviceCommands";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 

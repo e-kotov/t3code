@@ -1,12 +1,12 @@
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  ModelSelection,
   type OrchestrationV2CacheHud,
   OrchestrationV2ProviderTurnTokenUsage,
   type OrchestrationV2ThreadProjection,
-  ProviderDriverKind,
-  ThreadId,
-  ThreadTokenUsageSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ThreadTokenUsageSnapshot } from "@t3tools/contracts/providerRuntime";
 import {
   cacheHudTurnReports,
   deriveCacheHud,

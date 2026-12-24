@@ -1,7 +1,7 @@
 import { type M, mSource, msg } from "gt-react";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { readProject } from "../state/entities";
 import { stackedThreadToast, toastManager } from "./ui/toast";

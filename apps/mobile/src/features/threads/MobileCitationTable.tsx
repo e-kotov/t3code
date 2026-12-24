@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@t3tools/contracts";
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@t3tools/contracts/assistantCitations";
 import {
   useEffect,
   useEffectEvent,

@@ -1,4 +1,4 @@
-import { EventId, type ProjectId } from "@t3tools/contracts";
+import { EventId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 import * as Effect from "effect/Effect";

@@ -6,13 +6,10 @@ import {
   threadTreeParentFromReferences,
   threadTreeTargetRef,
 } from "@t3tools/client-runtime/state/thread-tree";
-import {
-  type EnvironmentId,
-  type OrchestrationV2RunStatus,
-  type ScopedThreadRef,
-  type ThreadTreeLinkKind,
-  type ThreadTreeLinkTarget,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadTreeLinkKind, ThreadTreeLinkTarget } from "@t3tools/contracts/fork/threadTree";
+import type { OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, ListTreeIcon } from "lucide-react";
 import { useState, type ComponentProps } from "react";

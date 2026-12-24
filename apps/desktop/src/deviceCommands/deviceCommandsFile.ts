@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- This desktop file adapter implements atomic replacement while preserving existing filesystem symlinks.
 import * as NodeCrypto from "node:crypto";
-import { DeviceCommandsDocument, type DeviceCommand } from "@t3tools/contracts";
+import { DeviceCommandsDocument, type DeviceCommand } from "@t3tools/contracts/fork/deviceCommands";
 import * as Schema from "effect/Schema";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

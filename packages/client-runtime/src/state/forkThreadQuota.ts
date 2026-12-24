@@ -1,8 +1,8 @@
-import { type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { HttpClient } from "effect/http";
-import { Atom } from "effect/reactivity";
+import * as HttpClient from "effect/http/HttpClient";
+import * as Atom from "effect/reactivity/Atom";
 import type * as EnvironmentRegistry from "../connection/registry.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import * as RemoteAuthorization from "../authorization/service.ts";

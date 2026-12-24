@@ -3,7 +3,8 @@ import {
   useTypeToFileComment,
   type FileCommentInput,
 } from "./forkFileCommentInput";
-import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 import { plural as gtPlural, part as gtPart, useGT } from "gt-react";
 import { MessageCircle, QuoteIcon, X } from "lucide-react";

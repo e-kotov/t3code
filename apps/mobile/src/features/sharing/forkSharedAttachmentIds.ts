@@ -1,4 +1,4 @@
-import { ChatAttachmentId } from "@t3tools/contracts";
+import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
 import * as Schema from "effect/Schema";
 
 const isAttachmentId = Schema.is(ChatAttachmentId);

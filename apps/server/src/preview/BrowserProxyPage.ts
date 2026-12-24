@@ -1,4 +1,5 @@
-import { isProtectedBrowserAsset, type PreviewSessionSnapshot } from "@t3tools/contracts";
+import { isProtectedBrowserAsset } from "@t3tools/contracts/fork/browserProxy";
+import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
 import type { BrowserContext, Page } from "playwright-core";
 import type { BrowserProxyContexts } from "./BrowserProxyContexts.ts";
 

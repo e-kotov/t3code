@@ -12,7 +12,7 @@ on:
       - "apps/web/test/fakeEnvironment.ts"
       - "packages/client-runtime/src/connection/slurmJobCountdown*"
       - "packages/client-runtime/src/state/serverConfigProjection*"
-      - "packages/contracts/src/slurmJob*"
+      - "packages/contracts/src/fork/slurmJob*"
       - "scripts/fork-footprint-budget.json"
   workflow_dispatch:
 
@@ -63,7 +63,7 @@ jobs:
           trap restore EXIT
           # Hide only the countdown; older UI files can import hooks upstream removed.
           cat > "$file" <<'TSX'
-          import type { EnvironmentId } from "@t3tools/contracts";
+          import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
           export function MachineGroupSlurmTime(_props: {
             readonly environmentId: EnvironmentId;

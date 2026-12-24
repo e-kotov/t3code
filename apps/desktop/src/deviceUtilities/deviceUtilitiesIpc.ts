@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { UtilitySnapshot } from "@t3tools/contracts";
+import { UtilitySnapshot } from "@t3tools/contracts/fork/deviceUtilities";
 import * as DesktopIpc from "../ipc/DesktopIpc.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { DeviceUtilitiesRuntime } from "./DeviceUtilitiesRuntime.ts";

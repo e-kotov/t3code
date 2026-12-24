@@ -1,10 +1,6 @@
-import {
-  EnvironmentId,
-  ThreadId,
-  type ScopedThreadRef,
-  type ThreadReference,
-  type ThreadTreeLinks,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadReference, ThreadTreeLinks } from "@t3tools/contracts/fork/threadTree";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

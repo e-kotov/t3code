@@ -3,6 +3,7 @@ import { FORK_SETTINGS_PAGE_TARGETS } from "../../built-in-tailnet/forkSettingsT
 /** Settings pages a Settings row opens. */
 export const SETTINGS_PAGE_TARGETS = [
   "SettingsEnvironments",
+  "SettingsAccess",
   "SettingsNotifications",
   "SettingsThreads",
   "SettingsAbout",

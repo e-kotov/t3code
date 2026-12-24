@@ -1,7 +1,11 @@
 import { getMessages, msg } from "gt-react";
 import { applyRunUpdate, type RunsByCommandId } from "./deviceCommands.logic";
 export { newDeviceCommandId, moveDeviceCommand } from "./deviceCommands.logic";
-import type { DeviceCommand, DeviceCommandRun, DeviceCommandsBridge } from "@t3tools/contracts";
+import type {
+  DeviceCommand,
+  DeviceCommandRun,
+  DeviceCommandsBridge,
+} from "@t3tools/contracts/fork/deviceCommands";
 import { create } from "zustand";
 
 import { ensureLocalApi } from "../localApi";

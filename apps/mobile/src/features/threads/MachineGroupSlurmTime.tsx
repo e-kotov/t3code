@@ -3,7 +3,7 @@ import {
   createSlurmCountdownClock,
   slurmJobCountdownLabel,
 } from "@t3tools/client-runtime/connection";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useCallback, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 

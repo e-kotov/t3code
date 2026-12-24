@@ -1,13 +1,10 @@
-import {
-  BrowserProxyError,
-  EnvironmentId,
-  ThreadId,
-  type PreviewSessionSnapshot,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { BrowserProxyError } from "@t3tools/contracts/fork/browserProxy";
+import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
 import type { PreviewStreamControl } from "@t3tools/client-runtime/preview/server-browser-stream";
 import type { ComponentProps } from "react";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

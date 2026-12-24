@@ -1,12 +1,11 @@
-import {
-  EnvironmentId,
-  ThreadId,
-  type OrchestrationV2DomainEvent,
-  type ScopedThreadRef,
-  type ThreadReference,
-  type ThreadReferenceKind,
-  type ThreadReferences,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  ThreadReference,
+  ThreadReferenceKind,
+  ThreadReferences,
+} from "@t3tools/contracts/fork/threadTree";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as DateTime from "effect/DateTime";

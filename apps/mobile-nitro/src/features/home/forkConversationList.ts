@@ -23,7 +23,8 @@ import {
   countWorkingThreads,
   filterWorkingThreads,
 } from "@t3tools/client-runtime/state/working-sidebar-view";
-import type { EnvironmentId, EnvironmentMachineKind, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import {
   isSidebarMachineGrouping,
   SidebarConversationGrouping,

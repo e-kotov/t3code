@@ -5,7 +5,10 @@ import * as NodePath from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { DeviceUtilitiesRuntime } from "./DeviceUtilitiesRuntime.ts";
 import { UtilityProcessRunner } from "./UtilityProcessRunner.ts";
-import { UTILITY_CONFIG_PATH, type UtilityExecution } from "@t3tools/contracts";
+import {
+  UTILITY_CONFIG_PATH,
+  type UtilityExecution,
+} from "@t3tools/contracts/fork/deviceUtilities";
 
 const homes: string[] = [];
 afterEach(async () => {

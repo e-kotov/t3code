@@ -1,4 +1,5 @@
-import { ServerSettings as SettingsSchema, type RunId, type ThreadId } from "@t3tools/contracts";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ServerSettings as SettingsSchema } from "@t3tools/contracts/settings";
 import { resolveThreadIdleCompaction } from "@t3tools/shared/threadCachePolicy";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";

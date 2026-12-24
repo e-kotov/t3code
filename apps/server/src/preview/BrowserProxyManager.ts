@@ -1,4 +1,4 @@
-import { BrowserProxyError } from "@t3tools/contracts";
+import { BrowserProxyError } from "@t3tools/contracts/fork/browserProxy";
 import { browserProxyTargetError, resolveBrowserProxyRoute } from "@t3tools/shared/browserProxy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

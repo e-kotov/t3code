@@ -1,4 +1,4 @@
-import type { SlurmJobStatus } from "@t3tools/contracts";
+import type { SlurmJobStatus } from "@t3tools/contracts/fork/slurmJob";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {

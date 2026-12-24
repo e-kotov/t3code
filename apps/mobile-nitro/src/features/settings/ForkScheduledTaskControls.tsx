@@ -4,7 +4,7 @@ import {
   scheduledTaskSearchInputAtom,
 } from "@t3tools/client-runtime/scheduled-task-search";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import { msg } from "gt-i18n";
 import { TextInput, View } from "nitro-ui-renderer";
 import { useState } from "react";

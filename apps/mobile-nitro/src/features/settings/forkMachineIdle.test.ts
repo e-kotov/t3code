@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import { idleThreadModePatch, idleThreadState } from "@t3tools/shared/threadCachePolicy";
 

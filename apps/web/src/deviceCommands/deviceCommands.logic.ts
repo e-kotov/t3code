@@ -1,4 +1,4 @@
-import type { DeviceCommand, DeviceCommandRun } from "@t3tools/contracts";
+import type { DeviceCommand, DeviceCommandRun } from "@t3tools/contracts/fork/deviceCommands";
 
 export type RunsByCommandId = Readonly<Record<string, DeviceCommandRun>>;
 

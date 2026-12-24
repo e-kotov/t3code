@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import type { ServerConfig, SlurmJobStatus } from "@t3tools/contracts";
+import type { SlurmJobStatus } from "@t3tools/contracts/fork/slurmJob";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";

@@ -11,7 +11,7 @@ on:
       - "apps/web/src/components/HistorySwipeNavigation*"
       - "apps/web/src/components/historySwipe/**"
       - "native/fork-history-swipe/**"
-      - "packages/contracts/src/forkHistorySwipe.ts"
+      - "packages/contracts/src/fork/forkHistorySwipe.ts"
       - "scripts/forkMacHistorySwipeBuild.ts"
       - "scripts/requireMacHistorySwipeMonitor.ts"
   workflow_dispatch:

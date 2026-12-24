@@ -2,8 +2,8 @@ import type {
   BetterWrightViewerFallbackOpenInput,
   BetterWrightViewerFallbackPhase,
   BetterWrightViewerFallbackState,
-  DesktopSshEnvironmentTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork/betterWrightViewerFallback";
+import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

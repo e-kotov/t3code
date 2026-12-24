@@ -10,7 +10,7 @@ import type {
   ThreadListRowItem,
   ThreadListProjectFolders,
 } from "@t3tools/client-runtime/state/thread-list";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { useCallback, useMemo } from "react";
 import { type ListDataSourceConfig, type ListRenderers, View } from "nitro-ui-renderer";
