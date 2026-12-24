@@ -9,6 +9,11 @@ on:
       - "scripts/fork-usage-baseline*"
       - "apps/web/src/components/usage/UsageLimitsPooled.tsx"
   workflow_dispatch:
+    inputs:
+      regression_proofs:
+        description: Run historical before-fix regression proofs for this PR
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,6 +47,7 @@ jobs:
       - uses: ./.github/actions/setup-ci-deps
       - uses: ./.github/actions/setup-fork-chromium
       - name: Capture the previous compact usage popup
+        if: github.event_name == 'workflow_dispatch' && inputs.regression_proofs
         run: |
           # Use the same browser fixtures and lockfile for both captures.
           baseline="$RUNNER_TEMP/usage-display-baseline"
