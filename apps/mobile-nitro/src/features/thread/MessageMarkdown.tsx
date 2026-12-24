@@ -11,6 +11,7 @@ import { markdownImageSizeKey } from "@t3tools/shared/markdownLinks";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import {
   findLatestTurnChangingFile,
   type ThreadCheckpointSummary,
@@ -161,7 +162,7 @@ function threadFilePaths(
   // apps/mobile offers "Save or share" only for a file it knows how to hand over.
   const shareable =
     fullPath !== null && dot >= 0 && hostPreviewMimeTypeFromExtension(name.slice(dot)) !== null;
-  return { open: relativePath ?? resolved, fullPath, relativePath, shareable };
+  return { open: projectPanelPath(relativePath ?? resolved), fullPath, relativePath, shareable };
 }
 
 type MessageReply = Pick<OrchestrationV2ProjectedTurnItem, "sourceThreadId" | "sourceItemId">;
@@ -480,7 +481,7 @@ function openMessageLink(
       }
       // The lookup asks the server, and the thread can be left before it answers.
       void lookup.then((found) => {
-        if (navigation.isFocused()) open(found ?? paths.open);
+        if (navigation.isFocused()) open(found === null ? paths.open : projectPanelPath(found));
       });
       return;
     }
