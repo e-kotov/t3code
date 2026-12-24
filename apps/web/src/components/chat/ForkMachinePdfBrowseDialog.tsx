@@ -104,12 +104,10 @@ function BrowseProjectPdfs(props: { readonly target: ProjectTarget; readonly onB
               <Button
                 key={path}
                 variant="ghost"
-                className="w-full justify-start"
+                className="h-auto w-full justify-start"
                 onClick={() => setSelectedPath(path)}
               >
-                <span className="min-w-0 truncate text-start" title={path}>
-                  {path}
-                </span>
+                <span className="min-w-0 break-all text-start whitespace-normal">{path}</span>
               </Button>
             ))}
             {!search.isPending && !search.error && query.trim() && paths.length === 0 ? (
@@ -178,10 +176,7 @@ export function ForkMachinePdfBrowseDialog(props: {
               >
                 <span className="min-w-0 text-start">
                   <span className="block truncate">{project.title}</span>
-                  <span
-                    className="block truncate text-xs text-muted-foreground"
-                    title={project.workspaceRoot}
-                  >
+                  <span className="block break-all text-xs whitespace-normal text-muted-foreground">
                     {project.workspaceRoot}
                   </span>
                 </span>

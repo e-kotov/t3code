@@ -7,6 +7,9 @@ import {
   ProjectId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
+import { GlobalWorkerOptions } from "pdfjs-dist";
+import workerSource from "pdfjs-dist/build/pdf.worker.min.mjs?raw";
+import "../files/pdfDocument";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -58,6 +61,12 @@ function registryFor(options: { readonly connected: boolean; readonly allowed: b
   const connectionAtom = environmentPresentations.connectionAtom(destinationId);
   const sessionAtom = environmentSession.sessionStateAtom(destinationId);
   const preparedAtom = environmentSession.preparedConnectionValueAtom(destinationId);
+  const preparedStreamAtom = environmentSession.preparedConnectionAtom(destinationId);
+  const prepared = Option.some({
+    environmentId: destinationId,
+    httpBaseUrl: window.location.origin,
+    label: "Destination",
+  } as PreparedConnection);
   const searchAtom = projectEnvironment.searchEntries({
     environmentId: destinationId,
     input: { cwd, query: "draft", limit: 80, kind: "file" },
@@ -88,15 +97,8 @@ function registryFor(options: { readonly connected: boolean; readonly allowed: b
     Atom.initialValue(phaseAtom, connection.phase, { skipInitialRun: true }),
     Atom.initialValue(connectionAtom, connection, { skipInitialRun: true }),
     Atom.initialValue(sessionAtom, AsyncResult.success(session), { skipInitialRun: true }),
-    Atom.initialValue(
-      preparedAtom,
-      Option.some({
-        environmentId: destinationId,
-        httpBaseUrl: window.location.origin,
-        label: "Destination",
-      } as PreparedConnection),
-      { skipInitialRun: true },
-    ),
+    Atom.initialValue(preparedAtom, prepared, { skipInitialRun: true }),
+    Atom.initialValue(preparedStreamAtom, AsyncResult.success(prepared), { skipInitialRun: true }),
     Atom.initialValue(
       searchAtom,
       AsyncResult.success({ entries: [{ path, kind: "file" }], truncated: false }),
@@ -104,7 +106,7 @@ function registryFor(options: { readonly connected: boolean; readonly allowed: b
     ),
     Atom.initialValue(
       assetAtom,
-      AsyncResult.success({ relativeUrl: fixture.href, expiresAt: Date.now() + 60_000 }),
+      AsyncResult.success({ relativeUrl: fixture.href, expiresAt: 4_102_444_800_000 }),
       { skipInitialRun: true },
     ),
   ];
@@ -114,6 +116,7 @@ function registryFor(options: { readonly connected: boolean; readonly allowed: b
   registry.mount(phaseAtom);
   registry.mount(connectionAtom);
   registry.mount(sessionAtom);
+  registry.mount(preparedStreamAtom);
   registry.mount(preparedAtom);
   registry.mount(searchAtom);
   registry.mount(assetAtom);
@@ -122,6 +125,14 @@ function registryFor(options: { readonly connected: boolean; readonly allowed: b
 
 it("selects a destination project and opens the returned PDF in a dialog", async () => {
   using stack = new DisposableStack();
+  // Use PDF.js itself with the untransformed worker, as in the repository PDF viewer tests.
+  const oldWorker = GlobalWorkerOptions.workerSrc;
+  const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
+  GlobalWorkerOptions.workerSrc = workerUrl;
+  stack.defer(() => {
+    GlobalWorkerOptions.workerSrc = oldWorker;
+    URL.revokeObjectURL(workerUrl);
+  });
   const registry = stack.adopt(registryFor({ connected: true, allowed: true }), (value) =>
     value.dispose(),
   );
@@ -144,11 +155,22 @@ it("selects a destination project and opens the returned PDF in a dialog", async
   await page.getByRole("textbox", { name: "Search files…" }).fill("draft");
   await page.getByRole("button", { name: path }).click();
   await expect.element(page.getByRole("dialog").getByText(/outputs\/draft.pdf/)).toBeVisible();
+  expect(registry.get(environmentSession.preparedConnectionValueAtom(destinationId))._tag).toBe(
+    "Some",
+  );
+  expect(
+    registry.get(
+      assetEnvironment.createUrl({
+        environmentId: destinationId,
+        input: { resource: { _tag: "draft-workspace-file", cwd, path } },
+      }),
+    )._tag,
+  ).toBe("Success");
   await expect
     .element(page.getByText("This file requires a password."), { timeout: 15_000 })
     .toBeVisible();
   expect(screen.router?.state.location.pathname).toBe(sourceLocation);
-}, 30_000);
+});
 
 it.each([
   { connected: false, allowed: true, message: "Not connected" },
