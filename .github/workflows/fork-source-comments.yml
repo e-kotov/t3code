@@ -4,6 +4,11 @@ on:
   push:
     branches: ["sync/source-comments-*"]
   workflow_dispatch:
+    inputs:
+      regression_proofs:
+        description: Run historical before-fix regression proofs for this PR
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +40,7 @@ jobs:
       - uses: ./.github/actions/setup-ci-deps
       - uses: ./.github/actions/setup-fork-chromium
       - name: Prove the external-file regression on the previous viewer
+        if: github.event_name == 'workflow_dispatch' && inputs.regression_proofs
         run: |
           source=apps/web/src/components/files/FilePreviewPanel.tsx
           cp "$source" "$RUNNER_TEMP/FilePreviewPanel.tsx"
