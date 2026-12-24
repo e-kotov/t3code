@@ -40,8 +40,12 @@ jobs:
           if git grep -nE '^(<{7}|>{7}|\|{7})( |$)' -- ':!*.md' ':!*.test.*'; then status=1; fi
           python3 scripts/fork-import-check.py || status=1
           exit $status
+      - uses: ./.github/actions/setup-mergiraf
+        if: "!cancelled()"
       - name: Test the merge helpers
         if: "!cancelled()"
+        env:
+          FORK_REQUIRE_MERGIRAF: "1"
         run: python3 -B scripts/fork-merge-upstream.test.py
       - uses: ./.github/actions/setup-ci-deps
         if: "!cancelled()"
