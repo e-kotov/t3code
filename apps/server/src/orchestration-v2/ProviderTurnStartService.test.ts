@@ -1554,28 +1554,28 @@ function makeLocalCommandHarness(input: {
     ),
   );
   // These fixtures are small enough that the bounded history never omits a tool row.
-  const getHandoffItems: ProjectionStore.ProjectionStoreV2Shape["getHandoffItems"] = (id, runIds) =>
+  type HistoryReader = ProjectionStore.ProjectionStoreV2Shape["getHandoffItems"];
+  const getHandoffItems: HistoryReader = (id, runIds) =>
     Effect.sync(() =>
       (id === parentThreadId ? parentRecords : projection).turnItems.filter(
         (item) => runIds === undefined || runIds.includes(item.runId),
       ),
     );
-  const fixtureHistory: ProjectionStore.ProjectionStoreV2Shape["getHandoffItems"] = (
-    _id,
-    runIds,
-  ) =>
-    input.recoveryAfterRollback === true
-      ? Effect.succeed(
-          recoveryHistoryItems.filter((item) => runIds === undefined || runIds.includes(item.runId)),
-        )
-      : input.sideChat !== undefined || input.previousTurn !== undefined
-        ? Effect.succeed([])
-        : Effect.fail(
-            new ProjectionStore.ProjectionStoreReadError({
-              threadId,
-              cause: input.historyReadFailureAfterFallback,
-            }),
-          );
+  const fixtureHistory: HistoryReader = (_id, runIds) => {
+    if (input.recoveryAfterRollback === true) {
+      const items = recoveryHistoryItems.filter(
+        (item) => runIds === undefined || runIds.includes(item.runId),
+      );
+      return Effect.succeed(items);
+    }
+    if (input.sideChat !== undefined || input.previousTurn !== undefined) return Effect.succeed([]);
+    return Effect.fail(
+      new ProjectionStore.ProjectionStoreReadError({
+        threadId,
+        cause: input.historyReadFailureAfterFallback,
+      }),
+    );
+  };
   const recreatedBeforeDispatch = { pending: input.recreatedBeforeDispatch === true };
   const hasPendingSetup = vi.fn(() => Effect.sync(() => recreatedBeforeDispatch.pending));
   const pendingSetup = vi.fn(() =>
