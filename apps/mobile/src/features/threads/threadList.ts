@@ -14,7 +14,6 @@ import { mSource, msg, part as gtPart, plural } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
-
 import {
   machineHeadersAreEqual,
   type ThreadListV2MachineHeaderListItem,

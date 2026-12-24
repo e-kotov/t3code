@@ -1,16 +1,13 @@
-import type { AssistantTextSelector } from "@t3tools/shared/assistantCitations";
-import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
-import { T3MarkdownView, type MarkdownTableSelection } from "app-t3markdown";
 import { msg } from "gt-i18n";
-import { Platform } from "nitro-ui-core";
+import { T3MarkdownView, type MarkdownTableSelection } from "app-t3markdown";
 import { memo, type ReactNode, useCallback, useLayoutEffect, useState } from "react";
+import { Platform } from "nitro-ui-core";
 import { registerView, type SharedViewProps, View, viewPropsSetters } from "nitro-ui-renderer";
 
 import { type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { appearanceTypographyAtom, useAppearanceTypography } from "../../ui/fonts.ts";
 import { type Theme, useTheme } from "../../ui/theme.ts";
-import { citationSelectorsByPart, tableSelectionInMessage } from "../thread/forkCitationText.ts";
 import {
   joinLinksJson,
   type MarkdownImage,
@@ -21,6 +18,9 @@ import {
   preparedMarkdown,
 } from "./markdownDocument.ts";
 import { fileLinkColor, markdownStyleJson, type MarkdownStyleVariant } from "./markdownStyle.ts";
+import type { AssistantTextSelector } from "@t3tools/shared/assistantCitations";
+import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
+import { citationSelectorsByPart, tableSelectionInMessage } from "../thread/forkCitationText.ts";
 
 interface NativeMarkdownProps extends SharedViewProps {
   markdown?: string;

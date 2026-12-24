@@ -102,6 +102,7 @@ case "$cmd" in
   checks)
     upstream=$(fork_base)
     python3 scripts/fork-merge-upstream.test.py
+    UPSTREAM_SHA="$upstream" python3 scripts/fork-import-check.py
     python3 scripts/fork-sync-excerpt.test.py
     python3 scripts/claude-sync.test.py
     python3 scripts/fork-footprint-budget.test.py

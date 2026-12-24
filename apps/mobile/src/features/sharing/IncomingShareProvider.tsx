@@ -27,16 +27,11 @@ import {
 import { createIncomingSharePayloadReader } from "./incoming-share-native";
 import { IncomingShareInbox } from "./incoming-share-inbox";
 import { persistComposerAttachmentFile } from "../../lib/composerImages";
-import { subscribeForkIncomingShareEvents } from "./forkIncomingShareEvents";
 import { coalescedRun } from "../../lib/coalescedRun";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { selectWorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
 import { isDraftThreadRoute } from "../threads/thread-route-state";
-import {
-  makeForkIncomingShareImports as makeIncomingShareImports,
-  presentForkShareDestinations,
-  forkSharePickerOwnsShare,
-} from "./forkShareDestinations";
+import { makeForkIncomingShareImports as makeIncomingShareImports } from "./forkShareDestinations";
 import { liveNewTaskFlowKeys, newTaskFlowKey } from "../threads/new-task-flow-state";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { loadResizeImageAttachments } from "../../state/preferences";
@@ -56,6 +51,8 @@ import {
   removeIncomingShareDraft,
   writeIncomingShareDraft,
 } from "./incoming-share-storage";
+import { subscribeForkIncomingShareEvents } from "./forkIncomingShareEvents";
+import { presentForkShareDestinations, forkSharePickerOwnsShare } from "./forkShareDestinations";
 
 function receiveSharingEnabled(): boolean {
   if (Platform.OS === "android") {

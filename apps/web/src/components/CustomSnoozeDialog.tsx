@@ -7,6 +7,7 @@ import {
   localSnoozeTime,
   type CustomSnoozeInput,
 } from "@t3tools/client-runtime/state/thread-settled";
+import { resolveCustomSnooze } from "./recentCustomSnoozeHistory";
 import { Button } from "./ui/button";
 import { CalendarIcon, Settings2Icon } from "lucide-react";
 import { Calendar } from "./ui/calendar";
@@ -34,8 +35,6 @@ import {
   DialogPanel,
   DialogFooter,
 } from "./ui/dialog";
-
-import { resolveCustomSnooze } from "./recentCustomSnoozeHistory";
 
 function startOfLocalDay(ms: number) {
   const day = new Date(ms);

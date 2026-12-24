@@ -62,7 +62,8 @@ permissions:
 concurrency:
   # PR and push checks are validation-only. Do not block a real release on them.
   group: ${{ github.event_name == 'pull_request' && format('nightly-fork-pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('nightly-fork-validate-{0}', github.sha) || 'nightly-fork-release' }}
-  cancel-in-progress: false
+  # A newer PR push replaces its older check. Releases and main validation always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NODE_OPTIONS: --max-old-space-size=4096
@@ -71,7 +72,8 @@ jobs:
   check:
     if: github.repository == 'e-kotov/t3code'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # A large upstream merge runs the whole suite and then the fork's tests again.
+    timeout-minutes: 120
     outputs:
       changed: ${{ steps.plan.outputs.changed }}
       sha: ${{ steps.plan.outputs.sha }}

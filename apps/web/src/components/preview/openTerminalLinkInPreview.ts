@@ -9,7 +9,6 @@ import { isPreviewAvailableFor, previewRuntimeFor } from "~/browser/previewRunti
 import { recordVisitForThread } from "~/browserHistoryStore";
 import { applyPreviewServerSnapshot } from "~/previewStateStore";
 import { useRightPanelStore } from "~/rightPanelStore";
-
 import { reportBrowserProxyFailure } from "~/browser/browserProxyFailure";
 
 const terminalLinkErrorContext = {

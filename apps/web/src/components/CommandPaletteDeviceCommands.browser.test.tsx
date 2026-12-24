@@ -20,9 +20,10 @@ it("keeps one copy of each action while the palette re-renders", async () => {
 
   openCommandPalette();
   await expect.element(page.getByRole("dialog")).toBeVisible();
+  // The virtualized list draws a few rows first. Its last row means that all of them are there.
   const opened = await vi.waitFor(async () => {
     const labels = await optionLabels();
-    expect(labels.length).toBeGreaterThan(0);
+    expect(labels).toContain("Open settings");
     return labels;
   });
   expect(new Set(opened).size).toBe(opened.length);

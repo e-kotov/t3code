@@ -1,9 +1,3 @@
-import {
-  ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-  type AssistantCitation,
-} from "@t3tools/contracts/assistantCitations";
-import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
-import { withAssistantCitationPassage } from "./AssistantCitationPassage";
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkPastedSecretReferences,
@@ -17,11 +11,6 @@ import { toServerClock } from "@t3tools/client-runtime/clock";
 import { readAloudController } from "../read-aloud/playback";
 import { ReadAloudButton } from "../read-aloud/ReadAloudButton";
 import {
-  AssistantMarkdownTableSegment,
-  MobileCitationTableScope,
-  useTableCitationFold,
-} from "./MobileCitationTableScope";
-import {
   markReadAloudUserScroll,
   readAloudFeedScrolled,
   registerReadAloudFeed,
@@ -32,8 +21,13 @@ import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
+import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
+import {
+  ASSISTANT_CITATION_MAX_TEXT_LENGTH,
+  type AssistantCitation,
+} from "@t3tools/contracts/assistantCitations";
 import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
 import {
   type ThreadId,
@@ -120,10 +114,8 @@ import {
   withoutVoiceReferences,
 } from "@t3tools/client-runtime/user-message";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
-import { showIdleCompactionPlaceholder } from "@t3tools/shared/threadCachePolicy";
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
-import { useAssistantCitationSourceTarget } from "./useAssistantCitationSourceTarget";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import {
   hasThreadLinks,
@@ -340,7 +332,6 @@ import {
   type ThreadHistoryAutoLoadViewport,
 } from "@t3tools/client-runtime/state/threads";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
-import type { ThreadFeedHistoryControls } from "./threadFeedHistoryControls";
 import {
   resolveThreadFeedReflowAnchor,
   type ThreadFeedReflowAnchor,
@@ -459,12 +450,21 @@ import {
   THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
+import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
+import { withAssistantCitationPassage } from "./AssistantCitationPassage";
+import {
+  AssistantMarkdownTableSegment,
+  MobileCitationTableScope,
+  useTableCitationFold,
+} from "./MobileCitationTableScope";
+import { showIdleCompactionPlaceholder } from "@t3tools/shared/threadCachePolicy";
+import { useAssistantCitationSourceTarget } from "./useAssistantCitationSourceTarget";
+import type { ThreadFeedHistoryControls } from "./threadFeedHistoryControls";
 import {
   ForkInProgressReplyTime,
   ForkSettledReplyTime,
   forkInProgressReplyId,
 } from "./ForkInProgressReplyTime";
-import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
 // composer, so a drag toward older messages dismisses it explicitly.
