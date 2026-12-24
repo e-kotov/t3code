@@ -48,6 +48,7 @@ describe("fork Claude cache usage", () => {
         iterations: [
           {
             type: "message",
+            model: "claude-sonnet-4-6",
             cache_creation: null,
             cache_creation_input_tokens: 0,
             input_tokens: 100,
@@ -65,6 +66,7 @@ describe("fork Claude cache usage", () => {
           },
           {
             type: "message",
+            model: "claude-sonnet-4-6",
             cache_creation: null,
             cache_creation_input_tokens: 0,
             input_tokens: 200,
