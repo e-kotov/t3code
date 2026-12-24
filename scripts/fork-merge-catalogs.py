@@ -7,8 +7,10 @@ nearly every sync. This keeps upstream's file and adds, changes or removes only 
 An entry both sides translated differently is a real conflict: the file is left alone and listed
 for review.
 
-    fork-merge-catalogs.py REVIEW     resolve every conflicted catalog it can; append the paths it
-                                      refuses to the file REVIEW, for no later step to resolve
+    fork-merge-catalogs.py REVIEW FILE...     resolve each conflicted catalog FILE it can; append the
+                                              paths it refuses to the file REVIEW
+
+fork-merge-upstream.sh passes only files no earlier step refused.
 """
 import json
 import re
@@ -72,7 +74,7 @@ def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
-def main(review):
+def main(review, paths):
     solved = []
 
     def refuse(path, reason):
@@ -80,7 +82,7 @@ def main(review):
         with open(review, "a", encoding="utf-8") as file:
             file.write(path + "\n")
 
-    for path in filter(None, git("diff", "--name-only", "--diff-filter=U", "-z").split("\0")):
+    for path in paths:
         if not CATALOG.match(path):
             continue
         stages = {line.split()[2] for line in git("ls-files", "-u", "--", path).splitlines()}
@@ -104,4 +106,4 @@ def main(review):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])

@@ -7,8 +7,10 @@ addition stays first. Both sides must be whole statements or entries (balanced b
 line in common; anything else keeps its markers. The merge commit names every file, because an
 order that matters needs a reader.
 
-    fork-merge-additions.py REVIEW     resolve such hunks in every conflicted text file that the
-                                       file REVIEW does not list
+    fork-merge-additions.py REVIEW FILE...     resolve such hunks in each conflicted text FILE; it
+                                               refuses none, so REVIEW stays unused
+
+fork-merge-upstream.sh passes only files no earlier step refused.
 """
 import re
 import subprocess
@@ -44,15 +46,14 @@ def union(match):
     return theirs + ours if balanced(ours) and balanced(theirs) else match[0]
 
 
-def main(review):
+def main(paths):
     def git(*args):
         return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
     touched = []
-    refused = set(Path(review).read_text(encoding="utf-8").splitlines())
-    for name in filter(None, git("diff", "--name-only", "--diff-filter=U", "-z").split("\0")):
+    for name in paths:
         path = Path(name)
-        if name in refused or name.endswith(SKIP) or not path.is_file():
+        if name.endswith(SKIP) or not path.is_file():
             continue
         before = path.read_text(encoding="utf-8")
         after = HUNK.sub(union, before)
@@ -67,4 +68,4 @@ def main(review):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[2:])

@@ -7,8 +7,10 @@ an import goes only when a side removed it and nothing still needs it. Importing
 the point even when its name looks unused, so being unused is never a reason to drop one.
 Whatever stays ambiguous is left alone and listed for review.
 
-    fork-merge-imports.py REVIEW     settle every conflicted .ts/.tsx file it can; append the paths
-                                     it refuses to the file REVIEW, for no later step to resolve
+    fork-merge-imports.py REVIEW FILE...     settle each conflicted .ts/.tsx FILE it can; append the
+                                             paths it refuses to the file REVIEW
+
+fork-merge-upstream.sh passes only files no earlier step refused.
 
 A file whose code still conflicts keeps Git's markers there, under settled imports.
 """
@@ -259,7 +261,7 @@ def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
-def main(review):
+def main(review, paths):
     solved, partly = [], []
 
     def refuse(path, reason):
@@ -267,7 +269,7 @@ def main(review):
         with open(review, "a", encoding="utf-8") as file:
             file.write(path + "\n")
 
-    for path in filter(None, git("diff", "--name-only", "--diff-filter=U", "-z").split("\0")):
+    for path in paths:
         if not path.endswith((".ts", ".tsx")):
             continue
         stages = {line.split()[2] for line in git("ls-files", "-u", "--", path).splitlines()}
@@ -296,4 +298,4 @@ def main(review):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])

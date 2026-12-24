@@ -23,8 +23,9 @@ they are not tied to upstream stable releases.
    - `fork-merge-additions.py` runs last and keeps both sides where each only added whole lines at
      one place. Check the order in the files the merge commit names.
 
-   A file that the catalog or import step refuses is a real disagreement. No later step touches it,
-   and the output lists it as left for review. If a step crashes, everything still in conflict is.
+   A file that the catalog or import step refuses is a real disagreement. The wrapper gives
+   no later step that file, and the output lists it as left for review. If a step crashes, the same
+   holds for everything still in conflict.
 
    What the first three leave goes to [mergiraf](https://mergiraf.org) (pinned in `.github/actions/setup-mergiraf`), a syntax-aware merge driver
    that resolves, for example, both sides adding imports or list entries at the same place.

@@ -44,15 +44,24 @@ fi
 review=$(mktemp)
 result=$(mktemp)
 trap 'rm -f "$review" "$result"' EXIT
-# Runs one step on the conflicted files. A step that crashes has judged nothing, so everything
+# The only source of files for every step below, so none can pick up one that was refused.
+open_conflicts() {
+  local file
+  while IFS= read -r -d '' file; do
+    grep -qxF -- "$file" "$review" || printf '%s\0' "$file"
+  done < <(git diff --name-only --diff-filter=U -z)
+}
+# Runs one step on the open conflicts. A step that crashes has judged nothing, so everything
 # still in conflict is left for review.
 merge_step() {
-  local note
-  if note=$(python3 "$here/$1" "$review"); then
+  local note file files=()
+  while IFS= read -r -d '' file; do files+=("$file"); done < <(open_conflicts)
+  if [ ${#files[@]} -eq 0 ]; then return 0; fi
+  if note=$(python3 "$here/$1" "$review" "${files[@]}"); then
     [ -z "$note" ] || notes+=("$note")
   else
     echo "$1 failed. The files still in conflict are left for review." >&2
-    git -c core.quotePath=false diff --name-only --diff-filter=U >>"$review"
+    git diff --name-only --diff-filter=U -z | tr '\0' '\n' >>"$review"
   fi
 }
 merge_step fork-merge-catalogs.py
@@ -62,7 +71,6 @@ if command -v mergiraf >/dev/null; then
   solved=()
   while IFS= read -r -d '' file; do
     case " ${upstream_deleted[*]-} " in *" $file "*) continue ;; esac
-    if grep -qxF -- "$file" "$review"; then continue; fi
     # Files it cannot fully solve keep Git's markers, so rerere and a person see the usual conflict.
     if mergiraf solve --stdout -- "$file" >"$result" 2>/dev/null &&
       [ -s "$result" ] && ! grep -qE '^(<{7}|>{7})( |$)' "$result"; then
@@ -70,7 +78,7 @@ if command -v mergiraf >/dev/null; then
       git add -- "$file"
       solved+=("$file")
     fi
-  done < <(git diff --name-only --diff-filter=U -z)
+  done < <(open_conflicts)
   if [ ${#solved[@]} -gt 0 ]; then
     notes+=("Resolved by mergiraf $(mergiraf --version | awk '{print $2}'): ${solved[*]}")
   fi
