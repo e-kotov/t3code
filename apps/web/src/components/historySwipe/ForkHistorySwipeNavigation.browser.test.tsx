@@ -25,6 +25,7 @@ function mockBridge(available = true) {
   return {
     globals: stubGlobal("desktopBridge", {
       forkHistorySwipe,
+      getWindowZoomFactor: () => 1,
       onTrackpadScrollBegin: () => () => undefined,
       onTrackpadScrollEnd: (listener: () => void) => {
         receiveScrollEnd = listener;

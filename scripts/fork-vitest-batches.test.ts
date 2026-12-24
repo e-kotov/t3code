@@ -5,6 +5,9 @@ import * as TestClock from "effect/testing/TestClock";
 import { runSteps } from "./check-changed.ts";
 import { forkVitestSteps } from "./fork-vitest-batches.ts";
 
+// The shard this file runs in must not shrink the plans it checks.
+delete process.env.FORK_VITEST_SHARD;
+
 const browserFile = (index: number) =>
   `apps/web/src/fixture${String(index).padStart(3, "0")}.browser.test.tsx`;
 

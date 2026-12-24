@@ -3,7 +3,9 @@ import { QuoteIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { dismissChatOverlaysIn } from "~/components/chat/dismissChatOverlaysIn";
 import { Button } from "~/components/ui/button";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
   isSelectionRectVisible,
   observeFileSelectionActions,
@@ -71,6 +73,7 @@ export function ForkSourceSelectionToolbar({
   readonly onQuote?: ((selection: SourceSelection) => void) | undefined;
 }) {
   const gt = useGT();
+  const view = useOwnerWindow();
   const [selection, setSelection] = useState<CapturedSourceSelection | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeFileSelectionActions> | null>(null);
@@ -193,6 +196,7 @@ export function ForkSourceSelectionToolbar({
           onClick={() => {
             dismiss();
             onQuote(selection.selection);
+            dismissChatOverlaysIn(view);
           }}
         >
           <QuoteIcon aria-hidden="true" className="size-3.5" />
