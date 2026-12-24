@@ -7,6 +7,8 @@ import {
   scopeSidebarProjectKeysToEnvironments,
   scopedProviderFallbackProjects,
   toggleSidebarMachineScope,
+  widenSidebarMachineScope,
+  widenSidebarProjectScope,
 } from "./sidebarMachineScope";
 
 const mac = EnvironmentId.make("mac");
@@ -56,5 +58,31 @@ describe("machine and project scope intersection", () => {
     expect(scopedProviderFallbackProjects(refs, gwdg, ["mac", "gwdg"], [mac])).toEqual([refs[1]]);
     expect(scopedProviderFallbackProjects(refs, mac, null, [hub])).toEqual(refs.slice(0, 2));
     expect(scopedProviderFallbackProjects(refs, hub, "mac", [])).toEqual([]);
+  });
+});
+
+describe("opening a thread the filters hide", () => {
+  const thread = { environmentId: gwdg };
+
+  it("adds the thread's machine and leaves a filter that already shows it alone", () => {
+    expect(widenSidebarMachineScope([mac], thread, true)).toEqual([mac, gwdg]);
+    const shown = [mac, gwdg];
+    expect(widenSidebarMachineScope(shown, thread, true)).toBe(shown);
+    expect(widenSidebarMachineScope([mac], null, true)).toEqual([mac]);
+  });
+
+  it("does not turn a missing filter into one, for machines or projects", () => {
+    expect(widenSidebarMachineScope([], thread, true)).toEqual([]);
+    expect(widenSidebarProjectScope([], [], "api")).toEqual([]);
+  });
+
+  it("drops the machine filter when the sidebar offers no project for the thread", () => {
+    expect(widenSidebarMachineScope([mac, gwdg], thread, false)).toEqual([]);
+  });
+
+  it("adds the project only when the project filter hides the thread", () => {
+    const chosen = [{ projectKey: "web" }];
+    expect(widenSidebarProjectScope(["web"], chosen, "api")).toEqual(["web", "api"]);
+    expect(widenSidebarProjectScope(["web"], chosen, "web")).toEqual(["web"]);
   });
 });

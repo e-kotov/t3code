@@ -1,26 +1,3 @@
-import {
-  filterWorkingThreads,
-  orderWorkingSections,
-} from "@t3tools/client-runtime/state/working-sidebar-view";
-import { useWorkingSidebarView } from "./sidebar/useWorkingSidebarView";
-import { WorkingOnlyFilter } from "./sidebar/WorkingSidebarControls";
-import { arrangeWorkingSidebarItems } from "./sidebar/workingSidebarOrder";
-import { useSidebarFilterByProjectShortcut } from "./sidebar/useSidebarProjectFilterShortcut";
-import { showThreadCachePolicyMenu } from "./threadCachePolicyContextMenu";
-import { SidebarThreadListControls } from "./sidebar/SidebarThreadListControls";
-import { SidebarCacheWarmingToggle } from "./CacheWarmingToggle";
-import { useSidebarConversationView } from "./sidebar/SidebarMachineGroupHeader";
-import { renderForkSidebarBucketHeader } from "./sidebar/SidebarMachineProjectFolderHeader";
-import {
-  withConversationSort,
-  visibleSidebarKeys,
-  type SidebarConversationView,
-} from "./sidebar/sidebarConversationGroups";
-import {
-  createForkSidebarDropResolver,
-  forkSidebarThreadRows,
-  threadRowsKey,
-} from "./sidebar/sidebarConversationIntegration";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -95,13 +72,6 @@ import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import { computeSidebarNonSettledCounts } from "./sidebar/sidebarNonSettledCounts";
-import {
-  sidebarMachineScopeIds,
-  sidebarMachineScopeIncludes,
-  resolveSidebarProjectScopeForMachines,
-  toggleSidebarMachineScope,
-} from "./sidebar/sidebarMachineScope";
 import {
   parseScopedThreadKey,
   scopeProjectRef,
@@ -177,7 +147,6 @@ import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance, registerSnoozeAndAdvance } from "../settleAndAdvance";
-import { useSettleNavigation } from "./sidebar/useSettleNavigation";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
 import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import { useClientSettings } from "../hooks/useSettings";
@@ -272,8 +241,8 @@ import {
 import { SidebarPointerSensor } from "./Sidebar.pointer";
 import { createSidebarListMotion } from "./Sidebar.motion";
 import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
-import { type SnoozePreset } from "./Sidebar.snooze";
 import { pickSnoozePreset, resolveSnoozePresets } from "./recentCustomSnoozeHistory";
+import { type SnoozePreset } from "./Sidebar.snooze";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
@@ -307,7 +276,6 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
-import { useForkScopePicker } from "./sidebar/forkScopePicker";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -343,6 +311,40 @@ import {
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
+import {
+  filterWorkingThreads,
+  orderWorkingSections,
+} from "@t3tools/client-runtime/state/working-sidebar-view";
+import { useWorkingSidebarView } from "./sidebar/useWorkingSidebarView";
+import { WorkingOnlyFilter } from "./sidebar/WorkingSidebarControls";
+import { arrangeWorkingSidebarItems } from "./sidebar/workingSidebarOrder";
+import { useSidebarFilterByProjectShortcut } from "./sidebar/useSidebarProjectFilterShortcut";
+import { showThreadCachePolicyMenu } from "./threadCachePolicyContextMenu";
+import { SidebarThreadListControls } from "./sidebar/SidebarThreadListControls";
+import { SidebarCacheWarmingToggle } from "./CacheWarmingToggle";
+import { useSidebarConversationView } from "./sidebar/SidebarMachineGroupHeader";
+import { renderForkSidebarBucketHeader } from "./sidebar/SidebarMachineProjectFolderHeader";
+import {
+  withConversationSort,
+  visibleSidebarKeys,
+  type SidebarConversationView,
+} from "./sidebar/sidebarConversationGroups";
+import {
+  createForkSidebarDropResolver,
+  forkSidebarThreadRows,
+  threadRowsKey,
+} from "./sidebar/sidebarConversationIntegration";
+import { computeSidebarNonSettledCounts } from "./sidebar/sidebarNonSettledCounts";
+import {
+  sidebarMachineScopeIds,
+  sidebarMachineScopeIncludes,
+  resolveSidebarProjectScopeForMachines,
+  toggleSidebarMachineScope,
+  widenSidebarMachineScope,
+  widenSidebarProjectScope,
+} from "./sidebar/sidebarMachineScope";
+import { useSettleNavigation } from "./sidebar/useSettleNavigation";
+import { useForkScopePicker } from "./sidebar/forkScopePicker";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -1304,17 +1306,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // loaded. The stored keys are left alone, so the scope returns with its project.
   // An archived project's scope reads as all projects, matching the menu.
   const scopeGroups = pickableProjectGroups(projectGroups);
-  const {
-    projectScopeKeys: chosenProjectScopeKeys,
-    projectGroups: chosenProjectGroups,
-    scopedProjectKeys: chosenScopeProjectKeys,
-  } = resolveSidebarProjectScopeForMachines({
-    groups: projectGroups,
-    keys: persistedProjectScopeKeys,
-    settings: projectGroupingSettings,
-    canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
-    environmentIds: chosenEnvironmentIds,
-  });
+  const resolveProjectScope = (
+    keys: readonly string[],
+    environmentIds: readonly EnvironmentId[] = chosenEnvironmentIds,
+  ) =>
+    resolveSidebarProjectScopeForMachines({
+      groups: projectGroups,
+      keys,
+      settings: projectGroupingSettings,
+      canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
+      environmentIds,
+    });
+  const chosenProjectScope = resolveProjectScope(persistedProjectScopeKeys);
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
@@ -1362,12 +1365,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // scrolled away; a remount starts at the top, so each mount scrolls to the open
   // thread once. Render decides the widening, so the first frame of the new route
   // already lists the row; the active row's ref callback scrolls to it.
-  const { widensScope: revealWidensScope } = resolveSidebarRouteReveal({
+  const { hiddenThread: revealHiddenThread } = resolveSidebarRouteReveal({
     reveal: routeReveal,
     routeKey: routeRevealKey,
     routeKeyInPlace,
     isSearching: !showThreadList,
-    scopedProjectKeys: chosenScopeProjectKeys,
+    scopedProjectKeys: chosenProjectScope.scopedProjectKeys,
     delegatedUnderParent,
     // An unsent draft's key names no thread, so it never scans the list.
     findThread: (key) =>
@@ -1375,14 +1378,45 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ? threads.find((candidate) => threadShellKey(candidate) === key)
         : undefined,
   });
-  const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
+  const revealProjectGroup =
+    revealHiddenThread === null
+      ? undefined
+      : scopeGroups.find((group) =>
+          group.memberProjectRefs.some(
+            (ref) =>
+              ref.environmentId === revealHiddenThread.environmentId &&
+              ref.projectId === revealHiddenThread.projectId,
+          ),
+        );
+  // A thread of an archived or missing project has no scope to add, so all projects show.
+  const widenedProjectScopeKeys =
+    revealHiddenThread === null
+      ? null
+      : revealProjectGroup === undefined
+        ? []
+        : widenSidebarProjectScope(
+            persistedProjectScopeKeys,
+            chosenProjectScope.projectGroups,
+            revealProjectGroup.projectKey,
+          );
+  const environmentScopeIds = widenSidebarMachineScope(
+    chosenEnvironmentIds,
+    revealHiddenThread,
+    revealProjectGroup !== undefined,
+  );
+  const {
+    projectScopeKeys,
+    projectGroups: scopedProjectGroups,
+    scopedProjectKeys,
+  } = widenedProjectScopeKeys === null
+    ? chosenProjectScope
+    : resolveProjectScope(widenedProjectScopeKeys, environmentScopeIds);
   useSidebarFilterByProjectShortcut({
     routeTarget,
     projectGroups,
     projectScopeKeys,
     setProjectScopeKeys,
   });
-  const environmentScopeIds = revealWidensScope ? [] : chosenEnvironmentIds;
   const includesEnvironment = (id: EnvironmentId) =>
     sidebarMachineScopeIncludes(environmentScopeIds, id);
   const toggleEnvironmentScopeId = (id: EnvironmentId) =>
@@ -1425,13 +1459,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // navigation handler can make the write.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes a route reveal's widened project scope back to the persisted sidebar scope and clears selection
   useEffect(() => {
-    if (!revealWidensScope) return;
+    if (widenedProjectScopeKeys === null) return;
     clearSelection();
-    setPersistedProjectScopeKeys([]);
-    setPersistedEnvironmentScopeId(null);
+    setPersistedProjectScopeKeys(widenedProjectScopeKeys);
+    setPersistedEnvironmentScopeId(environmentScopeIds);
   }, [
     clearSelection,
-    revealWidensScope,
+    widenedProjectScopeKeys,
+    environmentScopeIds,
     setPersistedProjectScopeKeys,
     setPersistedEnvironmentScopeId,
   ]);
@@ -1445,11 +1480,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
-  const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
   const scopedProjectRefs = scopedProjectGroups
     .flatMap((project) => project.memberProjectRefs)
     .filter((ref) => includesEnvironment(ref.environmentId));
-  const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
   const forkScope = useForkScopePicker({
     machines: machineScopeItems,
     selectedMachineIds: environmentScopeIds,

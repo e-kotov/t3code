@@ -40,7 +40,6 @@
     "apps/mobile-nitro/src/features/newChat/NewChatProjectScreen.tsx": 24,
     "apps/mobile-nitro/src/features/newChat/NewChatScreen.tsx": 37,
     "apps/mobile-nitro/src/features/projects/addProject.ts": 34,
-    "apps/mobile-nitro/src/features/settings/EnvironmentRows.tsx": 1,
     "apps/mobile-nitro/src/features/settings/NotificationsScreen.tsx": 2,
     "apps/mobile-nitro/src/features/settings/ProvidersScreen.tsx": 2,
     "apps/mobile-nitro/src/features/settings/ScheduledTasksScreen.tsx": 17,

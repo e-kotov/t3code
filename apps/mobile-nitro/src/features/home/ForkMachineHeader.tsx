@@ -1,3 +1,4 @@
+import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { useAtomValue } from "@effect/atom-react";
 import {
   createSlurmCountdownClock,
@@ -40,7 +41,6 @@ import { useTheme } from "../../ui/theme.ts";
 import { phaseColor } from "../settings/environmentStatus.ts";
 import { useNowMinuteMs } from "../usage/UsageLimits.tsx";
 import { type ForkMachineHeaderListItem, moveMachineInOrder } from "./forkConversationList.ts";
-import { ENVIRONMENT_MACHINE_SYMBOLS } from "./ThreadListRow.tsx";
 
 const SIDEBAR_EDGE_INSET = 18.5;
 
@@ -114,7 +114,7 @@ export function ForkMachineHeader(props: {
   const color = sidebarPane ? theme.drawerForegroundMuted : theme.tertiary;
   const line = sidebarPane ? theme.drawerBorder : theme.border;
   const machineSymbol =
-    item.machineKind === undefined ? undefined : ENVIRONMENT_MACHINE_SYMBOLS[item.machineKind];
+    item.machineKind === undefined ? undefined : MACHINE_SYMBOLS[item.machineKind];
   return (
     <View
       layout={{
