@@ -730,6 +730,7 @@
       "types": "./src/markdownClipboard.ts",
       "import": "./src/markdownClipboard.ts"
     },
+    "./forkMachineFileReference": "./src/forkMachineFileReference.ts",
     "./markdownLinks": {
       "types": "./src/markdownLinks.ts",
       "import": "./src/markdownLinks.ts"
