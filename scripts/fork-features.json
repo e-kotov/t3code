@@ -663,6 +663,19 @@
         "apps/mobile/src/features/threads/useForkSecurePastedKeys.test.ts",
         "apps/mobile-nitro/src/features/thread/forkPrivatePasteText.test.ts"
       ]
+    },
+    {
+      "id": "machine-file-references",
+      "group": "Connections",
+      "summary": "machine-labelled file references retain the destination and offer explicit path copy without navigation",
+      "readme": false,
+      "tests": [
+        "packages/shared/src/forkMachineFileReference.test.ts",
+        "apps/web/src/components/chat/ForkMachineFileReference.browser.test.tsx",
+        "apps/web/src/markdown/forkMachineFileReferenceHast.test.ts",
+        "apps/web/src/components/chat/forkMachinePdfBrowse.logic.test.ts",
+        "apps/web/src/components/chat/ForkMachinePdfBrowseDialog.browser.test.tsx"
+      ]
     }
   ]
 }
