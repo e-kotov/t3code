@@ -94,3 +94,30 @@ jobs:
         run: |
           echo "::error::Apply the fork-sync-fixups artifact with 'git apply', review it and push."
           exit 1
+
+  # The changed-file suite takes over an hour in one job. The shards run every batch once.
+  tests:
+    name: tests ${{ matrix.shard }}/10
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      VITEST_MAX_WORKERS: "1"
+      CHECK_CHANGED_TIMEOUT: "1800"
+      FORK_VITEST_SHARD: ${{ matrix.shard }}/10
+    steps:
+      - name: Checkout without vendored gitlinks
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch -q --no-tags origin main:refs/remotes/origin/main "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+      - uses: ./.github/actions/setup-ci-deps
+      - uses: ./.github/actions/setup-fork-chromium
+      - name: Check changed code, this shard's tests
+        run: vp run check:changed origin/main

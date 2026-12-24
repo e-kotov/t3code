@@ -1,16 +1,28 @@
 import { useEffectEvent, useLayoutEffect, useState, type ComponentProps } from "react";
 
+import { dismissChatOverlaysIn } from "~/components/chat/dismissChatOverlaysIn";
 import { DiffCommentAnnotation } from "~/components/diffs/DiffCommentAnnotation";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 
 import type { FileCommentInput } from "./forkFileCommentInput";
 
 export function ForkFileCommentAnnotation({
   commentInput,
   onTextChange,
-  ...props
+  onComment: submitComment,
+  ...rest
 }: ComponentProps<typeof DiffCommentAnnotation> & {
   readonly commentInput?: FileCommentInput | undefined;
 }) {
+  const view = useOwnerWindow();
+  const props = {
+    ...rest,
+    // A file opened from the chat covers the composer that now holds the comment.
+    onComment: (text: string) => {
+      submitComment(text);
+      dismissChatOverlaysIn(view);
+    },
+  };
   const [uncontrolledText, setUncontrolledText] = useState(commentInput?.text ?? props.text);
   const receiveInput = useEffectEvent((text: string) => {
     if (commentInput?.cancelled) props.onCancel();

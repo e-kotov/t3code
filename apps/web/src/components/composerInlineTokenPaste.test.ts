@@ -54,6 +54,7 @@ describe("importPastedComposerText", () => {
     expect(readPastedComposerClipboard(transfer, true)).toEqual({
       text: data["text/plain"],
       context: null,
+      hasCopiedContext: false,
     });
   });
 
