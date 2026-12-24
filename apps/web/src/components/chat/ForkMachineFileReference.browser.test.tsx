@@ -28,6 +28,36 @@ it("displays the exact destination but never copies on render; a deliberate clic
   expect(onCopy).toHaveBeenCalledExactlyOnceWith(reference.path);
 });
 
+it("offers the explicit PDF picker only on a connected, known machine", async () => {
+  const onBrowse = vi.fn();
+  await using screen = await render(
+    <ForkMachineFileReferenceView
+      reference={reference}
+      label="Linux"
+      connected
+      copied={false}
+      onCopy={vi.fn()}
+      onBrowse={onBrowse}
+    />,
+  );
+  const picker = screen.getByRole("button", { name: "File picker" });
+  await picker.hover();
+  expect(onBrowse).not.toHaveBeenCalled();
+  await picker.click();
+  expect(onBrowse).toHaveBeenCalledTimes(1);
+  await screen.rerender(
+    <ForkMachineFileReferenceView
+      reference={reference}
+      label="Linux"
+      connected={false}
+      copied={false}
+      onCopy={vi.fn()}
+      onBrowse={onBrowse}
+    />,
+  );
+  await expect.element(picker).not.toBeInTheDocument();
+});
+
 it.each([null, "Linux"])("shows the named machine as unknown or disconnected", async (label) => {
   await using screen = await render(
     <ForkMachineFileReferenceView

@@ -438,7 +438,11 @@ import {
   THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
-import { ForkInProgressReplyTime, forkInProgressReplyId } from "./ForkInProgressReplyTime";
+import {
+  ForkInProgressReplyTime,
+  ForkSettledReplyTime,
+  forkInProgressReplyId,
+} from "./ForkInProgressReplyTime";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
@@ -2272,7 +2276,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
         onPlaybackStart={props.onPlaybackStart}
       />
       {showAssistantMeta ? (
-        <View className="mt-1 flex-row items-center gap-1">
+        <View className="mt-1 flex-row flex-wrap items-center gap-x-1 gap-y-0.5">
           <CopyTextButton
             accessibilityLabel={m(msg("Copy message"))}
             text={renderedText}
@@ -2304,9 +2308,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             iconSize={props.replyActionSize.icon}
             windowsDrivePaths={props.markdownLinkHandlers.windowsDrivePaths}
           />
-          <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
-            {props.formatMessageTime(message.updatedAt)}
-          </Text>
+          <ForkSettledReplyTime message={message} feed={props} />
         </View>
       ) : null}
       <ForkInProgressReplyTime message={message} feed={props} />

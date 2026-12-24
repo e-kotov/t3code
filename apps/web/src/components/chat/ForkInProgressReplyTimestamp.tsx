@@ -2,8 +2,11 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   createForkInProgressReplyAtoms,
   createForkLiveReplyUpdatedAtAtoms,
+  createForkReplyTimingAtoms,
+  formatForkReplyTiming,
+  forkReplyTimingDescription,
 } from "@t3tools/client-runtime/state/fork-in-progress-reply-timestamp";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { OrchestrationV2ProjectedTurnItem, ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useMessages } from "gt-react";
 import { use } from "react";
@@ -33,11 +36,7 @@ function useLiveReplyUpdatedAt(ref: ScopedThreadRef | null, itemId: string | und
   );
 }
 
-export function ForkInProgressReplyTimestamp({
-  row,
-}: {
-  row: Extract<TimelineRow, { kind: "message" }>;
-}) {
+export function ForkLiveReplyTime({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
   const m = useMessages();
   const liveUpdatedAt = useLiveReplyUpdatedAt(
@@ -62,5 +61,35 @@ export function ForkInProgressReplyTimestamp({
         {formatDayAwareTimestamp(updatedAt, ctx.timestampFormat, undefined, undefined, m)}
       </SharedTooltipTrigger>
     </div>
+  );
+}
+
+const replyTimingAtom = createForkReplyTimingAtoms(
+  environmentThreadDetails.quietThreadAtom,
+  environmentThreadDetails.historyAtom,
+);
+
+export function ForkSettledReplyTime({
+  updatedAt,
+  projectedItem,
+}: {
+  updatedAt: string;
+  projectedItem: OrchestrationV2ProjectedTurnItem | undefined;
+}) {
+  const ctx = use(TimelineRowCtx);
+  const m = useMessages();
+  const timing = useAtomValue(replyTimingAtom(ctx.threadRef, projectedItem));
+  const tooltip = formatChatTimestampTooltip(updatedAt, ctx.timestampFormat, m);
+  const description = forkReplyTimingDescription(timing, m);
+  return (
+    <SharedTooltipTrigger
+      render={
+        <p className="max-w-full shrink-0 wrap-anywhere text-muted-foreground text-xs tabular-nums" />
+      }
+      label={description ? `${tooltip} · ${description}` : tooltip}
+    >
+      {formatDayAwareTimestamp(updatedAt, ctx.timestampFormat, undefined, undefined, m)}
+      {formatForkReplyTiming(timing, m)}
+    </SharedTooltipTrigger>
   );
 }

@@ -5,10 +5,17 @@ import {
   type MachineFileReference,
 } from "@t3tools/shared/forkMachineFileReference";
 import { useGT } from "gt-react";
+import { lazy, Suspense, useState } from "react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useEnvironmentConnected, useEnvironmentLabel } from "../../state/environments";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+const ForkMachinePdfBrowseDialog = lazy(() =>
+  import("./ForkMachinePdfBrowseDialog").then((module) => ({
+    default: module.ForkMachinePdfBrowseDialog,
+  })),
+);
 
 export function ForkMachineFileReferenceView(props: {
   readonly reference: MachineFileReference;
@@ -16,6 +23,7 @@ export function ForkMachineFileReferenceView(props: {
   readonly connected: boolean;
   readonly copied: boolean;
   readonly onCopy: (path: string) => void;
+  readonly onBrowse?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const { reference, label, connected } = props;
@@ -45,6 +53,13 @@ export function ForkMachineFileReferenceView(props: {
       <button type="button" className="underline" onClick={() => props.onCopy(reference.path)}>
         {props.copied ? gt`Copied` : gt`Copy path`}
       </button>
+      {connected && label && props.onBrowse ? (
+        <button
+          type="button"
+          className="underline"
+          onClick={props.onBrowse}
+        >{gt`File picker`}</button>
+      ) : null}
     </span>
   );
 }
@@ -58,13 +73,27 @@ export function ForkMachineFileReference({
   const label = useEnvironmentLabel(environmentId);
   const connected = useEnvironmentConnected(environmentId);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>();
+  const [browsing, setBrowsing] = useState(false);
   return (
-    <ForkMachineFileReferenceView
-      reference={reference}
-      label={label}
-      connected={connected}
-      copied={isCopied}
-      onCopy={(path) => copyToClipboard(path, undefined)}
-    />
+    <>
+      <ForkMachineFileReferenceView
+        reference={reference}
+        label={label}
+        connected={connected}
+        copied={isCopied}
+        onCopy={(path) => copyToClipboard(path, undefined)}
+        onBrowse={/\.pdf$/i.test(reference.path) ? () => setBrowsing(true) : undefined}
+      />
+      {browsing && label ? (
+        <Suspense fallback={null}>
+          <ForkMachinePdfBrowseDialog
+            key={environmentId}
+            environmentId={environmentId}
+            machineLabel={label}
+            onClose={() => setBrowsing(false)}
+          />
+        </Suspense>
+      ) : null}
+    </>
   );
 }

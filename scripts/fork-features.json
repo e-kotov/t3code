@@ -608,6 +608,15 @@
       ]
     },
     {
+      "id": "reply-turn-timing",
+      "group": "Composer and chat",
+      "summary": "turn duration and estimated output token speed next to the settled reply timestamp on desktop, web and both mobile apps",
+      "tests": [
+        "packages/client-runtime/src/state/forkReplyTiming.test.ts",
+        "apps/web/src/components/chat/ForkSettledReplyTimestamp.browser.test.tsx"
+      ]
+    },
+    {
       "id": "thread-references",
       "group": "Composer and chat",
       "summary": "Threads tab: the thread tree beside the chat, plus the threads that launched, messaged, linked or read a thread, across linked environments",
@@ -663,7 +672,8 @@
       "tests": [
         "packages/shared/src/forkMachineFileReference.test.ts",
         "apps/web/src/components/chat/ForkMachineFileReference.browser.test.tsx",
-        "apps/web/src/markdown/forkMachineFileReferenceHast.test.ts"
+        "apps/web/src/markdown/forkMachineFileReferenceHast.test.ts",
+        "apps/web/src/components/chat/forkMachinePdfBrowse.logic.test.ts"
       ]
     }
   ]
