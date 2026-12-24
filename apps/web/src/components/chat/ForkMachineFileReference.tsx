@@ -108,6 +108,7 @@ export function ForkMachineFileReference({
             key={environmentId}
             environmentId={environmentId}
             machineLabel={label}
+            referencePath={reference.path}
             onClose={() => setBrowsing(false)}
           />
         </Suspense>

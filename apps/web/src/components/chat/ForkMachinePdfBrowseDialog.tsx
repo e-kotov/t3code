@@ -12,7 +12,7 @@ import { FileSurfaceFailure, FileSurfaceLoading } from "../files/fileSurfaceChro
 import { Button } from "../ui/button";
 import { Dialog, DialogHeader, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { selectedProjectPdfs } from "./forkMachinePdfBrowse.logic";
+import { selectedProjectPdfs, suggestedPdfSearchName } from "./forkMachinePdfBrowse.logic";
 
 interface ProjectTarget {
   readonly environmentId: EnvironmentId;
@@ -52,7 +52,11 @@ function SelectedPdf(props: { readonly target: ProjectTarget; readonly path: str
   );
 }
 
-function BrowseProjectPdfs(props: { readonly target: ProjectTarget; readonly onBack: () => void }) {
+function BrowseProjectPdfs(props: {
+  readonly target: ProjectTarget;
+  readonly suggestedName: string | null;
+  readonly onBack: () => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const [query, setQuery] = useState("");
@@ -96,6 +100,17 @@ function BrowseProjectPdfs(props: { readonly target: ProjectTarget; readonly onB
             onChange={(event) => setQuery(event.target.value)}
             placeholder={gt`Search files…`}
           />
+          {props.suggestedName !== null && query !== props.suggestedName ? (
+            <Button
+              variant="outline"
+              className="h-auto min-w-0 justify-start"
+              onClick={() => setQuery(props.suggestedName ?? "")}
+            >
+              <span className="min-w-0 break-all text-start whitespace-normal">
+                {gt`Search files…`} · {props.suggestedName}
+              </span>
+            </Button>
+          ) : null}
           {search.error ? <p role="alert">{search.error}</p> : null}
           {search.isPending ? <FileSurfaceLoading /> : null}
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -125,10 +140,11 @@ function BrowseProjectPdfs(props: { readonly target: ProjectTarget; readonly onB
   );
 }
 
-/** The message's path is deliberately not a prop; only the person's picker selection is opened. */
+/** Show the authored reference locally; open only the user-selected result from a selected project. */
 export function ForkMachinePdfBrowseDialog(props: {
   readonly environmentId: EnvironmentId;
   readonly machineLabel: string;
+  readonly referencePath: string;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -152,6 +168,12 @@ export function ForkMachinePdfBrowseDialog(props: {
           <DialogTitle className="me-10">
             {props.machineLabel} · {gt`PDF files`}
           </DialogTitle>
+          <p
+            className="me-10 line-clamp-2 break-all font-mono text-sm text-muted-foreground"
+            title={props.referencePath}
+          >
+            {props.referencePath}
+          </p>
         </DialogHeader>
         {!connected ? (
           <p role="alert" className="p-4">{gt`Not connected`}</p>
@@ -165,6 +187,7 @@ export function ForkMachinePdfBrowseDialog(props: {
           <BrowseProjectPdfs
             key={`${selected.id}:${selected.workspaceRoot}`}
             target={selected}
+            suggestedName={suggestedPdfSearchName(props.referencePath)}
             onBack={() => setProjectId(null)}
           />
         ) : (
