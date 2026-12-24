@@ -10,7 +10,7 @@ import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { commands, page, userEvent } from "vite-plus/test/browser";
 import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
@@ -167,6 +167,34 @@ it("drags a favorite above another provider's in the model picker", async () => 
   // The release ends the drag. It doesn't pick the model under the pointer.
   expect(picker.trigger.textContent).toBe(chosen);
   await expect.element(page.getByPlaceholder("Search models...")).toBeVisible();
+});
+
+it("drops a drag when a shortcut switches the provider tab, and saves nothing", async () => {
+  await using picker = await openFavorites("reorder-switch", ["alpha", "beta", "gamma"]);
+  const chosen = picker.trigger.textContent;
+
+  await userEvent.hover(picker.handleOf("gamma"));
+  await commands.pointerDown();
+  try {
+    await userEvent.hover(picker.handleOf("alpha"));
+    await vi.waitFor(() =>
+      expect(picker.order()).toEqual(["gamma", "alpha", "beta", "Claude Opus 4.6"]),
+    );
+    await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
+    await vi.waitFor(() => expect(picker.order()).toEqual(["alpha", "beta", "gamma"]));
+    await userEvent.hover(page.getByRole("option", { name: /^beta/ }));
+  } finally {
+    await commands.pointerUp();
+  }
+
+  // The picker is still open, and the next drag is the only one saved, to the tab it happened in.
+  await userEvent.dragAndDrop(picker.handleOf("beta"), picker.handleOf("alpha"));
+  await vi.waitFor(() =>
+    expect(picker.patches).toEqual([
+      { setProviderModelOrder: { provider: "codex", modelOrder: ["beta", "alpha", "gamma"] } },
+    ]),
+  );
+  expect(picker.trigger.textContent).toBe(chosen);
 });
 
 it("scrolls a long list of favorites while one is dragged past its edge", async () => {

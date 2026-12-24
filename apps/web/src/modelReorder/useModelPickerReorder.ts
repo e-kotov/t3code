@@ -77,6 +77,7 @@ export function useModelPickerReorder<T extends PickerModel>(
         ]);
 
   const { order, draggingKey, start } = useModelReorder({
+    listId: JSON.stringify([environmentId, listId, searching]),
     rows: listed.map((model) => ({ key: keyOf(model), group: groupOf(model) })),
     onReorder: (next) => {
       const slugs = new Map(listed.map((model) => [keyOf(model), model.slug] as const));

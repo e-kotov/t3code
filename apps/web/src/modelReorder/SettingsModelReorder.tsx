@@ -21,6 +21,8 @@ export function useSettingsModelReorder(
   onReorder: Parameters<typeof useModelReorder>[0]["onReorder"],
 ) {
   const reorder = useModelReorder({
+    // The section is mounted anew for each provider and environment.
+    listId: listing.filtering ? "filtered" : "all",
     rows: listing.rows.map(({ model, group }) => ({ key: model.slug, group })),
     onReorder,
   });

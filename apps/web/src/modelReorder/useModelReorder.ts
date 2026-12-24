@@ -1,5 +1,5 @@
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { useStableCallback } from "../hooks/useStableCallback";
 import { moveKey, neighborInGroup, sortByKeys } from "./modelReorder.logic";
@@ -62,14 +62,34 @@ function swallowRelease(view: Window) {
   }, 0);
 }
 
+/** After a cancelled drag the button is still down, and its release would pick a model too. */
+function swallowPendingRelease(view: Window, pointerId: number) {
+  const waiting = new AbortController();
+  const options = { capture: true, signal: waiting.signal };
+  view.addEventListener(
+    "pointerup",
+    (up) => {
+      if (up.pointerId !== pointerId) return;
+      waiting.abort();
+      swallowRelease(view);
+    },
+    options,
+  );
+  // A new press means that release happened outside the window.
+  view.addEventListener("pointerdown", () => waiting.abort(), options);
+}
+
 /**
  * Drag and keyboard reordering for a list of models. Rows move while the pointer does, so it
  * works in a virtualized list, where a transform on a recycled row would not.
  */
 export function useModelReorder({
+  listId,
   rows,
   onReorder,
 }: {
+  /** Names what `rows` and `onReorder` belong to. A drag ends unsaved when it changes. */
+  readonly listId: string;
   readonly rows: ReadonlyArray<ReorderRow>;
   readonly onReorder: SaveOrder;
 }) {
@@ -79,22 +99,24 @@ export function useModelReorder({
   } | null>(null);
   // A dropped order shows until the saved one changes, so rows don't jump back over a slow link.
   const [dropped, setDropped] = useState<{
+    readonly listId: string;
     readonly order: ReadonlyArray<string>;
     readonly replaces: string;
   } | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- removes an active drag's window listeners when the list unmounts
-  useEffect(() => () => cancelRef.current?.(), []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends an active drag in the commit that replaces or unmounts its list, before a release could save its order to the next one
+  useLayoutEffect(() => () => cancelRef.current?.(), [listId]);
 
   const saved = rows.map((row) => row.key);
   const savedSignature = JSON.stringify(saved);
-  const settled = dropped?.replaces === savedSignature ? dropped.order : saved;
+  const settled =
+    dropped?.listId === listId && dropped.replaces === savedSignature ? dropped.order : saved;
   const order = drag?.order ?? settled;
 
   const commit = useStableCallback((next: ReadonlyArray<string>) => {
     const arranged = sortByKeys(saved, (key) => key, next);
     if (arranged.every((key, index) => key === settled[index])) return;
-    const entry = { order: arranged, replaces: savedSignature };
+    const entry = { listId, order: arranged, replaces: savedSignature };
     setDropped(entry);
     void Promise.resolve(onReorder(arranged)).then((result) => {
       if (result && AsyncResult.isSuccess(result)) return;
@@ -150,6 +172,7 @@ export function useModelReorder({
       if (!dragging) return;
       setDrag(null);
       if (save) commit(next);
+      else swallowPendingRelease(view, pointerId);
     };
     cancelRef.current = () => finish(false);
 
