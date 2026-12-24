@@ -34,6 +34,7 @@ export function ModelReorderHandle({
       disabled={disabled}
       data-model-reorder-key={rowKey}
       data-model-reorder-group={group}
+      data-reordering={dragging || undefined}
       aria-label={
         keyboard
           ? gt`Reorder ${{ route: keyboard.name }}, position ${{ position: keyboard.position }}`
@@ -73,12 +74,21 @@ export function PickerReorderHandle({
   reordering,
   onReorderStart,
 }: PickerReorderProps & { readonly instanceId: ProviderInstanceId; readonly slug: string }) {
-  return reorderGroup === null ? null : (
-    <ModelReorderHandle
-      rowKey={providerModelKey(instanceId, slug)}
-      group={reorderGroup}
-      dragging={reordering}
-      onStart={onReorderStart}
-    />
+  if (reorderGroup === null) return null;
+  return (
+    <>
+      {reordering ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-sm bg-foreground/5 ring-1 ring-inset ring-ring/60"
+        />
+      ) : null}
+      <ModelReorderHandle
+        rowKey={providerModelKey(instanceId, slug)}
+        group={reorderGroup}
+        dragging={reordering}
+        onStart={onReorderStart}
+      />
+    </>
   );
 }

@@ -58,7 +58,18 @@ const byPosition = (elements: ReadonlyArray<Element>) =>
 
 const pickerOrder = () => byPosition(page.getByRole("option").elements());
 
-function Picker() {
+const twoProviders = new Map([
+  [
+    codex,
+    [
+      { slug: "astra", name: "Astra" },
+      { slug: "sol", name: "Sol" },
+    ],
+  ],
+  [claude, [{ slug: "opus", name: "Opus" }]],
+]);
+
+function Picker({ options = twoProviders }: { options?: typeof twoProviders }) {
   const [model, setModel] = useState("sol");
   return (
     <>
@@ -84,18 +95,7 @@ function Picker() {
           })),
         )}
         keybindings={[]}
-        modelOptionsByInstance={
-          new Map([
-            [
-              codex,
-              [
-                { slug: "astra", name: "Astra" },
-                { slug: "sol", name: "Sol" },
-              ],
-            ],
-            [claude, [{ slug: "opus", name: "Opus" }]],
-          ])
-        }
+        modelOptionsByInstance={options}
         triggerAriaLabel="Choose model"
         onInstanceModelChange={(_, selected) => setModel(selected)}
       />
@@ -137,7 +137,51 @@ it("drags a favorite above another provider's while the modifier is held", async
   await expect.element(page.getByPlaceholder("Search models...")).toBeVisible();
 });
 
-const models = ["Astra", "Astra Mini", "Sol", "Sol Mini", "Terra", "Luna", "Opus", "Haiku", "Fable"];
+it("keeps a dragged favorite under the pointer while a long list scrolls", async () => {
+  setup();
+  const slugs = Array.from({ length: 18 }, (_, index) => `m${index}`);
+  saved.favorites = slugs.map((model) => ({ provider: codex, model }));
+  const options = new Map([[codex, slugs.map((slug) => ({ slug, name: slug }))]]);
+  await using _screen = await render(<Picker options={options} />);
+  await page.getByRole("button", { name: "Choose model" }).click();
+  await userEvent.keyboard(`{${MODIFIER}>}`);
+  const handles = page.getByRole("button", { name: "Drag to reorder" });
+  await vi.waitFor(() => expect(handles.elements().length).toBeGreaterThan(5));
+
+  const point = (type: string, target: EventTarget, clientX: number, clientY: number) =>
+    target.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX, clientY }),
+    );
+  const first = page.getByRole("option", { name: /^m0,/ }).getByRole("button", {
+    name: "Drag to reorder",
+  });
+  const { left, top } = first.element().getBoundingClientRect();
+  point("pointerdown", first.element(), left, top);
+  point("pointermove", window, left, window.innerHeight);
+  await vi.waitFor(() => expect(pickerOrder().at(-1)).toBe("m0"));
+  await vi.waitFor(() => expect(pickerOrder().at(-2)).toBe("m17"));
+  point("pointerup", window, left, window.innerHeight);
+  await userEvent.keyboard(`{/${MODIFIER}}`);
+
+  expect(saved.save).toHaveBeenCalledExactlyOnceWith({
+    setProviderModelOrder: {
+      provider: "fork-favorites-order",
+      modelOrder: [...slugs.slice(1), "m0"].map((slug) => `codex:${slug}`),
+    },
+  });
+});
+
+const models = [
+  "Astra",
+  "Astra Mini",
+  "Sol",
+  "Sol Mini",
+  "Terra",
+  "Luna",
+  "Opus",
+  "Haiku",
+  "Fable",
+];
 
 function settings(props: Partial<ComponentProps<typeof ProviderModelsSection>>) {
   const driverKind = ProviderDriverKind.make("codex");

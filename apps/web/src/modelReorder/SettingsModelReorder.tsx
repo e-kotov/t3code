@@ -2,6 +2,7 @@ import type { ListedModel, ProviderModelListing } from "@t3tools/client-runtime/
 import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { type ComponentProps, createContext, use } from "react";
 
+import { cn } from "../lib/utils";
 import { ModelReorderHandle } from "./ModelReorderHandle";
 import { sortByKeys } from "./modelReorder.logic";
 import { useModelReorder } from "./useModelReorder";
@@ -25,7 +26,7 @@ export function useSettingsModelReorder(
   });
   const rows = [...sortByKeys(listing.rows, slugOf, reorder.order)];
   return {
-    reorder: { ...reorder, rows },
+    reorder: { ...reorder, rows, enabled: !listing.filtering },
     listing: { ...listing, rows, shown: listing.filtering ? listing.shown : rows },
   };
 }
@@ -37,11 +38,15 @@ const SettingsReorderContext = createContext<SettingsReorder | null>(null);
 /** Reaches the handles through context, so a drag doesn't re-render every memoized row. */
 export function ModelReorderList({
   reorder,
+  className,
   ...props
 }: ComponentProps<"div"> & { readonly reorder: SettingsReorder }) {
   return (
     <SettingsReorderContext value={reorder}>
-      <div {...props} />
+      <div
+        {...props}
+        className={cn(className, "[&_[data-model-slug]:has([data-reordering])]:bg-muted")}
+      />
     </SettingsReorderContext>
   );
 }
@@ -54,9 +59,10 @@ export function SettingsReorderHandle({
   readonly disabled: boolean;
 }) {
   const reorder = use(SettingsReorderContext);
-  const group = reorder?.rows.find((row) => slugOf(row) === model.slug)?.group;
-  if (!reorder || group === undefined) return null;
-  const members = reorder.rows.filter((row) => row.group === group);
+  const row = reorder?.rows.find((candidate) => slugOf(candidate) === model.slug);
+  if (!reorder?.enabled || !row || row.hidden) return null;
+  const { group } = row;
+  const members = reorder.rows.filter((candidate) => candidate.group === group);
   if (members.length < 2) return null;
   return (
     <ModelReorderHandle
@@ -66,7 +72,7 @@ export function SettingsReorderHandle({
       disabled={disabled}
       keyboard={{
         name: model.name,
-        position: members.findIndex((row) => slugOf(row) === model.slug) + 1,
+        position: members.indexOf(row) + 1,
         onStep: reorder.step,
       }}
       onStart={reorder.start}

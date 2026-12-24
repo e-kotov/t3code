@@ -8,10 +8,10 @@ concurrency:
   group: tmp-model-reorder
   cancel-in-progress: true
 jobs:
-  static:
+  lint:
     if: github.repository == 'e-kotov/t3code'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       NODE_OPTIONS: --max-old-space-size=6144
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
@@ -26,22 +26,51 @@ jobs:
           git fetch --no-tags --depth=1 origin "$CHECKOUT_REF"
           git checkout --detach FETCH_HEAD
       - uses: ./.github/actions/setup-ci-deps
-      - name: Format
-        run: |
-          files="$(ls apps/web/src/modelReorder/*) apps/web/src/components/chat/ModelListRow.tsx apps/web/src/components/chat/ModelPickerContent.tsx apps/web/src/components/settings/ProviderModelsSection.tsx apps/web/src/components/settings/ProviderSettingsPanel.tsx scripts/fork-features.json"
-          vp fmt $files
-          git diff > "$RUNNER_TEMP/format.patch"
-          cat "$RUNNER_TEMP/format.patch"
-          echo "FILES=$files" >> "$GITHUB_ENV"
-      - name: Lint and types
-        run: vp run check $FILES
-      - name: Catalogs and unused code
-        if: ${{ !cancelled() }}
+      - name: Lint, types and format
         run: |
           status=0
-          vp run i18n:check || status=1
-          vp run knip:check || status=1
+          vp run check apps/web/src/modelReorder apps/web/src/components/chat/ModelListRow.tsx apps/web/src/components/chat/ModelPickerContent.tsx apps/web/src/components/settings/ProviderModelsSection.tsx apps/web/src/components/settings/ProviderSettingsPanel.tsx || status=1
+          vp fmt apps/web/src/modelReorder apps/web/src/components/chat apps/web/src/components/settings scripts/fork-features.json
+          git diff
           exit "$status"
+  catalogs:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - name: Checkout without vendored gitlinks
+        env:
+          CHECKOUT_REF: ${{ github.sha }}
+        run: |
+          git init .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch --no-tags --depth=1 origin "$CHECKOUT_REF"
+          git checkout --detach FETCH_HEAD
+      - uses: ./.github/actions/setup-ci-deps
+      - run: vp run i18n:check
+  unused:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - name: Checkout without vendored gitlinks
+        env:
+          CHECKOUT_REF: ${{ github.sha }}
+        run: |
+          git init .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch --no-tags --depth=1 origin "$CHECKOUT_REF"
+          git checkout --detach FETCH_HEAD
+      - uses: ./.github/actions/setup-ci-deps
+      - run: vp run knip:check
   browser:
     if: github.repository == 'e-kotov/t3code'
     runs-on: ubuntu-24.04

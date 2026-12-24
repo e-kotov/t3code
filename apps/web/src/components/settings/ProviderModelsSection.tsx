@@ -506,9 +506,7 @@ const ProviderModelRow = memo(function ProviderModelRow({
         ) : null}
       </span>
       <span className="flex shrink-0 items-center justify-end gap-0.5">
-        {isHidden || isFiltering ? null : (
-          <Reorder.SettingsReorderHandle model={model} disabled={!canWritePreferences} />
-        )}
+        <Reorder.SettingsReorderHandle model={model} disabled={!canWritePreferences} />
         {Reorder.SHOW_MOVE_BUTTONS && !isHidden && !isFiltering ? (
           <>
             <SharedTooltipTrigger

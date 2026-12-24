@@ -58,7 +58,18 @@ const byPosition = (elements: ReadonlyArray<Element>) =>
 
 const pickerOrder = () => byPosition(page.getByRole("option").elements());
 
-function Picker() {
+const twoProviders = new Map([
+  [
+    codex,
+    [
+      { slug: "astra", name: "Astra" },
+      { slug: "sol", name: "Sol" },
+    ],
+  ],
+  [claude, [{ slug: "opus", name: "Opus" }]],
+]);
+
+function Picker({ options = twoProviders }: { options?: typeof twoProviders }) {
   const [model, setModel] = useState("sol");
   return (
     <>
@@ -84,18 +95,7 @@ function Picker() {
           })),
         )}
         keybindings={[]}
-        modelOptionsByInstance={
-          new Map([
-            [
-              codex,
-              [
-                { slug: "astra", name: "Astra" },
-                { slug: "sol", name: "Sol" },
-              ],
-            ],
-            [claude, [{ slug: "opus", name: "Opus" }]],
-          ])
-        }
+        modelOptionsByInstance={options}
         triggerAriaLabel="Choose model"
         onInstanceModelChange={(_, selected) => setModel(selected)}
       />
@@ -103,8 +103,17 @@ function Picker() {
   );
 }
 
-
-const models = ["Astra", "Astra Mini", "Sol", "Sol Mini", "Terra", "Luna", "Opus", "Haiku", "Fable"];
+const models = [
+  "Astra",
+  "Astra Mini",
+  "Sol",
+  "Sol Mini",
+  "Terra",
+  "Luna",
+  "Opus",
+  "Haiku",
+  "Fable",
+];
 
 function settings(props: Partial<ComponentProps<typeof ProviderModelsSection>>) {
   const driverKind = ProviderDriverKind.make("codex");
@@ -128,7 +137,6 @@ function settings(props: Partial<ComponentProps<typeof ProviderModelsSection>>) 
   );
 }
 
-
 const DIR = "../../../../.t3/model-reorder";
 const press = (type: string, target: EventTarget, y: number, x: number) =>
   target.dispatchEvent(
@@ -136,6 +144,7 @@ const press = (type: string, target: EventTarget, y: number, x: number) =>
   );
 
 it("captures the picker", async () => {
+  await page.viewport(520, 260);
   setup();
   await using _screen = await render(<Picker />);
   await page.getByRole("button", { name: "Choose model" }).click();
@@ -161,10 +170,18 @@ it("captures the picker", async () => {
 });
 
 it("captures settings", async () => {
+  await page.viewport(900, 420);
   await using screen = await render(
     <div style={{ width: 760, padding: 16 }}>{settings({ favoriteModels: ["Sol", "Opus"], hiddenModels: ["Luna"] })}</div>,
   );
+  const at = (name: string) => screen.getByRole("button", { name }).element();
+  const from = at("Reorder Terra, position 4").getBoundingClientRect();
+  const to = at("Reorder Astra, position 1").getBoundingClientRect();
+  press("pointerdown", at("Reorder Terra, position 4"), from.top + 8, from.left + 8);
+  press("pointermove", window, to.top + 8, to.left + 8);
+  await expect.element(screen.getByRole("button", { name: "Reorder Terra, position 1" })).toBeVisible();
   await page.screenshot({ path: `${DIR}/settings-1.png` });
+  press("pointerup", window, to.top + 8, to.left + 8);
   await userEvent.fill(screen.getByRole("textbox", { name: "Filter models" }), "ast");
   await expect.element(screen.getByRole("button", { name: "Disable all (2)" })).toBeVisible();
   await page.screenshot({ path: `${DIR}/settings-2-filtered.png` });

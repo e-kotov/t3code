@@ -36,7 +36,10 @@ export const ModelListRow = memo(function ModelListRow(props: {
   jumpLabel?: string | null;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
-} & PickerReorderProps) {
+  reorderGroup: PickerReorderProps["reorderGroup"];
+  reordering: PickerReorderProps["reordering"];
+  onReorderStart: PickerReorderProps["onReorderStart"];
+}) {
   const gt = useGT();
   const model = {
     slug: props.slug,
