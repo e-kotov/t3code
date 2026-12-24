@@ -12,6 +12,11 @@ on:
       - "apps/web/src/components/MachineGroupConnectionStatus.tsx"
       - "apps/web/src/components/ConnectionStatusDot.tsx"
   workflow_dispatch:
+    inputs:
+      regression_proofs:
+        description: Run historical before-fix regression proofs for this PR
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,6 +48,7 @@ jobs:
       - uses: ./.github/actions/setup-ci-deps
       - uses: ./.github/actions/setup-fork-chromium
       - name: Capture previous header
+        if: github.event_name == 'workflow_dispatch' && inputs.regression_proofs
         run: |
           header=apps/web/src/components/chat/ChatHeader.tsx
           labels=apps/web/src/components/chat/HeaderContextLabels.tsx

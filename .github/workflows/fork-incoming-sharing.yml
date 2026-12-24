@@ -3,6 +3,10 @@ name: Fork incoming sharing
 on:
   workflow_dispatch:
     inputs:
+      regression_proofs:
+        description: Run historical before-fix regression proofs for this PR
+        type: boolean
+        default: false
       native_checks:
         description: Run Android dependency and parser checks
         type: boolean
@@ -85,6 +89,7 @@ jobs:
         run: |
           vp test run apps/mobile/src/features/observability/forkObserve.test.ts apps/mobile/src/features/sharing/forkIncomingShareEvents.test.ts apps/mobile/src/features/sharing/forkSharedDocuments.test.ts apps/mobile/src/features/sharing/forkShareDestinationController.test.ts apps/mobile/src/features/sharing/forkShareDestinations.test.ts apps/mobile/src/features/sharing/incoming-share-inbox.test.ts apps/mobile/src/features/sharing/incoming-share-model.test.ts apps/mobile/src/features/threads/incomingShareImport.test.ts apps/mobile/src/features/sharing/forkSharedQueueRecovery.test.ts apps/mobile/src/state/use-composer-drafts.test.ts apps/mobile/src/state/thread-outbox.test.ts apps/mobile/src/lib/composerContext.test.ts
       - name: Prove an unconfigured Observe module crashes before the fix
+        if: github.event_name == 'workflow_dispatch' && inputs.regression_proofs
         run: |
           source=apps/mobile/src/features/observability/observe.ts
           cp "$source" "$RUNNER_TEMP/observe.ts"
@@ -126,6 +131,7 @@ jobs:
         working-directory: apps/mobile/android
         run: ./gradlew --init-script ../../../scripts/fork-sharing-tests.gradle --init-script ../../../scripts/fork-robolectric-tests.gradle :app:verifyPatchedNativeSharing :expo-sharing:testDebugUnitTest --build-cache --max-workers=2
       - name: Prove a share delivered without a resume fails before the fix
+        if: github.event_name == 'workflow_dispatch' && inputs.regression_proofs
         run: |
           source=apps/mobile/src/features/sharing/forkIncomingShareEvents.ts
           cp "$source" "$RUNNER_TEMP/forkIncomingShareEvents.ts"
@@ -143,7 +149,7 @@ jobs:
         env:
           NATIVE_CHECKS: ${{ github.event_name == 'workflow_dispatch' && inputs.native_checks }}
         run: |
-          echo '✅ Current-source sharing and document-import tests passed. Historical proofs above deliberately use old code; their expected failures are not failures in this revision.' >> "$GITHUB_STEP_SUMMARY"
+          echo '✅ Current-source sharing and document-import tests passed. Historical proofs run only on request; they use old code, so their expected failures are not failures in this revision.' >> "$GITHUB_STEP_SUMMARY"
           if [ "$NATIVE_CHECKS" = true ]; then
             echo '✅ Android native dependency and parser checks passed.' >> "$GITHUB_STEP_SUMMARY"
           else
