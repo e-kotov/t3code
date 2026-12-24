@@ -673,7 +673,8 @@
         "packages/shared/src/forkMachineFileReference.test.ts",
         "apps/web/src/components/chat/ForkMachineFileReference.browser.test.tsx",
         "apps/web/src/markdown/forkMachineFileReferenceHast.test.ts",
-        "apps/web/src/components/chat/forkMachinePdfBrowse.logic.test.ts"
+        "apps/web/src/components/chat/forkMachinePdfBrowse.logic.test.ts",
+        "apps/web/src/components/chat/ForkMachinePdfBrowseDialog.browser.test.tsx"
       ]
     }
   ]
