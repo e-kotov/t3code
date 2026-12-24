@@ -5,7 +5,7 @@ import upstream from "./agentContextBudget.json" with { type: "json" };
 const FORK_ADDS = {
   claudeSystemAppendBytes: 132,
   codexAdditionalContextBytes: 19,
-  mcpToolListJsonBytes: 1780,
+  mcpToolListJsonBytes: 1820,
 };
 
 const budget = {
