@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   renderer:
-    if: github.repository == 'e-kotov/t3code'
+    if: github.repository == 'e-kotov/t3code' && (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'sync/'))
     runs-on: ubuntu-24.04
     # Keep one full changed-file run for large upstream syncs. Small runs still finish early.
     timeout-minutes: 120
@@ -67,7 +67,7 @@ jobs:
           if-no-files-found: error
 
   native-monitor:
-    if: github.repository == 'e-kotov/t3code'
+    if: github.repository == 'e-kotov/t3code' && (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'sync/'))
     runs-on: macos-26
     timeout-minutes: 10
     steps:
@@ -100,7 +100,7 @@ jobs:
           node --test --test-timeout=15000 .github/scripts/fork-history-swipe-callback.test.ts
 
   mac-package:
-    if: github.repository == 'e-kotov/t3code' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository == 'e-kotov/t3code' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'sync/')))
     needs: [renderer, native-monitor]
     runs-on: macos-26
     timeout-minutes: 35

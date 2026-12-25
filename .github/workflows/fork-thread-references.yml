@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   checks:
-    if: github.repository == 'e-kotov/t3code'
+    if: github.repository == 'e-kotov/t3code' && (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'sync/'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
