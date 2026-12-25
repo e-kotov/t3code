@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   checks:
-    if: github.repository == 'e-kotov/t3code' && (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'sync/'))
+    if: github.repository == 'e-kotov/t3code' && (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'sync/upstream-'))
     runs-on: ubuntu-24.04
     # Keep one full changed-file run for large upstream syncs. Small runs still finish early.
     timeout-minutes: 120
