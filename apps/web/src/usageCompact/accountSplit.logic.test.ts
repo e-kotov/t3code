@@ -8,6 +8,7 @@ import {
   accountInitials,
   accountSegments,
   accountSplitDetail,
+  earlierResetSegment,
   formatResetWeekdayTime,
   lowestSegment,
   soonestResetIndex,
@@ -128,6 +129,71 @@ it("carries plan weights into segments and scales bar grid tracks proportionally
   expect(accountBarGridColumns(equalSegments)).toBe("minmax(14px, 1fr) minmax(14px, 1fr)");
 });
 
+function codex(
+  name: string,
+  windows: LimitAccount["limits"]["windows"],
+  plan?: string,
+): LimitAccount {
+  return account(name, windows, {
+    key: `codex:${name}`,
+    driver: ProviderDriverKind.make("codex"),
+    plan,
+  });
+}
+
+function codexWeekly(accounts: readonly LimitAccount[]) {
+  const [pool] = collectLimitPools(accounts, NOW);
+  const window = pool?.windows.find(({ kind }) => kind === "weekly");
+  if (!window) throw new Error("missing pooled codex weekly window");
+  return window;
+}
+
+const weightMap = (window: ReturnType<typeof codexWeekly>) =>
+  Object.fromEntries(
+    accountSegments(window, NOW).map(({ account, weight }) => [account.displayName, weight]),
+  );
+
+it("keeps contributing weights when a missing or expired account has an unknown plan", () => {
+  const missing = codexWeekly([
+    codex("Pro 200", [weekly(10, "2026-12-08T07:10:00Z")], "ChatGPT Pro 200 Subscription"),
+    codex("Plus", [weekly(90, "2026-12-08T07:10:00Z")], "ChatGPT Plus Subscription"),
+    codex("Unknown", [{ id: "primary", kind: "session", label: "5h", usedPercent: 20 }]),
+  ]);
+  expect(missing.remainingPercent).toBe(86);
+  expect(weightMap(missing)).toEqual({ "Pro 200": 20, Plus: 1, Unknown: 1 });
+
+  const expired = codexWeekly([
+    codex("Pro 200", [weekly(10, "2026-12-08T07:10:00Z")], "ChatGPT Pro 200 Subscription"),
+    codex("Plus", [weekly(90, "2026-12-08T07:10:00Z")], "ChatGPT Plus Subscription"),
+    codex("Unknown", [weekly(50, "2026-12-04T15:00:00Z")]),
+  ]);
+  expect(expired.remainingPercent).toBe(86);
+  expect(weightMap(expired)).toEqual({ "Pro 200": 20, Plus: 1, Unknown: 1 });
+
+  const unweighted = codexWeekly([
+    codex("Pro 200", [weekly(10, "2026-12-08T07:10:00Z")], "ChatGPT Pro 200 Subscription"),
+    codex("Unknown", [weekly(50, "2026-12-08T07:10:00Z")]),
+    codex(
+      "Plus",
+      [{ id: "primary", kind: "session", label: "5h", usedPercent: 20 }],
+      "ChatGPT Plus Subscription",
+    ),
+  ]);
+  expect(weightMap(unweighted)).toEqual({ "Pro 200": 1, Unknown: 1, Plus: 1 });
+
+  const single = weeklyPool([
+    account("A1", [weekly(20, "2026-12-08T07:10:00Z")], { quotaPlan: { preset: "ai-pro" } }),
+    account("A2", [{ id: "gemini-5h", kind: "session", label: "Session", usedPercent: 0 }], {
+      quotaPlan: { preset: "free" },
+    }),
+  ]);
+  expect(
+    Object.fromEntries(
+      accountSegments(single, NOW).map(({ account, weight }) => [account.displayName, weight]),
+    ),
+  ).toEqual({ A1: 5, A2: 1 });
+});
+
 it("finds the account with the least quota left", () => {
   expect(lowestSegment(segments(55, null, 3, 40))?.remaining).toBe(3);
   expect(lowestSegment(segments(null))).toBeNull();
@@ -165,6 +231,40 @@ it("finds the account index with the soonest future reset", () => {
   }));
   expect(soonestResetIndex(withResets)).toBe(2);
   expect(soonestResetIndex(segments(50, 50))).toBe(-1);
+
+  const tiedAt = Date.parse("2026-12-08T07:10:00Z");
+  const tied = segments(80, 20, 10).map((segment, index) => ({
+    ...segment,
+    resetAt: index < 2 ? tiedAt : Date.parse("2026-12-09T07:10:00Z"),
+  }));
+  expect(soonestResetIndex(tied)).toBe(1);
+});
+
+it("returns an earlier-resetting account only when it resets sooner than the lowest one", () => {
+  const t1 = Date.parse("2026-12-05T07:10:00Z");
+  const t2 = Date.parse("2026-12-09T07:10:00Z");
+  const same = segments(90, 80, 3, 60).map((segment) => ({ ...segment, resetAt: t1 }));
+  expect(earlierResetSegment(same, lowestSegment(same))).toBeNull();
+
+  const lowestFirst = segments(90, 80, 3, 60).map((segment, index) => ({
+    ...segment,
+    resetAt: index === 2 ? t1 : t2,
+  }));
+  expect(earlierResetSegment(lowestFirst, lowestSegment(lowestFirst))).toBeNull();
+
+  const alphaFirst = segments(90, 80, 3, 60).map((segment, index) => ({
+    ...segment,
+    resetAt: index === 0 ? t1 : t2,
+  }));
+  expect(earlierResetSegment(alphaFirst, lowestSegment(alphaFirst))).toBe(alphaFirst[0]);
+
+  const lowestMissingReset = segments(90, 80, 3, 60).map((segment, index) => ({
+    ...segment,
+    resetAt: index === 0 ? t1 : index === 2 ? null : t2,
+  }));
+  expect(earlierResetSegment(lowestMissingReset, lowestSegment(lowestMissingReset))).toBe(
+    lowestMissingReset[0],
+  );
 });
 
 it("names accounts by display name, then email, then position", () => {

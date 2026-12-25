@@ -101,35 +101,39 @@ export function CompactUsageControl({
   const customQuotas = compactHttpQuotas(quotaSources);
   const totalSections = providers.length + customQuotas.length;
   if (totalSections === 0) return null;
-  const pooledCount = providers.filter((provider) => provider.accounts.length > 1).length;
+  const sectionPooled = [
+    ...providers.map((provider) => provider.accounts.length > 1),
+    ...customQuotas.map(() => false),
+  ];
+  const maxCols = Math.min(totalSections, 4);
+  const desktopTracks = Array.from({ length: maxCols }, (_, col) =>
+    sectionPooled.some((pooled, index) => index % maxCols === col && pooled)
+      ? "minmax(0, 1.5fr)"
+      : "minmax(0, 1fr)",
+  );
+  const pooledCols = desktopTracks.filter((track) => track.includes("1.5fr")).length;
   const popupWidthClass =
     totalSections >= 4
-      ? pooledCount >= 2
+      ? pooledCols >= 2
         ? "w-208"
         : "w-192"
       : totalSections === 3
-        ? pooledCount >= 2
+        ? pooledCols >= 2
           ? "w-176"
-          : pooledCount === 1
+          : pooledCols === 1
             ? "w-156"
             : "w-144"
         : totalSections === 2
-          ? pooledCount >= 2
+          ? pooledCols >= 2
             ? "w-120"
-            : pooledCount === 1
+            : pooledCols === 1
               ? "w-112"
               : "w-96"
           : "w-64";
-  const sectionTracks = [
-    ...providers.map((provider) =>
-      provider.accounts.length > 1 ? "minmax(0, 1.5fr)" : "minmax(0, 1fr)",
-    ),
-    ...customQuotas.map(() => "minmax(0, 1fr)"),
-  ];
-  const gridStyle = { "--usage-desktop-cols": sectionTracks.join(" ") } as CSSProperties;
+  const gridStyle = { "--usage-desktop-cols": desktopTracks.join(" ") } as CSSProperties;
   const gridLayoutClass =
     totalSections >= 4
-      ? "sm:grid-cols-2 sm:gap-x-4 lg:[grid-template-columns:var(--usage-desktop-cols)] lg:gap-x-0 lg:gap-y-0 lg:[&>*:not(:last-child)]:pr-3 lg:[&>*+*]:border-l lg:[&>*+*]:border-border/60 lg:[&>*+*]:pl-3"
+      ? "sm:grid-cols-2 sm:gap-x-4 lg:[grid-template-columns:var(--usage-desktop-cols)] lg:gap-x-0 lg:gap-y-3 lg:[&>*:not(:nth-child(4n))]:pr-3 lg:[&>*:not(:nth-child(4n+1))]:border-l lg:[&>*:not(:nth-child(4n+1))]:border-border/60 lg:[&>*:not(:nth-child(4n+1))]:pl-3 lg:[&>*:nth-child(n+5)]:border-t lg:[&>*:nth-child(n+5)]:border-border/60 lg:[&>*:nth-child(n+5)]:pt-3"
       : totalSections >= 2
         ? "sm:[grid-template-columns:var(--usage-desktop-cols)] sm:gap-y-0 sm:[&>*:not(:last-child)]:pr-3 sm:[&>*+*]:border-l sm:[&>*+*]:border-border/60 sm:[&>*+*]:pl-3"
         : "";

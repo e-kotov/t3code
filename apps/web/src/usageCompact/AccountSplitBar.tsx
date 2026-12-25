@@ -13,6 +13,7 @@ import {
   accountInitials,
   accountSegments,
   accountSplitDetail,
+  earlierResetSegment,
   formatResetWeekdayTime,
   lowestSegment,
   soonestResetIndex,
@@ -169,6 +170,7 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
   const segments = accountSegments(window, now);
   const detail = accountSplitDetail(segments);
   const lowest = detail === "lowest" ? lowestSegment(segments) : null;
+  const earlierReset = earlierResetSegment(segments, lowest);
   const soonestIdx = soonestResetIndex(segments);
   const barColumns = { gridTemplateColumns: accountBarGridColumns(segments) };
   const unavailable = gt`Unavailable`;
@@ -222,14 +224,23 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
         </div>
       ) : null}
       {lowest ? (
-        <div className="mt-1.5">
+        <div className="mt-1.5 flex flex-col gap-1">
           <AccountRow
             segment={lowest}
             position={segments.indexOf(lowest)}
             now={now}
             hour12={hour12}
-            isSoonest={false}
+            isSoonest={earlierReset === null && lowest.resetAt !== null}
           />
+          {earlierReset ? (
+            <AccountRow
+              segment={earlierReset}
+              position={segments.indexOf(earlierReset)}
+              now={now}
+              hour12={hour12}
+              isSoonest
+            />
+          ) : null}
         </div>
       ) : null}
     </>

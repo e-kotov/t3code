@@ -192,3 +192,94 @@ it("weights pooled Antigravity weekly totals by manual subscription plan overrid
     .getBoundingClientRect().width;
   expect(a1Width).toBeGreaterThan(a2Width * 3);
 });
+
+it("keeps weighted Codex bar widths when a missing account has an unknown plan", async () => {
+  const makeCodex = (
+    name: string,
+    windows: LimitAccount["limits"]["windows"],
+    plan?: string,
+  ): LimitAccount => ({
+    key: `codex:${name}`,
+    driver: ProviderDriverKind.make("codex"),
+    displayName: name,
+    email: undefined,
+    plan,
+    accentColor: undefined,
+    environments: [],
+    sourceLabel: null,
+    redeem: null,
+    limits: { checkedAt: "2026-12-04T16:08:00Z", windows },
+  });
+  await using _screen = await render(
+    <CompactUsageControl
+      accounts={[
+        makeCodex(
+          "Pro 200",
+          [
+            {
+              id: "secondary",
+              kind: "weekly",
+              label: "Weekly",
+              usedPercent: 10,
+              resetsAt: "2026-12-08T07:10:00Z",
+            },
+          ],
+          "ChatGPT Pro 200 Subscription",
+        ),
+        makeCodex(
+          "Plus",
+          [
+            {
+              id: "secondary",
+              kind: "weekly",
+              label: "Weekly",
+              usedPercent: 90,
+              resetsAt: "2026-12-08T07:10:00Z",
+            },
+          ],
+          "ChatGPT Plus Subscription",
+        ),
+        makeCodex("Unknown", [
+          {
+            id: "primary",
+            kind: "session",
+            label: "5h",
+            usedPercent: 20,
+            resetsAt: "2026-12-04T20:00:00Z",
+          },
+        ]),
+      ]}
+      drivers={new Set(["codex"])}
+      now={NOW}
+      onOpenFullView={() => {}}
+    />,
+  );
+  await userEvent.hover(page.getByRole("button", { name: /^Usage remaining/ }));
+  const column = page.getByRole("dialog").getByRole("region", { name: "Codex" });
+  await expect.element(column.getByText("86%", { exact: true })).toBeVisible();
+  const proWidth = column
+    .getByRole("img", { name: "Pro 200: 90% left" })
+    .element()
+    .getBoundingClientRect().width;
+  const plusWidth = column
+    .getByRole("img", { name: "Plus: 10% left" })
+    .element()
+    .getBoundingClientRect().width;
+  expect(proWidth).toBeGreaterThan(plusWidth * 3);
+});
+
+it("keeps the earliest reset visible alongside the lowest account for four accounts", async () => {
+  const { screen, agy: column } = await openAntigravity([
+    agy("Alpha", 10, "Alpha", "2026-12-04T18:10:00Z"),
+    agy("Beta", 20, "Beta", "2026-12-08T07:10:00Z"),
+    agy("Gamma", 97, "Gamma", "2026-12-09T22:10:00Z"),
+    agy("Delta", 40, "Delta", "2026-12-08T07:10:00Z"),
+  ]);
+  await using _screen = screen;
+  await expect.element(column.getByText("3%", { exact: true })).toBeVisible();
+  await expect.element(column.getByText("↻ 5d 6h", { exact: true })).toBeVisible();
+  await expect.element(column.getByText("90%", { exact: true })).toBeVisible();
+  await expect.element(column.getByText("↻ 2h 0m", { exact: true })).toBeVisible();
+  expect(column.getByText("80%", { exact: true }).elements()).toHaveLength(0);
+  expect(column.getByText("60%", { exact: true }).elements()).toHaveLength(0);
+});

@@ -24,12 +24,19 @@ export type AccountSplitDetail = "none" | "full" | "lowest";
 
 /** One segment per pool account, in the pool's account order so columns line up across rows. */
 export function accountSegments(window: LimitPoolWindow, now: number): AccountSegment[] {
-  const weights = limitPlanWeights(
-    window.columns.map(({ account }) => account),
-    window.kind,
-  );
+  const allAccounts = window.columns.map(({ account }) => account);
+  const contributing = window.currentMembers.length > 0 ? window.currentMembers : window.members;
+  const contributingAccounts = contributing.map(({ account }) => account);
+  const contributingWeights = limitPlanWeights(contributingAccounts, window.kind);
+  const weights =
+    contributingWeights ??
+    (contributingAccounts.length < 2 ? limitPlanWeights(allAccounts, window.kind) : null);
   return window.columns.map(({ account, window: reported }) => {
-    const weight = weights?.get(account) ?? 1;
+    const weight =
+      weights?.get(account) ??
+      (weights
+        ? (limitPlanWeights([...contributingAccounts, account], window.kind)?.get(account) ?? 1)
+        : 1);
     if (!reported) return { account, remaining: null, timeLeft: null, resetAt: null, weight };
     const at = reported.resetsAt === undefined ? Number.NaN : Date.parse(reported.resetsAt);
     const resetAt = Number.isFinite(at) && at > now ? at : null;
@@ -73,18 +80,36 @@ export function lowestSegment(segments: readonly AccountSegment[]): AccountSegme
   return lowest;
 }
 
-/** Index of the account resetting earliest, or -1 when no account reports a future reset. */
+/** Index of the account resetting earliest (ties favor lower remaining quota), or -1 if none. */
 export function soonestResetIndex(segments: readonly AccountSegment[]): number {
   let bestIndex = -1;
   let bestAt = Infinity;
+  let bestRemaining = Infinity;
   for (let index = 0; index < segments.length; index += 1) {
-    const resetAt = segments[index]?.resetAt ?? null;
-    if (resetAt !== null && resetAt < bestAt) {
+    const segment = segments[index];
+    const resetAt = segment?.resetAt ?? null;
+    if (resetAt === null) continue;
+    const remaining = segment?.remaining ?? Infinity;
+    if (resetAt < bestAt || (resetAt === bestAt && remaining < bestRemaining)) {
       bestAt = resetAt;
+      bestRemaining = remaining;
       bestIndex = index;
     }
   }
   return bestIndex;
+}
+
+/** Returns the earliest-resetting account when it resets strictly sooner than the lowest one. */
+export function earlierResetSegment(
+  segments: readonly AccountSegment[],
+  lowest: AccountSegment | null,
+): AccountSegment | null {
+  if (!lowest) return null;
+  const index = soonestResetIndex(segments);
+  const soonest = index < 0 ? null : (segments[index] ?? null);
+  if (!soonest || soonest.resetAt === null) return null;
+  if (lowest.resetAt !== null && soonest.resetAt >= lowest.resetAt) return null;
+  return soonest;
 }
 
 /** Formats a reset timestamp as short weekday and clock time (e.g. "Fri 23:49"). */
