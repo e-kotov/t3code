@@ -15,7 +15,7 @@ import { SettingsSection } from "./components/SettingsSection";
 
 /** The permission mode this provider's new threads start in, instead of the environment's. */
 export function ForkProviderPermissions(props: {
-  readonly config: ServerConfig;
+  readonly config: Pick<ServerConfig, "environment" | "managedPolicy">;
   readonly instance: ProviderInstanceConfig;
   readonly provider: ServerProvider | undefined;
   readonly disabled: boolean;

@@ -23,7 +23,9 @@ export function defaultRuntimeModeFor(
   instanceId: ProviderInstanceId | null | undefined,
 ): RuntimeMode {
   const project =
-    projectId == null ? undefined : settings.projectSettingsOverrides[projectId]?.defaultRuntimeMode;
+    projectId == null
+      ? undefined
+      : settings.projectSettingsOverrides[projectId]?.defaultRuntimeMode;
   if (project !== undefined) return project;
   const provider =
     instanceId == null ? undefined : settings.providerInstances[instanceId]?.defaultRuntimeMode;
