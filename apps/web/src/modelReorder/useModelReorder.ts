@@ -94,11 +94,14 @@ export function useModelReorder({
   listId,
   rows,
   onReorder,
+  onMove,
 }: {
   /** Names what `rows` and `onReorder` belong to. A drag ends unsaved when it changes. */
   readonly listId: string;
   readonly rows: ReadonlyArray<ReorderRow>;
   readonly onReorder: SaveOrder;
+  /** Called before a row moves, e.g. to keep it visible past a list fold. */
+  readonly onMove?: ((key: string) => void) | undefined;
 }) {
   const [drag, setDrag] = useState<{
     readonly key: string;
@@ -168,6 +171,7 @@ export function useModelReorder({
         if (nearest && Math.abs(row.center - y) < Math.abs(nearest.center - y)) nearest = row;
       }
       if (!nearest || nearest.key === key) return;
+      onMove?.(key);
       next = moveKey(next, key, nearest.key);
       setDrag({ key, order: next });
     };
@@ -243,7 +247,9 @@ export function useModelReorder({
   const step: StepModelReorder = useStableCallback((key, direction) => {
     const groups = new Map(rows.map((row) => [row.key, row.group] as const));
     const target = neighborInGroup(order, groups, key, direction);
-    if (target !== null) commit(moveKey(order, key, target));
+    if (target === null) return;
+    onMove?.(key);
+    commit(moveKey(order, key, target));
   });
 
   return { order, draggingKey: drag?.key ?? null, start, step };

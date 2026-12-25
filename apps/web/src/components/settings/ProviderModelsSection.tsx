@@ -103,7 +103,11 @@ export function ProviderModelsSection({
     heldPlacements,
     filter,
   );
-  const { listing, reorder } = Reorder.useSettingsModelReorder(savedListing, onModelOrderChange);
+  const { listing, reorder } = Reorder.useSettingsModelReorder(
+    savedListing,
+    onModelOrderChange,
+    setKeptSlugs,
+  );
   const {
     rows,
     shown,

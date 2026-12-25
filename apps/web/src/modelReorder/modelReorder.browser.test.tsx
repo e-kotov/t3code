@@ -1,7 +1,7 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import "~/index.css";
@@ -65,6 +65,53 @@ it("reorders a provider's models by dragging and with the arrow keys", async () 
   expect(onModelOrderChange).toHaveBeenLastCalledWith(["Astra", "Terra", ...dragged.slice(2)]);
   // That save failed, so the list shows what is saved again.
   await vi.waitFor(() => expect(order()).toEqual(models));
+});
+
+it("keeps the last visible model on screen and focused when moved past the fold", async () => {
+  const many = Array.from({ length: 26 }, (_, index) => `Model ${index + 1}`);
+  const list = many.map((name) => ({ slug: name, name, isCustom: false, capabilities: null }));
+  const savedOrders: Array<ReadonlyArray<string>> = [];
+  function CollapsedSettings() {
+    const [modelOrder, setModelOrder] = useState<ReadonlyArray<string>>([]);
+    return settings({
+      models: list,
+      modelOrder,
+      onModelOrderChange: async (next) => {
+        savedOrders.push(next);
+        setModelOrder(next);
+        return AsyncResult.success(undefined);
+      },
+    });
+  }
+
+  await using screen = await render(<CollapsedSettings />);
+  const visible = () =>
+    [...screen.container.querySelectorAll<HTMLElement>("[data-model-slug]")].map(
+      (row) => row.dataset.modelSlug,
+    );
+  const handle = (name: string, position: number) =>
+    screen.getByRole("button", { name: `Reorder ${name}, position ${position}`, exact: true });
+  const showAll = screen.getByRole("button", { name: "Show all 26 models" });
+
+  expect(visible()).toEqual(many.slice(0, 20));
+  await expect.element(showAll).toBeVisible();
+
+  handle("Model 20", 20).element().focus();
+  await expect.element(handle("Model 20", 20)).toHaveFocus();
+
+  const keptVisible = [...many.slice(0, 19), "Model 21", "Model 20"];
+  await userEvent.keyboard("{ArrowDown}");
+  const first = [...many.slice(0, 19), "Model 21", "Model 20", ...many.slice(21)];
+  await vi.waitFor(() => expect(savedOrders).toEqual([first]));
+  await vi.waitFor(() => expect(visible()).toEqual(keptVisible));
+  await expect.element(handle("Model 20", 21)).toHaveFocus();
+
+  await userEvent.keyboard("{ArrowDown}");
+  const second = [...many.slice(0, 19), "Model 21", "Model 22", "Model 20", ...many.slice(22)];
+  await vi.waitFor(() => expect(savedOrders).toEqual([first, second]));
+  await vi.waitFor(() => expect(visible()).toEqual(keptVisible));
+  await expect.element(handle("Model 20", 22)).toHaveFocus();
+  await expect.element(showAll).toBeVisible();
 });
 
 it("disables only the models the filter matches", async () => {
