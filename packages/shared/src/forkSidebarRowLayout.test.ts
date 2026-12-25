@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { DEFAULT_STORED_SIDEBAR_ROW_LAYOUT, sidebarRowLayoutProblem } from "./sidebarRowLayout";
+import { DEFAULT_STORED_SIDEBAR_ROW_LAYOUT, sidebarRowLayoutProblem } from "./sidebarRowLayout.ts";
 
 it("accepts older agent layouts without the fork cache item and validates explicit placement", () => {
   const layout = DEFAULT_STORED_SIDEBAR_ROW_LAYOUT;
