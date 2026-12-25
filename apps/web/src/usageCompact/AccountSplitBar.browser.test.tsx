@@ -283,3 +283,17 @@ it("keeps the earliest reset visible alongside the lowest account for four accou
   expect(column.getByText("80%", { exact: true }).elements()).toHaveLength(0);
   expect(column.getByText("60%", { exact: true }).elements()).toHaveLength(0);
 });
+
+it("shows initials fallback for unnamed accounts in a mixed-name legend", async () => {
+  const { screen, agy: column } = await openAntigravity([
+    agy("Personal", 88),
+    { ...agy(null, 16, "unnamed"), email: "lina@example.org" },
+  ]);
+  await using _screen = screen;
+  await expect.element(column.getByText("Personal", { exact: true })).toBeVisible();
+  const dot = column.getByRole("img", { name: "Account LE" });
+  await expect.element(dot).toBeVisible();
+  const label = dot.element().parentElement!.querySelector("span.truncate")!;
+  await expect.element(page.elementLocator(label)).toBeVisible();
+  expect(label.textContent).toBe("LE");
+});

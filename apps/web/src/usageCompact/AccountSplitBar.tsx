@@ -63,7 +63,7 @@ export function AccountLegend({ accounts }: { accounts: readonly LimitAccount[] 
               className="size-1.5 shrink-0 rounded-full"
               style={{ backgroundColor: colors.fill }}
             />
-            {account.displayName ? <span className="truncate">{account.displayName}</span> : null}
+            <span className="truncate">{name}</span>
             {planSummary ? (
               <span className="truncate text-muted-foreground/80">{`· ${planSummary}`}</span>
             ) : null}
