@@ -1,0 +1,98 @@
+name: Fork provider permissions
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/fork-provider-permissions.yml"
+      - "packages/contracts/src/fork/providerPermissions.ts"
+      - "packages/shared/src/forkProviderPermissions*"
+      - "apps/server/src/policy/forkProviderPermissions*"
+      - "apps/web/src/components/settings/ForkProviderPermissionsRow*"
+      - "apps/mobile/src/features/settings/ForkProviderPermissions.tsx"
+      - "apps/mobile/src/features/threads/forkModelRuntimeMode*"
+      - "apps/mobile-nitro/src/features/settings/ForkProviderPermissions.tsx"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-provider-permissions-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: ${{ matrix.part }}
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tests, types]
+    env:
+      VITEST_MAX_WORKERS: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - name: Checkout without vendored gitlinks
+        env:
+          CHECKOUT_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git fetch -q --no-tags origin main:refs/remotes/origin/main "$CHECKOUT_REF"
+          git checkout -q --detach "$CHECKOUT_REF"
+      - uses: ./.github/actions/setup-ci-deps
+      - if: matrix.part == 'tests'
+        uses: ./.github/actions/setup-fork-chromium
+      - name: Test provider permissions
+        if: matrix.part == 'tests'
+        env:
+          VITE_PROVIDER_PERMISSIONS_CAPTURE: "1"
+        run: |
+          mkdir -p .t3/provider-permissions-evidence
+          status=0
+          for file in \
+            packages/shared/src/forkProviderPermissions.test.ts \
+            apps/server/src/policy/forkProviderPermissions.test.ts \
+            apps/server/src/policy/ManagedPolicy.test.ts \
+            apps/server/src/serverSettings.test.ts \
+            apps/server/src/provider/ProviderInstanceRegistry.test.ts \
+            apps/server/src/mcp/toolkits/project/handlers.test.ts \
+            apps/mobile/src/features/threads/forkModelRuntimeMode.test.ts \
+            apps/mobile/src/features/threads/new-task-flow-provider.test.tsx \
+            apps/mobile-nitro/src/state/newChat.test.ts \
+            apps/web/src/components/settings/ForkProviderPermissionsRow.browser.test.tsx; do
+            vp test run "$file" || status=1
+          done
+          exit $status
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: "!cancelled() && matrix.part == 'tests'"
+        with:
+          name: provider-permissions-evidence
+          path: .t3/provider-permissions-evidence/*.png
+          include-hidden-files: true
+          retention-days: 7
+      - name: Typecheck the packages the setting touches
+        if: "!cancelled() && matrix.part == 'types'"
+        run: |
+          status=0
+          for package in packages/contracts packages/shared apps/server apps/web apps/mobile apps/mobile-nitro; do
+            echo "::group::$package"
+            (cd "$package" && vp exec effect-tsgo tsrs --noEmit --pretty false) || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+      - name: Lint and format the changed files
+        if: "!cancelled() && matrix.part == 'types'"
+        run: |
+          base=$(git merge-base refs/remotes/origin/main HEAD)
+          status=0
+          git diff --name-only --diff-filter=AM -z "$base" HEAD -- '*.ts' '*.tsx' |
+            xargs -0 -r vp exec effect-tsgo vp lint || status=1
+          git diff --name-only --diff-filter=AM -z "$base" HEAD |
+            xargs -0 -r vp fmt --no-error-on-unmatched-pattern
+          git diff --exit-code || status=1
+          exit $status

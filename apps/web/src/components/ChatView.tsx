@@ -517,7 +517,7 @@ const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
 const EMPTY_PROVIDER_MODELS: ServerProvider["models"] = [];
 const EMPTY_USAGE_LIMIT_SOURCES: UsageLimitSourceSnapshots = [];
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
-import { defaultRuntimeModeFor } from "@t3tools/shared/forkProviderPermissions";
+import { draftDefaultRuntimeMode } from "@t3tools/shared/forkProviderPermissions";
 
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
@@ -1673,10 +1673,11 @@ export default function ChatView(props: ChatViewProps) {
   });
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
-  const defaultRuntimeMode = defaultRuntimeModeFor(
+  const defaultRuntimeMode = draftDefaultRuntimeMode(
     settings,
     activeThread?.projectId,
     activeProviderInstanceId,
+    multipleModelSelections,
   );
   const runtimeMode =
     composerRuntimeMode ??

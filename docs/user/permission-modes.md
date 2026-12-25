@@ -11,7 +11,7 @@ Configure the default for new threads in **Settings → Threads → New threads 
 | **Auto**              | Uses the provider's automatic review to approve routine actions and ask about risky ones. |
 | **Full access**       | Runs commands and edits without approval prompts.                                         |
 
-A new thread uses the first of these that is set: the mode you pick in the composer, the project's default, the provider's default, then the environment's default. Switching provider before the first message switches the mode too, unless you picked one. Sending to several models at once starts each thread in its own provider's mode. Existing threads keep their mode, and threads an agent starts for you keep that agent's mode.
+A new thread uses the first of these that is set: the mode you pick in the composer, the project's default, the provider's default, then the environment's default. Switching provider before the first message switches the mode too, unless you picked one. Sending to several models at once uses one mode for all of them: the strictest of their defaults, unless you pick one. Existing threads keep their mode, and threads an agent starts for you keep that agent's mode.
 
 Permission modes never stop an agent from asking clarifying questions. Subagent approval requests appear in the parent conversation with the subagent's name so you can approve without switching threads.
 

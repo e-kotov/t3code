@@ -42,6 +42,9 @@ it("sets a provider's own mode, offers only supported ones, and returns to the d
 
   await userEvent.click(trigger);
   await expect.element(page.getByRole("option", { name: "Full access" })).toBeVisible();
+  if (import.meta.env.VITE_PROVIDER_PERMISSIONS_CAPTURE === "1") {
+    await page.screenshot({ path: "../../../../../.t3/provider-permissions-evidence/open.png" });
+  }
   expect(
     page.getByRole("option", { name: "Supported providers approve routine actions" }).elements(),
   ).toHaveLength(0);

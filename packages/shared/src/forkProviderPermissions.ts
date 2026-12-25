@@ -5,7 +5,7 @@ import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
 } from "@t3tools/contracts/providerInstance";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { isRuntimeModeAbove, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ServerSettings } from "@t3tools/contracts/settings";
 
 type PermissionSettings = Pick<
@@ -30,6 +30,24 @@ export function defaultRuntimeModeFor(
   const provider =
     instanceId == null ? undefined : settings.providerInstances[instanceId]?.defaultRuntimeMode;
   return provider ?? settings.defaultRuntimeMode;
+}
+
+/**
+ * The mode a draft shows and sends in when nobody picked one. A draft for several models has one
+ * mode for all its threads: the narrowest of their defaults, so none starts broader than shown.
+ */
+export function draftDefaultRuntimeMode(
+  settings: PermissionSettings,
+  projectId: ProjectId | null | undefined,
+  activeInstanceId: ProviderInstanceId | null | undefined,
+  multipleModelSelections: ReadonlyArray<{ readonly instanceId: ProviderInstanceId }> | null,
+): RuntimeMode {
+  const instanceIds = multipleModelSelections?.length
+    ? multipleModelSelections.map((selection) => selection.instanceId)
+    : [activeInstanceId];
+  return instanceIds
+    .map((instanceId) => defaultRuntimeModeFor(settings, projectId, instanceId))
+    .reduce((narrowest, mode) => (isRuntimeModeAbove(narrowest, mode) ? mode : narrowest));
 }
 
 /** `null` removes the provider's own default. */

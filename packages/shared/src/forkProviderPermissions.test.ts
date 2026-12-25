@@ -9,6 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   defaultRuntimeModeFor,
+  draftDefaultRuntimeMode,
   providerPermissionChoices,
   withDefaultRuntimeMode,
 } from "./forkProviderPermissions.ts";
@@ -44,6 +45,22 @@ describe("defaultRuntimeModeFor", () => {
         defaultRuntimeModeFor(settings, project, claude),
       );
     }
+  });
+});
+
+describe("draftDefaultRuntimeMode", () => {
+  const to = (...ids: ReadonlyArray<ProviderInstanceId>) =>
+    ids.map((instanceId) => ({ instanceId }));
+
+  it("follows the active provider for one model", () => {
+    expect(draftDefaultRuntimeMode(settings, plain, claude, null)).toBe("auto");
+    expect(draftDefaultRuntimeMode(settings, plain, pi, null)).toBe("full-access");
+  });
+
+  it("uses the narrowest default of the selected models, not the active provider's", () => {
+    expect(draftDefaultRuntimeMode(settings, plain, pi, to(pi, claude))).toBe("auto");
+    expect(draftDefaultRuntimeMode(settings, plain, claude, to(pi, pi))).toBe("full-access");
+    expect(draftDefaultRuntimeMode(settings, plain, claude, [])).toBe("auto");
   });
 });
 

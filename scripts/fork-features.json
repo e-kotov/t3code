@@ -697,6 +697,7 @@
       "tests": [
         "packages/shared/src/forkProviderPermissions.test.ts",
         "apps/server/src/policy/forkProviderPermissions.test.ts",
+        "apps/mobile/src/features/threads/forkModelRuntimeMode.test.ts",
         "apps/web/src/components/settings/ForkProviderPermissionsRow.browser.test.tsx"
       ]
     }
