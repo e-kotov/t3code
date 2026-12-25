@@ -57,6 +57,7 @@ import {
   threadOutboxAtom,
 } from "./threadOutbox.ts";
 import { composerSettingsAtom, environmentProjects, environmentThreadShells } from "./threads.ts";
+import { defaultRuntimeModeFor } from "@t3tools/shared/forkProviderPermissions";
 
 /**
  * The new-thread draft, like apps/mobile's new-task flow: where it runs and on which branch. The
@@ -387,8 +388,13 @@ export function defaultNewThreadModel(
 export function defaultNewThreadRuntimeMode(
   config: ServerConfig | null,
   project: EnvironmentProject | null,
+  selection: ModelSelection | null,
 ): RuntimeMode {
-  return projectSettingsOf(config, project).defaultRuntimeMode;
+  return defaultRuntimeModeFor(
+    projectSettingsOf(config, project),
+    project?.id,
+    selection?.instanceId,
+  );
 }
 
 export function defaultWorkspaceMode(
@@ -441,7 +447,7 @@ export async function startNewChat(input: {
     settings.runtimeMode !== undefined &&
     managedRuntimeModeDenial(config?.managedPolicy, settings.runtimeMode) === undefined
       ? settings.runtimeMode
-      : defaultNewThreadRuntimeMode(config, project);
+      : defaultNewThreadRuntimeMode(config, project, modelSelection);
   const canWorktree = input.isGitRepo !== false || input.tracksGitRepositories;
   const reference = draft.referenceWorktree;
   const workspaceMode =

@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 
 import { mapSettingsSecrets } from "../settingsSecrets.ts";
+import { boundProviderPermissions, keepingProviderPermissions } from "./forkProviderPermissions.ts";
 
 const encodeSettings = Schema.encodeSync(ServerSettings);
 const decodeSettings = Schema.decodeUnknownSync(ServerSettings);
@@ -508,8 +509,11 @@ export function makeManagedSettings(
           );
     const synced = idleCompactionLocked ? syncIdleCompaction(locked) : locked;
     const derived = startupLocked ? withoutProjectStartupChoices(synced) : synced;
-    const result =
-      maxRuntimeMode === undefined ? derived : clampDefaultRuntimeModes(derived, maxRuntimeMode);
+    const result = boundProviderPermissions(
+      maxRuntimeMode === undefined ? derived : clampDefaultRuntimeModes(derived, maxRuntimeMode),
+      maxRuntimeMode,
+      lockedPaths.includes("defaultRuntimeMode"),
+    );
     lockCache.set(current, result);
     return result;
   };
@@ -619,7 +623,11 @@ export function makeManagedSettings(
         ),
       ),
       applyLocks,
-      vetWrite,
+      vetWrite: keepingProviderPermissions(
+        vetWrite,
+        maxRuntimeMode,
+        lockedPaths.includes("defaultRuntimeMode"),
+      ),
       lockedPaths,
     },
   };

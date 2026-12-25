@@ -123,6 +123,7 @@ import {
 } from "./thread-settings-sheet-state";
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
 import type { MessageResolver } from "../../i18n/messages";
+import { runtimeModeToStoreForModel } from "./forkModelRuntimeMode";
 
 /** Keep measured size changes stable; let catalog mutations return underflowing filtered lists to the top. */
 const THREAD_SETTINGS_MAINTAIN_VISIBLE_CONTENT_POSITION = {
@@ -301,6 +302,8 @@ type ThreadSettingsSessionProps = {
   readonly restoreSelection?: (selection: ModelSelection) => ModelSelection;
   readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
   readonly runtimeMode: RuntimeMode;
+  /** The mode is a default that follows the model, so a model change must not store one. */
+  readonly runtimeModeFollowsModel: boolean;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
 };
 
@@ -560,11 +563,12 @@ function ThreadSettingsSessionProvider(
     void Haptics.selectionAsync();
     if (selection) {
       props.onSelectModel(selection);
-      const mode = compatibleRuntimeModeForChoices(
-        props.runtimeMode,
-        runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
-      );
-      if (mode !== props.runtimeMode) props.onUpdateRuntimeMode(mode);
+      const mode = runtimeModeToStoreForModel({
+        runtimeMode: props.runtimeMode,
+        followsModel: props.runtimeModeFollowsModel,
+        supportedRuntimeModes: selection.supportedRuntimeModes,
+      });
+      if (mode !== null) props.onUpdateRuntimeMode(mode);
     }
     props.onClose();
   };
@@ -1343,6 +1347,7 @@ export function ExistingThreadSettingsRouteScreen({
         updateModelSelection({ ...modelSelection, options });
       }}
       runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
+      runtimeModeFollowsModel={false}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
       onClose={() => navigation.goBack()}
     />
@@ -1366,6 +1371,7 @@ export function NewTaskThreadSettingsRouteScreen() {
       restoreSelection={withRememberedModelOptions}
       onUpdateOptionSelections={flow.setSelectedModelOptions}
       runtimeMode={flow.runtimeMode}
+      runtimeModeFollowsModel={!flow.runtimeModePicked}
       onUpdateRuntimeMode={flow.setRuntimeMode}
       onClose={() => navigation.goBack()}
     />

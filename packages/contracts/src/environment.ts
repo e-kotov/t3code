@@ -273,6 +273,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   neonCacheWarming: Schema.optionalKey(Schema.Boolean),
   machineIdlePolicy: Schema.optionalKey(Schema.Boolean),
   machineIdlePolicyRemoval: Schema.optionalKey(Schema.Boolean),
+  /** Keeps a provider instance's `defaultRuntimeMode`; older servers drop it. */
+  providerPermissions: Schema.optionalKey(Schema.Boolean),
   /** Honors the `agentFeedback` setting; older servers drop it, so hide its switch where absent. */
   agentFeedback: Schema.optionalKey(Schema.Boolean),
   /** Honors the saved `telemetryTier` and serves `server.setTelemetryTier`. */

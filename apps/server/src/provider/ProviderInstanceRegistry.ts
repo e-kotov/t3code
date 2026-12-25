@@ -81,6 +81,7 @@ const withoutPresentation = ({
   accentColor: _accentColor,
   usageAccess: _usageAccess,
   quotaPlan: _quotaPlan,
+  defaultRuntimeMode: _defaultRuntimeMode,
   ...runtime
 }: ProviderInstanceConfig) => runtime;
 

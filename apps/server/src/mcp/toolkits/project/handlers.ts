@@ -70,6 +70,7 @@ import {
 } from "../../threadAccess.ts";
 import { ThreadToolkit } from "../thread/tools.ts";
 import { type ProjectListRow, ProjectToolkit } from "./tools.ts";
+import { defaultRuntimeModeFor } from "@t3tools/shared/forkProviderPermissions";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
@@ -660,9 +661,10 @@ const launchesThread = McpToolAccess.startsThreads(
         });
       let startedRuntimeMode =
         projectDefaults !== undefined && input.runtimeMode === undefined
-          ? yield* resolveRuntimeMode(runtimeMode, projectDefaults.defaultRuntimeMode).pipe(
-              Effect.orElseSucceed(() => runtimeMode),
-            )
+          ? yield* resolveRuntimeMode(
+              runtimeMode,
+              defaultRuntimeModeFor(projectDefaults, projectId, modelSelection.instanceId),
+            ).pipe(Effect.orElseSucceed(() => runtimeMode))
           : runtimeMode;
       if (!replaying) {
         const providers = yield* (yield* ProviderRegistry.ProviderRegistry).getProviders;

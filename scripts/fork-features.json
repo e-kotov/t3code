@@ -688,6 +688,18 @@
         "apps/web/src/components/chat/forkMachinePdfBrowse.logic.test.ts",
         "apps/web/src/components/chat/ForkMachinePdfBrowseDialog.browser.test.tsx"
       ]
+    },
+    {
+      "id": "provider-default-permissions",
+      "group": "Providers and automations",
+      "summary": "each provider can start new threads in its own permission mode instead of the environment default",
+      "docs": "docs/user/permission-modes.md",
+      "tests": [
+        "packages/shared/src/forkProviderPermissions.test.ts",
+        "apps/server/src/policy/forkProviderPermissions.test.ts",
+        "apps/mobile/src/features/threads/forkModelRuntimeMode.test.ts",
+        "apps/web/src/components/settings/ForkProviderPermissionsRow.browser.test.tsx"
+      ]
     }
   ]
 }
