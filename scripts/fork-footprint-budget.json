@@ -222,7 +222,7 @@
     "apps/server/src/peer/handoff/HandoffGit.ts": 17,
     "apps/server/src/persistence/initializeV2Database.ts": 3,
     "apps/server/src/policy/fixtures/current.json": 18,
-    "apps/server/src/policy/managedSettings.ts": 21,
+    "apps/server/src/policy/managedSettings.ts": 18,
     "apps/server/src/preview/Manager.ts": 5,
     "apps/server/src/preview/ServerBrowser.test.ts": 63,
     "apps/server/src/preview/ServerBrowser.ts": 90,
