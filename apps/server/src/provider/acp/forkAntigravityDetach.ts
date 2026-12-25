@@ -80,10 +80,8 @@ function readLatestStepFinalReplySync(file: string): boolean {
       return false;
     }
     if (hasFormat && row.format !== 0) return false;
-    return (
-      row.payload instanceof Uint8Array &&
-      antigravityPlannerStepHasToolCalls(row.payload) === false
-    );
+    if (!(row.payload instanceof Uint8Array)) return false;
+    return antigravityPlannerStepHasToolCalls(row.payload) === false;
   } finally {
     database.close();
   }
