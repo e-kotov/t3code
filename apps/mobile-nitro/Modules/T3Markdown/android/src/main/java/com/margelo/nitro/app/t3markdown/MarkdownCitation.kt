@@ -59,6 +59,7 @@ internal class MarkdownCitation(
     val cells = segments.flatMap { segment ->
       when (segment) {
         is TextSegment -> listOf(segment.text)
+        is MathSegment -> listOf(segment.formula.source)
         is CodeSegment -> listOf(segment.text)
         is TableSegment -> segment.rows.flatten()
       }
@@ -100,7 +101,11 @@ internal class MarkdownCitation(
       val highlighted = when (segment) {
         is TextSegment -> {
           val next = mark(segment.text)
-          if (next === segment.text) segment else TextSegment(next, segment.blockImages)
+          if (next === segment.text) segment else TextSegment(next, segment.blockImages, segment.hasMath)
+        }
+        is MathSegment -> {
+          offset += segment.formula.source.length + 1
+          segment
         }
         is CodeSegment -> {
           val next = mark(segment.text)

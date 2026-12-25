@@ -1,4 +1,3 @@
-import type { AssistantTextSelector } from "@t3tools/shared/assistantCitations";
 import { useAtomValue } from "@effect/atom-react";
 import type { AssetResource } from "@t3tools/contracts/assets";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -116,6 +115,7 @@ import {
 } from "./threadInspectorContext.ts";
 import { hasThreadLinks, useThreadLinkChips } from "./threadLinkChips.ts";
 import { cachedImageDimensions, displaySize, rememberImageDimensions } from "./ViewedImages.tsx";
+import type { AssistantTextSelector } from "@t3tools/shared/assistantCitations";
 
 type Navigation = StackNavigationProp<DetailRoutes>;
 
@@ -817,6 +817,7 @@ interface InlineAssetEntry {
  * Resolves signed server URLs and rewrites those destinations before handing the markdown to native.
  */
 function InlineResolvedMarkdown(props: {
+  readonly mathScrollKey: string | undefined;
   readonly citation?: AssistantTextSelector | undefined;
   readonly onTableCite?: TableCiteHandler | undefined;
   readonly text: string;
@@ -868,6 +869,7 @@ function InlineResolvedMarkdown(props: {
       ))}
       <Markdown
         text={rewrittenText}
+        mathScrollKey={props.mathScrollKey}
         citation={props.citation}
         onTableCite={props.onTableCite}
         streaming={props.streaming}
@@ -1172,9 +1174,19 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
     [threadRef, mediaContext, mediaSizes, gallery, onLinkPress],
   );
 
+  const sourceItemId = props.reply?.sourceItemId;
+  const sourceThreadId = props.reply?.sourceThreadId;
+  const mathScrollKey = useMemo(
+    () =>
+      Platform.OS === "android" && sourceItemId
+        ? JSON.stringify([threadRef.environmentId, sourceThreadId, sourceItemId])
+        : undefined,
+    [threadRef.environmentId, sourceThreadId, sourceItemId],
+  );
   if (inlineAssets.length > 0) {
     return (
       <InlineResolvedMarkdown
+        mathScrollKey={mathScrollKey}
         text={videoLinks?.text ?? text}
         citation={props.citation}
         onTableCite={props.onTableCite}
@@ -1196,6 +1208,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
 
   return (
     <Markdown
+      mathScrollKey={mathScrollKey}
       text={videoLinks?.text ?? text}
       citation={props.citation}
       onTableCite={props.onTableCite}

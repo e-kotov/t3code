@@ -4,7 +4,7 @@ import type { AcpToolCallState } from "@t3tools/provider-acp/server/runtimeModel
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 
-import { antigravityPlannerStepHasToolCalls } from "./AntigravityChildWork.ts";
+import { antigravityPlannerStepReply } from "./AntigravityChildWork.ts";
 import { antigravityManagedPath, antigravityProfileRoot } from "./AntigravityProfilePaths.ts";
 
 const ANTIGRAVITY_SCHEDULE_TITLES = new Set(["Run schedule", "Running schedule"]);
@@ -81,7 +81,7 @@ function readLatestStepFinalReplySync(file: string): boolean {
     }
     if (hasFormat && row.format !== 0) return false;
     if (!(row.payload instanceof Uint8Array)) return false;
-    return antigravityPlannerStepHasToolCalls(row.payload) === false;
+    return antigravityPlannerStepReply(row.payload)?.hasToolCalls === false;
   } finally {
     database.close();
   }

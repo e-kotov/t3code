@@ -4,6 +4,11 @@ import {
   type ComposerModelMentionOccurrence,
 } from "@t3tools/client-runtime/composer-model-mentions";
 import {
+  type ComposerTriggerSnapshot,
+  continueComposerTrigger,
+  sameComposerTrigger,
+} from "@t3tools/client-runtime/composer-editor/trigger-continuation";
+import {
   isProviderSkillUserInvocable,
   providerSkillInstructions,
   resolveProviderSkillsForCwd,
@@ -18,6 +23,7 @@ import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
+import { isBackgroundWorkRefusal } from "@t3tools/client-runtime/state/thread-execution";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
 import {
   pastedTextDisposition,
@@ -54,7 +60,6 @@ import {
 } from "@t3tools/shared/composerInlineTokens";
 import {
   type ComposerTrigger,
-  detectComposerTrigger,
   isClearComposerCommand,
   isForkComposerCommand,
   isTriggerAtPromptStart,
@@ -167,25 +172,24 @@ import { useTheme } from "../../ui/theme.ts";
 import { showAlert } from "../../ui/uikit.ts";
 import { openAttachment } from "../files/openAttachment.ts";
 import { AttachButton, AttachmentStrip, CompactAttachments } from "./AttachmentStrip.tsx";
-import { useForkPrivatePaste } from "./useForkPrivatePaste.ts";
 import { openComposerSecretSheet } from "./ComposerSecretSheet.tsx";
 import {
-  detectPastedSecrets,
   pastedSecretReferenceFiles,
   pastedSecretsInEdit,
   secretRequestPrivacyNote,
+  detectPastedSecrets,
 } from "@t3tools/client-runtime/secret-request";
 import {
   assistantCitationDraftWithinLimit,
   openAssistantCitationSheet,
 } from "./AssistantCitationSheet.tsx";
-import { openCitedPassage } from "./ForkCitationJump.tsx";
 import { CompactBeforeSendControl, useCompactBeforeSend } from "./CompactBeforeSend.tsx";
 import { composerChips } from "./composerChips.ts";
 import { nextComposerTextSize } from "./composerTextSize.logic.ts";
 import {
   ComposerCommandMenu,
   type ComposerMenuEdit,
+  type ComposerMenuSettle,
   type ComposerSkillExpand,
   useComposerWorkspace,
 } from "./ComposerCommandMenu.tsx";
@@ -208,6 +212,8 @@ import { useFormattingLocale, useMessages } from "../../i18n/messages.ts";
 import { useThreadContentInsets } from "./embedWidth.ts";
 import { PendingUserInputCard, StopOverlay } from "./RequestCards.tsx";
 import { useBarLineBeside } from "../../ui/bottomInsets.ts";
+import { useForkPrivatePaste } from "./useForkPrivatePaste.ts";
+import { openCitedPassage } from "./ForkCitationJump.tsx";
 
 // apps/mobile's composer: a 44 pt row in a pill (48 pt on phone, 62 pt / r31 on iPad split).
 const BUTTON = 44;
@@ -225,22 +231,14 @@ const EDITOR_FILL_LAYOUT = { flex: 1 } as const;
 
 type Selection = { readonly start: number; readonly end: number };
 
-function triggerAt(text: string, selection: Selection | null): ComposerTrigger | null {
+function triggerAt(
+  text: string,
+  selection: Selection | null,
+  previous: ComposerTriggerSnapshot | null,
+): ComposerTrigger | null {
   if (selection === null || selection.start !== selection.end) return null;
-  const trigger = detectComposerTrigger(text, selection.end);
+  const trigger = continueComposerTrigger({ previous, text, cursor: selection.end });
   return trigger !== null && !isInsideMarkdownCode(text, selection.end) ? trigger : null;
-}
-
-function sameTrigger(a: ComposerTrigger | null, b: ComposerTrigger | null): boolean {
-  return (
-    a === b ||
-    (a !== null &&
-      b !== null &&
-      a.kind === b.kind &&
-      a.query === b.query &&
-      a.rangeStart === b.rangeStart &&
-      a.rangeEnd === b.rangeEnd)
-  );
 }
 
 function RoundButton(props: {
@@ -550,7 +548,7 @@ const draftLoaders = new Map<
     readonly snapshot: () => { text: string; selection: Selection };
   }
 >();
-const citationInserters = new Map<string, (citation: AssistantCitation) => void>();
+const citationInserters = new Map<string, (citation: AssistantCitation) => boolean>();
 
 const draftKeyOf = (ref: ScopedThreadRef) => `${ref.environmentId}:${ref.threadId}`;
 
@@ -587,18 +585,17 @@ export function queueComposerDraft(
 }
 
 /** Inserts an assistant citation chip into the thread's composer and focuses it. */
-export function insertComposerCitation(ref: ScopedThreadRef, citation: AssistantCitation): void {
+export function insertComposerCitation(ref: ScopedThreadRef, citation: AssistantCitation): boolean {
   const key = draftKeyOf(ref);
-  if (hasQueuedDictationSend(key)) return;
+  if (hasQueuedDictationSend(key)) return false;
   const inserter = citationInserters.get(key);
-  if (inserter) {
-    inserter(citation);
-    return;
-  }
+  if (inserter) return inserter(citation);
   const current = readComposerDraft(key).text;
   const prefix = current.length > 0 && !/\s$/.test(current) ? " " : "";
   const next = `${current}${prefix}${serializeAssistantCitation(citation)} `;
-  if (assistantCitationDraftWithinLimit(next)) setComposerDraftText(key, next);
+  if (!assistantCitationDraftWithinLimit(next)) return false;
+  setComposerDraftText(key, next);
+  return true;
 }
 
 /** The thread's glass composer: a growing multi-line draft, dictation and send. */
@@ -629,6 +626,8 @@ export const Composer = memo(function Composer(props: {
     readonly approvals: ReadonlyArray<ThreadPendingApproval>;
     readonly onStop: () => void;
     readonly onResume: () => Promise<void>;
+    /** Background work refused a send, whose error says to press Stop. */
+    readonly onBackgroundWorkRefusal: () => void;
     /** The provider's predicted next prompt; a space typed into the empty composer inserts it. */
     readonly promptSuggestion: OrchestrationV2PromptSuggestion | null;
   };
@@ -684,6 +683,10 @@ export const Composer = memo(function Composer(props: {
     };
   });
   const selection = useRef<Selection | null>(null);
+  const trackedTrigger = useRef<{
+    readonly draftKey: string;
+    readonly snapshot: ComposerTriggerSnapshot;
+  } | null>(null);
   // Changes only when the `/`, `$` or `@` word under the caret does, not on every keystroke.
   const [trigger, setTrigger] = useState<ComposerTrigger | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -771,8 +774,14 @@ export const Composer = memo(function Composer(props: {
 
   const track = (text: string, range: Selection | null) => {
     selection.current = range;
-    const next = triggerAt(text, range);
-    setTrigger((current) => (sameTrigger(current, next) ? current : next));
+    const previous =
+      trackedTrigger.current?.draftKey === draftKey ? trackedTrigger.current.snapshot : null;
+    const next = triggerAt(text, range, previous);
+    trackedTrigger.current = {
+      draftKey,
+      snapshot: { text, cursor: range?.end ?? 0, trigger: next },
+    };
+    setTrigger((current) => (sameComposerTrigger(current, next) ? current : next));
   };
 
   const showDraft = (text: string, selectionStart = text.length, selectionEnd = selectionStart) => {
@@ -819,7 +828,16 @@ export const Composer = memo(function Composer(props: {
         (draftKey !== expectedDraftKey ||
           !navigation.isFocused() ||
           menuTrigger !== trigger ||
-          !sameTrigger(triggerAt(draftRef.current, selection.current), menuTrigger))
+          !sameComposerTrigger(
+            triggerAt(
+              draftRef.current,
+              selection.current,
+              trackedTrigger.current?.draftKey === draftKey
+                ? trackedTrigger.current.snapshot
+                : null,
+            ),
+            menuTrigger,
+          ))
       )
         return false;
       const result = replaceTextRange(
@@ -835,6 +853,16 @@ export const Composer = memo(function Composer(props: {
   const [menuEdit] = useState(() => {
     const edit: ComposerMenuEdit = (...args) => latestMenuEdit.current(...args);
     return edit;
+  });
+
+  const [menuSettle] = useState(() => {
+    const settle: ComposerMenuSettle = (from, to) => {
+      const tracked = trackedTrigger.current;
+      if (tracked === null || !sameComposerTrigger(tracked.snapshot.trigger, from)) return;
+      trackedTrigger.current = { ...tracked, snapshot: { ...tracked.snapshot, trigger: to } };
+      setTrigger(to);
+    };
+    return settle;
   });
 
   const latestReplaceDraft = useRef(replaceDraft);
@@ -1417,6 +1445,9 @@ export const Composer = memo(function Composer(props: {
         : result._tag === "Failure"
           ? failureText(result.cause)
           : null;
+    if (result?._tag === "Failure" && isBackgroundWorkRefusal(Cause.squash(result.cause))) {
+      props.run?.onBackgroundWorkRefusal();
+    }
     if (failure !== null) {
       setSentOverSuggestion(composerKey, null);
     } else {
@@ -1633,7 +1664,10 @@ export const Composer = memo(function Composer(props: {
   };
 
   const insertCitation = (citation: AssistantCitation) => {
-    if (!editable) return;
+    if (!editable) {
+      void showAlert(m(msg("Could not add quote")), m(msg("Try again in a moment.")));
+      return false;
+    }
     const current = draftRef.current;
     const range = selection.current ?? { start: current.length, end: current.length };
     const prefix = range.start > 0 && !/\s/.test(current[range.start - 1]!) ? " " : "";
@@ -1648,10 +1682,11 @@ export const Composer = memo(function Composer(props: {
           ),
         ),
       );
-      return;
+      return false;
     }
     replaceDraft(next, range.start + inserted.length);
     editor.current?.focus();
+    return true;
   };
   const latestInsertCitation = useRef(insertCitation);
   useLayoutEffect(() => {
@@ -1897,6 +1932,7 @@ export const Composer = memo(function Composer(props: {
         project={project}
         cwd={cwd}
         onEdit={menuEdit}
+        onSettle={menuSettle}
         onExpandSkill={menuExpandSkill}
         onAddSecret={canAddSecret ? addSecret : null}
       />

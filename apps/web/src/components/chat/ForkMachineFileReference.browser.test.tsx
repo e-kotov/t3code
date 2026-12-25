@@ -9,6 +9,7 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import ChatMarkdown from "../ChatMarkdown";
 import { MessagesTimeline } from "./MessagesTimeline";
 import { FileMarkdownPreview } from "../files/FileMarkdownPreview";
+import { markdownPieces } from "../files/markdownPieces";
 import { PullRequestMarkdown } from "../pullRequest/PullRequestMarkdown";
 import { ForkMachineFileReferenceView } from "./ForkMachineFileReference";
 
@@ -171,7 +172,7 @@ it("leaves file and pull-request Markdown references as ordinary inert markup", 
       <FileMarkdownPreview
         cwd="/work"
         relativePath="README.md"
-        text={text}
+        piece={markdownPieces(text, false)[0]!}
         threadRef={threadRef}
         workspaceMutationId={null}
       />

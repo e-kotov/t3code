@@ -74,10 +74,10 @@ Mobile keeps local copies of draft attachments so you can preview them and queue
 
 ## Quote an assistant response
 
-- **Web and desktop**: Select text in an assistant message or an expanded proposed plan and click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.
+- **Web and desktop**: Select text in an assistant message, an HTML preview in the chat or an expanded proposed plan and click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.
 
 - Set **Appearance → Typing with text selected** to **Cites the selection** to start a citation or sidebar file comment by typing or pasting plain text while **Cite** or **Comment** is available. The file sidebar supports rendered Markdown, source files, and PDFs with selectable text.
-- **Mobile**: Select response or plan text and tap **Cite**. If the passage repeats, choose the occurrence or select more text. Tap the draft chip to edit its comment or remove it.
+- **Mobile**: Select response or plan text and tap **Cite**. In an HTML preview in the chat, select text and tap the **Cite** button that appears. If the passage repeats, choose the occurrence or select more text. Tap the draft chip to edit its comment or remove it.
 - Tap a sent quote to read it. **Go to message** opens the source. Android highlights the passage when it finds an exact match; the quote remains readable if the source is unavailable.
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash).

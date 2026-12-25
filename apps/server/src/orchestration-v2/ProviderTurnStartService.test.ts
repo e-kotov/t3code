@@ -467,6 +467,16 @@ effectIt.effect("records setup immediately for a checkout left by a failed recre
                     pathOrDescriptor: target,
                   }),
                 ),
+              readLink: (target: string) =>
+                Effect.fail(
+                  PlatformError.systemError({
+                    _tag: "NotFound",
+                    module: "FileSystem",
+                    method: "readLink",
+                    pathOrDescriptor: target,
+                  }),
+                ),
+              readDirectory: () => Effect.succeed([]),
               makeDirectory: () => Effect.void,
               writeFileString: (target: string) =>
                 Effect.sync(() => pendingSetupMarkers.add(target)),

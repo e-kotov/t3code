@@ -5,11 +5,10 @@ import {
 } from "./forkFileCommentInput";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { splitMarkdown } from "@t3tools/shared/markdownChunks";
+import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { plural as gtPlural, part as gtPart, useGT } from "gt-react";
 import { MessageCircle, QuoteIcon, X } from "lucide-react";
 import {
-  type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   useEffect,
@@ -19,6 +18,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import ChatMarkdown from "~/components/ChatMarkdown";
 import { ForkFileCommentAnnotation } from "./ForkFileCommentAnnotation";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
@@ -34,7 +34,8 @@ import {
 } from "./forkFileSelectionActions";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
-import { FileMarkdownPreview } from "./FileMarkdownPreview";
+import { fileMarkdownBaseDir } from "./FileMarkdownPreview";
+import { markdownPieces } from "./markdownPieces";
 import { nextFileCommentId } from "./fileCommentAnnotations";
 import {
   FILE_TEXT_QUOTE_MAX_LENGTH,
@@ -129,16 +130,26 @@ function useRenderedMarkdownComments(
   return renderedMarkdownCommentsFor(comments, relativePath);
 }
 
-function ForkCommentableMarkdownPreview({
-  commentTarget,
-  ...previewProps
-}: ComponentProps<typeof FileMarkdownPreview> & {
+interface CommentableMarkdownProps {
+  readonly cwd: string;
+  readonly relativePath: string;
+  readonly text: string;
+  readonly threadRef: ScopedThreadRef;
+  readonly workspaceMutationId: string | null;
+  readonly onTaskListChange?:
+    | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
+    | undefined;
   readonly commentTarget: {
     readonly environmentId: EnvironmentId;
     readonly projectId?: ProjectId | undefined;
     readonly composerDraftTarget: ScopedThreadRef | DraftId;
   };
-}) {
+}
+
+function ForkCommentableMarkdownPreview({
+  commentTarget,
+  ...previewProps
+}: CommentableMarkdownProps) {
   const { environmentId, projectId, composerDraftTarget } = commentTarget;
   const { relativePath, text: contents } = previewProps;
   const gt = useGT();
@@ -460,7 +471,15 @@ function ForkCommentableMarkdownPreview({
         </div>
       ) : null}
 
-      <FileMarkdownPreview {...previewProps} />
+      <ChatMarkdown
+        text={maskMarkdownFrontmatter(previewProps.text)}
+        cwd={previewProps.cwd}
+        imageBaseDir={fileMarkdownBaseDir(previewProps.cwd, previewProps.relativePath)}
+        threadRef={previewProps.threadRef}
+        workspaceMutationId={previewProps.workspaceMutationId}
+        className="mx-auto max-w-4xl px-6 py-5"
+        onTaskListChange={previewProps.onTaskListChange}
+      />
 
       {selection
         ? createPortal(
@@ -584,7 +603,7 @@ function ForkCommentableMarkdownPreview({
 const savedCommentableMarkdownScroll = new Map<string, number>();
 const MAX_SAVED_COMMENTABLE_SCROLL = 100;
 
-type WorkspaceMarkdownProps = ComponentProps<typeof ForkCommentableMarkdownPreview>;
+type WorkspaceMarkdownProps = CommentableMarkdownProps;
 
 function selectRenderedContentOnSelectAll(event: ReactKeyboardEvent<HTMLElement>) {
   const mac = isMacPlatform(navigator.platform);
@@ -677,8 +696,13 @@ export function ForkWorkspaceMarkdownPreview({
   if (text.length > 32 * 1024) {
     return (
       <ChunkedMarkdown
-        {...splitMarkdown(text, undefined, { math, mathHtmlBlocks: true })}
-        {...previewProps}
+        text={text}
+        pieces={markdownPieces(text, math)}
+        cwd={previewProps.cwd}
+        relativePath={previewProps.relativePath}
+        threadRef={previewProps.threadRef}
+        workspaceMutationId={previewProps.workspaceMutationId}
+        onTaskListChange={previewProps.onTaskListChange}
       />
     );
   }

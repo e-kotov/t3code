@@ -1,8 +1,6 @@
 import type { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { scheduledTaskThreadMode } from "@t3tools/contracts/scheduledTask";
+import { type ScheduledTask, scheduledTaskThreadMode } from "@t3tools/contracts/scheduledTask";
 import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
-import { resolveThreadIdleCompaction } from "@t3tools/shared/threadCachePolicy";
-import { watchThreadCachePolicies } from "./ThreadCachePolicyService.ts";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -14,11 +12,26 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { BackgroundCompactions } from "./BackgroundCompactionService.ts";
-import { dispatchIdleCompaction } from "./ThreadCachePolicyDispatch.ts";
 import { idleCompactionWindow } from "./IdleCompaction.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
+import { resolveThreadIdleCompaction } from "@t3tools/shared/threadCachePolicy";
+import { watchThreadCachePolicies } from "./ThreadCachePolicyService.ts";
+import { dispatchIdleCompaction } from "./ThreadCachePolicyDispatch.ts";
+
+/** When this task next continues the thread's conversation, or null. */
+function nextRunInThreadMs(task: ScheduledTask, threadId: ThreadId): number | null {
+  if (
+    !task.enabled ||
+    task.threadId !== threadId ||
+    scheduledTaskThreadMode(task) !== "continue" ||
+    task.nextRunAt === null
+  )
+    return null;
+  const nextRunMs = Date.parse(task.nextRunAt);
+  return Number.isFinite(nextRunMs) ? nextRunMs : null;
+}
 
 // Keep the fork's explicit machine policy separate from the provider's scheduled Claude policy.
 export const make = Effect.gen(function* () {
@@ -39,16 +52,7 @@ export const make = Effect.gen(function* () {
     );
     if (message?.scheduledTaskId === undefined) return null;
     const task = yield* scheduledTasks.findSettled(message.scheduledTaskId);
-    if (
-      task === null ||
-      !task.enabled ||
-      task.threadId !== threadId ||
-      scheduledTaskThreadMode(task) !== "continue" ||
-      task.nextRunAt === null
-    )
-      return null;
-    const nextRunMs = Date.parse(task.nextRunAt);
-    return Number.isFinite(nextRunMs) ? nextRunMs : null;
+    return task === null ? null : nextRunInThreadMs(task, threadId);
   });
 
   const compactWhenDue = Effect.fn("IdleCompactionService.compactWhenDue")(
@@ -141,12 +145,20 @@ export const make = Effect.gen(function* () {
         // The next task would miss the cache, unless this run's own native background work is
         // still running. An unfinished checkpoint still owns the thread; retain the normal
         // before-expiry timer when that policy is enabled.
-        const compactNow =
+        let compactNow =
           nextRunMs !== null &&
           nextRunMs > window.endMs &&
           !window.hasNativeBackgroundWork &&
-          (latestRun?.checkpointId ||
+          (Boolean(latestRun?.checkpointId) ||
             !(yield* orchestrator.hasUnsettledCheckpointCapture(threadId)));
+        if (compactNow) {
+          // Another task may still reuse the warm cache.
+          const { tasks } = yield* scheduledTasks.list();
+          compactNow = tasks.every((task) => {
+            const taskRunMs = nextRunInThreadMs(task, threadId);
+            return taskRunMs === null || taskRunMs > window.endMs;
+          });
+        }
         if (!compactNow && recordsMode !== "beforeCacheExpires") return;
         if (!compactNow && nowMs < window.startMs) {
           yield* Effect.sleep(Duration.millis(window.startMs - nowMs));
