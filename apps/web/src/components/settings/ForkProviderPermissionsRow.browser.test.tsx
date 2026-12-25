@@ -41,14 +41,18 @@ it("sets a provider's own mode, offers only supported ones, and returns to the d
   await expect.element(trigger).toHaveTextContent("Use default");
 
   await userEvent.click(trigger);
-  await expect.element(page.getByRole("option", { name: "Full access" })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: /^Full access/ })).toBeVisible();
   if (import.meta.env.VITE_PROVIDER_PERMISSIONS_CAPTURE === "1") {
     await page.screenshot({ path: "../../../../../.t3/provider-permissions-evidence/open.png" });
   }
+  // Option names include the description, so an offered Auto would add a fifth entry.
   expect(
-    page.getByRole("option", { name: "Supported providers approve routine actions" }).elements(),
-  ).toHaveLength(0);
-  await userEvent.click(page.getByRole("option", { name: "Full access" }));
+    page
+      .getByRole("option")
+      .elements()
+      .map((option) => option.querySelector(".font-medium")?.textContent ?? option.textContent),
+  ).toEqual(["Use default", "Supervised", "Auto-accept edits", "Full access"]);
+  await userEvent.click(page.getByRole("option", { name: /^Full access/ }));
   expect(onUpdate).toHaveBeenLastCalledWith({ ...PI, defaultRuntimeMode: "full-access" });
   await expect.element(trigger).toHaveTextContent("Full access");
 
