@@ -18,10 +18,15 @@ export interface ReorderRow {
 export type StartModelReorder = (event: ReactPointerEvent<HTMLElement>, key: string) => void;
 export type StepModelReorder = (key: string, direction: -1 | 1) => void;
 
-/** The save's result, or undefined when nothing was sent. */
-type SaveOrder = (
-  order: ReadonlyArray<string>,
-) => void | Promise<AsyncResult.AsyncResult<unknown, unknown> | undefined>;
+type SaveOrderResult = boolean | AsyncResult.AsyncResult<unknown, unknown> | undefined;
+
+/** The save's result: true or a successful AsyncResult kept the order; anything else did not. */
+type SaveOrder = (order: ReadonlyArray<string>) => void | Promise<SaveOrderResult>;
+
+function orderSaved(result: SaveOrderResult | void): boolean {
+  if (result === true) return true;
+  return typeof result === "object" && result !== null && AsyncResult.isSuccess(result);
+}
 
 function scrollParent(element: HTMLElement, view: Window): HTMLElement | null {
   for (let parent = element.parentElement; parent; parent = parent.parentElement) {
@@ -134,7 +139,7 @@ export function useModelReorder({
     const entry = { listId, order: arranged, replaces: savedSignature };
     setDropped(entry);
     void Promise.resolve(onReorder(arranged)).then((result) => {
-      if (result && AsyncResult.isSuccess(result)) return;
+      if (orderSaved(result)) return;
       setDropped((current) => (current === entry ? null : current));
     });
   });

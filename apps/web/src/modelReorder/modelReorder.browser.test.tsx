@@ -44,8 +44,15 @@ function settings(props: Partial<ComponentProps<typeof ProviderModelsSection>>) 
   );
 }
 
-it("reorders a provider's models by dragging and with the arrow keys", async () => {
-  const results = [AsyncResult.success(undefined), AsyncResult.fail("offline")];
+it.each([
+  { kind: "boolean", saved: true, failed: false },
+  {
+    kind: "AsyncResult",
+    saved: AsyncResult.success(undefined),
+    failed: AsyncResult.fail("offline"),
+  },
+])("reorders a provider's models ($kind save result)", async ({ saved, failed }) => {
+  const results = [saved, failed];
   const onModelOrderChange = vi.fn(async () => results.shift());
   await using screen = await render(settings({ onModelOrderChange }));
   const order = () =>
@@ -57,8 +64,10 @@ it("reorders a provider's models by dragging and with the arrow keys", async () 
 
   await userEvent.dragAndDrop(handle("Terra", 5), handle("Astra", 1));
   const dragged = ["Terra", ...models.filter((name) => name !== "Terra")];
-  await vi.waitFor(() => expect(order()).toEqual(dragged));
-  expect(onModelOrderChange).toHaveBeenLastCalledWith(dragged);
+  await vi.waitFor(() => expect(onModelOrderChange).toHaveBeenLastCalledWith(dragged));
+  // Wait for the save promise to settle so a misread success would already have snapped back.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(order()).toEqual(dragged);
 
   handle("Terra", 1).element().focus();
   await userEvent.keyboard("{ArrowDown}");
@@ -79,7 +88,7 @@ it("keeps the last visible model on screen and focused when moved past the fold"
       onModelOrderChange: async (next) => {
         savedOrders.push(next);
         setModelOrder(next);
-        return AsyncResult.success(undefined);
+        return true;
       },
     });
   }
