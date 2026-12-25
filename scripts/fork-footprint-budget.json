@@ -330,7 +330,7 @@
     "apps/web/src/components/settings/AppearanceSettingsPanel.tsx": 5,
     "apps/web/src/components/settings/ConnectionsSettings.tsx": 4,
     "apps/web/src/components/settings/IntegrationsSettings.tsx": 5,
-    "apps/web/src/components/settings/ProviderInstanceCard.tsx": 16,
+    "apps/web/src/components/settings/ProviderInstanceDetail.tsx": 16,
     "apps/web/src/components/settings/ProviderModelsSection.tsx": 20,
     "apps/web/src/components/settings/ProviderSettingsForm.tsx": 19,
     "apps/web/src/components/settings/ProviderSettingsPanel.tsx": 6,
