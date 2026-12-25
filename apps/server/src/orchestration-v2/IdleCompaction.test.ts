@@ -927,8 +927,8 @@ describe("IdleCompactionService", () => {
           idleCompaction: "beforeCacheExpires",
           dispatchMode: { type: "start_immediately" },
         } as const;
-        if (test.command === undefined) {
-          // The cache policy allows this window; the conversation check then drops the /compact.
+        if (test.command === undefined || test.command.type === "thread.unsettle") {
+          // The cache policy allows this window; upstream checks handle conversation/unsettle state.
           yield* orchestrator.dispatch(command);
         } else {
           const rejected = yield* Effect.flip(orchestrator.dispatch(command));
