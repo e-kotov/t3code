@@ -16,6 +16,9 @@ on:
       # Upstream files that connect the setting.
       - "packages/contracts/src/providerInstance.ts"
       - "apps/server/src/policy/managedSettings.ts"
+      - "apps/server/src/serverRuntimeStartup.ts"
+      - "apps/server/src/environment/ServerEnvironment.ts"
+      - "apps/mobile/src/features/settings/ScheduledTaskPickerScreens.tsx"
       - "apps/server/src/provider/ProviderInstanceRegistry.ts"
       - "apps/server/src/mcp/toolkits/project/handlers.ts"
       - "apps/server/src/workflows/WorkflowAgentThreads.ts"
