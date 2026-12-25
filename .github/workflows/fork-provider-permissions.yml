@@ -13,6 +13,20 @@ on:
       - "apps/mobile/src/features/settings/ForkProviderPermissions.tsx"
       - "apps/mobile/src/features/threads/forkModelRuntimeMode*"
       - "apps/mobile-nitro/src/features/settings/ForkProviderPermissions.tsx"
+      # Upstream files that connect the setting.
+      - "packages/contracts/src/providerInstance.ts"
+      - "apps/server/src/policy/managedSettings.ts"
+      - "apps/server/src/provider/ProviderInstanceRegistry.ts"
+      - "apps/server/src/mcp/toolkits/project/handlers.ts"
+      - "apps/server/src/workflows/WorkflowAgentThreads.ts"
+      - "apps/web/src/components/ChatView.tsx"
+      - "apps/web/src/components/settings/ProviderInstanceCard.tsx"
+      - "apps/mobile/src/features/threads/ThreadSettingsSheet.tsx"
+      - "apps/mobile/src/features/threads/new-task-flow-provider.tsx"
+      - "apps/mobile/src/features/settings/SettingsProviderRouteScreen.tsx"
+      - "apps/mobile-nitro/src/state/newChat.ts"
+      - "apps/mobile-nitro/src/features/modelPicker/ModelPicker.tsx"
+      - "apps/mobile-nitro/src/features/settings/ProviderScreen.tsx"
 
 permissions:
   contents: read

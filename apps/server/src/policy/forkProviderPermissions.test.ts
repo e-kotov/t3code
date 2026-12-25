@@ -82,3 +82,28 @@ it("stores a narrower default the user chooses under a ceiling", () => {
     settings: { providerInstances: { [pi]: { defaultRuntimeMode: "approval-required" } } },
   });
 });
+
+it("accepts the whole provider map back when the policy also locks a provider", () => {
+  const managed = makeManagedSettings({
+    defaultRuntimeMode: { value: "auto", locked: true },
+    "providerInstances.pi": { value: { driver: "pi", displayName: "Company Pi" }, locked: true },
+  });
+  if (managed._tag === "Invalid") throw new Error(managed.reason);
+  const added = ProviderInstanceId.make("codex_second");
+  const patch = {
+    providerInstances: {
+      ...managed.settings.applyLocks(settings).providerInstances,
+      [added]: { driver: ProviderDriverKind.make("codex") },
+    },
+  };
+  expect(managed.settings.vetWrite(settings, { ...settings, ...patch }, patch)).toMatchObject({
+    _tag: "Allowed",
+    settings: {
+      providerInstances: {
+        [added]: { driver: "codex" },
+        [pi]: { defaultRuntimeMode: "full-access" },
+        [claude]: { defaultRuntimeMode: "auto" },
+      },
+    },
+  });
+});

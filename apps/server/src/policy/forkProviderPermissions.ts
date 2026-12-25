@@ -3,9 +3,11 @@ import { isRuntimeModeAbove, type RuntimeMode } from "@t3tools/contracts/provide
 import type { ServerSettings } from "@t3tools/contracts/settings";
 import { withDefaultRuntimeMode } from "@t3tools/shared/forkProviderPermissions";
 
+import type { ManagedSettings } from "./managedSettings.ts";
+
 /**
  * Keeps provider defaults inside the policy: a locked `defaultRuntimeMode` replaces them, and a
- * ceiling lowers the ones above it. `keepStoredProviderPermissions` keeps the stored values.
+ * ceiling lowers the ones above it. `keepingProviderPermissions` keeps the stored values.
  */
 export function boundProviderPermissions(
   settings: ServerSettings,
@@ -32,7 +34,7 @@ export function boundProviderPermissions(
  * Clients send a whole provider back on every edit, with the bounded default they were shown.
  * Keeps the user's stored one in its place, so it returns when the policy goes.
  */
-export function keepStoredProviderPermissions(
+function keepStoredProviderPermissions(
   next: ServerSettings,
   stored: ServerSettings,
   ceiling: RuntimeMode | undefined,
@@ -55,3 +57,25 @@ export function keepStoredProviderPermissions(
     ? next
     : { ...next, providerInstances: { ...next.providerInstances, ...Object.fromEntries(kept) } };
 }
+
+/** Restores after vetting: earlier, a stored value would look like an edit to a locked provider. */
+export const keepingProviderPermissions =
+  (
+    vetWrite: ManagedSettings["vetWrite"],
+    ceiling: RuntimeMode | undefined,
+    defaultLocked: boolean,
+  ): ManagedSettings["vetWrite"] =>
+  (current, next, patch) => {
+    const verdict = vetWrite(current, next, patch);
+    return verdict._tag === "Locked"
+      ? verdict
+      : {
+          ...verdict,
+          settings: keepStoredProviderPermissions(
+            verdict.settings,
+            current,
+            ceiling,
+            defaultLocked,
+          ),
+        };
+  };

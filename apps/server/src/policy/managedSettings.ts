@@ -15,7 +15,7 @@ import * as SchemaAST from "effect/SchemaAST";
 import { mapSettingsSecrets } from "../settingsSecrets.ts";
 import {
   boundProviderPermissions,
-  keepStoredProviderPermissions,
+  keepingProviderPermissions,
 } from "./forkProviderPermissions.ts";
 
 const encodeSettings = Schema.encodeSync(ServerSettings);
@@ -626,17 +626,11 @@ export function makeManagedSettings(
         ),
       ),
       applyLocks,
-      vetWrite: (current, next, patch) =>
-        vetWrite(
-          current,
-          keepStoredProviderPermissions(
-            next,
-            current,
-            maxRuntimeMode,
-            lockedPaths.includes("defaultRuntimeMode"),
-          ),
-          patch,
-        ),
+      vetWrite: keepingProviderPermissions(
+        vetWrite,
+        maxRuntimeMode,
+        lockedPaths.includes("defaultRuntimeMode"),
+      ),
       lockedPaths,
     },
   };

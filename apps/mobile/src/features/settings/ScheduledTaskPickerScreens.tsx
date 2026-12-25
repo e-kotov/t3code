@@ -96,6 +96,7 @@ export function ScheduledTaskModelPickerRouteScreen() {
         )
       }
       runtimeMode={editor.draft.runtimeMode}
+      runtimeModeFollowsModel={false}
       onUpdateRuntimeMode={(runtimeMode) =>
         setEditor((current) =>
           current

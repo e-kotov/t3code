@@ -303,7 +303,7 @@ type ThreadSettingsSessionProps = {
   readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
   readonly runtimeMode: RuntimeMode;
   /** The mode is a default that follows the model, so a model change must not store one. */
-  readonly runtimeModeFollowsModel?: boolean;
+  readonly runtimeModeFollowsModel: boolean;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
 };
 
@@ -565,7 +565,7 @@ function ThreadSettingsSessionProvider(
       props.onSelectModel(selection);
       const mode = runtimeModeToStoreForModel({
         runtimeMode: props.runtimeMode,
-        followsModel: props.runtimeModeFollowsModel === true,
+        followsModel: props.runtimeModeFollowsModel,
         supportedRuntimeModes: selection.supportedRuntimeModes,
       });
       if (mode !== null) props.onUpdateRuntimeMode(mode);
@@ -1347,6 +1347,7 @@ export function ExistingThreadSettingsRouteScreen({
         updateModelSelection({ ...modelSelection, options });
       }}
       runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
+      runtimeModeFollowsModel={false}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
       onClose={() => navigation.goBack()}
     />
