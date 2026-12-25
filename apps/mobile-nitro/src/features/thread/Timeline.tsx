@@ -514,8 +514,7 @@ function UserMessageBubbleContent(props: {
   /** Inherited history (a side chat's parent) resolves its links in the thread it was sent in. */
   readonly reply: OrchestrationV2ProjectedTurnItem | undefined;
 }) {
-  const { workspaceRoot, threadRef } = useActions();
-  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
+  const { workspaceRoot } = useActions();
   const theme = useTheme();
   const bubbleImages = props.bubbleAttachments.filter(isImageAttachment);
   return (
