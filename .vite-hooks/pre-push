@@ -10,21 +10,21 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
   if [ "$remote_sha" != "$zero" ] && [ "${FORK_ALLOW_MAIN_REWRITE:-}" != 1 ]; then
     if ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
-      echo "fork guard: origin/main has commits you do not have (likely the upstream-sync bot). Run 'git pull' first." >&2
+      echo "fork guard: origin/main has commits you do not have. Run 'git pull' first." >&2
       exit 1
     fi
     if ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
-      echo "fork guard: this push would rewrite main and drop commits (bot merges). Run 'git pull' and push again." >&2
+      echo "fork guard: this push would rewrite main and drop remote commits. Run 'git pull' and push again." >&2
       exit 1
     fi
   fi
   base=$remote_sha
   [ "$base" = "$zero" ] && base=$(git rev-parse upstream/main)
   changed=$(git diff --name-only "$base" "$local_sha")
-  # Upstream merges arrive through the bot; only the fork's own commits are judged here.
+  # Upstream merges arrive via sync PRs; only the fork's own commits are judged here.
   own=$(git log --no-merges --format=%H "$base..$local_sha" | while read -r c; do git diff-tree --no-commit-id --name-only -r "$c"; done | sort -u)
   if printf '%s\n' "$own" | grep -qE '\.(ts|tsx|kt|swift)$' && ! printf '%s\n' "$own" | grep -qE '\.test\.tsx?$'; then
-    echo "fork guard: warning: this push changes code but no test files. Add tests so the daily sync protects the feature." >&2
+    echo "fork guard: warning: this push changes code but no test files. Add tests so upstream sync checks protect the feature." >&2
   fi
   touched=$(printf '%s\n' "$own" | while read -r f; do
     if [ -n "$f" ] && git cat-file -e "upstream/main:$f" 2>/dev/null; then echo "  $f"; fi
@@ -37,9 +37,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   if [ "${FORK_SKIP_CHECKS:-}" = 1 ]; then
     echo "fork guard: FORK_SKIP_CHECKS=1, skipping fork checks." >&2
   elif [ ! -x node_modules/.bin/vp ]; then
-    echo "fork guard: no local dependencies, so the checks cannot run here. Let GitHub check it instead:" >&2
-    echo "  git push origin HEAD:refs/heads/sync/<name> && gh workflow run upstream-sync.yml -f branch=sync/<name>" >&2
-    echo "  (docs/operations/upstream-sync.md); the workflow moves main to the branch if it passes." >&2
+    echo "fork guard: no local dependencies, so the checks cannot run here. Push a branch and open a PR instead:" >&2
+    echo "  git push origin HEAD:refs/heads/sync/upstream-<name> && gh pr create --repo e-kotov/t3code --base main" >&2
+    echo "  (docs/operations/upstream-sync.md); Fork sync check validates the PR in GitHub Actions." >&2
     exit 1
   else
     echo "fork guard: running fork checks before pushing main (FORK_SKIP_CHECKS=1 skips)..." >&2
