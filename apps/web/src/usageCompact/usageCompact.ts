@@ -294,10 +294,8 @@ export function groupUsageWindows<T extends { readonly id?: string; readonly lab
   }
   if (groups.length > 1) {
     for (const group of groups) {
-      if (
-        group.title === null &&
-        group.rows.every((row) => row.window.id?.startsWith("gemini-"))
-      ) {
+      if (group.title !== null) continue;
+      if (group.rows.every((row) => row.window.id?.startsWith("gemini-"))) {
         group.title = "Gemini";
       }
     }

@@ -158,11 +158,10 @@ it("always includes the short weekday and clock time for resets", () => {
 });
 
 it("finds the account index with the soonest future reset", () => {
+  const resets = [null, Date.parse("2026-12-09T07:10:00Z"), Date.parse("2026-12-08T07:10:00Z")];
   const withResets = segments(50, 50, 50).map((segment, index) => ({
     ...segment,
-    resetAt: [null, Date.parse("2026-12-09T07:10:00Z"), Date.parse("2026-12-08T07:10:00Z")][
-      index
-    ]!,
+    resetAt: resets[index]!,
   }));
   expect(soonestResetIndex(withResets)).toBe(2);
   expect(soonestResetIndex(segments(50, 50))).toBe(-1);
