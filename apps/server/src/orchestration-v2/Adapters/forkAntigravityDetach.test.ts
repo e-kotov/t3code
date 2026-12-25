@@ -20,6 +20,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
 import * as TestClock from "effect/testing/TestClock";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import type * as EffectAcpErrors from "effect-acp/errors";
@@ -134,6 +135,7 @@ const openDetachHarness = Effect.fn("forkDetach.openHarness")(function* (options
   const selfInvocation = yield* resolveSelfInvocation();
   const offers: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
   const controllers: Array<FakeAcpRuntimeController> = [];
+  const promptCallbacks = yield* Queue.unbounded<void>();
   const steered = yield* Deferred.make<void>();
   const releaseSteer = yield* Deferred.make<void>();
   let promptCount = 0;
@@ -228,6 +230,9 @@ const openDetachHarness = Effect.fn("forkDetach.openHarness")(function* (options
     selfInvocation,
     flavor,
     continuationRequests: adapterOptions.continuationRequests!,
+    testHooks: {
+      afterPromptCallback: () => Queue.offer(promptCallbacks, undefined),
+    },
   });
 
   const modelSelection: ModelSelection = { instanceId, model: "gemini-test-low" };
@@ -250,6 +255,8 @@ const openDetachHarness = Effect.fn("forkDetach.openHarness")(function* (options
     harness,
     thread,
     offers,
+    promptCallbacks,
+    releaseFirstPrompt: Deferred.succeed(steered, undefined).pipe(Effect.asVoid),
     send,
     controller: () => controllers.at(-1)!,
     spawnCount: () => spawnCount,
@@ -532,6 +539,9 @@ describe("Antigravity fork settled-turn and one-shot timer detach", () => {
         yield* TestClock.adjust("11 seconds");
         assert.equal((yield* turn1.awaitTerminal()).status, "completed");
         assert.equal(agy.controller().cancels(), 0);
+        // Release turn 1's wire prompt so `hasPendingBackgroundWork` below reflects only the timers.
+        yield* agy.releaseFirstPrompt;
+        yield* Queue.take(agy.promptCallbacks);
 
         // Timers stay awaited past the 30-minute command hold and do not count as detached shell commands.
         yield* TestClock.adjust("2 hours");

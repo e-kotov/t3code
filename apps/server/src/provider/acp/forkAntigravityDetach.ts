@@ -42,11 +42,8 @@ export function antigravityOneShotScheduleDurationMillis(
   ) {
     return undefined;
   }
-  return Math.round(input.DurationSeconds * 1000);
-}
-
-export function isAntigravityOneShotScheduleTool(toolCall: AcpToolCallState): boolean {
-  return antigravityOneShotScheduleDurationMillis(toolCall) !== undefined;
+  const millis = Math.round(input.DurationSeconds * 1000);
+  return Number.isFinite(millis) && millis > 0 ? millis : undefined;
 }
 
 function readLatestStepFinalReplySync(file: string): boolean {

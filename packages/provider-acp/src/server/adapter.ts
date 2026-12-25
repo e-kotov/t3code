@@ -3570,7 +3570,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             return false;
           }
           const tool = context.tools.get(update.toolCallId);
-          if (tool !== undefined && isDetachableOpenPromptCommand(tool)) return true;
+          if (tool !== undefined) return isDetachableOpenPromptCommand(tool);
           const detachedOwner = Ref.getUnsafe(detachedUnawaitedTools).get(update.toolCallId);
           if (detachedOwner === undefined || detachedOwner.nativeThreadId !== context.nativeThreadId) {
             return false;
@@ -10950,12 +10950,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             );
             yield* Ref.update(detachedAwaitedToolIds, (current) => {
               const next = new Map(current);
-              for (const toolCallId of released) {
-                next.delete(toolCallId);
-                holdExpiredCommandIds.add(toolCallId);
-              }
+              for (const toolCallId of released) next.delete(toolCallId);
               return next;
             });
+            for (const toolCallId of released) holdExpiredCommandIds.add(toolCallId);
             yield* Effect.logWarning("orchestration-v2.acp-detached-awaited-command-released", {
               driver,
               toolCallIds: [...released],

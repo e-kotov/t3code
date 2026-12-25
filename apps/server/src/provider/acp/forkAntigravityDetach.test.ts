@@ -12,7 +12,6 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 import { normalizeAntigravityToolCall } from "./AntigravityProtocol.ts";
 import {
   antigravityOneShotScheduleDurationMillis,
-  isAntigravityOneShotScheduleTool,
   readAntigravityLatestStepIsFinalReply,
 } from "./forkAntigravityDetach.ts";
 
@@ -144,7 +143,6 @@ describe("antigravityOneShotScheduleDurationMillis", () => {
       ...(meta === undefined ? {} : { _meta: meta }),
     });
     assert.equal(antigravityOneShotScheduleDurationMillis(tool), expectedMs);
-    assert.equal(isAntigravityOneShotScheduleTool(tool), expectedMs !== undefined);
   });
 });
 
