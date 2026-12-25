@@ -10,14 +10,15 @@ import {
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { GaugeIcon } from "lucide-react";
-import { useState } from "react";
-import { useClientSettings } from "../hooks/useSettings";
+import { type CSSProperties, useState } from "react";
+import { useClientSettings, usePrimarySettings } from "../hooks/useSettings";
 import { ProviderInstanceIcon } from "../components/chat/ProviderInstanceIcon";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../components/ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { observeResize } from "../lib/observeResize";
 import { cn } from "../lib/utils";
+import { resolveHour12 } from "../timestampFormat";
 import {
   compactCountLabel,
   compactHttpQuotas,
@@ -28,16 +29,8 @@ import {
 } from "./usageCompact";
 import { ResetAvailability } from "./ResetAvailability";
 import { AccountLegend, AccountSplitBar } from "./AccountSplitBar";
+import { formatResetWeekdayTime } from "./accountSplit.logic";
 import { CompactPaceMark } from "./CompactPaceMark";
-
-// Four columns need the full popup width; narrower windows get two so quota labels stay readable.
-const GRID_COLUMNS = [
-  "",
-  "sm:grid-cols-1",
-  "sm:grid-cols-2",
-  "sm:grid-cols-3",
-  "sm:grid-cols-2 lg:grid-cols-4",
-] as const;
 
 /**
  * The chat header reserves room for this control, which sits in fixed titlebar controls outside
@@ -90,6 +83,7 @@ export function CompactUsageControl({
   const [open, setOpen] = useState(false);
   const clientPopupEnabled = useClientSettings((s) => s.usagePopupEnabled);
   const clientHoverDelayMs = useClientSettings((s) => s.usagePopupHoverDelayMs);
+  const timestampFormat = usePrimarySettings((s) => s.timestampFormat);
   const popupEnabled = explicitPopupEnabled ?? clientPopupEnabled;
   const hoverDelayMs = explicitHoverDelayMs ?? clientHoverDelayMs;
 
@@ -101,11 +95,48 @@ export function CompactUsageControl({
     }
   }
   const nowMinute = useNowMinute();
+  const hour12 = resolveHour12(timestampFormat);
   const now = explicitNow ?? Date.parse(`${nowMinute}:00Z`);
   const providers = compactUsage(accounts, now, drivers, activeModel, activeDriver);
   const customQuotas = compactHttpQuotas(quotaSources);
   const totalSections = providers.length + customQuotas.length;
   if (totalSections === 0) return null;
+  const sectionPooled = [
+    ...providers.map((provider) => provider.accounts.length > 1),
+    ...customQuotas.map(() => false),
+  ];
+  const maxCols = Math.min(totalSections, 4);
+  const desktopTracks = Array.from({ length: maxCols }, (_, col) =>
+    sectionPooled.some((pooled, index) => index % maxCols === col && pooled)
+      ? "minmax(0, 1.5fr)"
+      : "minmax(0, 1fr)",
+  );
+  const pooledCols = desktopTracks.filter((track) => track.includes("1.5fr")).length;
+  const popupWidthClass =
+    totalSections >= 4
+      ? pooledCols >= 2
+        ? "w-208"
+        : "w-192"
+      : totalSections === 3
+        ? pooledCols >= 2
+          ? "w-176"
+          : pooledCols === 1
+            ? "w-156"
+            : "w-144"
+        : totalSections === 2
+          ? pooledCols >= 2
+            ? "w-120"
+            : pooledCols === 1
+              ? "w-112"
+              : "w-96"
+          : "w-64";
+  const gridStyle = { "--usage-desktop-cols": desktopTracks.join(" ") } as CSSProperties;
+  const gridLayoutClass =
+    totalSections >= 4
+      ? "sm:grid-cols-2 sm:gap-x-4 lg:[grid-template-columns:var(--usage-desktop-cols)] lg:gap-x-0 lg:gap-y-3 lg:[&>*:not(:nth-child(4n))]:pr-3 lg:[&>*:not(:nth-child(4n+1))]:border-l lg:[&>*:not(:nth-child(4n+1))]:border-border/60 lg:[&>*:not(:nth-child(4n+1))]:pl-3 lg:[&>*:nth-child(n+5)]:border-t lg:[&>*:nth-child(n+5)]:border-border/60 lg:[&>*:nth-child(n+5)]:pt-3"
+      : totalSections >= 2
+        ? "sm:[grid-template-columns:var(--usage-desktop-cols)] sm:gap-y-0 sm:[&>*:not(:last-child)]:pr-3 sm:[&>*+*]:border-l sm:[&>*+*]:border-border/60 sm:[&>*+*]:pl-3"
+        : "";
   const summary = [
     ...providers.map((provider) => `${provider.label} ${percent(provider.remaining)}`),
     ...customQuotas.map((quota) => `${quota.label} ${percent(quota.remaining)}`),
@@ -233,17 +264,8 @@ export function CompactUsageControl({
         <PopoverPopup
           side="bottom"
           align="end"
-          padding="compact"
-          className={cn(
-            "overflow-x-hidden max-w-[calc(100vw-2rem)]",
-            totalSections >= 4
-              ? "w-192"
-              : totalSections === 3
-                ? "w-144"
-                : totalSections === 2
-                  ? "w-92"
-                  : "w-64",
-          )}
+          padding="default"
+          className={cn("overflow-x-hidden max-w-[calc(100vw-2rem)]", popupWidthClass)}
           initialFocus={false}
           finalFocus={false}
         >
@@ -281,13 +303,18 @@ export function CompactUsageControl({
           ) : null}
           <div
             className={cn(
-              "mt-2 grid max-h-[min(28rem,calc(var(--available-height)-4rem))] grid-cols-1 gap-x-4 gap-y-3 overflow-x-hidden overflow-y-auto",
-              GRID_COLUMNS[Math.min(totalSections, GRID_COLUMNS.length - 1)],
+              "mt-3 grid max-h-[min(32rem,calc(var(--available-height)-4rem))] grid-cols-1 gap-y-4 overflow-x-hidden overflow-y-auto",
+              gridLayoutClass,
             )}
+            style={gridStyle}
           >
             {providers.map((provider) => (
-              <section key={provider.driver} aria-label={provider.label} className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs font-medium">
+              <section
+                key={provider.driver}
+                aria-label={provider.label}
+                className="flex min-w-0 flex-col"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-semibold">
                   <ProviderInstanceIcon
                     driverKind={ProviderDriverKind.make(provider.driver)}
                     displayName={provider.label}
@@ -295,7 +322,12 @@ export function CompactUsageControl({
                     showBadge={false}
                   />
                   <span>{provider.label}</span>
-                  <span className="ms-auto font-mono text-3xs font-normal tabular-nums">
+                  <span
+                    className={cn(
+                      "ms-auto font-mono text-2xs font-semibold tabular-nums",
+                      quotaColor(provider.remaining),
+                    )}
+                  >
                     {percent(provider.remaining)}
                   </span>
                 </div>
@@ -306,57 +338,76 @@ export function CompactUsageControl({
                     <T>Limits unavailable</T>
                   </p>
                 ) : (
-                  groupUsageWindows(provider.windows).map((group) => (
+                  groupUsageWindows(provider.windows).map((group, groupIndex) => (
                     <div
                       key={`${group.rows[0]?.window.kind}:${group.rows[0]?.window.id}`}
-                      className="mt-1.5"
+                      className={cn("mt-2.5", groupIndex > 0 && "border-t border-border/60 pt-2")}
                     >
                       {group.title ? (
-                        <p className="text-3xs text-muted-foreground">{group.title}</p>
+                        <p className="mb-1.5 text-3xs font-medium text-muted-foreground">
+                          {group.title}
+                        </p>
                       ) : null}
-                      {group.rows.map(({ label, window }) => {
-                        const reset = window.resets.find((reset) => reset.at > now);
-                        const remaining = Math.max(0, Math.min(100, window.remainingPercent));
-                        return (
-                          <div key={`${window.kind}:${window.id}`} className="mt-0.5">
-                            <div className="grid grid-cols-[minmax(0,1fr)_2rem_3rem] items-baseline gap-1 text-3xs">
-                              <Tooltip>
-                                <TooltipTrigger render={<span className="truncate" />}>
-                                  {label}
-                                </TooltipTrigger>
-                                <TooltipPopup>{window.label}</TooltipPopup>
-                              </Tooltip>
-                              <span
-                                className={`text-right font-mono tabular-nums ${quotaColor(window.remainingPercent)}`}
-                              >
-                                {percent(window.remainingPercent)}
-                              </span>
-                              <span className="text-right whitespace-nowrap text-muted-foreground">
-                                {reset ? `↻ ${formatDuration(reset.at - now, m)}` : "n/a"}
-                              </span>
-                            </div>
-                            {provider.accounts.length > 1 ? (
-                              <AccountSplitBar window={window} now={now} />
-                            ) : (
-                              <div className="relative mt-0.5 h-0.5 rounded-full bg-muted">
-                                <div
-                                  className="h-full rounded-full bg-muted-foreground"
-                                  style={{ width: `${remaining}%` }}
-                                />
-                                <CompactPaceMark
-                                  timeLeft={reset ? window.paceRemainingPercent : null}
-                                  remaining={remaining}
-                                />
+                      <div className="flex flex-col gap-2.5">
+                        {group.rows.map(({ label, window }) => {
+                          const reset = window.resets.find((reset) => reset.at > now);
+                          const remaining = Math.max(0, Math.min(100, window.remainingPercent));
+                          return (
+                            <div key={`${window.kind}:${window.id}`}>
+                              <div className="flex items-baseline justify-between gap-2 text-3xs">
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <span className="truncate font-medium text-foreground" />
+                                    }
+                                  >
+                                    {label}
+                                  </TooltipTrigger>
+                                  <TooltipPopup>{window.label}</TooltipPopup>
+                                </Tooltip>
+                                <span
+                                  className={cn(
+                                    "shrink-0 font-mono font-semibold tabular-nums",
+                                    quotaColor(window.remainingPercent),
+                                  )}
+                                >
+                                  {percent(window.remainingPercent)}
+                                </span>
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                              {provider.accounts.length > 1 ? (
+                                <AccountSplitBar window={window} now={now} />
+                              ) : (
+                                <>
+                                  <div className="relative mt-1 h-1.5 rounded-full bg-muted">
+                                    <div
+                                      className="h-full rounded-full bg-muted-foreground"
+                                      style={{ width: `${remaining}%` }}
+                                    />
+                                    <CompactPaceMark
+                                      timeLeft={reset ? window.paceRemainingPercent : null}
+                                    />
+                                  </div>
+                                  {reset ? (
+                                    <div className="mt-1 flex items-baseline justify-between gap-2 font-mono text-3xs tabular-nums text-muted-foreground">
+                                      <span className="whitespace-nowrap text-foreground/85">
+                                        {`↻ ${formatDuration(reset.at - now, m)}`}
+                                      </span>
+                                      <span className="whitespace-nowrap">
+                                        {formatResetWeekdayTime(reset.at, { hour12 })}
+                                      </span>
+                                    </div>
+                                  ) : null}
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   ))
                 )}
                 {provider.accounts.length > 0 ? (
-                  <p className="mt-1 text-3xs text-muted-foreground">
+                  <p className="mt-auto pt-2.5 text-3xs text-muted-foreground">
                     {gt`Checked ${{
                       time: new Date(
                         Math.min(
@@ -364,18 +415,23 @@ export function CompactUsageControl({
                             Date.parse(account.limits.checkedAt),
                           ),
                         ),
-                      ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                      ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12 }),
                     }}`}
                   </p>
                 ) : null}
               </section>
             ))}
             {customQuotas.map((quota) => (
-              <section key={quota.key} aria-label={quota.label} className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs font-medium">
+              <section key={quota.key} aria-label={quota.label} className="flex min-w-0 flex-col">
+                <div className="flex items-center gap-1.5 text-xs font-semibold">
                   <GaugeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="truncate">{quota.label}</span>
-                  <span className="ms-auto font-mono text-3xs font-normal tabular-nums">
+                  <span
+                    className={cn(
+                      "ms-auto font-mono text-2xs font-semibold tabular-nums",
+                      quotaColor(quota.remaining),
+                    )}
+                  >
                     {percent(quota.remaining)}
                   </span>
                 </div>
@@ -384,54 +440,73 @@ export function CompactUsageControl({
                     <T>Limits unavailable</T>
                   </p>
                 ) : (
-                  groupUsageWindows(quota.windows).map((group) => (
+                  groupUsageWindows(quota.windows).map((group, groupIndex) => (
                     <div
                       key={`${group.rows[0]?.window.kind}:${group.rows[0]?.window.id}`}
-                      className="mt-1.5"
+                      className={cn("mt-2.5", groupIndex > 0 && "border-t border-border/60 pt-2")}
                     >
                       {group.title ? (
-                        <p className="text-3xs text-muted-foreground">{group.title}</p>
+                        <p className="mb-1.5 text-3xs font-medium text-muted-foreground">
+                          {group.title}
+                        </p>
                       ) : null}
-                      {group.rows.map(({ label, window }) => {
-                        const resetAt =
-                          window.resetAt !== null && window.resetAt > now ? window.resetAt : null;
-                        const remaining = Math.max(0, Math.min(100, window.remainingPercent));
-                        return (
-                          <div key={`${window.kind}:${window.id}`} className="mt-0.5">
-                            <div className="grid grid-cols-[minmax(0,1fr)_2rem_3rem] items-baseline gap-1 text-3xs">
-                              <Tooltip>
-                                <TooltipTrigger render={<span className="truncate" />}>
-                                  {compactCountLabel(label)}
-                                </TooltipTrigger>
-                                <TooltipPopup>{window.label}</TooltipPopup>
-                              </Tooltip>
-                              <span
-                                className={`text-right font-mono tabular-nums ${quotaColor(window.remainingPercent)}`}
-                              >
-                                {percent(window.remainingPercent)}
-                              </span>
-                              <span className="text-right whitespace-nowrap text-muted-foreground">
-                                {resetAt !== null ? `↻ ${formatDuration(resetAt - now, m)}` : "n/a"}
-                              </span>
+                      <div className="flex flex-col gap-2.5">
+                        {group.rows.map(({ label, window }) => {
+                          const resetAt =
+                            window.resetAt !== null && window.resetAt > now ? window.resetAt : null;
+                          const remaining = Math.max(0, Math.min(100, window.remainingPercent));
+                          return (
+                            <div key={`${window.kind}:${window.id}`}>
+                              <div className="flex items-baseline justify-between gap-2 text-3xs">
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <span className="truncate font-medium text-foreground" />
+                                    }
+                                  >
+                                    {compactCountLabel(label)}
+                                  </TooltipTrigger>
+                                  <TooltipPopup>{window.label}</TooltipPopup>
+                                </Tooltip>
+                                <span
+                                  className={cn(
+                                    "shrink-0 font-mono font-semibold tabular-nums",
+                                    quotaColor(window.remainingPercent),
+                                  )}
+                                >
+                                  {percent(window.remainingPercent)}
+                                </span>
+                              </div>
+                              <div className="relative mt-1 h-1.5 rounded-full bg-muted">
+                                <div
+                                  className="h-full rounded-full bg-muted-foreground"
+                                  style={{ width: `${remaining}%` }}
+                                />
+                              </div>
+                              {resetAt !== null ? (
+                                <div className="mt-1 flex items-baseline justify-between gap-2 font-mono text-3xs tabular-nums text-muted-foreground">
+                                  <span className="whitespace-nowrap text-foreground/85">
+                                    {`↻ ${formatDuration(resetAt - now, m)}`}
+                                  </span>
+                                  <span className="whitespace-nowrap">
+                                    {formatResetWeekdayTime(resetAt, { hour12 })}
+                                  </span>
+                                </div>
+                              ) : null}
                             </div>
-                            <div className="mt-0.5 h-0.5 overflow-hidden rounded-full bg-muted">
-                              <div
-                                className="h-full rounded-full bg-muted-foreground"
-                                style={{ width: `${remaining}%` }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
                   ))
                 )}
                 {Number.isFinite(Date.parse(quota.checkedAt)) ? (
-                  <p className="mt-1 text-3xs text-muted-foreground">
+                  <p className="mt-auto pt-2.5 text-3xs text-muted-foreground">
                     {gt`Checked ${{
                       time: new Date(Date.parse(quota.checkedAt)).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
+                        hour12,
                       }),
                     }}`}
                   </p>

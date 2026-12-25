@@ -3,13 +3,15 @@ import { collectStableLimitPools } from "@t3tools/shared/forkStableAccountOrder"
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { collectLimitPools, type LimitAccount } from "@t3tools/shared/usageLimits";
 import {
+  accountBarGridColumns,
   accountColors,
   accountInitials,
-  accountResetLabels,
   accountSegments,
   accountSplitDetail,
-  formatAccountReset,
+  earlierResetSegment,
+  formatResetWeekdayTime,
   lowestSegment,
+  soonestResetIndex,
 } from "./accountSplit.logic";
 
 const NOW = Date.parse("2026-12-04T16:10:00Z");
@@ -92,37 +94,105 @@ const segments = (...remaining: Array<number | null>) =>
     remaining: value,
     timeLeft: null,
     resetAt: null,
+    weight: 1,
   }));
 
 it.each([
   { remaining: [50], expected: "none" },
-  { remaining: [50, 60], expected: "none" },
+  { remaining: [50, 50], expected: "full" },
   { remaining: [50, 61], expected: "full" },
   { remaining: [12, null], expected: "full" },
   { remaining: [null, null], expected: "none" },
-  { remaining: [12, 84, 0], expected: "short" },
+  { remaining: [12, 84, 0], expected: "full" },
   { remaining: [12, 84, 0, 55], expected: "lowest" },
 ] as const)("labels $remaining as $expected", ({ remaining, expected }) => {
   expect(accountSplitDetail(segments(...remaining))).toBe(expected);
 });
 
-const HOUR = 60 * 60 * 1000;
-it.each([
-  { remaining: [0, 0], resets: [NOW + 2 * HOUR, NOW + 90 * HOUR], expected: "full" },
-  { remaining: [20, 25], resets: [NOW + 2 * HOUR, NOW + 90 * HOUR], expected: "full" },
-  { remaining: [0, 0], resets: [NOW + 2 * HOUR, NOW + 2.5 * HOUR], expected: "none" },
-  { remaining: [90, 95], resets: [NOW + 2 * HOUR, NOW + 90 * HOUR], expected: "none" },
-  { remaining: [0, 0], resets: [NOW + 2 * HOUR, null], expected: "none" },
-] as const)(
-  "labels $remaining resetting at $resets as $expected",
-  ({ remaining, resets, expected }) => {
-    const split = segments(...remaining).map((segment, index) => ({
-      ...segment,
-      resetAt: resets[index] ?? null,
-    }));
-    expect(accountSplitDetail(split)).toBe(expected);
-  },
-);
+it("carries plan weights into segments and scales bar grid tracks proportionally", () => {
+  const weighted = weeklyPool([
+    account("A1", [weekly(20, "2026-12-08T07:10:00Z")], { quotaPlan: { preset: "ai-pro" } }),
+    account("A2", [weekly(80, "2026-12-09T07:10:00Z")], { quotaPlan: { preset: "free" } }),
+  ]);
+  const weightedSegments = accountSegments(weighted, NOW);
+  expect(weightedSegments.map(({ weight }) => weight)).toEqual([5, 1]);
+  expect(accountBarGridColumns(weightedSegments)).toBe("minmax(14px, 5fr) minmax(14px, 1fr)");
+  expect(accountBarGridColumns([{ weight: 20 }, { weight: 1 }])).toBe(
+    "minmax(14px, 20fr) minmax(14px, 1fr)",
+  );
+  const equal = weeklyPool([
+    account("A1", [weekly(20, "2026-12-08T07:10:00Z")]),
+    account("A2", [weekly(80, "2026-12-09T07:10:00Z")]),
+  ]);
+  const equalSegments = accountSegments(equal, NOW);
+  expect(equalSegments.map(({ weight }) => weight)).toEqual([1, 1]);
+  expect(accountBarGridColumns(equalSegments)).toBe("minmax(14px, 1fr) minmax(14px, 1fr)");
+});
+
+function codex(
+  name: string,
+  windows: LimitAccount["limits"]["windows"],
+  plan?: string,
+): LimitAccount {
+  return account(name, windows, {
+    key: `codex:${name}`,
+    driver: ProviderDriverKind.make("codex"),
+    plan,
+  });
+}
+
+function codexWeekly(accounts: readonly LimitAccount[]) {
+  const [pool] = collectLimitPools(accounts, NOW);
+  const window = pool?.windows.find(({ kind }) => kind === "weekly");
+  if (!window) throw new Error("missing pooled codex weekly window");
+  return window;
+}
+
+const weightMap = (window: ReturnType<typeof codexWeekly>) =>
+  Object.fromEntries(
+    accountSegments(window, NOW).map(({ account, weight }) => [account.displayName, weight]),
+  );
+
+it("keeps contributing weights when a missing or expired account has an unknown plan", () => {
+  const missing = codexWeekly([
+    codex("Pro 200", [weekly(10, "2026-12-08T07:10:00Z")], "ChatGPT Pro 200 Subscription"),
+    codex("Plus", [weekly(90, "2026-12-08T07:10:00Z")], "ChatGPT Plus Subscription"),
+    codex("Unknown", [{ id: "primary", kind: "session", label: "5h", usedPercent: 20 }]),
+  ]);
+  expect(missing.remainingPercent).toBe(86);
+  expect(weightMap(missing)).toEqual({ "Pro 200": 20, Plus: 1, Unknown: 1 });
+
+  const expired = codexWeekly([
+    codex("Pro 200", [weekly(10, "2026-12-08T07:10:00Z")], "ChatGPT Pro 200 Subscription"),
+    codex("Plus", [weekly(90, "2026-12-08T07:10:00Z")], "ChatGPT Plus Subscription"),
+    codex("Unknown", [weekly(50, "2026-12-04T15:00:00Z")]),
+  ]);
+  expect(expired.remainingPercent).toBe(86);
+  expect(weightMap(expired)).toEqual({ "Pro 200": 20, Plus: 1, Unknown: 1 });
+
+  const unweighted = codexWeekly([
+    codex("Pro 200", [weekly(10, "2026-12-08T07:10:00Z")], "ChatGPT Pro 200 Subscription"),
+    codex("Unknown", [weekly(50, "2026-12-08T07:10:00Z")]),
+    codex(
+      "Plus",
+      [{ id: "primary", kind: "session", label: "5h", usedPercent: 20 }],
+      "ChatGPT Plus Subscription",
+    ),
+  ]);
+  expect(weightMap(unweighted)).toEqual({ "Pro 200": 1, Unknown: 1, Plus: 1 });
+
+  const single = weeklyPool([
+    account("A1", [weekly(20, "2026-12-08T07:10:00Z")], { quotaPlan: { preset: "ai-pro" } }),
+    account("A2", [{ id: "gemini-5h", kind: "session", label: "Session", usedPercent: 0 }], {
+      quotaPlan: { preset: "free" },
+    }),
+  ]);
+  expect(
+    Object.fromEntries(
+      accountSegments(single, NOW).map(({ account, weight }) => [account.displayName, weight]),
+    ),
+  ).toEqual({ A1: 5, A2: 1 });
+});
 
 it("finds the account with the least quota left", () => {
   expect(lowestSegment(segments(55, null, 3, 40))?.remaining).toBe(3);
@@ -147,14 +217,54 @@ it("shows the soonest refill among tied lowest accounts without reordering colum
   expect(lowestSegment(split)?.account.displayName).toBe("B");
 });
 
-it("shows only the time for a reset later today and adds the weekday otherwise", () => {
+it("always includes the short weekday and clock time for resets", () => {
   const options = { hour12: false, locale: "en-GB", timeZone: "UTC" };
-  expect(formatAccountReset(Date.parse("2026-12-04T20:42:00Z"), NOW, false, options)).toBe("20:42");
-  expect(formatAccountReset(Date.parse("2026-12-08T07:10:00Z"), NOW, false, options)).toBe(
-    "Tue 07:10",
+  expect(formatResetWeekdayTime(Date.parse("2026-12-04T20:42:00Z"), options)).toBe("Fri 20:42");
+  expect(formatResetWeekdayTime(Date.parse("2026-12-08T07:10:00Z"), options)).toBe("Tue 07:10");
+});
+
+it("finds the account index with the soonest future reset", () => {
+  const resets = [null, Date.parse("2026-12-09T07:10:00Z"), Date.parse("2026-12-08T07:10:00Z")];
+  const withResets = segments(50, 50, 50).map((segment, index) => ({
+    ...segment,
+    resetAt: resets[index]!,
+  }));
+  expect(soonestResetIndex(withResets)).toBe(2);
+  expect(soonestResetIndex(segments(50, 50))).toBe(-1);
+
+  const tiedAt = Date.parse("2026-12-08T07:10:00Z");
+  const tied = segments(80, 20, 10).map((segment, index) => ({
+    ...segment,
+    resetAt: index < 2 ? tiedAt : Date.parse("2026-12-09T07:10:00Z"),
+  }));
+  expect(soonestResetIndex(tied)).toBe(1);
+});
+
+it("returns an earlier-resetting account only when it resets sooner than the lowest one", () => {
+  const t1 = Date.parse("2026-12-05T07:10:00Z");
+  const t2 = Date.parse("2026-12-09T07:10:00Z");
+  const same = segments(90, 80, 3, 60).map((segment) => ({ ...segment, resetAt: t1 }));
+  expect(earlierResetSegment(same, lowestSegment(same))).toBeNull();
+
+  const lowestFirst = segments(90, 80, 3, 60).map((segment, index) => ({
+    ...segment,
+    resetAt: index === 2 ? t1 : t2,
+  }));
+  expect(earlierResetSegment(lowestFirst, lowestSegment(lowestFirst))).toBeNull();
+
+  const alphaFirst = segments(90, 80, 3, 60).map((segment, index) => ({
+    ...segment,
+    resetAt: index === 0 ? t1 : t2,
+  }));
+  expect(earlierResetSegment(alphaFirst, lowestSegment(alphaFirst))).toBe(alphaFirst[0]);
+
+  const lowestMissingReset = segments(90, 80, 3, 60).map((segment, index) => ({
+    ...segment,
+    resetAt: index === 0 ? t1 : index === 2 ? null : t2,
+  }));
+  expect(earlierResetSegment(lowestMissingReset, lowestSegment(lowestMissingReset))).toBe(
+    lowestMissingReset[0],
   );
-  expect(formatAccountReset(Date.parse("2026-12-08T07:10:00Z"), NOW, true, options)).toBe("Tue");
-  expect(formatAccountReset(Date.parse("2026-12-04T20:42:00Z"), NOW, true, options)).toBe("20:42");
 });
 
 it("names accounts by display name, then email, then position", () => {
@@ -179,27 +289,4 @@ it("uses an account's provider accent colour and otherwise a fixed neutral fallb
     chipForeground: "var(--muted-foreground)",
   });
   expect(second).toEqual(first);
-});
-
-it("adds the time to short labels when the weekday alone would repeat for different resets", () => {
-  const options = { hour12: false, locale: "en-GB", timeZone: "UTC" };
-  const resets = ["2026-12-08T07:10:00Z", "2026-12-08T17:10:00Z", "2026-12-08T21:10:00Z"];
-  const exhausted = segments(0, 0, 0).map((segment, index) => ({
-    ...segment,
-    resetAt: Date.parse(resets[index]!),
-  }));
-  expect(accountResetLabels(exhausted, NOW, true, options)).toEqual([
-    "Tue 07:10",
-    "Tue 17:10",
-    "Tue 21:10",
-  ]);
-  const distinctDays = exhausted.map((segment, index) => ({
-    ...segment,
-    resetAt: Date.parse(
-      ["2026-12-05T07:10:00Z", "2026-12-08T07:10:00Z", "2026-12-09T07:10:00Z"][index]!,
-    ),
-  }));
-  expect(accountResetLabels(distinctDays, NOW, true, options)).toEqual(["Sat", "Tue", "Wed"]);
-  const sameReset = exhausted.map((segment) => ({ ...segment, resetAt: Date.parse(resets[0]!) }));
-  expect(accountResetLabels(sameReset, NOW, true, options)).toEqual(["Tue", "Tue", "Tue"]);
 });

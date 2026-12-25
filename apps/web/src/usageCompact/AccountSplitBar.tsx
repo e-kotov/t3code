@@ -1,17 +1,22 @@
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { describeAccountQuotaPlan, formatQuotaWeight } from "@t3tools/shared/forkQuotaPlan";
 import type { LimitAccount, LimitPoolWindow } from "@t3tools/shared/usageLimits";
+import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { usePrimarySettings } from "../hooks/useSettings";
+import { cn } from "../lib/utils";
 import { resolveHour12 } from "../timestampFormat";
 import { CompactPaceMark } from "./CompactPaceMark";
 import {
+  accountBarGridColumns,
   accountColors,
   accountInitials,
-  accountResetLabels,
   accountSegments,
   accountSplitDetail,
+  earlierResetSegment,
+  formatResetWeekdayTime,
   lowestSegment,
+  soonestResetIndex,
   type AccountSegment,
 } from "./accountSplit.logic";
 
@@ -38,34 +43,44 @@ export function AccountLegend({ accounts }: { accounts: readonly LimitAccount[] 
   if (accounts.length < 2) return null;
   const named = accounts.length <= 3 && accounts.some((account) => account.displayName);
   return (
-    <p className="flex min-w-0 items-center gap-1 text-3xs text-muted-foreground">
+    <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-3xs text-muted-foreground">
       {accounts.map((account, position) => {
         const plan = describeAccountQuotaPlan(account);
-        const name = account.displayName ?? accountInitials(account, position);
+        const colors = accountColors(account);
+        const initials = accountInitials(account, position);
+        const name = account.displayName ?? initials;
         const planLabel = plan?.label === "Custom" ? customPlanLabel : plan?.label;
         const planSummary = planLabel
           ? plan?.weight !== null && plan?.weight !== undefined
             ? `${planLabel} (${formatQuotaWeight(plan.weight)})`
             : planLabel
           : null;
-        const content = (
+        const content = named ? (
           <>
-            <AccountChip account={account} position={position} />
-            {named && account.displayName ? (
-              <span className="truncate">{account.displayName}</span>
+            <span
+              role="img"
+              aria-label={gt`Account ${{ initials }}`}
+              className="size-1.5 shrink-0 rounded-full"
+              style={{ backgroundColor: colors.fill }}
+            />
+            <span className="truncate">{name}</span>
+            {planSummary ? (
+              <span className="truncate text-muted-foreground/80">{`· ${planSummary}`}</span>
             ) : null}
           </>
+        ) : (
+          <AccountChip account={account} position={position} />
         );
         if (!planSummary) {
           return (
-            <span key={account.key} className="flex min-w-0 items-center gap-0.5">
+            <span key={account.key} className="flex min-w-0 items-center gap-1">
               {content}
             </span>
           );
         }
         return (
           <Tooltip key={account.key}>
-            <TooltipTrigger render={<span className="flex min-w-0 items-center gap-0.5" />}>
+            <TooltipTrigger render={<span className="flex min-w-0 items-center gap-1" />}>
               {content}
             </TooltipTrigger>
             <TooltipPopup>{`${name} · ${planSummary}`}</TooltipPopup>
@@ -79,22 +94,75 @@ export function AccountLegend({ accounts }: { accounts: readonly LimitAccount[] 
   );
 }
 
-function SegmentLabel({ segment, reset }: { segment: AccountSegment; reset: string | null }) {
+function AccountRow({
+  segment,
+  position,
+  now,
+  hour12,
+  isSoonest,
+}: {
+  segment: AccountSegment;
+  position: number;
+  now: number;
+  hour12: boolean;
+  isSoonest: boolean;
+}) {
   const gt = useGT();
-  if (segment.remaining === null) {
-    return <span className="truncate">{gt`Unavailable`}</span>;
-  }
+  const m = useMessages();
+  const colors = accountColors(segment.account);
+  const initials = accountInitials(segment.account, position);
+  const resetTone = isSoonest ? "text-foreground" : "text-muted-foreground";
+  const pctTone =
+    segment.remaining === null
+      ? "text-muted-foreground"
+      : segment.remaining <= 10
+        ? "text-destructive-foreground"
+        : segment.remaining <= 25
+          ? "text-warning-foreground"
+          : "text-foreground";
   return (
-    <span className="truncate">
-      <span className="font-mono font-semibold text-foreground tabular-nums">
-        {`${segment.remaining}%`}
+    <div className="grid grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-1 text-3xs leading-tight">
+      <span
+        className="inline-flex h-3.5 min-w-4.5 shrink-0 items-center justify-center rounded-sm px-1 text-4xs leading-none font-bold"
+        style={{ backgroundColor: colors.chip, color: colors.chipForeground }}
+      >
+        {initials}
       </span>
-      {reset === null ? null : ` ${reset}`}
-    </span>
+      {segment.remaining === null ? (
+        <span className="col-span-3 truncate text-muted-foreground">{gt`Unavailable`}</span>
+      ) : (
+        <>
+          <span className={cn("text-right font-mono font-semibold tabular-nums", pctTone)}>
+            {`${segment.remaining}%`}
+          </span>
+          {segment.resetAt !== null ? (
+            <>
+              <span
+                className={cn("text-right font-mono whitespace-nowrap tabular-nums", resetTone)}
+              >
+                {`↻ ${formatDuration(segment.resetAt - now, m)}`}
+              </span>
+              <span
+                className={cn(
+                  "pl-1 text-right font-mono whitespace-nowrap tabular-nums",
+                  resetTone,
+                )}
+              >
+                {formatResetWeekdayTime(segment.resetAt, { hour12 })}
+              </span>
+            </>
+          ) : (
+            <span aria-hidden className="col-span-2 text-right font-mono text-muted-foreground">
+              –
+            </span>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
-/** A pooled window split into one bar per account, with each account's reset where they differ. */
+/** A pooled window split into plan-weighted bars with each account's own reset time. */
 export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now: number }) {
   const gt = useGT();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
@@ -102,12 +170,13 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
   const segments = accountSegments(window, now);
   const detail = accountSplitDetail(segments);
   const lowest = detail === "lowest" ? lowestSegment(segments) : null;
-  const resets = accountResetLabels(segments, now, detail === "short", { hour12 });
-  const columns = { gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` };
+  const earlierReset = earlierResetSegment(segments, lowest);
+  const soonestIdx = soonestResetIndex(segments);
+  const barColumns = { gridTemplateColumns: accountBarGridColumns(segments) };
   const unavailable = gt`Unavailable`;
   return (
     <>
-      <div className="mt-0.5 grid gap-0.5" style={columns}>
+      <div className="mt-1 grid gap-1" style={barColumns}>
         {segments.map((segment, position) => {
           const name = segment.account.displayName ?? accountInitials(segment.account, position);
           if (segment.remaining === null) {
@@ -117,7 +186,7 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
                 key={segment.account.key}
                 role="img"
                 aria-label={`${name}: ${unavailable}`}
-                className="h-1 rounded-full border border-dashed border-muted-foreground/60"
+                className="h-1.5 rounded-full border border-dashed border-muted-foreground/60"
               />
             );
           }
@@ -126,7 +195,7 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
               key={segment.account.key}
               role="img"
               aria-label={gt`${{ name }}: ${{ remaining: segment.remaining }}% left`}
-              className="relative h-1 rounded-full bg-muted"
+              className="relative h-1.5 rounded-full bg-muted"
             >
               <span
                 className="block h-full rounded-full"
@@ -135,26 +204,43 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
                   backgroundColor: accountColors(segment.account).fill,
                 }}
               />
-              <CompactPaceMark timeLeft={segment.timeLeft} remaining={segment.remaining} />
+              <CompactPaceMark timeLeft={segment.timeLeft} />
             </span>
           );
         })}
       </div>
-      {detail === "full" || detail === "short" ? (
-        <div className="grid gap-0.5 text-3xs text-muted-foreground" style={columns}>
+      {detail === "full" ? (
+        <div className="mt-1.5 flex flex-col gap-1">
           {segments.map((segment, position) => (
-            <SegmentLabel
+            <AccountRow
               key={segment.account.key}
               segment={segment}
-              reset={resets[position] ?? null}
+              position={position}
+              now={now}
+              hour12={hour12}
+              isSoonest={position === soonestIdx}
             />
           ))}
         </div>
       ) : null}
       {lowest ? (
-        <div className="flex items-center gap-1 text-3xs text-muted-foreground">
-          <AccountChip account={lowest.account} position={segments.indexOf(lowest)} />
-          <SegmentLabel segment={lowest} reset={resets[segments.indexOf(lowest)] ?? null} />
+        <div className="mt-1.5 flex flex-col gap-1">
+          <AccountRow
+            segment={lowest}
+            position={segments.indexOf(lowest)}
+            now={now}
+            hour12={hour12}
+            isSoonest={earlierReset === null && lowest.resetAt !== null}
+          />
+          {earlierReset ? (
+            <AccountRow
+              segment={earlierReset}
+              position={segments.indexOf(earlierReset)}
+              now={now}
+              hour12={hour12}
+              isSoonest
+            />
+          ) : null}
         </div>
       ) : null}
     </>
