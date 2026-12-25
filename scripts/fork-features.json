@@ -49,7 +49,7 @@
         "apps/mobile/src/features/threads/forkThreadRowCacheLogic.test.ts",
         "apps/web/src/components/chat/CacheHud.browser.test.tsx",
         "apps/web/src/components/sidebar/SidebarThreadCache.test.tsx",
-        "packages/shared/src/forkSidebarRowLayout.test.ts"
+        "packages/shared/src/sidebarRowLayout.fork.test.ts"
       ]
     },
     {
@@ -130,7 +130,7 @@
         "apps/web/src/components/settings/TargetedLocalMachineConnection.browser.test.tsx",
         "apps/mobile/src/features/home/machineFilterPresentation.test.ts",
         "apps/mobile/src/features/home/useMachineFilterEnvironments.test.tsx",
-        "apps/web/src/components/forkSidebarLogic.test.ts"
+        "apps/web/src/components/Sidebar.logic.fork.test.ts"
       ]
     },
     {
@@ -183,7 +183,7 @@
         "apps/web/src/browser/useOpenLink.proxy.test.ts",
         "apps/web/src/components/ChatMarkdown.proxy.browser.test.tsx",
         "apps/web/src/components/preview/PreviewView.proxy.browser.test.tsx",
-        "apps/mobile/src/features/browser/forkBrowserTabs.test.ts"
+        "apps/mobile/src/features/browser/browserTabs.fork.test.ts"
       ]
     },
     {
