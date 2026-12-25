@@ -1,4 +1,3 @@
-// oxlint-disable effecttsgo/node-builtin-import -- node:sqlite reads the native session log.
 import * as NodeSqlite from "node:sqlite";
 
 import type { AcpToolCallState } from "@t3tools/provider-acp/server/runtimeModel";
@@ -63,26 +62,27 @@ function readLatestStepFinalReplySync(file: string): boolean {
     );
     const hasStatus = columns.has("status");
     const hasFormat = columns.has("step_format");
+    // Read metadata and bounded payload in one statement so a concurrent insert cannot split them.
     const row = database
       .prepare(
-        `SELECT idx, step_type AS type, ${hasStatus ? "status" : "NULL"} AS status,
-           ${hasFormat ? "step_format" : "NULL"} AS format
+        `SELECT step_type AS type,
+           ${hasStatus ? "status" : "NULL"} AS status,
+           ${hasFormat ? "step_format" : "NULL"} AS format,
+           CASE
+             WHEN step_type = ? AND length(step_payload) <= ? THEN step_payload
+             ELSE NULL
+           END AS payload
          FROM steps ORDER BY idx DESC LIMIT 1`,
       )
-      .get();
-    if (typeof row?.type !== "number" || typeof row.idx !== "number") return false;
+      .get(PLANNER_RESPONSE_STEP_TYPE, MAX_PLANNER_PAYLOAD_BYTES);
+    if (typeof row?.type !== "number") return false;
     if (row.type !== PLANNER_RESPONSE_STEP_TYPE || row.status !== DONE_STEP_STATUS) {
       return false;
     }
     if (hasFormat && row.format !== 0) return false;
-    const full = database
-      .prepare(
-        "SELECT step_payload AS payload FROM steps WHERE idx = ? AND length(step_payload) <= ?",
-      )
-      .get(row.idx, MAX_PLANNER_PAYLOAD_BYTES);
     return (
-      full?.payload instanceof Uint8Array &&
-      antigravityPlannerStepHasToolCalls(full.payload) === false
+      row.payload instanceof Uint8Array &&
+      antigravityPlannerStepHasToolCalls(row.payload) === false
     );
   } finally {
     database.close();

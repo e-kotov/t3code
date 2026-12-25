@@ -1,4 +1,3 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Tests create temporary sqlite step logs.
 import * as NodeSqlite from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

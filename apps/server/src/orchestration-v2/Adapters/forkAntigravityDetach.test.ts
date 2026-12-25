@@ -1,4 +1,3 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Tests create temporary sqlite step logs.
 import * as NodeSqlite from "node:sqlite";
 
 import { assert, describe, it } from "@effect/vitest";
@@ -618,26 +617,97 @@ describe("Antigravity fork settled-turn and one-shot timer detach", () => {
       }).pipe(Effect.provide(layerSession)),
   );
 
-  it.effect("does not detach an early-settled cancelled turn while a command is still running", () =>
-    Effect.gen(function* () {
-      const profile = yield* makeProfile("t3-agy-cancelled-no-detach-");
-      const agy = yield* openDetachHarness({
-        profileDirectory: profile.dir,
-        holdsFirstPrompt: false,
-        firstPromptResponse: { stopReason: "cancelled" },
-        initialToolCalls: [{ sessionUpdate: "tool_call", ...firstWatcher, status: "in_progress" }],
-      });
+  it.effect(
+    "rechecks and detaches a continuation timer when the final native step lands after the first check",
+    () =>
+      Effect.gen(function* () {
+        const profile = yield* makeProfile("t3-agy-timer-recheck-");
+        const firstProbe = yield* Deferred.make<boolean>();
+        const agy = yield* openDetachHarness({
+          profileDirectory: profile.dir,
+          initialToolCalls: [
+            { sessionUpdate: "tool_call", ...firstWatcher, status: "in_progress" },
+          ],
+          onFinalReplyChecked: (isFinal) =>
+            Deferred.succeed(firstProbe, isFinal).pipe(Effect.asVoid),
+        });
 
-      yield* profile.writePlannerStep(0, { status: 3 });
-      yield* agy.thread.startTurn("start watcher");
-      yield* agy.harness.awaitEventOf(
-        "turn_item.updated",
-        (event) => event.turnItem.type === "assistant_message",
-      );
-      yield* agy.send(AGY_USAGE);
-      yield* TestClock.adjust("15 seconds");
-      assert.lengthOf(agy.harness.terminals(), 0);
-    }).pipe(Effect.provide(layerSession)),
+        const turn1 = yield* agy.thread.startTurn("start supervisor");
+        yield* agy.harness.awaitEventOf(
+          "turn_item.updated",
+          (event) => event.turnItem.type === "assistant_message",
+        );
+        yield* profile.writePlannerStep(0, { status: 3 });
+        yield* agy.send(AGY_USAGE);
+        yield* TestClock.adjust("11 seconds");
+        assert.equal((yield* turn1.awaitTerminal()).status, "completed");
+
+        yield* agy.send(cmdDone(firstWatcher));
+        yield* agy.harness.awaitEventOf(
+          "turn_item.updated",
+          (event) =>
+            event.turnItem.nativeItemRef?.nativeId === firstWatcher.toolCallId &&
+            event.turnItem.status === "completed",
+        );
+        yield* agy.offers[0]!.dispatchIfCurrent!(Effect.void);
+        const wake = yield* agy.thread.startTurn("wake", CONTINUATION);
+        yield* agy.send({
+          sessionUpdate: "tool_call",
+          ...oneShotTimer,
+          status: "in_progress",
+        } as EffectAcpSchema.SessionUpdate);
+        yield* agy.send(msg("Armed timer."));
+        // Simulate a late SQLite flush: head step still shows pending tool calls at the first check.
+        yield* profile.writePlannerStep(1, { status: 3, withToolCall: true });
+        yield* agy.send(AGY_USAGE);
+
+        yield* TestClock.adjust("11 seconds");
+        assert.isFalse(yield* Deferred.await(firstProbe));
+        assert.lengthOf(agy.harness.terminals(), 1);
+
+        // Once the final reply flushes, the bounded recheck detaches the one-shot timer.
+        yield* profile.writePlannerStep(2, { status: 3 });
+        yield* TestClock.adjust("10 seconds");
+        assert.equal((yield* wake.awaitTerminal()).status, "completed");
+        assert.deepEqual(
+          agy.harness.eventsOf("provider_thread.updated").at(-1)?.providerThread
+            .pendingBackgroundTasks,
+          [
+            {
+              taskId: oneShotTimer.toolCallId,
+              kind: "background_task",
+              description: oneShotTimer.title,
+              awaited: true,
+            },
+          ],
+        );
+      }).pipe(Effect.provide(layerSession)),
+  );
+
+  it.effect(
+    "does not detach an early-settled cancelled turn while a command is still running",
+    () =>
+      Effect.gen(function* () {
+        const profile = yield* makeProfile("t3-agy-cancelled-no-detach-");
+        const agy = yield* openDetachHarness({
+          profileDirectory: profile.dir,
+          holdsFirstPrompt: false,
+          firstPromptResponse: { stopReason: "cancelled" },
+          initialToolCalls: [
+            { sessionUpdate: "tool_call", ...firstWatcher, status: "in_progress" },
+          ],
+        });
+
+        yield* profile.writePlannerStep(0, { status: 3 });
+        yield* agy.thread.startTurn("start watcher");
+        yield* agy.harness.awaitEventOf(
+          "turn_item.updated",
+          (event) => event.turnItem.type === "assistant_message",
+        );
+        yield* agy.send(AGY_USAGE);
+        yield* TestClock.adjust("15 seconds");
+        assert.lengthOf(agy.harness.terminals(), 0);
+      }).pipe(Effect.provide(layerSession)),
   );
 
   it.effect("does not detach recurring cron schedules as one-shot timers", () =>

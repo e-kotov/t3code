@@ -191,7 +191,12 @@ import {
   subagentThreadTitle,
 } from "@t3tools/provider-core/server/subagentProjection";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { makeForkSettledCommandDetach } from "./forkSettledCommandDetach.ts";
+import {
+  awaitedToolEntries,
+  hasDetachableUnawaitedTool,
+  isDetachedSilentToolProgress,
+  makeForkSettledCommandDetach,
+} from "./forkSettledCommandDetach.ts";
 
 export const ACP_PROTOCOL = "acp.ndjson-jsonrpc" as const;
 
@@ -791,7 +796,7 @@ export interface AcpAdapterFlavor {
   readonly postSettleCommandHold?: {
     readonly timeout: Duration.Input;
     readonly isCommand: (toolCall: AcpToolCallState) => boolean;
-    /** One-shot agent timer duration in ms; detaches like a command and expires after duration + timeout. */
+    /** One-shot timer duration in ms; detaches like a command, expires at duration + timeout. */
     readonly timerDurationMillis?: (toolCall: AcpToolCallState) => number | undefined;
   };
   readonly deferFinalizeForBackgroundWork?: AcpNegotiatedFlag;
@@ -3571,12 +3576,12 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           }
           const tool = context.tools.get(update.toolCallId);
           if (tool !== undefined) return isDetachableOpenPromptCommand(tool);
-          const detachedOwner = Ref.getUnsafe(detachedUnawaitedTools).get(update.toolCallId);
-          if (detachedOwner === undefined || detachedOwner.nativeThreadId !== context.nativeThreadId) {
-            return false;
-          }
-          const detachedTool = detachedOwner.tools.get(update.toolCallId);
-          return detachedTool !== undefined && isDetachableOpenPromptCommand(detachedTool);
+          return isDetachedSilentToolProgress(
+            Ref.getUnsafe(detachedUnawaitedTools),
+            context.nativeThreadId,
+            update.toolCallId,
+            isDetachableOpenPromptCommand,
+          );
         };
         const hasRunningDetachedOutlivingCommands = Effect.fnUntraced(function* (
           sessionId: string | null,
@@ -11021,11 +11026,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             (current) =>
               new Map([
                 ...current,
-                ...toolCallIds.map((id) => {
-                  const tool = context.tools.get(id);
-                  const timerMs = tool === undefined ? undefined : timerDurationMillisOf(tool);
-                  return [id, awaitedAt + (timerMs ?? 0)] as const;
-                }),
+                ...awaitedToolEntries(context.tools, toolCallIds, awaitedAt, timerDurationMillisOf),
               ]),
           );
           yield* releaseSilentDetachedAwaitedCommands(toolCallIds).pipe(
@@ -11284,13 +11285,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             Ref.get(activeTurn).pipe(Effect.map((active) => active === context)),
           hasDetachableWork: (context) =>
             canDetachOpenPromptCommands &&
-            context.tools
-              .values()
-              .some(
-                (tool) =>
-                  !context.unawaitedToolCallIds.has(tool.toolCallId) &&
-                  isDetachableOpenPromptCommand(tool),
-              ),
+            hasDetachableUnawaitedTool(
+              context.tools,
+              context.unawaitedToolCallIds,
+              isDetachableOpenPromptCommand,
+            ),
           hasOtherDeferredWork: (context) =>
             hasDeferredBackgroundWork(context, ignoreDetachableCommand),
           isPaused: (context) => promptInactivityPaused(context, ignoreDetachableCommand),
