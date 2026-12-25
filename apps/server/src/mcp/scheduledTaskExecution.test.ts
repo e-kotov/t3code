@@ -113,7 +113,10 @@ const service = (saved: Ref.Ref<ReadonlyArray<ScheduledTaskUpsertInput>>) =>
           agentScheduledTasksUseCurrentThread: true,
           providerInstances: { [providerInstanceId]: { driver: provider.driver, enabled: true } },
         }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([provider]) }),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          getProviders: Effect.succeed([provider]),
+          refreshWorkspaceSnapshot: () => Effect.succeed([provider]),
+        }),
         Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
           list: () => Effect.succeed([providerInstanceId]),
         }),
@@ -124,6 +127,7 @@ const service = (saved: Ref.Ref<ReadonlyArray<ScheduledTaskUpsertInput>>) =>
               workspaceRoot: "/repo",
               defaultModelSelection: null,
             } as never),
+          workspaceScanDirectory: Effect.succeed,
         }),
         Layer.mock(SecretRequests.SecretRequests)({}),
         Layer.mock(RemoteDelegation.RemoteDelegation)({}),
@@ -280,6 +284,7 @@ const liveHarness = (
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
           getProviders: Ref.get(providers),
+          refreshWorkspaceSnapshot: () => Ref.get(providers),
         }),
         Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
           list: () => Effect.succeed([providerInstanceId]),
@@ -291,6 +296,7 @@ const liveHarness = (
               workspaceRoot: "/repo",
               defaultModelSelection: null,
             } as never),
+          workspaceScanDirectory: Effect.succeed,
         }),
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-scheduled-model-" }).pipe(
           Layer.provide(NodeServices.layer),
