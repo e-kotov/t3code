@@ -6,7 +6,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 
-import { render } from "../../test/render";
+import { act, render } from "../../test/render";
 import { ProviderModelsSection } from "../components/settings/ProviderModelsSection";
 import { ModelReorderHandle } from "./ModelReorderHandle";
 import { useModelPickerReorder } from "./useModelPickerReorder";
@@ -52,8 +52,9 @@ it.each([
     failed: AsyncResult.fail("offline"),
   },
 ])("reorders a provider's models ($kind save result)", async ({ saved, failed }) => {
-  const results = [saved, failed];
-  const onModelOrderChange = vi.fn(async () => results.shift());
+  type Result = typeof saved | typeof failed;
+  const saves: Array<(result: Result) => void> = [];
+  const onModelOrderChange = vi.fn(() => new Promise<Result>((resolve) => saves.push(resolve)));
   await using screen = await render(settings({ onModelOrderChange }));
   const order = () =>
     [...screen.container.querySelectorAll<HTMLElement>("[data-model-slug]")].map(
@@ -64,16 +65,19 @@ it.each([
 
   await userEvent.dragAndDrop(handle("Terra", 5), handle("Astra", 1));
   const dragged = ["Terra", ...models.filter((name) => name !== "Terra")];
-  await vi.waitFor(() => expect(onModelOrderChange).toHaveBeenLastCalledWith(dragged));
-  // Wait for the save promise to settle so a misread success would already have snapped back.
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await vi.waitFor(() => expect(saves).toHaveLength(1));
+  expect(onModelOrderChange).toHaveBeenLastCalledWith(dragged);
+  // Settle the save promise so a misread success would already have snapped back.
+  await act(() => saves[0]!(saved));
   expect(order()).toEqual(dragged);
 
   handle("Terra", 1).element().focus();
   await userEvent.keyboard("{ArrowDown}");
+  await vi.waitFor(() => expect(saves).toHaveLength(2));
   expect(onModelOrderChange).toHaveBeenLastCalledWith(["Astra", "Terra", ...dragged.slice(2)]);
   // That save failed, so the list shows what is saved again.
-  await vi.waitFor(() => expect(order()).toEqual(models));
+  await act(() => saves[1]!(failed));
+  expect(order()).toEqual(models);
 });
 
 it("keeps the last visible model on screen and focused when moved past the fold", async () => {
