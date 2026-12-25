@@ -1,145 +1,14 @@
 # Upstream sync
 
-This fork follows `pingdotgg/t3code` `main` continuously. Releases (`vX.Y.Z-ek.N`, see
-[fork-release.md](fork-release.md)) are cut from fork `main` whenever a checkpoint is wanted;
-they are not tied to upstream stable releases.
+This fork follows `pingdotgg/t3code` `main` via manual sync pull requests (`sync/upstream-*`).
+Releases (`vX.Y.Z-ek.N`, see [fork-release.md](fork-release.md)) are cut from fork `main`
+whenever a checkpoint is wanted; they are not tied to upstream stable releases.
 
-## Daily automation
-
-`.github/workflows/upstream-sync.yml` runs daily at 02:00 UTC (03:00 CET / 04:00 CEST Berlin time) and on manual dispatch. It runs
-`scripts/fork-upstream-sync.sh`:
-
-1. `merge` merges upstream `main` into fork `main`. If upstream is already contained, it stops.
-   `fork-merge-upstream.sh` preserves the fork-owned README, including when upstream edits
-   would otherwise merge cleanly; upstream documentation remains linked from the fork landing
-   page. A conflicted `apps/web/src/routeTree.gen.ts` takes upstream's version. Then, in order:
-   - A file the fork deleted stays deleted when upstream edits it. A file upstream deleted and the
-     fork had edited blocks the sync: move the fork part to a fork-owned file.
-   - `fork-merge-catalogs.py` merges translation catalogs entry by entry.
-   - `fork-merge-imports.py` merges the code below the imports, then each imported name on its
-     own. It drops an import only when a side removed it, never because it looks unused: importing
-     a module can be the point. A name both sides moved, or one moved and the other removed, blocks.
-     So does a fork import whose load order matters (`import "./effects.ts"`).
-   - `fork-merge-additions.py` runs last and keeps both sides where each only added whole lines at
-     one place. Check the order in the files the merge commit names.
-
-   A file that the catalog or import step refuses is a real disagreement. The wrapper gives
-   no later step that file, and the output lists it as left for review. If a step crashes, the same
-   holds for everything still in conflict.
-
-   What the first three leave goes to [mergiraf](https://mergiraf.org) (pinned in `.github/actions/setup-mergiraf`), a syntax-aware merge driver
-   that resolves, for example, both sides adding imports or list entries at the same place.
-   It replaces a file only when it resolves every conflict in it; anything else keeps Git's
-   markers and blocks the sync. The merge commit message and run summary name each file
-   mergiraf resolved. Its results are not reviewed by a person: the checks below decide.
-   Replaying the 2026-10-27 sync, it resolved 7 of 15 files, one of them wrongly (a duplicate
-   import that the typecheck rejects).
-   Finally `fork-import-check.py` lists imports that no longer resolve. Upstream can move or remove
-   a module without touching the fork files that use it, and Git reports no conflict for that.
-
-2. `tidy` formats the files mergiraf resolved, which it leaves unformatted, and commits the route
-   tree that `scripts/fork-route-tree.mjs` regenerated with the web build's TanStack generator, so
-   the fork's route files are listed again.
-3. `checks` first rejects any growth beyond the reviewed per-file upstream-edit budget or any budgeted fork mount dropped to 0 lines, and any new telemetry vendor or endpoint reference in shipped code or change to the fork's always-off analytics policy (`scripts/fork-telemetry-guard.py`; only Egor accepts a new reference, with `--write`), then typechecks contracts, shared, client-runtime, SSH, server, web, mobile and desktop, then
-   runs every test file the fork added or changed relative to upstream, plus the upstream tests
-   beside upstream files the fork mounts into (listed in the script) and the mobile React
-   Compiler coverage test. Web browser tests run in headless Chromium on the runner.
-   `scripts/fork-feature-guard.py check` also fails if a file the fork owned on `main` is
-   missing after the merge, if a fork test protects no feature in `scripts/fork-features.json`,
-   or if the README feature list no longer matches that manifest. When upstream deletes an
-   upstream test the fork had changed, the fork's copy becomes fork-owned and must be registered,
-   which holds that resolution for approval.
-   A separate `native` job then runs the fork's Go engine tests and Kotlin unit tests
-   (`.github/actions/fork-native-tests`, also run on pull requests by `fork-native-tests.yml`).
-   A native failure keeps `main` unchanged and passes the saved candidate to the resolver.
-4. If the checks pass, the merge commit is pushed to `main`. Upstream workflows that became active are
-   disabled; fork-owned workflows (the kept list and every `fork-*.yml`) stay enabled.
-
-## Conflicts and failed checks: Claude Code and Pi
-
-When a sync started from `main` still has conflicts after mergiraf, the merge step commits the
-conflicted merge, markers included. When it merged cleanly but a check failed, its merge is kept
-as it is. Either way the run uploads it as `upstream-handoff-<attempt>`, and
-`.github/workflows/claude-sync.yml` resolves it with Claude Code and Pi. The preferred agent and
-fallback order defaults to `claude,pi`; set the repository Actions variable
-`UPSTREAM_RESOLVER_ORDER` to `pi,claude` to prefer Pi. Set it in **Settings → Secrets and
-variables → Actions → Variables**; leave it unset to keep Claude first. Invalid values fail before
-either model runs.
-
-Claude uses its pinned CLI, the Claude Platform key `ANTHROPIC_API_KEY`, and the workspace's
-monthly spend limit. Pi uses its pinned CLI, Vercel AI Gateway, and the `VERCEL_AI_GATEWAY_API_KEY`
-repository secret. A failed API call or invalid review result advances to the next agent in the
-configured order. A completed fix that later fails review or checks follows the normal review and
-follow-up stages; it does not trigger fallback by itself.
-
-1. **Fix**: the first available resolver gets
-   [`.github/claude/fix-upstream-sync.md`](../../.github/claude/fix-upstream-sync.md) plus the
-   conflicted files or an excerpt of the failed checks' error lines
-   (`scripts/fork-sync-excerpt.py`). Vite+ is bootstrapped from clean fork-main manifests. Both
-   agents are installed outside the candidate, so conflicted package files cannot prevent them
-   starting. An initial dependency install may fail; its error goes into the resolver's context.
-   The selected resolver addresses manifest and lockfile conflicts, installs dependencies, then
-   typechecks and tests what it touches. Pi uses `meta/muse-spark-1.3-contributor` through AI
-   Gateway at `xhigh` thinking. Meta does not support `max` for the Contributor model. If the
-   first agent exits after making partial changes, the next agent is told to inspect and continue
-   from the current worktree.
-2. **Review**: a second, read-only run by the first available resolver reviews only that fix
-   ([`.github/claude/review-upstream-sync.md`](../../.github/claude/review-upstream-sync.md)) and
-   returns a structured verdict.
-3. **Follow-up fix**, once, when model review requests changes. If the repair needs a decision,
-   the workflow saves a `claude-decision` artifact and stops.
-4. **Draft pull request.** After verifying dependencies and conflict markers, a separate job that
-   runs no candidate code pushes a new `sync/claude-*` branch and opens a draft PR. It invokes
-   Upstream sync from the workflow on `main`, with the exact repair SHA. This validation runs the
-   usual fork and native tests and posts a commit status linked to the run. A repair branch never
-   auto-promotes. Require independent review and passing checks on the final commit before merging.
-   If a check fails, inspect the linked log rather than starting an automatic edit loop.
-
-For a clean candidate with a recognized package-registry 429, gateway error, or npm network timeout,
-the resolver retries the failed sync jobs once, without making edits. If the error repeats, the
-workflow stops and links the failed run. Other failing checks get a model repair attempt. An old
-repair branch blocks new repairs only if it has an open PR or commits not in `main`. If you abandon
-unmerged repair work, close its PR and remove its branch before the next repair.
-
-The existing `UPSTREAM_SYNC_TOKEN` must allow workflow dispatch and reruns, pushing branches
-(including changes to workflow files), and creating draft pull requests. If draft creation fails,
-the branch is left intact and no validation or promotion is dispatched.
-
-Configure a separate, budgeted Vercel AI Gateway API key for Pi; Gateway key budgets are soft caps,
-and the request that crosses a limit may still finish. The Contributor model grants Meta permission
-to use submitted prompts, code, files, context, and responses to train future models; use the
-standard Muse Spark model instead if that data use is not acceptable. See [Meta's Contributor mode
-terms](https://dev.meta.ai/docs/pricing-rate-limits) and [Vercel Gateway budgets](https://vercel.com/docs/ai-gateway/observability-and-spend/budgets).
-
-The resolver job runs repository code with the selected model credential in its environment and
-has no push credential. The separate draft-PR job runs no candidate code. As before, keep the
-Claude workspace spend limit and the Gateway key budget bounded.
-
-Workflow changes run `scripts/claude-sync.test.py` without a model call. The regression executes
-actual workflow shell steps with a failed installer and checks that the preferred resolver runs,
-Pi takes over when Claude's API call fails, the resolver order can be reversed, an unrepaired
-lockfile still blocks validation, and bootstrap uses clean manifests. To exercise
-one real repair of a deliberately inconsistent patch hash on a tiny local dependency, dispatch
-`claude-sync.yml` with `live_smoke=true`. This uses the configured Claude model, caps the call
-at 2 USD, verifies a real frozen install and the retained patch, and never promotes a branch.
-
-A conflict or failed check leaves `main` unchanged and fails the run. GitHub emails the
-failure; the run summary lists the conflicting files. The next scheduled run retries automatically,
-so a broken upstream commit that upstream fixes itself needs no action.
-
-The push uses the `UPSTREAM_SYNC_TOKEN` repository secret, a fine-grained token for this
-repository with **Actions**, **Contents** and **Workflows** read/write. `GITHUB_TOKEN` cannot push
-commits that change files under `.github/workflows/`. Claude sync also dispatches its check with
-this token: checks it dispatched with `GITHUB_TOKEN` completed without firing `workflow_run`, so a
-failed `sync/claude-*` check did not reach the resolver workflow. The new draft validation never queues another model edit.
-
-## Resolving a blocked sync
+## Manual upstream sync
 
 Every agent-authored change goes through a feature branch and a pull request to
-`e-kotov/t3code` main, including tiny changes and manual conflict resolution. Start from
-`origin/main`; do not develop or commit on local main, push work directly to main, or
-manually use the sync workflow's branch promotion as a substitute for a PR. The scheduled
-sync and resolver jobs described above are separate automation, not the manual delivery path.
+`e-kotov/t3code` `main`, including tiny changes and upstream merges. Start from `origin/main`;
+do not develop or commit on local `main` or push work directly to `main`.
 
 Keep Greptile enabled for substantive work. For a very minor change, or when Egor explicitly
 requests it, create the PR with the `skip-greptile` label. The checked-in `greptile.json`
@@ -148,7 +17,22 @@ requested independent review still apply. Apply the label at creation, before re
 
 Egor's Mac keeps no `node_modules` (10–20 GB). Resolve conflicts with git alone and let the
 PR's GitHub checks validate the result. A manual upstream merge preserves both sides' intent;
-`rerere` is enabled, and the merge helper can use mergiraf. Check cleanly merged fork mounts too.
+`rerere` is enabled, and `scripts/fork-merge-upstream.sh` automates the mechanical parts:
+
+- Preserves the fork-owned `README.md`, including when upstream edits would otherwise merge
+  cleanly; upstream documentation remains linked from the fork landing page.
+- Takes upstream's `apps/web/src/routeTree.gen.ts` on conflict (`Fork sync check` regenerates
+  it with the fork's routes).
+- Keeps fork-deleted files deleted when upstream edits them, and blocks when upstream deletes
+  a file the fork had edited (move the fork part to a fork-owned file).
+- Runs `fork-merge-catalogs.py` (entry-by-entry translation catalog merge), `fork-merge-imports.py`
+  (name-by-name import merge), `fork-merge-additions.py` (non-overlapping line additions), and
+  [mergiraf](https://mergiraf.org) (pinned in `.github/actions/setup-mergiraf`) on remaining
+  conflicts, leaving real disagreements marked for review.
+- Runs `fork-import-check.py` to catch imports broken by upstream moves or deletions without
+  a Git conflict.
+
+Check cleanly merged fork mounts too, then commit, push and open a PR:
 
 ```sh
 git fetch origin main
@@ -162,23 +46,24 @@ gh pr create --repo e-kotov/t3code --base main
 ```
 
 `VP_GIT_HOOKS=0` skips the dependency-based local hook; it does not waive hosted checks or
-review. Merge the PR only when the user's endpoint authorizes it and required checks and
-reviews pass. Never rewrite main or disable its protection to complete agent work.
+review. Always merge upstream sync PRs with a merge commit (never squash or rebase) so future
+syncs keep the upstream parent in Git history. Merge the PR only when authorized and required
+checks and reviews pass. Never rewrite `main` or disable its protection.
 
-Changed syncs also run `vp run check:changed` against
-`origin/main`, including formatting, lint, knip, affected-package typechecks and adjacent
-tests. All changed syncs check formatting before browser setup. Failed changed syncs upload a
-`fork-format-fixes` patch artifact when the formatter is available; apply any needed changes
-locally, review the diff and rerun.
-The runner never promotes uncommitted formatter changes.
+`Fork sync check` (`.github/workflows/fork-sync-check.yml`) runs on every push to a `sync/**`
+branch and validates conflict markers, unresolved imports, types, lint, unused code, and all
+fork tests across 10 shards. If formatting, the route tree or a translation catalog needs a
+change, it uploads `fork-sync-fixups`; apply it with `git apply`, review it and push.
+
+`scripts/fork-upstream-sync.sh checks` (run by `.github/workflows/nightly-fork.yml` and local
+hooks) also rejects any growth beyond the reviewed per-file upstream-edit budget or any budgeted
+fork mount dropped to 0 lines, any new telemetry vendor or endpoint reference in shipped code
+(`scripts/fork-telemetry-guard.py`), and any missing fork-owned file or unregistered fork test
+(`scripts/fork-feature-guard.py check`). Native Go engine and Kotlin unit tests run in
+`.github/workflows/fork-native-tests.yml` (via `.github/actions/fork-native-tests`).
 
 Keep fork logic in fork-owned files with small mount points in upstream files; this keeps
 future conflicts small. See `.agents/skills/fork-development/SKILL.md` for the branch and PR rules.
-
-`Fork sync check` (`fork-sync-check.yml`) runs on every push to a `sync/**` branch and answers in
-minutes: conflict markers, unresolved imports, types, lint and unused code. If formatting, the
-route tree or a translation catalog needs a change, it uploads `fork-sync-fixups`; apply it with
-`git apply`, review it and push. The long suites run once the pull request is open.
 
 ## Guards for fork development
 
@@ -218,13 +103,13 @@ Never refresh the budget automatically in CI. The comparison uses the incorporat
 base, so unmerged upstream work does not inflate it. Upstream refactors can require a reviewed
 budget adjustment even when the fork feature is unchanged.
 
-## What the daily checks cover
+## What the sync checks cover
 
 Tests the fork adds or changes run automatically, so this map names anchors. A green sync
 does not cover the right-hand column; check those on a device or in the named workflow before
 a release that touches them.
 
-| Fork capability                    | Daily sync runs                                                                                                                                                                                                                                                                                                                                                                                              | Not covered by the daily sync                                                                                                                                                                 |
+| Fork capability                    | Sync / nightly checks run                                                                                                                                                                                                                                                                                                                                                                                    | Not covered by the sync checks                                                                                                                                                                |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Cache HUD and warming              | `packages/shared/src/cacheHud.test.ts`, `apps/server/src/orchestration-v2/ProjectionCacheHud.test.ts`, `Adapters/ClaudeAdapterV2.cacheTtl.test.ts`, `CacheWarmingService.test.ts`, `CacheWarmingDispatch.integration.test.ts`, upstream `ClaudeAdapter.test.ts` and `serverSettings.test.ts`                                                                                                                 | Web and mobile HUD rendering (`apps/web/src/components/chat/CacheHud.tsx`, `apps/mobile/src/features/threads/CacheHud.tsx`, `CacheWarmingControls.tsx`); a real warm-up turn                  |
 | Order, groups, machine metadata    | Upstream `threadSort` tests in web and client-runtime, `Sidebar.logic`, `Sidebar.drag` and `Sidebar.pointer` tests, mobile `conversationListOptions`/`ConversationThreadListFilters`, `threadList.test.ts`, `mobileMachineContext.test.ts`, client-runtime `machineGroupStatus`, `serverLabel`, `slurmJob*`, fork-changed `supervisor` tests and pinned upstream `session.test.ts`, server `SlurmJob*` tests | Multi-machine layouts on screen                                                                                                                                                               |

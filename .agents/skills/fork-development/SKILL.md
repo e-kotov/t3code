@@ -1,13 +1,13 @@
 ---
 name: fork-development
-description: Rules for changing source in e-kotov/t3code, a fork that merges pingdotgg/t3code main every six hours. Use before adding or changing any fork feature, committing, opening a pull request, or resolving an upstream-sync conflict.
+description: Rules for changing source in e-kotov/t3code, a fork that merges pingdotgg/t3code main via manual sync PRs. Use before adding or changing any fork feature, committing, opening a pull request, or resolving an upstream-sync conflict.
 ---
 
 # Developing in the T3 Code fork
 
-This checkout is Egor Kotov's fork. Upstream will not merge fork features, and
-`.github/workflows/upstream-sync.yml` merges upstream `main` into fork `main` every six hours
-(runbook: `docs/operations/upstream-sync.md`). Every rule below keeps that merge clean.
+This checkout is Egor Kotov's fork. Upstream will not merge fork features, and we merge
+upstream `pingdotgg/t3code` `main` into fork `main` manually via `sync/upstream-*` pull requests
+(runbook: `docs/operations/upstream-sync.md`). Every rule below keeps those merges clean.
 
 ## Before changing code
 
@@ -48,9 +48,9 @@ This checkout is Egor Kotov's fork. Upstream will not merge fork features, and
 
 ## Tests
 
-- Add or extend a test file for every behavior you add or change. The daily sync runs every
-  test file the fork adds or changes, so tests are what protect a feature from later upstream
-  changes; a clean merge without tests can still break it silently.
+- Add or extend a test file for every behavior you add or change. Sync and nightly checks run
+  every test file the fork adds or changes, so tests are what protect a feature from later
+  upstream changes; a clean merge without tests can still break it silently.
 - Register every fork test under its feature in `scripts/fork-features.json`, adding the feature
   if it is new, then run `python3 scripts/fork-feature-guard.py readme --write`; the README
   feature list is generated from the manifest. CI fails on an unregistered test or a stale list.
@@ -62,9 +62,7 @@ This checkout is Egor Kotov's fork. Upstream will not merge fork features, and
 - Submit every agent-authored change through a feature branch and a pull request targeting
   `main` in **`e-kotov/t3code`**, including tiny fixes, documentation and manually resolved
   upstream merges. Do not target `pingdotgg/t3code` unless Egor explicitly requests it.
-- Never push agent work directly to `main` or manually dispatch `upstream-sync.yml` to
-  promote a work branch without its PR. Passing checks does not replace the PR. Existing
-  scheduled upstream-sync automation is documented separately in the operations runbook.
+- Never push agent work directly to `main`. Passing checks does not replace the PR.
 - Push the feature branch, open the fork PR and link it to the T3 thread. Merge only within
   the user's authorized endpoint and after required checks/reviews pass. Never force-push
   `main`, disable branch protection, or use a history rewrite to bypass this route.
@@ -122,11 +120,11 @@ store afterwards.
   environment has `T3CODE_HOME=/tmp/<name>`) and the web server; confirm ports 5733 and
   13773 are free.
 
-## Resolving a blocked upstream sync
+## Syncing from upstream
 
-When the daily run fails with conflicts, merge locally (`git fetch upstream`, then `bash scripts/fork-merge-upstream.sh upstream/main "Merge upstream main"`) and keep both sides' intent; `rerere` is enabled, so resolutions are reused. The helper takes upstream's generated `routeTree.gen.ts` (the workflow regenerates it), merges translation catalogs by entry and imports by name, and, when `mergiraf` is installed, tries it on the remaining files, except those listed as left for review: there the sides really disagree. Read what it prints: files to check for order, files upstream deleted, and imports that no longer resolve. What is left needs judgment: an upstream refactor of the code a fork mount touches. Check auto-merged fork mounts too: a clean merge can still drop a fork entry from a list upstream restructured.
+Merge upstream `main` locally (`git fetch upstream`, then `bash scripts/fork-merge-upstream.sh upstream/main "Merge upstream main"`) and keep both sides' intent; `rerere` is enabled, so resolutions are reused. The helper takes upstream's generated `routeTree.gen.ts` (`Fork sync check` regenerates it), merges translation catalogs by entry and imports by name, and, when `mergiraf` is installed, tries it on the remaining files, except those listed as left for review: there the sides really disagree. Read what it prints: files to check for order, files upstream deleted, and imports that no longer resolve. What is left needs judgment: an upstream refactor of the code a fork mount touches. Check auto-merged fork mounts too: a clean merge can still drop a fork entry from a list upstream restructured.
 Do not install dependencies for this: Egor keeps no `node_modules` on the Mac. Resolve the
-merge on a `sync/<name>` branch created from `origin/main`, commit with `VP_GIT_HOOKS=0`,
+merge on a `sync/upstream-<name>` branch created from `origin/main`, commit with `VP_GIT_HOOKS=0`,
 push that branch and open a PR to `e-kotov/t3code` main. Follow the same review/skip-label
-rules as other agent work. Do not manually promote the branch with `upstream-sync.yml`,
-force-push main or disable its protection (runbook: `docs/operations/upstream-sync.md`).
+rules as other agent work. Never force-push `main` or disable its protection
+(runbook: `docs/operations/upstream-sync.md`).
