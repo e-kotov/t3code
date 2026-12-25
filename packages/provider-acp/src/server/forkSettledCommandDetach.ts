@@ -38,21 +38,18 @@ export interface ForkSettledCommandDetachDeps<TContext extends ForkSettledComman
   readonly hasPendingReply: ((sessionId: string) => Effect.Effect<boolean>) | undefined;
   readonly latestStepIsFinalReply: ((sessionId: string) => Effect.Effect<boolean>) | undefined;
   readonly keepAwaitingDetachable: (context: TContext) => Effect.Effect<void>;
-  readonly finalizeSettled: (
-    context: TContext,
-    status: ForkSettledTurnStatus,
-  ) => Effect.Effect<void>;
+  readonly finalizeSettled: (context: TContext, status: "completed") => Effect.Effect<void>;
 }
 
 interface DetachState {
   generation: number;
-  fiber: Fiber.RuntimeFiber<void, never> | undefined;
+  fiber: Fiber.Fiber<void> | undefined;
 }
 
 /**
- * Detaches background commands and one-shot timers started during an already-settled turn
- * (such as a post-settle continuation wake) once the model's final reply is confirmed in native
- * history, without waiting for the 30-minute hold or recycling the agent runtime.
+ * Detaches background commands and one-shot timers started during an already-settled completed
+ * turn (such as a post-settle continuation wake) once the model's final reply is confirmed in
+ * native history, without waiting for the 30-minute hold or recycling the agent runtime.
  */
 export function makeForkSettledCommandDetach<TContext extends ForkSettledCommandDetachContext>(
   deps: ForkSettledCommandDetachDeps<TContext>,
@@ -94,6 +91,7 @@ export function makeForkSettledCommandDetach<TContext extends ForkSettledCommand
           !context.finalized &&
           !context.interrupted &&
           context.promptSettled &&
+          context.promptSettledStatus === "completed" &&
           !context.replyOpen &&
           state.generation === verifyGeneration &&
           deps.getActivitySeq() === activitySeq;
@@ -124,7 +122,7 @@ export function makeForkSettledCommandDetach<TContext extends ForkSettledCommand
         if (yield* deps.isPaused(context)) return false;
         state.fiber = undefined;
         yield* deps.keepAwaitingDetachable(context);
-        yield* deps.finalizeSettled(context, context.promptSettledStatus ?? "completed");
+        yield* deps.finalizeSettled(context, "completed");
         return true;
       }),
     );
@@ -143,8 +141,11 @@ export function makeForkSettledCommandDetach<TContext extends ForkSettledCommand
     const graceMillis = deps.graceMillis;
     if (graceMillis === undefined || deps.latestStepIsFinalReply === undefined) return;
     yield* cancel(context);
+    const state = stateOf(context);
+    const verifyGeneration = state.generation;
     if (
       !context.promptSettled ||
+      context.promptSettledStatus !== "completed" ||
       context.finalized ||
       context.interrupted ||
       context.replyOpen ||
@@ -154,9 +155,8 @@ export function makeForkSettledCommandDetach<TContext extends ForkSettledCommand
       return;
     }
     if (yield* deps.isPaused(context)) return;
-    const state = stateOf(context);
-    const verifyGeneration = state.generation;
     const runtimeGeneration = yield* deps.getRuntimeCallbackGeneration();
+    if (state.generation !== verifyGeneration) return;
     const activitySeq = deps.getActivitySeq();
     state.fiber = yield* Effect.gen(function* () {
       yield* Effect.sleep(Duration.millis(graceMillis));

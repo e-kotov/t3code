@@ -120,6 +120,8 @@ const openDetachHarness = Effect.fn("forkDetach.openHarness")(function* (options
   readonly profileDirectory: string;
   readonly initialToolCalls: ReadonlyArray<EffectAcpSchema.SessionUpdate>;
   readonly holdsFirstPrompt?: boolean;
+  readonly firstPromptResponse?: EffectAcpSchema.PromptResponse;
+  readonly onFinalReplyChecked?: (isFinal: boolean) => Effect.Effect<void>;
   readonly onFollowUpPrompt?: (input: {
     readonly attempt: number;
     readonly send: (
@@ -194,7 +196,7 @@ const openDetachHarness = Effect.fn("forkDetach.openHarness")(function* (options
             for (const update of options.initialToolCalls) yield* emitNorm(update);
             yield* emitNorm(msg("Watcher started."));
             if (options.holdsFirstPrompt !== false) yield* Deferred.await(steered);
-            return END_TURN;
+            return options.firstPromptResponse ?? END_TURN;
           }),
         });
         controllers.push(fake.controller);
@@ -203,16 +205,28 @@ const openDetachHarness = Effect.fn("forkDetach.openHarness")(function* (options
       }),
   };
 
+  const baseFlavor = makeAntigravityAcpAdapterFlavor({
+    ...adapterOptions,
+    random: yield* SecureRandom.SecureRandom,
+    fileSystem: yield* FileSystem.FileSystem,
+    path: yield* Path.Path,
+    host: yield* ProviderHost.ProviderHost,
+  });
+  const flavor =
+    options.onFinalReplyChecked === undefined || baseFlavor.latestStepIsFinalReply === undefined
+      ? baseFlavor
+      : {
+          ...baseFlavor,
+          latestStepIsFinalReply: (sessionId: string) =>
+            baseFlavor.latestStepIsFinalReply!(sessionId).pipe(
+              Effect.tap((isFinal) => options.onFinalReplyChecked!(isFinal)),
+            ),
+        };
+
   const adapter = yield* makeAcpAdapter({
     instanceId,
     selfInvocation,
-    flavor: makeAntigravityAcpAdapterFlavor({
-      ...adapterOptions,
-      random: yield* SecureRandom.SecureRandom,
-      fileSystem: yield* FileSystem.FileSystem,
-      path: yield* Path.Path,
-      host: yield* ProviderHost.ProviderHost,
-    }),
+    flavor,
     continuationRequests: adapterOptions.continuationRequests!,
   });
 
@@ -342,16 +356,23 @@ describe("Antigravity fork settled-turn and one-shot timer detach", () => {
             {
               taskId: secondWatcher.toolCallId,
               kind: "command",
-              description: secondWatcher.title,
+              description: secondWatcher.rawInput.CommandLine,
               awaited: true,
             },
           ],
         );
 
-        // A queued follow-up runs immediately while the second watcher stays alive.
+        // Chatty progress on an already-detached watcher must not abort a later turn's 10s detach.
         const followUp = yield* agy.thread.startTurn("status check");
         yield* Deferred.await(followUpUsageSent);
-        yield* TestClock.adjust("11 seconds");
+        yield* TestClock.adjust("4 seconds");
+        yield* agy.send({
+          sessionUpdate: "tool_call_update",
+          ...secondWatcher,
+          status: "in_progress",
+          rawOutput: { output: "poll tick 3 while followUp verifies" },
+        } as EffectAcpSchema.SessionUpdate);
+        yield* TestClock.adjust("7 seconds");
         assert.equal((yield* followUp.awaitTerminal()).status, "completed");
         assert.equal(agy.spawnCount(), 1);
 
@@ -419,7 +440,7 @@ describe("Antigravity fork settled-turn and one-shot timer detach", () => {
             {
               taskId: secondWatcher.toolCallId,
               kind: "command",
-              description: secondWatcher.title,
+              description: secondWatcher.rawInput.CommandLine,
               awaited: true,
             },
           ],
@@ -432,11 +453,14 @@ describe("Antigravity fork settled-turn and one-shot timer detach", () => {
     () =>
       Effect.gen(function* () {
         const profile = yield* makeProfile("t3-agy-cont-toolcall-");
+        const probeResult = yield* Deferred.make<boolean>();
         const agy = yield* openDetachHarness({
           profileDirectory: profile.dir,
           initialToolCalls: [
             { sessionUpdate: "tool_call", ...firstWatcher, status: "in_progress" },
           ],
+          onFinalReplyChecked: (isFinal) =>
+            Deferred.succeed(probeResult, isFinal).pipe(Effect.asVoid),
         });
 
         const turn1 = yield* agy.thread.startTurn("start supervisor");
@@ -467,13 +491,15 @@ describe("Antigravity fork settled-turn and one-shot timer detach", () => {
         yield* profile.writePlannerStep(1, { status: 3, withToolCall: true });
         yield* agy.send(AGY_USAGE);
 
-        yield* TestClock.adjust("2 minutes");
+        yield* TestClock.adjust("11 seconds");
+        assert.isFalse(yield* Deferred.await(probeResult));
+        yield* Effect.yieldNow;
         assert.lengthOf(agy.harness.terminals(), 1);
       }).pipe(Effect.provide(layerSession)),
   );
 
   it.effect(
-    "detaches a one-shot schedule timer on both prompt and continuation turns and keeps awaiting it past 30 minutes",
+    "detaches a one-shot schedule timer on both prompt and continuation turns, awaits it past 30 minutes, and releases it after duration + hold if lost",
     () =>
       Effect.gen(function* () {
         const profile = yield* makeProfile("t3-agy-timer-detach-");
@@ -495,13 +521,19 @@ describe("Antigravity fork settled-turn and one-shot timer detach", () => {
           "turn_item.updated",
           (event) => event.turnItem.type === "assistant_message",
         );
+        // A follow-up tool_call_update omitting rawInput must preserve DurationSeconds.
+        yield* agy.send({
+          sessionUpdate: "tool_call_update",
+          toolCallId: oneShotTimer.toolCallId,
+          status: "in_progress",
+        } as EffectAcpSchema.SessionUpdate);
         yield* profile.writePlannerStep(0, { status: 3 });
         yield* agy.send(AGY_USAGE);
         yield* TestClock.adjust("11 seconds");
         assert.equal((yield* turn1.awaitTerminal()).status, "completed");
         assert.equal(agy.controller().cancels(), 0);
 
-        // Timers are silent until they fire; the 30-minute command silence timeout must not release them.
+        // Timers stay awaited past the 30-minute command hold and do not count as detached shell commands.
         yield* TestClock.adjust("2 hours");
         yield* Effect.yieldNow;
         assert.deepEqual(
@@ -517,6 +549,7 @@ describe("Antigravity fork settled-turn and one-shot timer detach", () => {
           ],
         );
         assert.isTrue(yield* agy.harness.session.hasPendingBackgroundWork!);
+        assert.isFalse(yield* agy.harness.session.hasRunningDetachedCommand!);
 
         // Timer fires, wakes a continuation turn that arms a second one-shot timer, which also detaches.
         yield* agy.send({
@@ -545,7 +578,8 @@ describe("Antigravity fork settled-turn and one-shot timer detach", () => {
         yield* TestClock.adjust("11 seconds");
         assert.equal((yield* wake.awaitTerminal()).status, "completed");
 
-        yield* TestClock.adjust("2 hours");
+        // Still awaited before its 2-hour duration elapses.
+        yield* TestClock.adjust("1 hour");
         yield* Effect.yieldNow;
         assert.deepEqual(
           agy.harness.eventsOf("provider_thread.updated").at(-1)?.providerThread
@@ -559,8 +593,41 @@ describe("Antigravity fork settled-turn and one-shot timer detach", () => {
             },
           ],
         );
+        assert.isTrue(yield* agy.harness.session.hasPendingBackgroundWork!);
+
+        // If the timer's completion is lost, it releases after DurationSeconds (2h) + hold (30m).
+        yield* TestClock.adjust("2 hours");
+        yield* Effect.yieldNow;
+        assert.deepEqual(
+          agy.harness.eventsOf("provider_thread.updated").at(-1)?.providerThread
+            .pendingBackgroundTasks,
+          [],
+        );
+        assert.isFalse(yield* agy.harness.session.hasPendingBackgroundWork!);
         assert.equal(agy.spawnCount(), 1);
       }).pipe(Effect.provide(layerSession)),
+  );
+
+  it.effect("does not detach an early-settled cancelled turn while a command is still running", () =>
+    Effect.gen(function* () {
+      const profile = yield* makeProfile("t3-agy-cancelled-no-detach-");
+      const agy = yield* openDetachHarness({
+        profileDirectory: profile.dir,
+        holdsFirstPrompt: false,
+        firstPromptResponse: { stopReason: "cancelled" },
+        initialToolCalls: [{ sessionUpdate: "tool_call", ...firstWatcher, status: "in_progress" }],
+      });
+
+      yield* profile.writePlannerStep(0, { status: 3 });
+      yield* agy.thread.startTurn("start watcher");
+      yield* agy.harness.awaitEventOf(
+        "turn_item.updated",
+        (event) => event.turnItem.type === "assistant_message",
+      );
+      yield* agy.send(AGY_USAGE);
+      yield* TestClock.adjust("15 seconds");
+      assert.lengthOf(agy.harness.terminals(), 0);
+    }).pipe(Effect.provide(layerSession)),
   );
 
   it.effect("does not detach recurring cron schedules as one-shot timers", () =>

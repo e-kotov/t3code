@@ -79,7 +79,7 @@ import {
 
 import { AntigravityProviderCapabilities } from "../../provider/acp/AntigravityConfig.ts";
 import {
-  isAntigravityOneShotScheduleTool,
+  antigravityOneShotScheduleDurationMillis,
   readAntigravityLatestStepIsFinalReply,
 } from "../../provider/acp/forkAntigravityDetach.ts";
 
@@ -443,7 +443,7 @@ export function makeAntigravityAcpAdapterFlavor(
     postSettleCommandHold: {
       timeout: "30 minutes",
       isCommand: antigravityCommandOutlivesPrompt,
-      isTimer: isAntigravityOneShotScheduleTool,
+      timerDurationMillis: antigravityOneShotScheduleDurationMillis,
     },
     // session/cancel ends the agent's running commands, so only Stop sends it once the prompt
     // has ended. A message sent while a command runs leaves the command alone.

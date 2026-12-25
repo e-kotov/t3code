@@ -791,7 +791,8 @@ export interface AcpAdapterFlavor {
   readonly postSettleCommandHold?: {
     readonly timeout: Duration.Input;
     readonly isCommand: (toolCall: AcpToolCallState) => boolean;
-    readonly isTimer?: (toolCall: AcpToolCallState) => boolean;
+    /** One-shot agent timer duration in ms; detaches like a command and expires after duration + timeout. */
+    readonly timerDurationMillis?: (toolCall: AcpToolCallState) => number | undefined;
   };
   readonly deferFinalizeForBackgroundWork?: AcpNegotiatedFlag;
   /**
@@ -806,6 +807,7 @@ export interface AcpAdapterFlavor {
    * through `ACP_OPEN_REPLY_QUIET_LIMIT` instead of closing early.
    */
   readonly hasPendingReply?: (sessionId: string) => Effect.Effect<boolean>;
+  /** True when the session's latest native step is a finished reply with no pending tool calls. */
   readonly latestStepIsFinalReply?: (sessionId: string) => Effect.Effect<boolean>;
   /** The model the agent ran the session's latest reply on, when ACP does not report it. */
   readonly executedModel?: (sessionId: string) => Effect.Effect<string | undefined>;
@@ -3548,8 +3550,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const unassignedEndedDetachedAwaitedIds = yield* Ref.make<ReadonlySet<string>>(new Set());
         // Ended detached awaited command ids owned by the currently offered continuation wake.
         const activeContinuationEndedAwaitedIds = yield* Ref.make<ReadonlySet<string>>(new Set());
-        const isAgentTimer = (tool: AcpToolCallState) =>
-          flavor.postSettleCommandHold?.isTimer?.(tool) === true;
+        const timerDurationMillisOf = (tool: AcpToolCallState) =>
+          flavor.postSettleCommandHold?.timerDurationMillis?.(tool);
+        const isAgentTimer = (tool: AcpToolCallState) => timerDurationMillisOf(tool) !== undefined;
         const isDetachableOpenPromptCommand = (tool: AcpToolCallState) =>
           toolStatus(tool.status) === "running" &&
           (flavor.postSettleCommandHold?.isCommand(tool) === true || isAgentTimer(tool));
@@ -3567,7 +3570,13 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             return false;
           }
           const tool = context.tools.get(update.toolCallId);
-          return tool !== undefined && isDetachableOpenPromptCommand(tool);
+          if (tool !== undefined && isDetachableOpenPromptCommand(tool)) return true;
+          const detachedOwner = Ref.getUnsafe(detachedUnawaitedTools).get(update.toolCallId);
+          if (detachedOwner === undefined || detachedOwner.nativeThreadId !== context.nativeThreadId) {
+            return false;
+          }
+          const detachedTool = detachedOwner.tools.get(update.toolCallId);
+          return detachedTool !== undefined && isDetachableOpenPromptCommand(detachedTool);
         };
         const hasRunningDetachedOutlivingCommands = Effect.fnUntraced(function* (
           sessionId: string | null,
@@ -6663,8 +6672,12 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             });
             yield* applyOutlivingSubagentsReport(context, candidates, reported, allowIdle);
             yield* watchParkedSubagents;
-            if (hadDeferredWork && (yield* isTurnActive) && !hasDeferredBackgroundWork(context)) {
-              yield* rearmDeferredFinalize(context);
+            if (hadDeferredWork && (yield* isTurnActive)) {
+              if (!hasDeferredBackgroundWork(context)) {
+                yield* rearmDeferredFinalize(context);
+              } else {
+                yield* scheduleSettledCommandDetach(context);
+              }
             }
           },
         );
@@ -7482,11 +7495,12 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           let detachedAwaitedEnded = false;
           if (updatedStatus === "pending" || updatedStatus === "running") {
             const progressAt = yield* Clock.currentTimeMillis;
-            yield* Ref.update(detachedAwaitedToolIds, (current) =>
-              current.has(update.toolCallId)
-                ? new Map(current).set(update.toolCallId, progressAt)
-                : current,
-            );
+            yield* Ref.update(detachedAwaitedToolIds, (current) => {
+              const previous = current.get(update.toolCallId);
+              return previous === undefined || previous >= progressAt
+                ? current
+                : new Map(current).set(update.toolCallId, progressAt);
+            });
           } else {
             const wasAwaited = (yield* Ref.get(detachedAwaitedToolIds)).has(update.toolCallId);
             if (wasAwaited) {
@@ -10936,7 +10950,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             );
             yield* Ref.update(detachedAwaitedToolIds, (current) => {
               const next = new Map(current);
-              for (const toolCallId of released) next.delete(toolCallId);
+              for (const toolCallId of released) {
+                next.delete(toolCallId);
+                holdExpiredCommandIds.add(toolCallId);
+              }
               return next;
             });
             yield* Effect.logWarning("orchestration-v2.acp-detached-awaited-command-released", {
@@ -11004,17 +11021,18 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           yield* Ref.update(
             detachedAwaitedToolIds,
             (current) =>
-              new Map([...current, ...toolCallIds.map((id) => [id, awaitedAt] as const)]),
+              new Map([
+                ...current,
+                ...toolCallIds.map((id) => {
+                  const tool = context.tools.get(id);
+                  const timerMs = tool === undefined ? undefined : timerDurationMillisOf(tool);
+                  return [id, awaitedAt + (timerMs ?? 0)] as const;
+                }),
+              ]),
           );
-          const silentCommandIds = toolCallIds.filter((id) => {
-            const tool = context.tools.get(id);
-            return tool === undefined || !isAgentTimer(tool);
-          });
-          if (silentCommandIds.length > 0) {
-            yield* releaseSilentDetachedAwaitedCommands(silentCommandIds).pipe(
-              Effect.forkIn(sessionScope),
-            );
-          }
+          yield* releaseSilentDetachedAwaitedCommands(toolCallIds).pipe(
+            Effect.forkIn(sessionScope),
+          );
         });
 
         // agy can answer a steer in one reply, with no step boundary that releases it.
@@ -11268,7 +11286,13 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             Ref.get(activeTurn).pipe(Effect.map((active) => active === context)),
           hasDetachableWork: (context) =>
             canDetachOpenPromptCommands &&
-            context.tools.values().some(isDetachableOpenPromptCommand),
+            context.tools
+              .values()
+              .some(
+                (tool) =>
+                  !context.unawaitedToolCallIds.has(tool.toolCallId) &&
+                  isDetachableOpenPromptCommand(tool),
+              ),
           hasOtherDeferredWork: (context) =>
             hasDeferredBackgroundWork(context, ignoreDetachableCommand),
           isPaused: (context) => promptInactivityPaused(context, ignoreDetachableCommand),
@@ -13328,7 +13352,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   }
                   yield* rearmDeferredFinalize(context);
                   yield* scheduleUnsettledReplyVerification(context);
-                  yield* scheduleSettledCommandDetach(context);
                   return { matched: [...new Set(taskIds)] };
                 }),
               }),

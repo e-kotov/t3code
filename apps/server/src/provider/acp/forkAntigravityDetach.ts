@@ -16,24 +16,37 @@ const NATIVE_SESSION_ID = /^[\w-]+$/;
 const conversationSegments = ["antigravity-acp", "conversations"] as const;
 
 /**
- * Only one-shot `schedule(DurationSeconds)` timers detach like background commands;
- * recurring or daemon schedules can run indefinitely and stay out of this path.
+ * Returns the timer duration in milliseconds for a native one-shot `schedule(DurationSeconds)`
+ * call, or `undefined` for recurring, daemon, MCP, or non-schedule tools.
  */
-export function isAntigravityOneShotScheduleTool(toolCall: AcpToolCallState): boolean {
+export function antigravityOneShotScheduleDurationMillis(
+  toolCall: AcpToolCallState,
+): number | undefined {
   if (toolCall.title === undefined || !ANTIGRAVITY_SCHEDULE_TITLES.has(toolCall.title)) {
-    return false;
+    return undefined;
+  }
+  const meta = toolCall.data.meta ?? toolCall.data._meta;
+  if (Predicate.isObject(meta) && meta.is_mcp_tool_call === true) {
+    return undefined;
   }
   const input = toolCall.data.rawInput;
-  if (!Predicate.isObject(input)) return false;
-  if (input.IsDaemon === true) return false;
+  if (!Predicate.isObject(input)) return undefined;
+  if (input.IsDaemon === true) return undefined;
   if (typeof input.CronExpression === "string" && input.CronExpression.trim() !== "") {
-    return false;
+    return undefined;
   }
-  return (
-    typeof input.DurationSeconds === "number" &&
-    Number.isFinite(input.DurationSeconds) &&
-    input.DurationSeconds > 0
-  );
+  if (
+    typeof input.DurationSeconds !== "number" ||
+    !Number.isFinite(input.DurationSeconds) ||
+    input.DurationSeconds <= 0
+  ) {
+    return undefined;
+  }
+  return Math.round(input.DurationSeconds * 1000);
+}
+
+export function isAntigravityOneShotScheduleTool(toolCall: AcpToolCallState): boolean {
+  return antigravityOneShotScheduleDurationMillis(toolCall) !== undefined;
 }
 
 function readLatestStepFinalReplySync(file: string): boolean {
@@ -60,12 +73,11 @@ function readLatestStepFinalReplySync(file: string): boolean {
          FROM steps ORDER BY idx DESC LIMIT 1`,
       )
       .get();
-    if (typeof row?.type !== "number") return false;
+    if (typeof row?.type !== "number" || typeof row.idx !== "number") return false;
     if (row.type !== PLANNER_RESPONSE_STEP_TYPE || row.status !== DONE_STEP_STATUS) {
       return false;
     }
-    if (!hasFormat) return true;
-    if (row.format !== 0 || typeof row.idx !== "number") return false;
+    if (hasFormat && row.format !== 0) return false;
     const full = database
       .prepare(
         "SELECT step_payload AS payload FROM steps WHERE idx = ? AND length(step_payload) <= ?",
