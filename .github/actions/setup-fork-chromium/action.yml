@@ -24,9 +24,9 @@ runs:
       shell: bash
       run: echo "version=$(node -p "require('./apps/web/node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
 
-    - name: Cache Chromium
+    - name: Restore Chromium
       id: chromium_cache
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
         key: fork-playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright_version.outputs.version }}
@@ -35,6 +35,15 @@ runs:
       if: steps.chromium_cache.outputs.cache-hit != 'true'
       shell: bash
       run: node apps/web/node_modules/playwright/cli.js install chromium
+
+    # Only main saves Chromium. A PR or sync-branch copy is readable only by its own reruns
+    # and evicts the caches main and releases share.
+    - name: Save Chromium
+      if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.chromium_cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.chromium_cache.outputs.cache-primary-key }}
 
     - name: Install missing Chromium system dependencies
       shell: bash
