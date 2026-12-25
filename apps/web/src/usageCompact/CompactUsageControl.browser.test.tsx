@@ -518,3 +518,192 @@ it.each([
     );
   }
 });
+
+it("gives pooled columns extra width at 768px and shows countdown plus weekday/time everywhere", async () => {
+  const now = Date.parse("2026-12-25T20:18:00Z");
+  const report = compactUsageReport(
+    new Map([
+      [
+        EnvironmentId.make("hub"),
+        {
+          entry: { target: { label: "hub" } },
+          serverConfig: {
+            providers: [],
+            usageLimitSources: [
+              {
+                id: UsageLimitSourceId.make("saia"),
+                kind: "http",
+                label: "SAIA",
+                checkedAt: "2026-12-25T20:15:00Z",
+                accounts: [],
+                quotaAccounts: [
+                  {
+                    id: "saia",
+                    label: "SAIA",
+                    windows: [
+                      {
+                        id: "day",
+                        kind: "other",
+                        label: "Day (669/800)",
+                        usedPercent: 16,
+                        resetsAt: "2026-12-25T23:00:00Z",
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    ]),
+  );
+  const accounts: LimitAccount[] = [
+    account("codex", [
+      {
+        id: "weekly",
+        kind: "weekly",
+        label: "Weekly",
+        usedPercent: 100,
+        resetsAt: "2026-12-26T22:18:00Z",
+        windowDurationMins: 7 * 24 * 60,
+      },
+    ]),
+    account("claudeAgent", [
+      {
+        id: "weekly",
+        kind: "weekly",
+        label: "Weekly",
+        usedPercent: 31,
+        resetsAt: "2026-12-31T17:18:00Z",
+        windowDurationMins: 7 * 24 * 60,
+      },
+    ]),
+    {
+      ...account(
+        "antigravity",
+        [
+          {
+            id: "gemini-5h",
+            kind: "session",
+            label: "Session",
+            usedPercent: 22,
+            resetsAt: "2026-12-25T22:49:00Z",
+            windowDurationMins: 300,
+          },
+          {
+            id: "gemini-weekly",
+            kind: "weekly",
+            label: "Weekly",
+            usedPercent: 48,
+            resetsAt: "2026-12-27T08:15:00Z",
+            windowDurationMins: 7 * 24 * 60,
+          },
+          {
+            id: "3p-5h",
+            kind: "session",
+            label: "Claude and GPT session",
+            usedPercent: 21,
+            resetsAt: "2026-12-25T21:41:00Z",
+            windowDurationMins: 300,
+          },
+          {
+            id: "3p-weekly",
+            kind: "weekly",
+            label: "Claude and GPT weekly",
+            usedPercent: 47,
+            resetsAt: "2026-12-27T14:36:00Z",
+            windowDurationMins: 7 * 24 * 60,
+          },
+        ],
+        "agy-a1",
+      ),
+      displayName: "A1",
+      accentColor: "#345bb2",
+      quotaPlan: { preset: "ai-pro" },
+    },
+    {
+      ...account(
+        "antigravity",
+        [
+          {
+            id: "gemini-5h",
+            kind: "session",
+            label: "Session",
+            usedPercent: 1,
+            resetsAt: "2026-12-26T01:04:00Z",
+            windowDurationMins: 300,
+          },
+          {
+            id: "gemini-weekly",
+            kind: "weekly",
+            label: "Weekly",
+            usedPercent: 53,
+            resetsAt: "2026-12-26T22:18:00Z",
+            windowDurationMins: 7 * 24 * 60,
+          },
+          {
+            id: "3p-5h",
+            kind: "session",
+            label: "Claude and GPT session",
+            usedPercent: 0,
+            windowDurationMins: 300,
+          },
+          {
+            id: "3p-weekly",
+            kind: "weekly",
+            label: "Claude and GPT weekly",
+            usedPercent: 100,
+            resetsAt: "2026-12-29T08:37:00Z",
+            windowDurationMins: 7 * 24 * 60,
+          },
+        ],
+        "agy-a2",
+      ),
+      displayName: "A2",
+      accentColor: "#19c3d8",
+      quotaPlan: { preset: "free" },
+    },
+  ];
+  await page.viewport(1280, 800);
+  await using _screen = await render(
+    <CompactUsageControl
+      {...report}
+      accounts={accounts}
+      drivers={new Set(["codex", "claudeAgent", "antigravity"])}
+      now={now}
+      onOpenFullView={() => {}}
+    />,
+  );
+  await userEvent.hover(trigger());
+  const popup = page.getByRole("dialog");
+  await expect.element(popup).toBeVisible();
+  expect(popup.element().getBoundingClientRect().width).toBeLessThanOrEqual(770);
+
+  const codex = popup.getByRole("region", { name: "Codex" });
+  const agy = popup.getByRole("region", { name: "Antigravity" });
+  const saia = popup.getByRole("region", { name: "SAIA" });
+  expect(agy.element().getBoundingClientRect().width).toBeGreaterThan(
+    codex.element().getBoundingClientRect().width * 1.25,
+  );
+
+  await expect.element(codex.getByText("↻ 1d 2h", { exact: true })).toBeVisible();
+  await expect.element(codex.getByText(/^[A-Za-z]{3}\.?\s+\d{2}:\d{2}/)).toBeVisible();
+  await expect.element(saia.getByText("↻ 2h 42m", { exact: true })).toBeVisible();
+  await expect.element(saia.getByText(/^[A-Za-z]{3}\.?\s+\d{2}:\d{2}/)).toBeVisible();
+  await expect.element(agy.getByText("Gemini", { exact: true })).toBeVisible();
+  await expect.element(agy.getByText("Claude/GPT", { exact: true })).toBeVisible();
+  expect(agy.getByText("Session", { exact: true }).elements()).toHaveLength(2);
+  expect(agy.getByText("Weekly", { exact: true }).elements()).toHaveLength(2);
+  const a1Width = agy
+    .getByRole("img", { name: "A1: 52% left" })
+    .element()
+    .getBoundingClientRect().width;
+  const a2Width = agy
+    .getByRole("img", { name: "A2: 47% left" })
+    .element()
+    .getBoundingClientRect().width;
+  expect(a1Width).toBeGreaterThan(a2Width * 3);
+  const dayLabel = saia.getByText("Day (669/800)", { exact: true }).element() as HTMLElement;
+  expect(dayLabel.scrollWidth).toBeLessThanOrEqual(dayLabel.clientWidth);
+});

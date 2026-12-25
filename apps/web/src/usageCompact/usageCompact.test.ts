@@ -439,11 +439,36 @@ describe("compact usage", () => {
       ]),
     ).toEqual([
       ["Gemini Models", ["5-hour", "Weekly"]],
-      ["Claude and GPT models", ["5-hour", "Weekly"]],
+      ["Claude/GPT", ["5-hour", "Weekly"]],
     ]);
     expect(groupUsageWindows(pool[0]!.windows)).toEqual([
       { title: null, rows: [{ label: "5h", window: pool[0]!.windows[0] }] },
     ]);
+  });
+
+  it("groups modern Antigravity labels into Gemini and Claude/GPT without splitting Claude rows", () => {
+    const grouped = groupUsageWindows([
+      { id: "gemini-5h", label: "Session" },
+      { id: "gemini-weekly", label: "Weekly" },
+      { id: "3p-5h", label: "Claude and GPT session" },
+      { id: "3p-weekly", label: "Claude and GPT weekly" },
+    ]);
+    expect(grouped.map((group) => [group.title, group.rows.map((row) => row.label)])).toEqual([
+      ["Gemini", ["Session", "Weekly"]],
+      ["Claude/GPT", ["Session", "Weekly"]],
+    ]);
+    expect(
+      groupUsageWindows([
+        { id: "gemini-5h", label: "Session" },
+        { id: "gemini-weekly", label: "Weekly" },
+      ]).map((group) => [group.title, group.rows.map((row) => row.label)]),
+    ).toEqual([[null, ["Session", "Weekly"]]]);
+    expect(
+      groupUsageWindows([
+        { id: "seven_day_opus", label: "Weekly Opus" },
+        { id: "monthly_spend", label: "Monthly spend" },
+      ]).map((group) => [group.title, group.rows.map((row) => row.label)]),
+    ).toEqual([[null, ["Weekly Opus", "Monthly spend"]]]);
   });
 
   it("summarizes HTTP quota sources into compact bars and grouped popover windows", () => {

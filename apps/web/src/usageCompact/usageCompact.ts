@@ -257,19 +257,50 @@ export function compactCountLabel(label: string): string {
   );
 }
 
-/** Group consecutive windows whose reported labels share a "Family · Window" prefix. */
-export function groupUsageWindows<T extends { readonly label: string }>(windows: readonly T[]) {
+function compactFamilyTitle(raw: string): string {
+  if (/^claude\s+(?:and|&)\s+gpt(?:\s+models)?$/i.test(raw)) {
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- model family name stays English
+    return "Claude/GPT";
+  }
+  return raw;
+}
+
+/** Group consecutive windows whose labels share a model family prefix. */
+export function groupUsageWindows<T extends { readonly id?: string; readonly label: string }>(
+  windows: readonly T[],
+) {
   const groups: Array<{
     title: string | null;
     rows: Array<{ label: string; window: T }>;
   }> = [];
   for (const window of windows) {
     const split = window.label.indexOf(" · ");
-    const title = split > 0 ? window.label.slice(0, split) : null;
-    const label = split > 0 ? window.label.slice(split + 3) : window.label;
+    let title: string | null = null;
+    let label = window.label;
+    if (split > 0) {
+      title = compactFamilyTitle(window.label.slice(0, split));
+      label = window.label.slice(split + 3);
+    } else {
+      const suffixed = window.label.match(/^(.+?)\s+(session|weekly|5-hour)$/i);
+      if (suffixed) {
+        const suffix = suffixed[2]!;
+        title = compactFamilyTitle(suffixed[1]!.trim());
+        label = suffix.charAt(0).toUpperCase() + suffix.slice(1);
+      }
+    }
     const last = groups.at(-1);
     if (last && last.title === title) last.rows.push({ label, window });
     else groups.push({ title, rows: [{ label, window }] });
+  }
+  if (groups.length > 1) {
+    for (const group of groups) {
+      if (
+        group.title === null &&
+        group.rows.every((row) => row.window.id?.startsWith("gemini-"))
+      ) {
+        group.title = "Gemini";
+      }
+    }
   }
   return groups;
 }

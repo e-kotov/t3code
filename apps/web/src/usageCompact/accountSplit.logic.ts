@@ -4,6 +4,7 @@ import {
   providerInstanceInitials,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
+  limitPlanWeights,
   paceRemainingPercent,
   remainingPercent,
   type LimitAccount,
@@ -15,20 +16,21 @@ export interface AccountSegment {
   readonly remaining: number | null;
   readonly timeLeft: number | null;
   readonly resetAt: number | null;
+  readonly weight: number;
 }
 
 /** How much per-account text fits under a bar in one popup column. */
-export type AccountSplitDetail = "none" | "full" | "short" | "lowest";
-
-const AGREEING_SPREAD = 10;
-const RESET_GAP_MS = 60 * 60 * 1000;
-// The popup's warning threshold: below it, which account refills first decides what to use next.
-const LOW_REMAINING = 25;
+export type AccountSplitDetail = "none" | "full" | "lowest";
 
 /** One segment per pool account, in the pool's account order so columns line up across rows. */
 export function accountSegments(window: LimitPoolWindow, now: number): AccountSegment[] {
+  const weights = limitPlanWeights(
+    window.columns.map(({ account }) => account),
+    window.kind,
+  );
   return window.columns.map(({ account, window: reported }) => {
-    if (!reported) return { account, remaining: null, timeLeft: null, resetAt: null };
+    const weight = weights?.get(account) ?? 1;
+    if (!reported) return { account, remaining: null, timeLeft: null, resetAt: null, weight };
     const at = reported.resetsAt === undefined ? Number.NaN : Date.parse(reported.resetsAt);
     const resetAt = Number.isFinite(at) && at > now ? at : null;
     return {
@@ -36,23 +38,23 @@ export function accountSegments(window: LimitPoolWindow, now: number): AccountSe
       remaining: Math.max(0, Math.min(100, remainingPercent(reported))),
       timeLeft: resetAt === null ? null : paceRemainingPercent(reported, now),
       resetAt,
+      weight,
     };
   });
 }
 
-/** Per-account labels appear when a reading is missing, levels differ, or low quota refills apart. */
+/** Scales split bar widths to plan weights while keeping tiny tiers legible. */
+export function accountBarGridColumns(segments: readonly Pick<AccountSegment, "weight">[]): string {
+  if (segments.length === 0) return "";
+  return segments
+    .map(({ weight }) => `minmax(14px, ${Number.isFinite(weight) && weight > 0 ? weight : 1}fr)`)
+    .join(" ");
+}
+
+/** Up to three accounts always show their own row because pooled headers omit combined resets. */
 export function accountSplitDetail(segments: readonly AccountSegment[]): AccountSplitDetail {
-  const known = segments.flatMap(({ remaining }) => (remaining === null ? [] : [remaining]));
-  const resets = segments.flatMap(({ resetAt }) => (resetAt === null ? [] : [resetAt]));
-  const spread = (values: readonly number[]) =>
-    values.length < 2 ? 0 : Math.max(...values) - Math.min(...values);
-  const differs =
-    known.length < segments.length ||
-    spread(known) > AGREEING_SPREAD ||
-    (spread(resets) > RESET_GAP_MS && Math.min(...known) <= LOW_REMAINING);
-  if (segments.length < 2 || known.length === 0 || !differs) return "none";
-  if (segments.length === 2) return "full";
-  return segments.length === 3 ? "short" : "lowest";
+  if (segments.length < 2 || segments.every(({ remaining }) => remaining === null)) return "none";
+  return segments.length <= 3 ? "full" : "lowest";
 }
 
 export function lowestSegment(segments: readonly AccountSegment[]): AccountSegment | null {
@@ -71,49 +73,34 @@ export function lowestSegment(segments: readonly AccountSegment[]): AccountSegme
   return lowest;
 }
 
-/** Today's resets show only the time; later ones add the weekday, or show only it when short. */
-export function formatAccountReset(
+/** Index of the account resetting earliest, or -1 when no account reports a future reset. */
+export function soonestResetIndex(segments: readonly AccountSegment[]): number {
+  let bestIndex = -1;
+  let bestAt = Infinity;
+  for (let index = 0; index < segments.length; index += 1) {
+    const resetAt = segments[index]?.resetAt ?? null;
+    if (resetAt !== null && resetAt < bestAt) {
+      bestAt = resetAt;
+      bestIndex = index;
+    }
+  }
+  return bestIndex;
+}
+
+/** Formats a reset timestamp as short weekday and clock time (e.g. "Fri 23:49"). */
+export function formatResetWeekdayTime(
   at: number,
-  now: number,
-  short: boolean,
   options: { readonly hour12?: boolean; readonly locale?: string; readonly timeZone?: string } = {},
 ): string {
   const { hour12, locale, timeZone } = options;
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeZone });
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone }).format(at);
   const time = new Intl.DateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
     ...(hour12 === undefined ? {} : { hour12 }),
     timeZone,
   }).format(at);
-  if (day.format(at) === day.format(now)) return time;
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone }).format(at);
-  return short ? weekday : `${weekday} ${time}`;
-}
-
-/** Weekday-only labels in short mode, unless that would make different resets read the same. */
-export function accountResetLabels(
-  segments: readonly AccountSegment[],
-  now: number,
-  short: boolean,
-  options: Parameters<typeof formatAccountReset>[3] = {},
-): Array<string | null> {
-  const labels = (compact: boolean) =>
-    segments.map(({ resetAt }) =>
-      resetAt === null ? null : formatAccountReset(resetAt, now, compact, options),
-    );
-  if (!short) return labels(false);
-  const compact = labels(true);
-  const ambiguous = segments.some((segment, index) =>
-    segments.some(
-      (other, otherIndex) =>
-        otherIndex !== index &&
-        compact[index] !== null &&
-        compact[otherIndex] === compact[index] &&
-        other.resetAt !== segment.resetAt,
-    ),
-  );
-  return ambiguous ? labels(false) : compact;
+  return `${weekday} ${time}`;
 }
 
 export function accountInitials(account: LimitAccount, position: number): string {

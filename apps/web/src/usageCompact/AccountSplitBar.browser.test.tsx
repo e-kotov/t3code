@@ -89,10 +89,14 @@ it("splits a pooled window into one bar per account and labels them where they d
   }
   await expect.element(column.getByText("12%", { exact: true })).toBeVisible();
   await expect.element(column.getByText("84%", { exact: true })).toBeVisible();
-  // The 5-hour windows agree (98% each), so they get bars but no per-account labels.
-  await expect.element(column.getByText("98%", { exact: true })).toBeVisible();
+  // Both agreeing 5-hour rows render countdown + weekday/time, with no combined reset in headers.
+  await expect.element(column.getByText("98%", { exact: true }).first()).toBeVisible();
+  expect(column.getByText("98%", { exact: true }).elements()).toHaveLength(3);
   expect(column.getByRole("img", { name: "Personal: 98% left" }).elements()).toHaveLength(1);
-  expect(column.getByText(/^98%$/).elements()).toHaveLength(1);
+  expect(column.getByText("↻ 4h 32m", { exact: true }).elements()).toHaveLength(2);
+  expect(column.getByText("↻ 3d 15h", { exact: true }).elements()).toHaveLength(1);
+  expect(column.getByText("↻ 5d 6h", { exact: true }).elements()).toHaveLength(1);
+  expect(column.getByText(/^[A-Za-z]{3}\.?\s+\d{2}:\d{2}/).elements()).toHaveLength(4);
 });
 
 it("keeps a single account's plain bar", async () => {
@@ -170,8 +174,21 @@ it("weights pooled Antigravity weekly totals by manual subscription plan overrid
   await using _screen = screen;
   await expect.element(column.getByRole("img", { name: "Account A1" })).toBeVisible();
   await expect.element(column.getByRole("img", { name: "Account A2" })).toBeVisible();
+  await expect.element(column.getByText("· AI Pro (5x)", { exact: true })).toBeVisible();
+  await expect.element(column.getByText("· Free (1x)", { exact: true })).toBeVisible();
+  // Legend + 5-hour pill + weekly pill = 3 occurrences (no duplicated name beside the chip).
+  expect(column.getByText("A1", { exact: true }).elements()).toHaveLength(3);
   // (5 * 96% + 1 * 2%) / 6 = 80.33% -> 80% instead of the unweighted 49%.
   expect(column.getByText("80%", { exact: true }).elements()).toHaveLength(2);
   await expect.element(column.getByText("96%", { exact: true })).toBeVisible();
   await expect.element(column.getByText("2%", { exact: true })).toBeVisible();
+  const a1Width = column
+    .getByRole("img", { name: "A1: 96% left" })
+    .element()
+    .getBoundingClientRect().width;
+  const a2Width = column
+    .getByRole("img", { name: "A2: 2% left" })
+    .element()
+    .getBoundingClientRect().width;
+  expect(a1Width).toBeGreaterThan(a2Width * 3);
 });
