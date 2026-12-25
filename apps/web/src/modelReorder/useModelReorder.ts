@@ -42,9 +42,7 @@ function visibleHandles(
   group: string,
 ) {
   return [
-    ...container.querySelectorAll<HTMLElement>(
-      `[data-model-reorder-group="${CSS.escape(group)}"]`,
-    ),
+    ...container.querySelectorAll<HTMLElement>(`[data-model-reorder-group="${CSS.escape(group)}"]`),
   ]
     .flatMap((handle) => {
       const { top, bottom } = handle.getBoundingClientRect();
