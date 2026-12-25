@@ -1,22 +1,11 @@
-import { cn } from "../lib/utils";
-
-export function CompactPaceMark({
-  timeLeft,
-  remaining,
-}: {
-  readonly timeLeft: number | null;
-  readonly remaining: number;
-}) {
+export function CompactPaceMark({ timeLeft }: { readonly timeLeft: number | null }) {
   if (timeLeft === null) return null;
   return (
     <span
       aria-hidden
       data-pace-marker={timeLeft}
-      className={cn(
-        "pointer-events-none absolute -inset-y-px w-px -translate-x-1/2 rounded-full",
-        timeLeft <= remaining ? "bg-background/45" : "bg-foreground/30",
-      )}
-      style={{ left: `clamp(0.5px, ${timeLeft}%, calc(100% - 0.5px))` }}
+      className="pointer-events-none absolute -inset-y-0.5 z-10 w-0.5 -translate-x-1/2 rounded-full bg-foreground ring-1 ring-popover"
+      style={{ left: `clamp(1px, ${timeLeft}%, calc(100% - 1px))` }}
     />
   );
 }
