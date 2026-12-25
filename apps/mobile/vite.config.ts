@@ -4,6 +4,8 @@ import { defineConfig, normalizePath } from "vite-plus";
 import "vite-plus/test/config";
 import { FORK_REACT_TESTS } from "./fork-react-tests";
 
+import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit.ts";
+
 const reactTests = [
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
@@ -94,6 +96,7 @@ export default defineConfig({
     alias: [{ find: /^gt-react-native$/, replacement: "gt-react-native/testing" }],
   },
   test: {
+    ...testWorkerLimit(),
     hookTimeout: 60_000,
     testTimeout: 60_000,
     projects: [

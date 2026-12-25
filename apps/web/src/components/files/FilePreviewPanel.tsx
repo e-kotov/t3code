@@ -117,15 +117,12 @@ import type { AttachPreviewFile } from "../media/mediaContent";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame, isPdfPreviewFile } from "./BrowserDocumentFrame";
-import { ForkPdfHeaderActions } from "./ForkPdfHeaderActions";
-import { ForkPdfComments } from "./ForkPdfComments";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import FileBrowserPanel from "./FileBrowserPanel";
 import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
-import { ForkWorkspaceMarkdownPreview } from "./ForkCommentableMarkdownPreview";
 import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import {
   type FileCommentAnnotationEntry,
@@ -147,7 +144,6 @@ import {
 } from "./fileSurfaceChrome";
 import SourceFilePreview from "./CommentableSourcePreview";
 import type { ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
-import { captureFileCommentSelection } from "./ForkSourceSelectionToolbar";
 import {
   type FileLineSelectionRange,
   FileSelectionToolbar,
@@ -161,11 +157,6 @@ import LargeFilePreview from "./LargeFilePreview";
 import { countLineBreaks } from "./fullFileText";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
-import {
-  ForkEditableSourceComments,
-  ForkQuotedCommentAnnotation,
-  useForkEditableFileComments,
-} from "./ForkEditableFileComments";
 import { useLongLineNotes } from "../diffs/StyledDiffCodeView";
 import { projectFileCacheKey } from "./fileContentRevision";
 import {
@@ -192,6 +183,15 @@ import {
   setProjectFileQueryData,
   useProjectFileQuery,
 } from "./projectFilesQueryState";
+import { ForkPdfHeaderActions } from "./ForkPdfHeaderActions";
+import { ForkPdfComments } from "./ForkPdfComments";
+import { ForkWorkspaceMarkdownPreview } from "./ForkCommentableMarkdownPreview";
+import { captureFileCommentSelection } from "./ForkSourceSelectionToolbar";
+import {
+  ForkEditableSourceComments,
+  ForkQuotedCommentAnnotation,
+  useForkEditableFileComments,
+} from "./ForkEditableFileComments";
 
 const NO_FILE_REVISION_ATOM = Atom.make(null);
 

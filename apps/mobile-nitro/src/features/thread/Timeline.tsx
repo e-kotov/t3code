@@ -60,7 +60,6 @@ import {
   collectAssistantCitations,
 } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
@@ -94,13 +93,10 @@ import { alert, prompt } from "../../ui/uikit.ts";
 import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCards.tsx";
 import { VoiceMessage } from "./AttachmentStrip.tsx";
 import { FileQuoteCard, citeSelection } from "./AssistantCitationSheet.tsx";
-import { ForkButton } from "./ForkButton.tsx";
-import { ForkInProgressReplyTime, ForkSettledReplyTime } from "./ForkInProgressReplyTime.tsx";
-import { openCitationChip, useCitedMessage } from "./ForkCitationJump.tsx";
 import { openQuoteAssistantMessageSheet } from "./ForkQuotePicker.tsx";
+import { ForkButton } from "./ForkButton.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
-import { useForkTableCite } from "./useForkTableCite.ts";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
 import {
@@ -133,12 +129,17 @@ import { SubagentProviderMark, useSubagentProvider, SubagentStatusDot } from "./
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation.ts";
 import { useTimelineEmbedWidth } from "./embedWidth.ts";
 import { type WorktreeSetupCardProps, WorktreeSetupFoldChip } from "./WorktreeSetupCard.tsx";
+import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
+import { ForkInProgressReplyTime, ForkSettledReplyTime } from "./ForkInProgressReplyTime.tsx";
+import { openCitationChip, useCitedMessage } from "./ForkCitationJump.tsx";
+import { useForkTableCite } from "./useForkTableCite.ts";
 
 /** What a row needs from the screen besides its own entry: toggles, copy and history. */
 export interface TimelineActions {
   readonly threadRef: ScopedThreadRef;
   readonly workspaceRoot: string | null;
   readonly canQuote: boolean;
+  readonly canQuoteBase: boolean;
   readonly onQuote: (citation: AssistantCitation) => void;
   readonly copyWorkRow: (
     request: Omit<WorkRowCopyRequest, "fetchTurnItem">,
@@ -513,7 +514,8 @@ function UserMessageBubbleContent(props: {
   /** Inherited history (a side chat's parent) resolves its links in the thread it was sent in. */
   readonly reply: OrchestrationV2ProjectedTurnItem | undefined;
 }) {
-  const { workspaceRoot } = useActions();
+  const { workspaceRoot, threadRef } = useActions();
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const theme = useTheme();
   const bubbleImages = props.bubbleAttachments.filter(isImageAttachment);
   return (
@@ -2230,9 +2232,11 @@ function ViewedImagesEntry(props: {
 function HtmlRenderEntry(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "html-render" }>;
 }) {
-  const { threadRef } = useActions();
+  const { threadRef, canQuoteBase, canQuote } = useActions();
   return (
     <TimelineHtmlRender
+      canQuote={canQuote}
+      citeItemId={canQuoteBase ? props.entry.itemId : undefined}
       key={props.entry.render.attachmentId}
       environmentId={threadRef.environmentId}
       threadId={threadRef.threadId}

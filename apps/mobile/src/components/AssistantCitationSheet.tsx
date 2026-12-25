@@ -9,7 +9,7 @@ import { Platform, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAssistantCitationPassageJump } from "../features/threads/useAssistantCitationPassageJump";
 import { useOpenLinkedThread } from "../features/threads/useOpenLinkedThread";
-import { requestThreadMessageJump } from "../features/threads/threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { AppText as Text } from "./ui/AppText";
 import { ListActionRow } from "./ui/ListActionRow";
