@@ -78,6 +78,10 @@ import {
 } from "@t3tools/provider-acp/server/adapter";
 
 import { AntigravityProviderCapabilities } from "../../provider/acp/AntigravityConfig.ts";
+import {
+  isAntigravityOneShotScheduleTool,
+  readAntigravityLatestStepIsFinalReply,
+} from "../../provider/acp/forkAntigravityDetach.ts";
 
 const ANTIGRAVITY_IDLE_TIMEOUT_MS = 30 * 60_000;
 const ANTIGRAVITY_PROVIDER = ProviderDriverKind.make("antigravity");
@@ -439,6 +443,7 @@ export function makeAntigravityAcpAdapterFlavor(
     postSettleCommandHold: {
       timeout: "30 minutes",
       isCommand: antigravityCommandOutlivesPrompt,
+      isTimer: isAntigravityOneShotScheduleTool,
     },
     // session/cancel ends the agent's running commands, so only Stop sends it once the prompt
     // has ended. A message sent while a command runs leaves the command alone.
@@ -544,6 +549,8 @@ export function makeAntigravityAcpAdapterFlavor(
               profileDirectory,
               sessionId,
             }),
+          latestStepIsFinalReply: (sessionId: string) =>
+            readAntigravityLatestStepIsFinalReply(profileDirectory, sessionId),
           readPromptBackgroundActivity: (sessionId: string, agentStartedAt: number) =>
             readAntigravityPromptBackgroundActivity({
               profileDirectory,

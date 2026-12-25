@@ -191,6 +191,7 @@ import {
   subagentThreadTitle,
 } from "@t3tools/provider-core/server/subagentProjection";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { makeForkSettledCommandDetach } from "./forkSettledCommandDetach.ts";
 
 export const ACP_PROTOCOL = "acp.ndjson-jsonrpc" as const;
 
@@ -790,6 +791,7 @@ export interface AcpAdapterFlavor {
   readonly postSettleCommandHold?: {
     readonly timeout: Duration.Input;
     readonly isCommand: (toolCall: AcpToolCallState) => boolean;
+    readonly isTimer?: (toolCall: AcpToolCallState) => boolean;
   };
   readonly deferFinalizeForBackgroundWork?: AcpNegotiatedFlag;
   /**
@@ -804,6 +806,7 @@ export interface AcpAdapterFlavor {
    * through `ACP_OPEN_REPLY_QUIET_LIMIT` instead of closing early.
    */
   readonly hasPendingReply?: (sessionId: string) => Effect.Effect<boolean>;
+  readonly latestStepIsFinalReply?: (sessionId: string) => Effect.Effect<boolean>;
   /** The model the agent ran the session's latest reply on, when ACP does not report it. */
   readonly executedModel?: (sessionId: string) => Effect.Effect<string | undefined>;
   readonly assertComplete?: Effect.Effect<void, EffectAcpErrors.AcpError>;
@@ -3545,9 +3548,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const unassignedEndedDetachedAwaitedIds = yield* Ref.make<ReadonlySet<string>>(new Set());
         // Ended detached awaited command ids owned by the currently offered continuation wake.
         const activeContinuationEndedAwaitedIds = yield* Ref.make<ReadonlySet<string>>(new Set());
+        const isAgentTimer = (tool: AcpToolCallState) =>
+          flavor.postSettleCommandHold?.isTimer?.(tool) === true;
         const isDetachableOpenPromptCommand = (tool: AcpToolCallState) =>
           toolStatus(tool.status) === "running" &&
-          flavor.postSettleCommandHold?.isCommand(tool) === true;
+          (flavor.postSettleCommandHold?.isCommand(tool) === true || isAgentTimer(tool));
         /** Progress of a command that runs on after the reply; it does not reopen the reply. */
         const isSilentCommandProgress = (
           context: ActiveAcpTurn,
@@ -3577,7 +3582,12 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             const tool = owner.tools.get(toolCallId);
             if (tool === undefined) continue;
             if (options?.commandsOnly) {
-              if (isDetachableOpenPromptCommand(tool)) return true;
+              if (
+                toolStatus(tool.status) === "running" &&
+                flavor.postSettleCommandHold?.isCommand(tool) === true
+              ) {
+                return true;
+              }
               continue;
             }
             const status = toolStatus(tool.status);
@@ -3601,7 +3611,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             const description = tool.command?.trim() || tool.title?.trim() || undefined;
             tasks.push({
               taskId: toolCallId,
-              kind: "command",
+              kind: isAgentTimer(tool) ? "background_task" : "command",
               ...(description === undefined ? {} : { description }),
               awaited: true,
             });
@@ -3869,9 +3879,14 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         let scheduleUnsettledReplyVerification: (
           context: ActiveAcpTurn,
         ) => Effect.Effect<void> = () => Effect.void;
+        let scheduleSettledCommandDetach: (context: ActiveAcpTurn) => Effect.Effect<void> = () =>
+          Effect.void;
+        let cancelSettledCommandDetach: (context: ActiveAcpTurn) => Effect.Effect<void> = () =>
+          Effect.void;
         const cancelUnsettledReplyVerification = Effect.fnUntraced(function* (
           context: ActiveAcpTurn,
         ) {
+          yield* cancelSettledCommandDetach(context);
           context.unsettledReplyVerifyGeneration += 1;
           const fiber = context.unsettledReplyVerifyFiber;
           context.unsettledReplyVerifyFiber = undefined;
@@ -7846,6 +7861,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 yield* reconcileOutlivingSubagents(context);
                 yield* rearmDeferredFinalize(context);
                 yield* scheduleUnsettledReplyVerification(context);
+                yield* scheduleSettledCommandDetach(context);
               } else if (acpRootSessionUpdateIngestsOutput(notification)) {
                 if (!isSilentCommandProgress(context, update)) {
                   context.replyOpen = true;
@@ -10990,9 +11006,15 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             (current) =>
               new Map([...current, ...toolCallIds.map((id) => [id, awaitedAt] as const)]),
           );
-          yield* releaseSilentDetachedAwaitedCommands(toolCallIds).pipe(
-            Effect.forkIn(sessionScope),
-          );
+          const silentCommandIds = toolCallIds.filter((id) => {
+            const tool = context.tools.get(id);
+            return tool === undefined || !isAgentTimer(tool);
+          });
+          if (silentCommandIds.length > 0) {
+            yield* releaseSilentDetachedAwaitedCommands(silentCommandIds).pipe(
+              Effect.forkIn(sessionScope),
+            );
+          }
         });
 
         // agy can answer a steer in one reply, with no step boundary that releases it.
@@ -11232,6 +11254,33 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           }
           return false;
         });
+        const settledCommandDetach = makeForkSettledCommandDetach<ActiveAcpTurn>({
+          driver,
+          providerSessionId: input.providerSessionId,
+          graceMillis: followsAgentWorkState ? undefined : unsettledReplyVerifyGraceMillis,
+          probeTimeout: PROMPT_OUTCOME_CHECK_TIMEOUT,
+          sessionScope,
+          runtimeTransitionPermit,
+          getRuntimeCallbackGeneration: () => Ref.get(runtimeCallbackGeneration),
+          getActivitySeq: () => promptActivitySeq,
+          runAtGeneration: runRuntimeCallbackAtGeneration,
+          isActiveTurn: (context) =>
+            Ref.get(activeTurn).pipe(Effect.map((active) => active === context)),
+          hasDetachableWork: (context) =>
+            canDetachOpenPromptCommands &&
+            context.tools.values().some(isDetachableOpenPromptCommand),
+          hasOtherDeferredWork: (context) =>
+            hasDeferredBackgroundWork(context, ignoreDetachableCommand),
+          isPaused: (context) => promptInactivityPaused(context, ignoreDetachableCommand),
+          reconcileSubagents: reconcileOutlivingSubagents,
+          hasPendingReply: flavor.hasPendingReply,
+          latestStepIsFinalReply: flavor.latestStepIsFinalReply,
+          keepAwaitingDetachable: (context) =>
+            keepAwaitingTools(context, isDetachableOpenPromptCommand),
+          finalizeSettled: (context, status) => finalizeTurn(context, status),
+        });
+        scheduleSettledCommandDetach = settledCommandDetach.schedule;
+        cancelSettledCommandDetach = settledCommandDetach.cancel;
 
         /**
          * Holds the transition permit from the deadline check through process teardown,
@@ -11884,6 +11933,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                       context.replyOpen = true;
                       context.steerBoundary?.onReplyResumed?.();
                       if (pendingReply) yield* scheduleDeferredFinalize(context);
+                    } else {
+                      yield* scheduleSettledCommandDetach(context);
                     }
                     yield* (
                       options.testHooks?.afterPromptSettledWithBackgroundWork?.() ?? Effect.void
@@ -12411,6 +12462,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 yield* schedulePostSettleHoldExpiry(context);
                 if (hasDeferredBackgroundWork(context)) {
                   yield* rearmDeferredFinalize(context);
+                  yield* scheduleSettledCommandDetach(context);
                 } else {
                   yield* scheduleDeferredFinalize(context);
                 }
@@ -13276,6 +13328,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   }
                   yield* rearmDeferredFinalize(context);
                   yield* scheduleUnsettledReplyVerification(context);
+                  yield* scheduleSettledCommandDetach(context);
                   return { matched: [...new Set(taskIds)] };
                 }),
               }),
