@@ -453,6 +453,8 @@ export interface ProviderTurnStartServiceV2Shape {
     readonly attemptId: RunAttemptId;
     readonly rootNodeId: NodeId;
     readonly message?: string;
+    /** Owner of a native thread that was never released; the next start releases it again. */
+    readonly unreleasedProviderThread?: OrchestrationV2ProviderThread;
   }) => Effect.Effect<void, ProviderTurnStartError | ProviderTurnStartRunStateMissingError>;
 }
 
@@ -4045,7 +4047,7 @@ export const layer: Layer.Layer<
     return ProviderTurnStartServiceV2.of({
       start: startWithWorkspaceLease,
       failStartingRun: Effect.fn("ProviderTurnStartService.failStartingRun")(
-        function* ({ threadId, runId, attemptId, rootNodeId, message }) {
+        function* ({ threadId, runId, attemptId, rootNodeId, message, unreleasedProviderThread }) {
           const projection = yield* projectionStore.getTurnStartContext(threadId, runId);
           const run = projection.runs.find((candidate) => candidate.id === runId);
           if (
@@ -4065,6 +4067,13 @@ export const layer: Layer.Layer<
           const prompt = projection.messages.find((message) => message.id === run.userMessageId);
           const backgroundIdle =
             prompt !== undefined && isBackgroundIdleMessage({ ...prompt, messageId: prompt.id });
+          const now = yield* DateTime.now;
+          const providerThread =
+            unreleasedProviderThread === undefined
+              ? undefined
+              : projection.providerThreads.find(
+                  (candidate) => candidate.id === unreleasedProviderThread.id,
+                );
           yield* writeBeforeStart({
             run,
             rootNode,
@@ -4072,7 +4081,17 @@ export const layer: Layer.Layer<
             turnItems: projection.turnItems,
             signal: backgroundIdle ? "idle-maintenance-skipped" : "provider-turn-start-failure",
             status: backgroundIdle ? "cancelled" : "failed",
-            now: yield* DateTime.now,
+            now,
+            ...(unreleasedProviderThread === undefined || providerThread === undefined
+              ? {}
+              : {
+                  providerThreadUpdate: {
+                    ...providerThread,
+                    providerInstanceId: unreleasedProviderThread.providerInstanceId,
+                    providerSessionId: unreleasedProviderThread.providerSessionId,
+                    updatedAt: now,
+                  },
+                }),
             providerInstanceId: run.providerInstanceId,
             itemProviderThreadId: run.providerThreadId,
             ...(backgroundIdle
