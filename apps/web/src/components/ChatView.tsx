@@ -904,7 +904,7 @@ export default function ChatView(props: ChatViewProps) {
   ) => {
     const inserted = composerRef.current?.citeAssistantText(citation, sourceAnchor) ?? false;
     // A declined type-to-cite request falls back to typing into the composer, so it isn't a failure.
-    if (!inserted && !sourceAnchor.commentInput) {
+    if (!inserted && !sourceAnchor?.commentInput) {
       toastManager.add({
         type: "warning",
         title: gt`The composer is not ready`,

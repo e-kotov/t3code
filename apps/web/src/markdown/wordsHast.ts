@@ -2018,7 +2018,9 @@ function walks(
 /** Words' hast with the chat's additions, sanitized. Its math waits for `restoreMath`. */
 function chatHast(tree: Root, walk: Walk): Root {
   transform(tree, walk, false, false);
-  if (extensions.machineFileReferences) replaceMachineFileAnchors(tree, extensions);
+  if (walk.options.extensions.machineFileReferences) {
+    replaceMachineFileAnchors(tree, walk.options.extensions);
+  }
   if (walk.mathEntries.length > 0) populateMathSearchText(walk);
   preserveImageSourceMeta(tree as never);
   normalizeLocalFileLinks(tree as never);

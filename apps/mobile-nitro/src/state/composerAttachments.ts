@@ -1230,11 +1230,7 @@ async function importSharedAttachments(
       discardAttachmentFiles(accepted);
       return { addedCount: 0, warnings };
     }
-    setDraft(
-      target.key,
-      target.environmentId,
-      insertInAddedOrder(existing, accepted, addition),
-    );
+    setDraft(target.key, target.environmentId, insertInAddedOrder(existing, accepted, addition));
   }
   return { addedCount: accepted.length, warnings };
 }
