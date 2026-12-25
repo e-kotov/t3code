@@ -1,7 +1,6 @@
-import { useForkShareSubmissionLocked } from "../sharing/forkShareSubmissionLock";
+import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import { rejectOversizedAssistantCitationPrompt } from "../../lib/assistantCitationDraft";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -93,7 +92,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAddSecretSheet } from "./ComposerAddSecretSheet";
-import { forkSecurePasteEditorGuards, useSecurePastedKeys } from "./useForkSecurePastedKeys";
+import { useSecurePastedKeys } from "./useForkSecurePastedKeys";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
 import {
   ComposerAttachmentStrip,
@@ -164,6 +163,9 @@ import {
   useThreadSettingsSheetPresentation,
   type NavigationWithFinishTransitioning,
 } from "./use-thread-settings-sheet-presentation";
+import { useForkShareSubmissionLocked } from "../sharing/forkShareSubmissionLock";
+import { rejectOversizedAssistantCitationPrompt } from "../../lib/assistantCitationDraft";
+import { forkSecurePasteEditorGuards } from "./useForkSecurePastedKeys";
 
 export const COMPOSER_COLLAPSED_CHROME = 60;
 export const THREAD_COMPOSER_BOTTOM_GUTTER = COMPOSER_BOTTOM_GUTTER;
@@ -508,8 +510,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const insertSecretReference = (reference: string) => {
     const target = addingSecret?.target;
     if (!target) return;
-    const before = target.text[target.start - 1];
-    const prefix = before !== undefined && !/\s/u.test(before) ? " " : "";
+    const prefix = leadingBoundary(target.text, target.start);
     insertComposerDraftText(composerDraftKey, `${prefix}${reference} `, target);
   };
   const composerMenu = useComposerCommandMenu({

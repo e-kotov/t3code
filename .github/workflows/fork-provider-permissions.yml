@@ -23,7 +23,7 @@ on:
       - "apps/server/src/mcp/toolkits/project/handlers.ts"
       - "apps/server/src/workflows/WorkflowAgentThreads.ts"
       - "apps/web/src/components/ChatView.tsx"
-      - "apps/web/src/components/settings/ProviderInstanceCard.tsx"
+      - "apps/web/src/components/settings/ProviderInstanceDetail.tsx"
       - "apps/mobile/src/features/threads/ThreadSettingsSheet.tsx"
       - "apps/mobile/src/features/threads/new-task-flow-provider.tsx"
       - "apps/mobile/src/features/settings/SettingsProviderRouteScreen.tsx"

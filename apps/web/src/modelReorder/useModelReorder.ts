@@ -18,10 +18,15 @@ export interface ReorderRow {
 export type StartModelReorder = (event: ReactPointerEvent<HTMLElement>, key: string) => void;
 export type StepModelReorder = (key: string, direction: -1 | 1) => void;
 
-/** The save's result, or undefined when nothing was sent. */
-type SaveOrder = (
-  order: ReadonlyArray<string>,
-) => void | Promise<AsyncResult.AsyncResult<unknown, unknown> | undefined>;
+type SaveOrderResult = boolean | AsyncResult.AsyncResult<unknown, unknown> | undefined;
+
+/** The save's result: true or a successful AsyncResult kept the order; anything else did not. */
+type SaveOrder = (order: ReadonlyArray<string>) => void | Promise<SaveOrderResult>;
+
+function orderSaved(result: SaveOrderResult | void): boolean {
+  if (result === true) return true;
+  return typeof result === "object" && result !== null && AsyncResult.isSuccess(result);
+}
 
 function scrollParent(element: HTMLElement, view: Window): HTMLElement | null {
   for (let parent = element.parentElement; parent; parent = parent.parentElement) {
@@ -31,11 +36,18 @@ function scrollParent(element: HTMLElement, view: Window): HTMLElement | null {
   return null;
 }
 
+function visibleBounds(scroller: HTMLElement | null, view: Window) {
+  return scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: view.innerHeight };
+}
+
 /** The group's handles inside the visible part of the list, top to bottom. */
-function visibleHandles(list: HTMLElement, group: string) {
-  const bounds = list.getBoundingClientRect();
+function visibleHandles(
+  container: HTMLElement,
+  bounds: { readonly top: number; readonly bottom: number },
+  group: string,
+) {
   return [
-    ...list.querySelectorAll<HTMLElement>(`[data-model-reorder-group="${CSS.escape(group)}"]`),
+    ...container.querySelectorAll<HTMLElement>(`[data-model-reorder-group="${CSS.escape(group)}"]`),
   ]
     .flatMap((handle) => {
       const { top, bottom } = handle.getBoundingClientRect();
@@ -87,11 +99,14 @@ export function useModelReorder({
   listId,
   rows,
   onReorder,
+  onMove,
 }: {
   /** Names what `rows` and `onReorder` belong to. A drag ends unsaved when it changes. */
   readonly listId: string;
   readonly rows: ReadonlyArray<ReorderRow>;
   readonly onReorder: SaveOrder;
+  /** Called before a row moves, e.g. to keep it visible past a list fold. */
+  readonly onMove?: ((key: string) => void) | undefined;
 }) {
   const [drag, setDrag] = useState<{
     readonly key: string;
@@ -124,7 +139,7 @@ export function useModelReorder({
     const entry = { listId, order: arranged, replaces: savedSignature };
     setDropped(entry);
     void Promise.resolve(onReorder(arranged)).then((result) => {
-      if (result && AsyncResult.isSuccess(result)) return;
+      if (orderSaved(result)) return;
       setDropped((current) => (current === entry ? null : current));
     });
   });
@@ -133,8 +148,13 @@ export function useModelReorder({
     const handle = event.currentTarget;
     const view = handle.ownerDocument.defaultView;
     const group = handle.dataset.modelReorderGroup;
-    const list = view && scrollParent(handle, view);
-    if (event.button !== 0 || activeRef.current || !view || !list || group === undefined) return;
+    const scroller = view && scrollParent(handle, view);
+    const container =
+      handle.closest<HTMLElement>("[data-model-reorder-list]") ??
+      scroller ??
+      handle.ownerDocument.documentElement;
+    if (event.button !== 0 || activeRef.current || !view || !container || group === undefined)
+      return;
 
     const { pointerId, clientY: startY } = event;
     const listeners = new AbortController();
@@ -144,29 +164,36 @@ export function useModelReorder({
     let next = order;
 
     const follow = () => {
-      const handles = visibleHandles(list, group);
+      const bounds = visibleBounds(scroller, view);
+      const handles = visibleHandles(container, bounds, group);
       const shown = new Set(handles.map((row) => row.key));
       const expected = next.filter((candidate) => shown.has(candidate));
       // The last move isn't on screen yet, so the positions belong to the old order.
       if (handles.some((row, index) => row.key !== expected[index])) return;
-      const bounds = list.getBoundingClientRect();
       const y = Math.min(Math.max(pointerY, bounds.top), bounds.bottom);
       let nearest = handles[0];
       for (const row of handles) {
         if (nearest && Math.abs(row.center - y) < Math.abs(nearest.center - y)) nearest = row;
       }
       if (!nearest || nearest.key === key) return;
+      onMove?.(key);
       next = moveKey(next, key, nearest.key);
       setDrag({ key, order: next });
     };
     const tick = () => {
-      const bounds = list.getBoundingClientRect();
+      const bounds = visibleBounds(scroller, view);
       const above = bounds.top + SCROLL_EDGE_PX - pointerY;
       const below = pointerY - (bounds.bottom - SCROLL_EDGE_PX);
       // The further past the edge, the faster it scrolls.
       const step = Math.min(MAX_SCROLL_STEP_PX, 2 + Math.max(above, below) / 4);
-      if (above > 0) list.scrollTop -= step;
-      else if (below > 0) list.scrollTop += step;
+      if (scroller) {
+        if (above > 0) scroller.scrollTop -= step;
+        else if (below > 0) scroller.scrollTop += step;
+      } else if (above > 0) {
+        view.scrollBy(0, -step);
+      } else if (below > 0) {
+        view.scrollBy(0, step);
+      }
       follow();
       frame = view.requestAnimationFrame(tick);
     };
@@ -225,7 +252,9 @@ export function useModelReorder({
   const step: StepModelReorder = useStableCallback((key, direction) => {
     const groups = new Map(rows.map((row) => [row.key, row.group] as const));
     const target = neighborInGroup(order, groups, key, direction);
-    if (target !== null) commit(moveKey(order, key, target));
+    if (target === null) return;
+    onMove?.(key);
+    commit(moveKey(order, key, target));
   });
 
   return { order, draggingKey: drag?.key ?? null, start, step };

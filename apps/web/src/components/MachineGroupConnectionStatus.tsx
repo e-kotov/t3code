@@ -1,13 +1,16 @@
 import { useMessages } from "gt-react";
-import { machineGroupConnectionStatus } from "@t3tools/client-runtime/connection";
+import {
+  type EnvironmentConnectionPhase,
+  machineGroupConnectionStatus,
+} from "@t3tools/client-runtime/connection";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { useEnvironmentPresentation } from "../state/presentation";
-import {
-  ConnectionStatusDot,
-  connectionPhaseDotClassName,
-  connectionPhasePingClassName,
-} from "./ConnectionStatusDot";
+import { ConnectionStatusDot, connectionPhaseDotClassName } from "./ConnectionStatusDot";
+
+function connectionPhasePingClassName(phase: EnvironmentConnectionPhase): string | null {
+  return phase === "connecting" || phase === "reconnecting" ? "bg-warning/60 duration-2000" : null;
+}
 
 export function MachineGroupConnectionStatus(props: { environmentId: EnvironmentId }) {
   const messages = useMessages();

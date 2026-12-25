@@ -19,12 +19,15 @@ const slugOf = ({ model }: ListedModel) => model.slug;
 export function useSettingsModelReorder(
   listing: ProviderModelListing,
   onReorder: Parameters<typeof useModelReorder>[0]["onReorder"],
+  setKeptSlugs?: (updater: (current: ReadonlySet<string>) => ReadonlySet<string>) => void,
 ) {
   const reorder = useModelReorder({
     // The section is mounted anew for each provider and environment.
     listId: listing.filtering ? "filtered" : "all",
     rows: listing.rows.map(({ model, group }) => ({ key: model.slug, group })),
     onReorder,
+    onMove: (slug) =>
+      setKeptSlugs?.((current) => (current.has(slug) ? current : new Set(current).add(slug))),
   });
   const rows = [...sortByKeys(listing.rows, slugOf, reorder.order)];
   return {
@@ -47,6 +50,7 @@ export function ModelReorderList({
     <SettingsReorderContext value={reorder}>
       <div
         {...props}
+        data-model-reorder-list
         className={cn(
           className,
           "[&_[data-model-slug]:has([data-reordering])]:bg-foreground/5 [&_[data-model-slug]:has([data-reordering])]:ring-1 [&_[data-model-slug]:has([data-reordering])]:ring-inset [&_[data-model-slug]:has([data-reordering])]:ring-ring/60",
@@ -83,14 +87,4 @@ export function SettingsReorderHandle({
       onStart={reorder.start}
     />
   );
-}
-
-/** The models Enable all and Disable all change: only the matching ones while filtering. */
-export function bulkToggleModels(
-  models: ReadonlyArray<ServerProviderModel>,
-  { filtering, shown }: Pick<ProviderModelListing, "filtering" | "shown">,
-): ReadonlyArray<ServerProviderModel> {
-  if (!filtering) return models;
-  const matching = new Set(shown.map(slugOf));
-  return models.filter((model) => matching.has(model.slug));
 }

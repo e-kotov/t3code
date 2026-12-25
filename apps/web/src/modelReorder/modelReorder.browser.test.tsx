@@ -1,12 +1,12 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 
-import { render } from "../../test/render";
+import { act, render } from "../../test/render";
 import { ProviderModelsSection } from "../components/settings/ProviderModelsSection";
 import { ModelReorderHandle } from "./ModelReorderHandle";
 import { useModelPickerReorder } from "./useModelPickerReorder";
@@ -44,9 +44,17 @@ function settings(props: Partial<ComponentProps<typeof ProviderModelsSection>>) 
   );
 }
 
-it("reorders a provider's models by dragging and with the arrow keys", async () => {
-  const results = [AsyncResult.success(undefined), AsyncResult.fail("offline")];
-  const onModelOrderChange = vi.fn(async () => results.shift());
+it.each([
+  { kind: "boolean", saved: true, failed: false },
+  {
+    kind: "AsyncResult",
+    saved: AsyncResult.success(undefined),
+    failed: AsyncResult.fail("offline"),
+  },
+])("reorders a provider's models ($kind save result)", async ({ saved, failed }) => {
+  type Result = typeof saved | typeof failed;
+  const saves: Array<(result: Result) => void> = [];
+  const onModelOrderChange = vi.fn(() => new Promise<Result>((resolve) => saves.push(resolve)));
   await using screen = await render(settings({ onModelOrderChange }));
   const order = () =>
     [...screen.container.querySelectorAll<HTMLElement>("[data-model-slug]")].map(
@@ -57,21 +65,73 @@ it("reorders a provider's models by dragging and with the arrow keys", async () 
 
   await userEvent.dragAndDrop(handle("Terra", 5), handle("Astra", 1));
   const dragged = ["Terra", ...models.filter((name) => name !== "Terra")];
-  await vi.waitFor(() => expect(order()).toEqual(dragged));
+  await vi.waitFor(() => expect(saves).toHaveLength(1));
   expect(onModelOrderChange).toHaveBeenLastCalledWith(dragged);
+  // Settle the save promise so a misread success would already have snapped back.
+  await act(() => saves[0]!(saved));
+  expect(order()).toEqual(dragged);
 
   handle("Terra", 1).element().focus();
   await userEvent.keyboard("{ArrowDown}");
+  await vi.waitFor(() => expect(saves).toHaveLength(2));
   expect(onModelOrderChange).toHaveBeenLastCalledWith(["Astra", "Terra", ...dragged.slice(2)]);
   // That save failed, so the list shows what is saved again.
-  await vi.waitFor(() => expect(order()).toEqual(models));
+  await act(() => saves[1]!(failed));
+  expect(order()).toEqual(models);
+});
+
+it("keeps the last visible model on screen and focused when moved past the fold", async () => {
+  const many = Array.from({ length: 26 }, (_, index) => `Model ${index + 1}`);
+  const list = many.map((name) => ({ slug: name, name, isCustom: false, capabilities: null }));
+  const savedOrders: Array<ReadonlyArray<string>> = [];
+  function CollapsedSettings() {
+    const [modelOrder, setModelOrder] = useState<ReadonlyArray<string>>([]);
+    return settings({
+      models: list,
+      modelOrder,
+      onModelOrderChange: async (next) => {
+        savedOrders.push(next);
+        setModelOrder(next);
+        return true;
+      },
+    });
+  }
+
+  await using screen = await render(<CollapsedSettings />);
+  const visible = () =>
+    [...screen.container.querySelectorAll<HTMLElement>("[data-model-slug]")].map(
+      (row) => row.dataset.modelSlug,
+    );
+  const handle = (name: string, position: number) =>
+    screen.getByRole("button", { name: `Reorder ${name}, position ${position}`, exact: true });
+  const showAll = screen.getByRole("button", { name: "Show all 26 models" });
+
+  expect(visible()).toEqual(many.slice(0, 20));
+  await expect.element(showAll).toBeVisible();
+
+  handle("Model 20", 20).element().focus();
+  await expect.element(handle("Model 20", 20)).toHaveFocus();
+
+  const keptVisible = [...many.slice(0, 19), "Model 21", "Model 20"];
+  await userEvent.keyboard("{ArrowDown}");
+  const first = [...many.slice(0, 19), "Model 21", "Model 20", ...many.slice(21)];
+  await vi.waitFor(() => expect(savedOrders).toEqual([first]));
+  await vi.waitFor(() => expect(visible()).toEqual(keptVisible));
+  await expect.element(handle("Model 20", 21)).toHaveFocus();
+
+  await userEvent.keyboard("{ArrowDown}");
+  const second = [...many.slice(0, 19), "Model 21", "Model 22", "Model 20", ...many.slice(22)];
+  await vi.waitFor(() => expect(savedOrders).toEqual([first, second]));
+  await vi.waitFor(() => expect(visible()).toEqual(keptVisible));
+  await expect.element(handle("Model 20", 22)).toHaveFocus();
+  await expect.element(showAll).toBeVisible();
 });
 
 it("disables only the models the filter matches", async () => {
   const onHiddenModelsChange = vi.fn();
   await using screen = await render(settings({ onHiddenModelsChange, hiddenModels: ["Luna"] }));
   await userEvent.fill(screen.getByRole("textbox", { name: "Filter models" }), "ast");
-  await userEvent.click(screen.getByRole("button", { name: "Disable all (2)" }));
+  await userEvent.click(screen.getByRole("button", { name: "Hide 2 matches" }));
   expect(onHiddenModelsChange).toHaveBeenCalledWith(
     ["Luna", "Astra", "Astra Mini"],
     ["Astra", "Astra Mini"],
