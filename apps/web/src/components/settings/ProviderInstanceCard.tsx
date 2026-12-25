@@ -93,6 +93,7 @@ import { ProviderModelsSection } from "./ProviderModelsSection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { ForkProviderQuotaPlanRow } from "./ForkProviderQuotaPlanRow";
+import { ForkProviderPermissionsRow } from "./ForkProviderPermissionsRow";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
 import { UsageAccessReads } from "../usage/UsageAccessReads";
@@ -1189,6 +1190,13 @@ export function ProviderInstanceCard({
             }
           />
         ) : null}
+        <ForkProviderPermissionsRow
+          environmentId={environmentId}
+          instance={instance}
+          liveProvider={liveProvider}
+          readOnly={readOnly}
+          onUpdate={onUpdate}
+        />
         <ForkProviderQuotaPlanRow
           instanceId={instanceId}
           instance={instance}

@@ -219,6 +219,7 @@
     "./usageLimitLedger": "./src/usageLimitLedger.ts",
     "./forkStableAccountOrder": "./src/forkStableAccountOrder.ts",
     "./forkQuotaPlan": "./src/forkQuotaPlan.ts",
+    "./forkProviderPermissions": "./src/forkProviderPermissions.ts",
     "./browserProxy": "./src/browserProxy.ts",
     "./recentCustomSnoozes": "./src/recentCustomSnoozes.ts",
     "./forkCliRelease": "./src/forkCliRelease.ts",

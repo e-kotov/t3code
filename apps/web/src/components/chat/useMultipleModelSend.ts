@@ -42,6 +42,7 @@ import {
   startFanoutThread,
 } from "./chatViewSend";
 import type { useLocalDispatchState } from "./useLocalDispatchState";
+import { readMultipleModelRuntimeModes } from "./forkMultipleModelRuntimeMode";
 
 interface MultipleModelSendInput {
   readonly environmentId: EnvironmentId;
@@ -73,7 +74,6 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     composerDraftTarget,
     composerRef,
     promptRef,
-    runtimeMode,
     startFromOrigin,
     worktreeRepositories,
     resetLocalDispatch,
@@ -121,6 +121,12 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     readonly draftChangedDuringPreparation: () => boolean;
   }) => {
     const { attachments: attachmentsSnapshot } = sendSnapshot;
+    const runtimeModeFor = readMultipleModelRuntimeModes({
+      environmentId,
+      projectId: project.id,
+      draftTarget: composerDraftTarget,
+      runtimeMode: input.runtimeMode,
+    });
     const failedSelections: ModelSelection[] = [];
     let clearedDraft = false;
     let releasedComposer = false;
@@ -164,6 +170,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
       );
       const starts = Promise.all(
         targets.map(async (target) => {
+          const runtimeMode = runtimeModeFor(target.selection.instanceId);
           const started = await startFanoutThread({
             retryKey: JSON.stringify([
               routeThreadKey,

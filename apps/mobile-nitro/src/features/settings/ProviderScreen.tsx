@@ -87,6 +87,7 @@ import { showReason } from "./ProblemRow.tsx";
 import { ProviderProgramSection, ProviderVersionSection } from "./ProviderProgram.tsx";
 import { ProviderAccount } from "./ProvidersScreen.tsx";
 import { ProviderUsageAccess } from "./ProviderUsageAccess.tsx";
+import { ForkProviderPermissions } from "./ForkProviderPermissions.tsx";
 import { useProviderInstanceEditor } from "./useProviderInstanceEditor.ts";
 
 export function ProviderScreen() {
@@ -431,6 +432,14 @@ function ProviderDetail(props: {
     ) : null,
     <ProviderUsageAccess
       key="usage-access"
+      instance={instance}
+      disabled={disabled}
+      onApply={(next) => void saveNow(next)}
+    />,
+    <ForkProviderPermissions
+      key="permissions"
+      config={environment.serverConfig}
+      provider={provider}
       instance={instance}
       disabled={disabled}
       onApply={(next) => void saveNow(next)}

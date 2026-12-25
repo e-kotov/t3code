@@ -74,6 +74,7 @@ import { leaveSettingsPage, pushSettingsPage } from "./settings-navigation";
 import { ProviderAccount } from "./ProviderAccount";
 import { ProviderProgramSection, ProviderVersionSection } from "./ProviderProgram";
 import { ProviderUsageAccess } from "./ProviderUsageAccess";
+import { ForkProviderPermissions } from "./ForkProviderPermissions";
 import { useProviderInstanceEditor } from "./useProviderInstanceEditor";
 
 export function SettingsProviderRouteScreen({
@@ -464,6 +465,13 @@ function ProviderDetail(props: {
           <ProviderAccount environment={environment} provider={provider} />
         ) : null}
         <ProviderUsageAccess
+          instance={instance}
+          disabled={disabled}
+          onApply={(next) => void saveNow(next)}
+        />
+        <ForkProviderPermissions
+          config={environment.serverConfig}
+          provider={provider}
           instance={instance}
           disabled={disabled}
           onApply={(next) => void saveNow(next)}
