@@ -13,10 +13,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 
 import { mapSettingsSecrets } from "../settingsSecrets.ts";
-import {
-  boundProviderPermissions,
-  keepingProviderPermissions,
-} from "./forkProviderPermissions.ts";
+import { boundProviderPermissions, keepingProviderPermissions } from "./forkProviderPermissions.ts";
 
 const encodeSettings = Schema.encodeSync(ServerSettings);
 const decodeSettings = Schema.decodeUnknownSync(ServerSettings);
