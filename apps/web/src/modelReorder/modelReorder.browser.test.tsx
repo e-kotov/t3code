@@ -71,7 +71,7 @@ it("disables only the models the filter matches", async () => {
   const onHiddenModelsChange = vi.fn();
   await using screen = await render(settings({ onHiddenModelsChange, hiddenModels: ["Luna"] }));
   await userEvent.fill(screen.getByRole("textbox", { name: "Filter models" }), "ast");
-  await userEvent.click(screen.getByRole("button", { name: "Disable all (2)" }));
+  await userEvent.click(screen.getByRole("button", { name: "Hide 2 matches" }));
   expect(onHiddenModelsChange).toHaveBeenCalledWith(
     ["Luna", "Astra", "Astra Mini"],
     ["Astra", "Astra Mini"],

@@ -84,13 +84,3 @@ export function SettingsReorderHandle({
     />
   );
 }
-
-/** The models Enable all and Disable all change: only the matching ones while filtering. */
-export function bulkToggleModels(
-  models: ReadonlyArray<ServerProviderModel>,
-  { filtering, shown }: Pick<ProviderModelListing, "filtering" | "shown">,
-): ReadonlyArray<ServerProviderModel> {
-  if (!filtering) return models;
-  const matching = new Set(shown.map(slugOf));
-  return models.filter((model) => matching.has(model.slug));
-}

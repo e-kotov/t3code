@@ -303,3 +303,51 @@ it("reopens a collapsed conversation when the same comment link is opened again"
   await expect.element(group).toHaveAttribute("aria-expanded", "true");
   await expect.element(screen.getByText("Reopen this comment", { exact: true })).toBeVisible();
 });
+
+it("keeps an unsaved comment edit when its row scrolls out of view", async () => {
+  const view: PullRequestDetailView = {
+    ...detail,
+    comments: [
+      {
+        id: "mine",
+        kind: "issue-comment",
+        author: detail.author,
+        body: "Original words",
+        createdAt: "2026-08-31T00:00:00Z",
+        url: `${detail.url}#issuecomment-1`,
+        path: null,
+        reviewState: null,
+      },
+    ],
+    commentCount: 1,
+    capabilities: { ...detail.capabilities, edit: { changeRequest: false, comment: true } },
+  };
+  let scroller: HTMLElement | null = null;
+  await using screen = await render(
+    <div style={{ height: 600 }}>
+      <PullRequestTimelineTab
+        scrollerRef={(node) => (scroller = node ?? scroller)}
+        detail={view}
+        environmentId={EnvironmentId.make("edit-environment")}
+        reference={detail}
+        order="oldest"
+        onOpenCommit={() => {}}
+        onRefresh={() => {}}
+      />
+    </div>,
+  );
+  await screen.getByText("1 comment", { exact: true }).click();
+  await screen.getByRole("button", { name: "Edit comment", exact: true }).click();
+  const input = screen.getByRole("textbox", { name: "Edit comment" });
+  await input.fill("Unsaved words");
+  // The list already keeps the focused row mounted; focus leaves with a click elsewhere.
+  await screen.getByText("Pull request opened", { exact: true }).click();
+
+  scroller!.scrollTop = 20_000;
+  await expect
+    .element(screen.getByText("Commit number 0", { exact: true }))
+    .not.toBeInTheDocument();
+  scroller!.scrollTop = 0;
+
+  await expect.element(input).toHaveValue("Unsaved words");
+});
