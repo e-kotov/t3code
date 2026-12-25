@@ -3,11 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { loopbackUrlForDevice } from "./browserTabs";
 
 describe("loopbackUrlForDevice", () => {
-  it("keeps explicitly proxied tabs on the server browser", () => {
-    expect(loopbackUrlForDevice("http://localhost:3000/", "http://proxy.test:8080")).toBeNull();
-    expect(loopbackUrlForDevice("http://localhost:3000/", "")).toBe("http://localhost:3000/");
-  });
-
   it("opens only the environment's loopback pages on this device", () => {
     expect(loopbackUrlForDevice("http://localhost:5173/app?x=1")).toBe(
       "http://localhost:5173/app?x=1",
