@@ -173,9 +173,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { showAlert } from "../../ui/uikit.ts";
 import { openAttachment } from "../files/openAttachment.ts";
 import { AttachButton, AttachmentStrip, CompactAttachments } from "./AttachmentStrip.tsx";
-import { confirmSecurePaste, storePastedKeys } from "./composerSecret.ts";
 import { openComposerSecretSheet } from "./ComposerSecretSheet.tsx";
-import { fillPendingSecretRequest } from "./AgentRequestCards.tsx";
 import {
   pastedSecretReferenceFiles,
   pastedSecretsInEdit,

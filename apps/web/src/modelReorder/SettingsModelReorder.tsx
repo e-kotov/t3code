@@ -47,6 +47,7 @@ export function ModelReorderList({
     <SettingsReorderContext value={reorder}>
       <div
         {...props}
+        data-model-reorder-list
         className={cn(
           className,
           "[&_[data-model-slug]:has([data-reordering])]:bg-foreground/5 [&_[data-model-slug]:has([data-reordering])]:ring-1 [&_[data-model-slug]:has([data-reordering])]:ring-inset [&_[data-model-slug]:has([data-reordering])]:ring-ring/60",
