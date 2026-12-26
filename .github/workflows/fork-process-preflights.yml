@@ -32,6 +32,10 @@ jobs:
     if: github.repository == 'e-kotov/t3code'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [process, cleanup]
     env:
       NODE_OPTIONS: --max-old-space-size=6144
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
@@ -43,13 +47,15 @@ jobs:
           git init -q .
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
-          git fetch -q --no-tags origin main "$CHECKOUT_REF"
+          git fetch -q --no-tags --depth=1 origin "$CHECKOUT_REF"
           git checkout -q --detach "$CHECKOUT_REF"
       - uses: ./.github/actions/setup-ci-deps
       - name: Typecheck server
+        if: matrix.suite == 'process'
         working-directory: apps/server
         run: vp exec effect-tsgo tsrs --noEmit --pretty false
       - name: Test native parity, bounded helpers, cancellation and exhausted capacity
+        if: matrix.suite == 'process'
         run: |
           vp test run \
             apps/server/src/processRunner.test.ts \
@@ -57,7 +63,9 @@ jobs:
             apps/server/src/process/NonBlockingSpawner.test.ts \
             apps/server/src/process/forkIsolatedAccess.test.ts \
             apps/server/src/process/forkHungMount.test.ts
-      - name: Check cleanup keeps task checkouts that gain new work
-        run: vp test run apps/server/src/storageCleanup.test.ts
       - name: Verify shutdown with a syscall-blocked helper and ineffective kill
+        if: matrix.suite == 'process'
         run: python3 scripts/fork-process-helper-shutdown.test.py
+      - name: Check cleanup keeps task checkouts that gain new work
+        if: matrix.suite == 'cleanup'
+        run: vp test run apps/server/src/storageCleanup.test.ts
