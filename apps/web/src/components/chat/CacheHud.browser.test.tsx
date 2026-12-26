@@ -1,6 +1,8 @@
+import { ProviderThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { cacheHudQuotaForModel } from "@t3tools/shared/cacheHud";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { cacheHudQuotaForModel, focusedCacheHud } from "@t3tools/shared/cacheHud";
+import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
@@ -100,27 +102,78 @@ it("shows one named quota pool and keeps its limits inside a narrow composer", a
   }
 });
 
-it("says the conversation was compacted instead of leaving the strip empty", async () => {
+it("labels old Codex usage after compaction and resumes the meter on fresh usage", async () => {
   await page.viewport(760, 400);
   using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse(provider.usageLimits.checkedAt));
-  await using screen = await render(
-    fixture(cacheHudQuotaForModel(provider, "gemini-pro-orchestrator-neon"), {
-      driver: provider.driver,
-      basis: "unknown",
-      compactedAt: "2026-12-03T10:59:00.000Z",
-      usage: {
-        usedTokens: 317_607,
-        maxTokens: 1_048_576,
-        updatedAt: "2026-12-03T10:45:00.000Z",
+  const providerThreadId = ProviderThreadId.make("codex-thread");
+  const projection = {
+    thread: {
+      activeProviderThreadId: providerThreadId,
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+    },
+    providerThreads: [{ id: providerThreadId, driver: ProviderDriverKind.make("codex") }],
+    providerTurns: [
+      {
+        providerThreadId,
+        tokenUsage: {
+          usedTokens: 180_000,
+          maxTokens: 200_000,
+          inputTokens: 170_000,
+          cachedInputTokens: 160_000,
+          updatedAt: "2026-12-03T10:45:00.000Z",
+        },
       },
-    }),
-  );
-  await expect
-    .element(screen.getByText("❄ compacted · was 318k · updates after next reply"))
-    .toBeVisible();
-  if (import.meta.env.VITE_ACTIVE_MODEL_QUOTA_CAPTURE === "1") {
-    await page
-      .getByTestId("quota-strip")
-      .screenshot({ path: "../../../../../.t3/active-model-quota-evidence/compacted.png" });
+    ],
+    visibleTurnItems: [],
+  };
+  await using screen = await render(fixture(undefined, focusedCacheHud(null, projection)));
+  await expect.element(screen.getByText("180k/200k", { exact: false })).toBeVisible();
+  const capture = import.meta.env.VITE_ACTIVE_MODEL_QUOTA_CAPTURE === "1";
+  const strip = page.getByTestId("quota-strip");
+  if (capture) {
+    await strip.screenshot({
+      path: "../../../../../.t3/active-model-quota-evidence/before-compaction.png",
+    });
   }
+
+  const compacted = {
+    ...projection,
+    visibleTurnItems: [
+      {
+        item: {
+          type: "compaction",
+          status: "completed",
+          providerThreadId,
+          completedAt: DateTime.makeUnsafe("2026-12-03T10:59:00.000Z"),
+        },
+      },
+    ],
+  };
+  await screen.rerender(fixture(undefined, focusedCacheHud(null, compacted)));
+  await expect
+    .element(screen.getByText("❄ compacted · was 180k · updates after next reply"))
+    .toBeVisible();
+  if (capture) {
+    await strip.screenshot({
+      path: "../../../../../.t3/active-model-quota-evidence/compacted.png",
+    });
+  }
+
+  const next = {
+    ...compacted,
+    providerTurns: [
+      {
+        providerThreadId,
+        tokenUsage: {
+          usedTokens: 40_000,
+          maxTokens: 200_000,
+          inputTokens: 35_000,
+          cachedInputTokens: 0,
+          updatedAt: "2026-12-03T11:00:00.000Z",
+        },
+      },
+    ],
+  };
+  await screen.rerender(fixture(undefined, focusedCacheHud(null, next)));
+  await expect.element(screen.getByText("40k/200k", { exact: false })).toBeVisible();
 });
