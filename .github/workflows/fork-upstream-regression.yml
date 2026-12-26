@@ -1,0 +1,39 @@
+name: Fork full regression observation
+on:
+  # Start 90 minutes ahead of the scheduled nightly. Compare SHAs, not calendar dates.
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Optional full release candidate SHA. Refuse to test a different revision.
+        type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/fork-upstream-regression.yml
+permissions:
+  contents: read
+concurrency:
+  group: fork-regression-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Identify the exact revision under observation
+        env:
+          EXPECTED: ${{ inputs.expected_sha }}
+        run: |
+          if [[ -n "$EXPECTED" && "$EXPECTED" != "$GITHUB_SHA" ]]; then
+            echo '::error::The selected ref no longer matches the intended release candidate.'
+            exit 1
+          fi
+          echo "Advisory only. Compare $GITHUB_SHA with the release candidate before relying on this run." >> "$GITHUB_STEP_SUMMARY"
+  regression:
+    needs: candidate
+    uses: ./.github/workflows/fork-upstream-observe.yml
+    with:
+      mode: full
