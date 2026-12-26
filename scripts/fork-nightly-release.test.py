@@ -1,6 +1,7 @@
 """Check nightly selection against real annotated tags and independent upstream history."""
 from datetime import date
 import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -55,6 +56,44 @@ class NightlyReleaseTest(unittest.TestCase):
             self.assertFalse(plan()["changed"])
             with self.assertRaisesRegex(ValueError, "No incorporated upstream nightly"):
                 nightly.plan(head, [], [], [], lambda tag: "")
+
+    def test_validation_matrix_covers_the_selected_packages_and_propagates_failures(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            # Record the real dispatcher commands without running a nested test suite.
+            stub = Path(directory) / "record.sh"
+            stub.write_text('vp() { echo "vp ${PWD##*/} ${FORK_VITEST_SHARD:-none} $*"; }\n')
+            env = dict(os.environ, BASH_ENV=str(stub), RUNNER_TEMP=directory, UPSTREAM_SHA="HEAD",
+                       FORK_CHANGED_CHECKS_BASE="HEAD", FORK_VITEST_SHARD="")
+
+            def run(suite):
+                return subprocess.run(["bash", "scripts/fork-upstream-sync.sh", "checks", suite],
+                                      cwd=root, env=env, text=True, capture_output=True)
+
+            def commands(files):
+                lines = []
+                for suite in nightly.validation_suites(files):
+                    result = run(suite)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    lines.extend(line for line in result.stdout.splitlines() if line.startswith("vp "))
+                return lines
+
+            release = commands(None)
+            self.assertEqual(sum(" exec effect-tsgo " in line for line in release), 8)
+            self.assertEqual(sum(" run check:changed " in line for line in release), 0)
+            self.assertEqual(sum("Sidebar.logic.test.ts" in line for line in release), 1)
+            self.assertEqual(sum("reactCompilerCoverage.test.ts" in line for line in release), 1)
+            server = [line.split("--shard ")[1].split() for line in release if "src/ws.test.ts" in line]
+            self.assertCountEqual([row[0] for row in server], ["1/4", "2/4", "3/4", "4/4"])
+            self.assertEqual(len({tuple(row[1:]) for row in server}), 1)
+            for files, count in [(2, 1), (250, 4)]:
+                pr = commands(files)
+                self.assertCountEqual([line for line in pr if " run check:changed " not in line], release)
+                self.assertCountEqual([line.split()[2] for line in pr if " run check:changed " in line],
+                                      [f"{i}/{count}" for i in range(1, count + 1)])
+            stub.write_text("vp() { return 1; }\n")
+            self.assertNotEqual(run("server-1/4").returncode, 0)
+            self.assertNotEqual(run("unknown").returncode, 0)
 
     def test_date_counter_reserves_failed_tags_and_rolls_over_at_utc_midnight(self):
         def version(tags, day=date(2026, 10, 26)):

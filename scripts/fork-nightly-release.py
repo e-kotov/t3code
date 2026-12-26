@@ -34,6 +34,15 @@ def plan(head, merged_tags, all_tags, releases, resolve_tag, *, today=None):
             "reason": "Changed commit requires validation before publication."}
 
 
+def validation_suites(pr_files=None):
+    suites = ["other", "web", *(f"server-{i}/4" for i in range(1, 5))]
+    if pr_files is not None:
+        # Avoid repeating setup and the non-test checks for small changes.
+        count = 4 if pr_files >= 100 else 1
+        suites.extend(f"changed-{i}/{count}" for i in range(1, count + 1))
+    return suites
+
+
 def main():
     repo = os.environ.get("GITHUB_REPOSITORY", "e-kotov/t3code")
     pages = json.loads(subprocess.check_output(
@@ -45,6 +54,9 @@ def main():
         [release for page in pages for release in page],
         lambda tag: git("rev-parse", f"{tag}^{{commit}}"),
     )
+    if result["changed"]:
+        files = os.environ.get("PR_FILES")
+        result["suites"] = validation_suites(int(files) if files else None)
     print(json.dumps(result))
 
 

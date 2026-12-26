@@ -8,12 +8,14 @@
 set -euo pipefail
 
 summary() { echo "$1" >> "${GITHUB_STEP_SUMMARY:-/dev/stderr}"; }
-fork_base() { [ -n "${UPSTREAM_SHA:-}" ] && echo "$UPSTREAM_SHA" || git merge-base HEAD refs/remotes/upstream/main; }
+fork_base() {
+  if [ -n "${UPSTREAM_SHA:-}" ]; then echo "$UPSTREAM_SHA"; else git merge-base HEAD refs/remotes/upstream/main; fi
+}
 
 cmd=${1:?usage: fork-upstream-sync.sh checks|footprint [REV]}
 shift
 case "$cmd" in
-  checks)
+  guards)
     upstream=$(fork_base)
     python3 scripts/fork-merge-upstream.test.py
     UPSTREAM_SHA="$upstream" python3 scripts/fork-import-check.py
@@ -33,11 +35,24 @@ case "$cmd" in
       before_arg=(--before "$FORK_CHANGED_CHECKS_BASE")
     fi
     python3 scripts/fork-feature-guard.py check --rev HEAD "${before_arg[@]}"
+    ;;
+  checks)
+    upstream=$(fork_base)
+    suite=${1:-all}
+    case "$suite" in
+      all) "$0" guards ;;
+      other|web|server-[1-4]/4) ;;
+      changed-1/1|changed-[1-4]/4)
+        : "${FORK_CHANGED_CHECKS_BASE:?missing PR base}"
+        export FORK_VITEST_SHARD=${suite#changed-}
+        ;;
+      *) echo "Unknown validation suite: $suite" >&2; exit 2 ;;
+    esac
     RUNNER_TEMP=${RUNNER_TEMP:-$(mktemp -d)}
     # Git hooks put a relative node_modules/.bin on PATH, which breaks after cd into a package.
     PATH="$(git rev-parse --show-toplevel)/node_modules/.bin:$PATH"
     status=0
-    if [ -n "${FORK_CHANGED_CHECKS_BASE:-}" ]; then
+    if [[ "$suite" = changed-* || ( "$suite" = all && -n "${FORK_CHANGED_CHECKS_BASE:-}" ) ]]; then
       # A large upstream merge changes hundreds of test files; the default 900 s kills the run.
       changed_log="$RUNNER_TEMP/check-changed.log"
       if ! CHECK_CHANGED_TIMEOUT="${CHECK_CHANGED_TIMEOUT:-2400}" vp run check:changed "$FORK_CHANGED_CHECKS_BASE" 2>&1 | tee "$changed_log"; then
@@ -58,12 +73,15 @@ case "$cmd" in
           status=1
         fi
       fi
+      if [[ "$suite" = changed-* ]]; then exit "$status"; fi
     fi
-    for package in packages/contracts packages/shared packages/client-runtime packages/ssh apps/server apps/web apps/mobile apps/desktop; do
-      echo "::group::$package typecheck"
-      (cd "$package" && vp exec effect-tsgo tsrs --noEmit --pretty false) || status=1
-      echo "::endgroup::"
-    done
+    if [[ "$suite" = all || "$suite" = other ]]; then
+      for package in packages/contracts packages/shared packages/client-runtime packages/ssh apps/server apps/web apps/mobile apps/desktop; do
+        echo "::group::$package typecheck"
+        (cd "$package" && vp exec effect-tsgo tsrs --noEmit --pretty false) || status=1
+        echo "::endgroup::"
+      done
+    fi
     # Tests the fork added or changed, run from each package so its own Vitest config applies.
     git diff --name-only --diff-filter=AM "$upstream" HEAD -- '*.test.ts' '*.test.tsx' |
       awk -F/ '($1 == "apps" || $1 == "packages") && NF > 2 { print $1 "/" $2 " " substr($0, length($1 "/" $2) + 2) } $1 == "scripts" { print "scripts " substr($0, 9) }' |
@@ -102,9 +120,17 @@ TESTS
     done < "$RUNNER_TEMP/fork-tests.txt"
     sort -u -o "$RUNNER_TEMP/fork-tests.txt" "$RUNNER_TEMP/fork-tests.txt"
     for package in $(cut -d' ' -f1 "$RUNNER_TEMP/fork-tests.txt" | uniq); do
+      # Pass the complete server selection to Vitest's weighted sequencer on every shard.
       tests=()
+      case "$suite:$package" in
+        all:*|web:apps/web) ;;
+        server-*:apps/server) tests=(--shard "${suite#server-}") ;;
+        other:apps/server|other:apps/web) continue ;;
+        other:*) ;;
+        *) continue ;;
+      esac
       while read -r test; do tests+=("$test"); done < <(awk -v p="$package" '$1 == p { print $2 }' "$RUNNER_TEMP/fork-tests.txt")
-      echo "::group::$package tests (${#tests[@]} files)"
+      echo "::group::$package tests ($suite)"
       (cd "$package" && vp test run "${tests[@]}") || status=1
       echo "::endgroup::"
     done

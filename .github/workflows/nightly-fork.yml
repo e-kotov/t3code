@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/nightly-fork.yml"
       - "scripts/fork-upstream-sync.sh"
+      - "scripts/fork-nightly-release*.py"
       - "apps/web/src/components/sidebar/settleNavigation*"
       - "apps/web/src/hooks/useThreadActionMenu*"
       - "apps/web/src/components/chat/markdownStreamBlocks*"
@@ -72,12 +73,13 @@ jobs:
   check:
     if: github.repository == 'e-kotov/t3code'
     runs-on: ubuntu-24.04
-    # A large upstream merge runs the whole suite and then the fork's tests again.
-    timeout-minutes: 120
+    timeout-minutes: 15
     outputs:
       changed: ${{ steps.plan.outputs.changed }}
       sha: ${{ steps.plan.outputs.sha }}
       version: ${{ steps.plan.outputs.version }}
+      upstream: ${{ steps.plan.outputs.upstream }}
+      suites: ${{ steps.plan.outputs.suites }}
     steps:
       - name: Checkout nightly candidate without vendored gitlinks
         env:
@@ -87,34 +89,69 @@ jobs:
           git init .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
-          git fetch --tags origin "$CHECKOUT_REF"
-          git checkout --detach FETCH_HEAD
+          git fetch --filter=blob:none --tags origin "$CHECKOUT_REF"
+          git checkout --detach "$CHECKOUT_REF"
           [[ "$(git rev-parse HEAD)" == "$CHECKOUT_REF" ]]
-          git fetch --tags https://github.com/pingdotgg/t3code.git main:refs/remotes/upstream/main
+          git remote add upstream https://github.com/pingdotgg/t3code.git
+          git fetch --filter=blob:none --tags upstream main:refs/remotes/upstream/main
       - name: Select an unreleased commit and unused EK version
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_FILES: ${{ github.event_name == 'pull_request' && (github.event.pull_request.changed_files || '0') || '' }}
         run: |
           set -euo pipefail
+          upstream=$(git merge-base HEAD refs/remotes/upstream/main)
+          echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
           python3 scripts/fork-nightly-release.py > "$RUNNER_TEMP/nightly-plan.json"
           jq -r 'to_entries[] | "\(.key)=\(.value)"' "$RUNNER_TEMP/nightly-plan.json" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/nightly-plan.json" >> "$GITHUB_STEP_SUMMARY"
-      - if: steps.plan.outputs.changed == 'true'
-        uses: ./.github/actions/setup-ci-deps
       - name: Install Python packaging test dependency
         if: steps.plan.outputs.changed == 'true'
         run: python3 -c "import yaml" 2>/dev/null || python3 -m pip install -q PyYAML==6.0.3
-      - if: steps.plan.outputs.changed == 'true'
-        uses: ./.github/actions/setup-fork-chromium
-      - name: Validate the exact nightly candidate
+      - name: Check fork guards and release tooling
         if: steps.plan.outputs.changed == 'true'
         env:
           FORK_CHANGED_CHECKS_BASE: ${{ github.event.pull_request.base.sha || '' }}
-        run: scripts/fork-upstream-sync.sh checks
+        run: scripts/fork-upstream-sync.sh guards
+
+  validate:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.check.outputs.suites) }}
+    env:
+      CHECKOUT_REF: ${{ needs.check.outputs.sha }}
+      UPSTREAM_SHA: ${{ needs.check.outputs.upstream }}
+      FORK_CHANGED_CHECKS_BASE: ${{ github.event.pull_request.base.sha || '' }}
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - name: Checkout the planned candidate and comparison commits
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          # check:changed needs ancestry; the package suites diff two exact trees.
+          if [[ "$SUITE" = changed-* ]]; then
+            git fetch --filter=blob:none --no-tags origin "$CHECKOUT_REF" "$FORK_CHANGED_CHECKS_BASE"
+          else
+            git fetch --filter=blob:none --no-tags --depth=1 origin "$CHECKOUT_REF" "$UPSTREAM_SHA"
+          fi
+          git checkout -q --detach "$CHECKOUT_REF"
+          [[ "$(git rev-parse HEAD)" == "$CHECKOUT_REF" ]]
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          save-pnpm-store: ${{ matrix.suite == 'other' && 'true' || 'false' }}
+      - uses: ./.github/actions/setup-fork-chromium
+      - name: Validate the exact nightly candidate
+        run: scripts/fork-upstream-sync.sh checks "$SUITE"
 
   publish:
-    needs: check
+    needs: [check, validate]
     if: needs.check.outputs.changed == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish == true))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
