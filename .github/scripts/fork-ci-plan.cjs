@@ -38,7 +38,9 @@ function changedFiles() {
   try {
     return execFileSync("git", ["diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD"], {
       encoding: "utf8",
-    }).split("\0").filter(Boolean);
+    })
+      .split("\0")
+      .filter(Boolean);
   } catch {
     console.warn("::warning::Cannot resolve PR diff; expanding to all packages");
     return null;
@@ -49,11 +51,18 @@ if (require.main === module) {
   const mode = process.env.MODE;
   const { lanes, packages } = plan(mode, mode === "full" ? null : changedFiles());
   if (!/^[\w@./ -]*$/.test(packages)) throw new Error("Unexpected package filter");
-  appendFileSync(process.env.GITHUB_OUTPUT, `lanes=${JSON.stringify(lanes)}\npackages=${packages}\n`);
+  appendFileSync(
+    process.env.GITHUB_OUTPUT,
+    `lanes=${JSON.stringify(lanes)}\npackages=${packages}\n`,
+  );
   const names = lanes.map(({ suite, shard }) => `${suite} ${shard}`.trim());
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+  appendFileSync(
+    process.env.GITHUB_STEP_SUMMARY,
     `### Advisory ${mode} checks on ${process.env.GITHUB_SHA}\n\n` +
-    (names.join(", ") || "No affected suites") + (packages ? `\n\nPackages: ${packages}` : "") + "\n");
+      (names.join(", ") || "No affected suites") +
+      (packages ? `\n\nPackages: ${packages}` : "") +
+      "\n",
+  );
 }
 
 module.exports = { plan };
