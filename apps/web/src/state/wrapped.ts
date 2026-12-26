@@ -1,13 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createWrappedViewAtom } from "@t3tools/client-runtime/state/wrapped";
+import {
+  createWrappedHistoryRevisionAtom,
+  createWrappedViewAtom,
+} from "@t3tools/client-runtime/state/wrapped";
 
 import { environmentPresentations } from "./presentation";
+import { environmentShell } from "./shell";
 import { serverEnvironment } from "./server";
 import { environmentSession } from "./session";
 
 const wrappedViewAtom = createWrappedViewAtom({
   presentationsAtom: environmentPresentations.presentationsAtom,
   sessionStateAtom: environmentSession.sessionStateAtom,
+  historyRevisionAtom: createWrappedHistoryRevisionAtom(environmentShell.stateValueAtom),
   server: serverEnvironment,
 });
 

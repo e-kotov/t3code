@@ -3,10 +3,10 @@ import type { WrappedReport } from "@t3tools/shared/wrappedReport";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { View } from "nitro-ui-renderer";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 
 import { useLocale, useMessages } from "../../i18n/messages.ts";
-import { t3Platform } from "../../platform/native.ts";
+import { randomUUID, t3Platform } from "../../platform/native.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { decodeDataImageUri } from "../../ui/dataImageUri.ts";
 import { alert, shareBase64File } from "../../ui/uikit.ts";
@@ -25,9 +25,6 @@ function decodeMessage(data: string): StoryMessage {
     return {};
   }
 }
-
-const PNG_CACHE_PATH = "wrapped/share-card.png";
-const PNG_COPY_PATH = "wrapped/share-card-copy.png";
 
 // Large and only needed here, so it stays out of the launch path.
 const loadBundle = () =>
@@ -66,11 +63,20 @@ export function WrappedStoryView(props: {
     [bundle, report, appearance, locale, background, top, bottom],
   );
 
+  const failOpen = useEffectEvent(() => {
+    alert(m(msg("Could not open preview")), m(msg("Try again.")));
+    onClose();
+  });
   useEffect(() => {
     let active = true;
-    void loadBundle().then((loaded) => {
-      if (active) setBundle(loaded.default);
-    });
+    void loadBundle().then(
+      (loaded) => {
+        if (active) setBundle(loaded.default);
+      },
+      () => {
+        if (active) failOpen();
+      },
+    );
     return () => {
       active = false;
     };
@@ -87,16 +93,23 @@ export function WrappedStoryView(props: {
     }
   };
   const save = async (dataUrl: string) => {
+    const directory = `wrapped/${randomUUID()}`;
     try {
       const bytes = decodeDataImageUri(dataUrl);
       if (bytes === null) throw new Error("The card is not an image");
       const platform = t3Platform();
-      await platform.writeCacheFileBytes(PNG_CACHE_PATH, bytes);
-      const url = await platform.copyCacheFile(PNG_CACHE_PATH, PNG_COPY_PATH);
+      await platform.writeCacheFileBytes(`${directory}/share-card.png`, bytes);
+      const url = await platform.copyCacheFile(
+        `${directory}/share-card.png`,
+        `${directory}/share-card-copy.png`,
+      );
       await saveMediaUrlToLibrary(url, { name, mimeType: "image/png" }, m);
-      await platform.removeCacheFiles("wrapped");
     } catch {
       alert(m(msg("Could not save image")), m(msg("Try again.")));
+    } finally {
+      await t3Platform()
+        .removeCacheFiles(directory)
+        .catch(() => undefined);
     }
   };
 

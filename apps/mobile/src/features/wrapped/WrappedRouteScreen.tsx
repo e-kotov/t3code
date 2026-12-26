@@ -4,6 +4,8 @@ import { managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
 import {
   connectableWrappedEnvironments,
   deduplicateWrappedEnvironments,
+  wrappedPlaybackReport,
+  type WrappedPlayback,
   WRAPPED_START as START,
   type WrappedMachineStatus,
   wrappedWebDocument,
@@ -27,6 +29,7 @@ import { useControlTheme } from "../../components/ui/useControlTheme";
 import { useConnectionController } from "../connection/useConnectionController";
 import { environmentCatalog } from "../../connection/catalog";
 import { mediaLibraryKind, saveToMediaLibrary } from "../../lib/saveToMediaLibrary";
+import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -34,8 +37,10 @@ import { useWrapped } from "../../state/wrapped";
 import { UsageAccessCard } from "../usage/UsageAccessCard";
 import { T3Reflection } from "./WrappedHorizonVisuals";
 import wrappedBundle from "./wrappedWebBundle.generated.json";
+import { openWrappedTemporaryFile } from "./forkWrappedTemporaryFile";
 
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const activeStoryFiles = new Set<string>();
 
 /** The app's button in the slide's colors. */
 function SlideButton(props: {
@@ -66,12 +71,24 @@ function SlideButton(props: {
   );
 }
 
-async function writePng(dataUrl: string, filename: string): Promise<string> {
-  const uri = `${FileSystem.cacheDirectory ?? ""}${filename}`;
-  await FileSystem.writeAsStringAsync(uri, dataUrl.slice(dataUrl.indexOf(",") + 1), {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  return uri;
+async function withWrappedPng(
+  dataUrl: string,
+  filename: string,
+  use: (uri: string) => Promise<unknown>,
+): Promise<void> {
+  const cache = FileSystem.cacheDirectory;
+  if (!cache) throw new Error("Cache unavailable");
+  const directory = `${cache}t3-wrapped-${uuidv4()}/`;
+  const uri = `${directory}${filename}`;
+  try {
+    await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
+    await FileSystem.writeAsStringAsync(uri, dataUrl.slice(dataUrl.indexOf(",") + 1), {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    await use(uri);
+  } finally {
+    await FileSystem.deleteAsync(directory, { idempotent: true }).catch(() => undefined);
+  }
 }
 
 interface WrappedWebViewMessage {
@@ -113,13 +130,23 @@ function WrappedWebViewStage({
     onStatusBarTone(isDarkSlide);
   }, [isDarkSlide, onStatusBarTone]);
 
+  const failOpen = () => {
+    Alert.alert(gt`Could not open preview`, gt`The file could not be loaded. Please try again.`);
+    onClose();
+  };
+  const failOpenEffect = useEffectEvent(failOpen);
   const bundleVersion = wrappedBundle.js.length;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- write standalone HTML bundle to cache dir so Android/iOS WebView loads via file:// without Binder IPC limits
   useEffect(() => {
-    let active = true;
-    const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
-    if (!dir) return;
-    const uri = `${dir}t3-wrapped-${report.year}-${appearance}-${locale}-${bundleVersion}.html`;
+    const cache = FileSystem.cacheDirectory;
+    if (!cache) {
+      failOpenEffect();
+      return;
+    }
+    const dir = `${cache}t3-wrapped-story/`;
+    const uri = `${dir}${uuidv4()}.html`;
+    activeStoryFiles.add(uri);
+    setFileUri(null);
     const html = wrappedWebDocument({
       bundle: wrappedBundle,
       report,
@@ -129,14 +156,27 @@ function WrappedWebViewStage({
       insets: { top: topInset, bottom: bottomInset },
       savesImages: mediaLibraryKind("image/png") !== null,
     });
-    void FileSystem.writeAsStringAsync(uri, html, {
-      encoding: FileSystem.EncodingType.UTF8,
-    }).then(() => {
-      if (active) setFileUri(uri);
+    return openWrappedTemporaryFile({
+      write: async () => {
+        await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+        const entries = await FileSystem.readDirectoryAsync(dir);
+        await Promise.all(
+          entries
+            .filter(
+              (name) => /^[0-9a-f-]{36}\.html$/i.test(name) && !activeStoryFiles.has(dir + name),
+            )
+            .map((name) => FileSystem.deleteAsync(dir + name, { idempotent: true })),
+        );
+        await FileSystem.writeAsStringAsync(uri, html, { encoding: FileSystem.EncodingType.UTF8 });
+      },
+      remove: async () => {
+        await FileSystem.deleteAsync(uri, { idempotent: true }).finally(() =>
+          activeStoryFiles.delete(uri),
+        );
+      },
+      ready: () => setFileUri(uri),
+      failed: () => failOpenEffect(),
     });
-    return () => {
-      active = false;
-    };
   }, [report, topInset, bottomInset, appearance, locale, bundleVersion]);
 
   const filename = `t3-code-wrapped-${report.year}.png`;
@@ -148,13 +188,13 @@ function WrappedWebViewStage({
     } else if (payload.type === "tone" && typeof payload.dark === "boolean") {
       setIsDarkSlide(payload.dark);
     } else if (payload.type === "share-png" && payload.dataUrl) {
-      void writePng(payload.dataUrl, filename)
-        .then((uri) => Sharing.shareAsync(uri, { mimeType: "image/png" }))
-        .catch(() => Alert.alert(gt`Could not share file`));
+      void withWrappedPng(payload.dataUrl, filename, (uri) =>
+        Sharing.shareAsync(uri, { mimeType: "image/png" }),
+      ).catch(() => Alert.alert(gt`Could not share file`));
     } else if (payload.type === "save-png" && payload.dataUrl) {
-      void writePng(payload.dataUrl, filename)
-        .then((uri) => saveToMediaLibrary(uri, "image/png", filename))
-        .catch(() => Alert.alert(gt`Could not save image`));
+      void withWrappedPng(payload.dataUrl, filename, (uri) =>
+        saveToMediaLibrary(uri, "image/png", filename),
+      ).catch(() => Alert.alert(gt`Could not save image`));
     }
   };
 
@@ -178,10 +218,10 @@ function WrappedWebViewStage({
     <View style={{ flex: 1, backgroundColor: START.bg }}>
       <StatusBar barStyle={isDarkSlide ? "light-content" : "dark-content"} />
       <WebView
-        originWhitelist={["*"]}
+        originWhitelist={["file://*", "about:blank"]}
         source={{ uri: fileUri }}
         allowFileAccess
-        allowingReadAccessToURL={FileSystem.cacheDirectory ?? undefined}
+        allowingReadAccessToURL={fileUri}
         style={{ flex: 1, backgroundColor: START.bg }}
         containerStyle={{ flex: 1, backgroundColor: START.bg }}
         bounces={false}
@@ -190,8 +230,11 @@ function WrappedWebViewStage({
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         javaScriptEnabled
-        domStorageEnabled
+        domStorageEnabled={false}
+        incognito
         onMessage={handleMessage}
+        onError={failOpen}
+        onHttpError={failOpen}
       />
     </View>
   );
@@ -235,8 +278,12 @@ export function WrappedRouteScreen() {
   const machines = deduplicateWrappedEnvironments(live.environments);
   const connectable = useConnectableMachines(live);
   const retryNow = useAtomCommand(environmentCatalog.retryNow, "environment retry");
-  // The story keeps the report it started with, whatever connects while it plays.
-  const [playing, setPlaying] = useState<WrappedReport | null>(null);
+  const [playback, setPlayback] = useState<WrappedPlayback | null>(null);
+  const playing = wrappedPlaybackReport(playback, live);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- discard the snapshot when its authorized inputs change
+  useEffect(() => {
+    if (playback !== null && playing === null) setPlayback(null);
+  }, [playback, playing]);
   const [statusBarDark, setStatusBarDark] = useState(false);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sync native stack statusBarStyle with active Wrapped screen tone on iOS
@@ -420,7 +467,9 @@ export function WrappedRouteScreen() {
               label={isBusy ? gt`Reading your year…` : gt`Start`}
               primary
               disabled={isBusy || live.report === null}
-              onPress={() => setPlaying(live.report)}
+              onPress={() => {
+                if (live.report) setPlayback({ key: live.storyKey, report: live.report });
+              }}
             />
           )}
         </View>

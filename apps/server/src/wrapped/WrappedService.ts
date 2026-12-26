@@ -6,9 +6,7 @@ import {
 import { readOnly } from "@t3tools/shared/nodeSqliteClient";
 import { COMPARED_FROM, WRAPPED_FROM, WRAPPED_UNTIL } from "@t3tools/shared/wrappedEveryone";
 import { wrappedFamilyOf } from "@t3tools/shared/wrappedReport";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -23,8 +21,6 @@ import { makeModelResolver } from "./modelNames.ts";
 
 const readFailed = (cause: unknown) => new WrappedReadError({ cause });
 const COMPARED_FROM_MS = Date.parse(COMPARED_FROM);
-const WRAPPED_UNTIL_MS = Date.parse(WRAPPED_UNTIL);
-const LIVE_CACHE_TTL_MS = 60_000;
 
 export class WrappedService extends Context.Service<
   WrappedService,
@@ -92,7 +88,8 @@ const make = Effect.gen(function* () {
     FROM orchestration_v2_projection_messages AS message
     JOIN orchestration_v2_projection_threads AS thread ON thread.thread_id = message.thread_id
     LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = message.run_id
-    WHERE message.role = 'user'
+    WHERE thread.deleted_at IS NULL
+      AND message.role = 'user'
       AND message.created_at >= ${WRAPPED_FROM}
       AND message.created_at < ${WRAPPED_UNTIL}
       AND json_extract(message.payload_json, '$.createdBy') = 'user'
@@ -108,7 +105,8 @@ const make = Effect.gen(function* () {
   const readSettledThreads = sql<{ readonly threadId: string; readonly settledAt: string }>`
     SELECT thread_id AS "threadId", json_extract(payload_json, '$.settledAt') AS "settledAt"
     FROM orchestration_v2_projection_threads
-    WHERE json_extract(payload_json, '$.settledAt') >= ${WRAPPED_FROM}
+    WHERE deleted_at IS NULL
+      AND json_extract(payload_json, '$.settledAt') >= ${WRAPPED_FROM}
       AND json_extract(payload_json, '$.settledAt') < ${WRAPPED_UNTIL}
   `;
 
@@ -150,33 +148,24 @@ const make = Effect.gen(function* () {
       task.driver AS "toDriver",
       json_extract(task.payload_json, '$.model') AS "toModel"
     FROM orchestration_v2_projection_subagents AS task
+    JOIN orchestration_v2_projection_threads AS thread ON thread.thread_id = task.thread_id
     LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = task.run_id
-    WHERE task.origin = 'app_owned'
+    WHERE thread.deleted_at IS NULL
+      AND task.origin = 'app_owned'
       AND task.completed_at >= ${WRAPPED_FROM}
       AND task.completed_at < ${WRAPPED_UNTIL}
   `;
-
-  let cached: {
-    readonly key: string;
-    readonly computedAtMs: number;
-    readonly value: WrappedHistory;
-  } | null = null;
-  let inflight: {
-    readonly key: string;
-    readonly deferred: Deferred.Deferred<WrappedHistory, WrappedReadError>;
-  } | null = null;
 
   const compute = Effect.fn("WrappedService.compute")(function* (
     aliases: ReadonlyMap<string, string>,
   ) {
     const resolveModel = makeModelResolver(aliases, yield* providers.getProviders);
-    const [promptRows, settledRows, turnRows, taskRows, rateTable] = yield* Effect.all([
-      readPrompts.pipe(readOnly, Effect.mapError(readFailed)),
-      readSettledThreads.pipe(readOnly, Effect.mapError(readFailed)),
-      readTurnsAndSpend.pipe(readOnly, Effect.mapError(readFailed)),
-      readTasks.pipe(readOnly, Effect.mapError(readFailed)),
-      usage.readRates.pipe(Effect.catchCause(() => Effect.succeed<RateTable | null>(null))),
-    ]);
+    const rateTable = yield* usage.readRates.pipe(
+      Effect.catchCause(() => Effect.succeed<RateTable | null>(null)),
+    );
+    const [promptRows, settledRows, turnRows, taskRows] = yield* sql
+      .withTransaction(Effect.all([readPrompts, readSettledThreads, readTurnsAndSpend, readTasks]))
+      .pipe(readOnly, Effect.mapError(readFailed));
 
     const threads = new Map<string, number>();
     const thread = (id: string) => {
@@ -327,45 +316,7 @@ const make = Effect.gen(function* () {
 
   const read = Effect.fn("WrappedService.read")(function* () {
     const { usageModelAliases } = yield* settings.getSettings.pipe(Effect.mapError(readFailed));
-    const aliases = resolveModelAliases(usageModelAliases);
-    const key = Array.from(aliases, ([from, to]) => `${from}\0${to}`)
-      .sort()
-      .join("\n");
-    const now = yield* Clock.currentTimeMillis;
-    if (
-      cached !== null &&
-      cached.key === key &&
-      cached.value.spend !== undefined &&
-      (now >= WRAPPED_UNTIL_MS || now - cached.computedAtMs < LIVE_CACHE_TTL_MS)
-    ) {
-      return cached.value;
-    }
-
-    const deferred = yield* Effect.uninterruptible(
-      Effect.gen(function* () {
-        if (inflight !== null && inflight.key === key) return inflight.deferred;
-        const created = Deferred.makeUnsafe<WrappedHistory, WrappedReadError>();
-        const entry = { key, deferred: created };
-        inflight = entry;
-        // Detach so caller interruption cannot stall other concurrent waiters.
-        yield* compute(aliases).pipe(
-          Effect.tap((value) =>
-            Effect.gen(function* () {
-              if (value.spend === undefined) return;
-              cached = { key, computedAtMs: yield* Clock.currentTimeMillis, value };
-            }),
-          ),
-          Effect.onExit((exit) =>
-            Effect.sync(() => {
-              if (inflight === entry) inflight = null;
-            }).pipe(Effect.andThen(Deferred.done(created, exit))),
-          ),
-          Effect.forkDetach,
-        );
-        return created;
-      }),
-    );
-    return yield* Deferred.await(deferred);
+    return yield* compute(resolveModelAliases(usageModelAliases));
   });
 
   return WrappedService.of({ read });

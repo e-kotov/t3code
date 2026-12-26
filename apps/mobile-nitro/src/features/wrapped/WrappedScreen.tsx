@@ -3,13 +3,15 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   connectableWrappedEnvironments,
   deduplicateWrappedEnvironments,
+  wrappedPlaybackReport,
+  type WrappedPlayback,
   T3_WORDMARK_PATH,
   WRAPPED_START as START,
   type WrappedMachineStatus,
 } from "@t3tools/client-runtime/state/wrapped";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
-import { WRAPPED_MIN_PROMPTS, type WrappedReport } from "@t3tools/shared/wrappedReport";
+import { WRAPPED_MIN_PROMPTS } from "@t3tools/shared/wrappedReport";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { useEffect, useState } from "react";
@@ -145,8 +147,12 @@ export function WrappedScreen() {
   const live = useWrapped();
   const machines = deduplicateWrappedEnvironments(live.environments);
   const connectable = useConnectableMachines(live);
-  // The story keeps the report it started with, whatever connects while it plays.
-  const [playing, setPlaying] = useState<WrappedReport | null>(null);
+  const [playback, setPlayback] = useState<WrappedPlayback | null>(null);
+  const playing = wrappedPlaybackReport(playback, live);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- discard the snapshot when its authorized inputs change
+  useEffect(() => {
+    if (playback !== null && playing === null) setPlayback(null);
+  }, [playback, playing]);
 
   const isBusy = live.isPending || connectable.connectingIds.size > 0;
   const hasStory = playing !== null && playing.prompts >= WRAPPED_MIN_PROMPTS;
@@ -318,7 +324,9 @@ export function WrappedScreen() {
                 label={isBusy ? m(msg("Reading your year…")) : m(msg("Start"))}
                 primary
                 disabled={isBusy || live.report === null}
-                onPress={() => setPlaying(live.report)}
+                onPress={() => {
+                  if (live.report) setPlayback({ key: live.storyKey, report: live.report });
+                }}
               />
             )}
           </View>

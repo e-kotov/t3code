@@ -33,7 +33,7 @@ import {
   type WorkflowRunsAboutInput,
   type WorkflowRunsSnapshot,
 } from "@t3tools/contracts/workflow";
-import { WrappedHistory, WrappedReadError } from "@t3tools/contracts/wrapped";
+import { WrappedReadError } from "@t3tools/contracts/wrapped";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
@@ -62,7 +62,6 @@ import {
   createEnvironmentRpcSubscriptionAtomFamily,
   createEnvironmentSubscriptionAtomFamily,
   createRuntimeCommand,
-  isEnvironmentRpcUnavailable,
 } from "./runtime.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -70,7 +69,6 @@ import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { sameData } from "./sameData.ts";
-import { readWrappedThreadHistory } from "./wrappedThreadHistory.ts";
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
@@ -1865,40 +1863,27 @@ export function createServerEnvironmentAtoms<R, E>(
         );
       }),
     }),
-    /** A finished year, so a saved answer is never read again. */
     wrappedHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:wrapped-history",
       tag: WS_METHODS.serverGetWrappedHistory,
-      persistence: persistQuery(WrappedHistory),
-      execute: (input, _emit, saved) =>
-        Option.isSome(saved) &&
-        saved.value.fromThreads !== 1 &&
-        saved.value.spend?.byDay !== undefined &&
-        saved.value.spend.items.every(({ d }) => d !== undefined)
-          ? Effect.succeed(saved.value)
-          : request(WS_METHODS.serverGetWrappedHistory, input).pipe(
-              Effect.catchCauseIf(
-                (cause) => isUnknownRequestTag(cause),
-                (cause) =>
-                  Option.isSome(saved)
-                    ? Effect.succeed(saved.value)
-                    : readWrappedThreadHistory().pipe(
-                        Effect.mapError((error) =>
-                          isEnvironmentRpcUnavailable(error)
-                            ? error
-                            : new WrappedReadError({ cause: error }),
-                        ),
-                        Effect.filterOrElse(
-                          (history) => history !== null,
-                          () => Effect.failCause(cause),
-                        ),
-                      ),
-              ),
-              Effect.timeoutOrElse({
-                duration: "2 minutes",
-                orElse: () => Effect.fail(new WrappedReadError({ cause: "Timed out." })),
-              }),
-            ),
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+      execute: (input) =>
+        request(WS_METHODS.serverGetWrappedHistory, input).pipe(
+          Effect.timeoutOrElse({
+            duration: "2 minutes",
+            orElse: () => Effect.fail(new WrappedReadError({ cause: "Timed out." })),
+          }),
+        ),
+    }),
+    wrappedUsageSummary: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:wrapped-usage-summary",
+      tag: WS_METHODS.serverGetUsageSummary,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+      refreshTrigger: ({ environmentId }) => usageScanSettingsAtom(environmentId),
+      execute: (input) =>
+        request(WS_METHODS.serverGetUsageSummary, { ...input, awaitRefresh: true, maxStaleMs: 0 }),
     }),
     resourceTelemetry: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:resource-telemetry",

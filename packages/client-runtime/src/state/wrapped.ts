@@ -22,19 +22,36 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { EnvironmentPresentation } from "../connection/presentation.ts";
 import { type createServerEnvironmentAtoms, isUnknownRequestTag } from "./server.ts";
 import type { createEnvironmentSessionAtoms } from "./session.ts";
+import type { EnvironmentShellState } from "./shell.ts";
 import { type UsageAccessPrompt, unansweredUsageAccessRequests } from "./usageAccess.ts";
 
 export interface WrappedAtomOptions {
   readonly presentationsAtom: Atom.Atom<ReadonlyMap<EnvironmentId, EnvironmentPresentation>>;
   readonly sessionStateAtom: ReturnType<typeof createEnvironmentSessionAtoms>["sessionStateAtom"];
+  readonly historyRevisionAtom: (environmentId: EnvironmentId) => Atom.Atom<string>;
   readonly server: Pick<
     ReturnType<typeof createServerEnvironmentAtoms>,
-    "configValueAtom" | "usageSummary" | "wrappedHistory"
+    "configValueAtom" | "wrappedUsageSummary" | "wrappedHistory"
   >;
+}
+
+/** Refresh when an existing shell observes a removal or authoritative replacement, not every turn. */
+export function createWrappedHistoryRevisionAtom(
+  shellState: (environmentId: EnvironmentId) => Atom.Atom<EnvironmentShellState>,
+) {
+  return Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const { generation, removedAt } = get(shellState(environmentId));
+      let latest = 0;
+      for (const sequence of removedAt.values()) latest = Math.max(latest, sequence);
+      return `${generation}:${removedAt.size}:${latest}`;
+    }),
+  );
 }
 
 type SessionState = Atom.Type<ReturnType<WrappedAtomOptions["sessionStateAtom"]>>;
@@ -133,7 +150,19 @@ export function wrappedWebDocument(input: {
   readonly savesImages?: boolean;
 }): string {
   const globals = {
-    __WRAPPED_REPORT__: input.report,
+    __WRAPPED_REPORT__: {
+      ...input.report,
+      ...(input.report.machines === undefined
+        ? {}
+        : {
+            machines: {
+              ...input.report.machines,
+              list: input.report.machines.list.map((machine) =>
+                machine.kind === "phone" ? { ...machine, kind: "server" } : machine,
+              ),
+            },
+          }),
+    },
     __WRAPPED_INSETS__: input.insets ?? { top: 0, bottom: 0 },
     __WRAPPED_APPEARANCE__: input.appearance,
     __WRAPPED_LOCALE__: input.locale,
@@ -168,6 +197,21 @@ export interface WrappedView {
   readonly report: WrappedReport | null;
   /** Agents that wait for permission before their spend outside T3 Code can count. */
   readonly accessPrompts: ReadonlyArray<UsageAccessPrompt>;
+  readonly storyKey: string;
+}
+
+export interface WrappedPlayback {
+  readonly key: string;
+  readonly report: WrappedReport;
+}
+
+export function wrappedPlaybackReport(
+  playback: WrappedPlayback | null,
+  live: Pick<WrappedView, "isPending" | "storyKey" | "report">,
+): WrappedReport | null {
+  return !live.isPending && live.report !== null && playback?.key === live.storyKey
+    ? playback.report
+    : null;
 }
 
 /** How long the start page waits for every machine before it offers to start without the rest. */
@@ -181,6 +225,10 @@ const utcDay = (at: number) => UsageDay.make(DateTime.formatIsoDateUtc(DateTime.
 
 export function createWrappedViewAtom(options: WrappedAtomOptions) {
   return Atom.family((timeZone: string) => {
+    const readUnder = new WeakMap<
+      AtomRegistry.AtomRegistry,
+      Map<EnvironmentId, { revision: string; staleTimestamp?: number }>
+    >();
     const patienceAtom = Atom.make(Effect.sleep(PATIENCE));
     // An answer starts a new scan, so each number of open questions has its own wait.
     const usagePatienceAtom = Atom.family((_openQuestions: number) =>
@@ -188,17 +236,45 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
     );
     return Atom.make((get): WrappedView => {
       const sources: WrappedMachineSource[] = [];
+      const sourceKeys: unknown[] = [];
       const read = (
         environmentId: EnvironmentId,
         { connection, entry, serverConfig }: EnvironmentPresentation,
       ): WrappedMachineStatus => {
         const { label } = entry.target;
-        const isConnected = connection.phase === "connected";
-        const session = isConnected ? get(options.sessionStateAtom(environmentId)) : null;
-        if (session?._tag === "Success" && !canReadWrapped(session)) return "denied";
-        // A saved year answers at once, also for a machine that is offline now.
-        const result = get(options.server.wrappedHistory({ environmentId, input: {} }));
+        if (connection.phase !== "connected") {
+          return connection.phase === "connecting" && serverConfig?.environment.alwaysOn !== false
+            ? "loading"
+            : "offline";
+        }
+        const session = get(options.sessionStateAtom(environmentId));
+        if (session._tag === "Initial" || session.waiting) return "loading";
+        if (session._tag !== "Success") return "failed";
+        if (!canReadWrapped(session)) return "denied";
+        if (serverConfig === null) return "loading";
+        if (serverConfig.environment.capabilities?.wrappedHistory !== true) return "outdated";
+        const query = options.server.wrappedHistory({ environmentId, input: {} });
+        const revision = get(options.historyRevisionAtom(environmentId));
+        const result = get(query);
+        let revisions = readUnder.get(get.registry);
+        if (!revisions) {
+          revisions = new Map();
+          readUnder.set(get.registry, revisions);
+        }
+        const previous = revisions.get(environmentId);
+        if (previous === undefined) revisions.set(environmentId, { revision });
+        if (previous !== undefined && previous.revision !== revision) {
+          revisions.set(environmentId, {
+            revision,
+            ...(result._tag === "Success" ? { staleTimestamp: result.timestamp } : {}),
+          });
+          get.refresh(query);
+          return "loading";
+        }
+        if (result._tag === "Initial" || result.waiting) return "loading";
         if (result._tag === "Success") {
+          if (previous?.staleTimestamp === result.timestamp) return "loading";
+          revisions.set(environmentId, { revision });
           sources.push({
             environmentId,
             label,
@@ -207,17 +283,14 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
             usage: null,
             hasUnreadAgents: false,
           });
+          sourceKeys.push([
+            environmentId,
+            session.value.sessionId,
+            session.timestamp,
+            result.timestamp,
+          ]);
           return "ready";
         }
-        if (session === null) {
-          // A manual retry starts at "connecting". Background backoff can last indefinitely.
-          return connection.phase === "connecting" && serverConfig?.environment.alwaysOn !== false
-            ? "loading"
-            : "offline";
-        }
-        if (session._tag === "Initial") return "loading";
-        if (session._tag !== "Success") return "failed";
-        if (result._tag === "Initial" || result.waiting) return "loading";
         return isUnknownRequestTag(result.cause) ? "outdated" : "failed";
       };
       const environments = Array.from(
@@ -247,35 +320,31 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
       let isCounting = false;
       const readUsage = (source: WrappedMachineSource, sinceAt: number): UsageSummary | null => {
         const { environmentId, label } = source;
-        // Servers that old can read every agent's history without asking first.
-        if (source.history.fromThreads === 1) return null;
         const session = get(options.sessionStateAtom(environmentId));
-        if (session._tag === "Success" && !canReadWrapped(session)) return null;
-        // As with its history, a machine that is offline counts what was read from it before.
+        if (session._tag !== "Success" || session.waiting || !canReadWrapped(session)) return null;
         const result = get(
-          options.server.usageSummary({
+          options.server.wrappedUsageSummary({
             environmentId,
             // T3 Code's own spend starts and ends on UTC days, so the rest has to as well.
             input: { sinceDay: utcDay(sinceAt), untilDay: utcDay(LAST_AT), timeZone: "UTC" },
           }),
         );
-        if (session._tag === "Success" && (result._tag === "Initial" || result.waiting)) {
+        if (result._tag === "Initial" || result.waiting) {
           isCounting = true;
+          return null;
         }
         if (result._tag !== "Success") return null;
         const isScanning = result.value.sources.some(({ refreshing }) => refreshing);
         if (isScanning) isCounting = true;
         for (const { instanceId, driver } of unansweredUsageAccessRequests({
-          canAnswer:
-            session._tag === "Success" &&
-            sessionGrantsScope(session.value, AuthProvidersManageScope),
+          canAnswer: sessionGrantsScope(session.value, AuthProvidersManageScope),
           summary: result.value,
           config: get(options.server.configValueAtom(environmentId)),
         })) {
           accessPrompts.push({ environmentId, environmentLabel: label, instanceId, driver });
         }
         // Half a scan would make T3 Code's share look too large.
-        return isScanning ? null : result.value;
+        return isScanning || result.value.accessRequests === undefined ? null : result.value;
       };
       const counted =
         since === null
@@ -304,9 +373,18 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
         environments,
         isPending,
         accessPrompts,
+        storyKey: JSON.stringify([
+          sourceKeys,
+          counted.map(({ environmentId, usage, hasUnreadAgents }) => [
+            environmentId,
+            usage?.readAt,
+            usage?.revision,
+            hasUnreadAgents,
+          ]),
+        ]),
         report:
           isPending || report === null ? null : { ...report, ...(machines ? { machines } : {}) },
       };
-    }).pipe(Atom.withLabel(`wrapped:${timeZone}`));
+    }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`wrapped:${timeZone}`));
   });
 }
