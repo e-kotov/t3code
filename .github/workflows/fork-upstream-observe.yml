@@ -1,0 +1,94 @@
+name: Observe upstream suites
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  plan:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    continue-on-error: true
+    outputs:
+      lanes: ${{ steps.select.outputs.lanes }}
+      packages: ${{ steps.select.outputs.packages }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+      - name: Verify combined revision and select suites
+        id: select
+        env:
+          MODE: ${{ inputs.mode }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [[ "$MODE" != full ]]; then test "$(git rev-parse HEAD^1)" = "$BASE"; fi
+          node .github/scripts/fork-ci-plan.cjs
+      - run: node --test .github/scripts/fork-ci-plan.test.cjs
+      - if: failure()
+        run: echo '::warning::Advisory selection failed. Do not treat skipped lanes as coverage.'
+
+  observe:
+    name: Advisory ${{ matrix.suite }} ${{ matrix.shard }}
+    needs: plan
+    if: needs.plan.outputs.lanes != '' && needs.plan.outputs.lanes != '[]'
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.lanes) }}
+    runs-on: ${{ matrix.suite == 'mobile-static' && 'macos-26' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    env:
+      SUITE: ${{ matrix.suite }}
+      SHARD: ${{ matrix.shard }}
+      TEST_PACKAGES: ${{ needs.plan.outputs.packages }}
+      VITEST_MAX_WORKERS: "2"
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+      - if: matrix.suite == 'native'
+        id: native
+        continue-on-error: true
+        uses: ./.github/actions/fork-native-tests
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - if: matrix.suite != 'rust' && matrix.suite != 'native'
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          save-pnpm-store: "false"
+      - if: contains(fromJSON('["web","server","packages","desktop"]'), matrix.suite)
+        uses: ./.github/actions/setup-fork-chromium
+      - if: contains(fromJSON('["packages","desktop","lint"]'), matrix.suite)
+        run: vp run --filter @t3tools/desktop ensure:electron
+      - name: Exercise suite
+        if: matrix.suite != 'native'
+        id: exercise
+        continue-on-error: true
+        run: bash .github/scripts/fork-ci-suite.sh
+      - name: Record actual outcome independently of the advisory job conclusion
+        if: always()
+        env:
+          RESULT: ${{ matrix.suite == 'native' && steps.native.outcome || steps.exercise.outcome }}
+        run: |
+          echo "### $SUITE $SHARD on $GITHUB_SHA: $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$RESULT" != success ]]; then
+            echo "::warning::Advisory $SUITE $SHARD: $RESULT. Inspect setup and test logs."
+          fi
