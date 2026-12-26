@@ -84,7 +84,10 @@
         "packages/shared/src/forkAccountFingerprintEmail.test.ts",
         "packages/shared/src/forkQuotaPlan.test.ts",
         "packages/shared/src/forkStableAccountOrder.test.ts",
-        "apps/mobile/src/features/usage/forkUsageLimitsOrder.test.tsx"
+        "apps/mobile/src/features/usage/forkUsageLimitsOrder.test.tsx",
+        "apps/server/src/wrapped/ForkWrappedHistoryRetention.test.ts",
+        "packages/client-runtime/src/state/forkWrappedPrivacy.test.ts",
+        "apps/mobile/src/features/wrapped/forkWrappedTemporaryFile.test.ts"
       ]
     },
     {

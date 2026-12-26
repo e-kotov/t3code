@@ -33,6 +33,7 @@ import {
   type WorkflowRunsAboutInput,
   type WorkflowRunsSnapshot,
 } from "@t3tools/contracts/workflow";
+import { WrappedReadError } from "@t3tools/contracts/wrapped";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
@@ -253,6 +254,19 @@ export function mergeIncrementalDiagnosticsBuckets<
     }
   }
   return merged;
+}
+
+/** A server older than Wrapped rejects the method with this defect (effect RpcServer). */
+export function isUnknownRequestTag(cause: Cause.Cause<unknown>): boolean {
+  return cause.reasons.some((reason) => {
+    if (!Cause.isDieReason(reason)) return false;
+    const defect = reason.defect;
+    const message =
+      typeof defect === "object" && defect !== null && "message" in defect
+        ? defect.message
+        : defect;
+    return typeof message === "string" && message.startsWith("Unknown request tag");
+  });
 }
 
 export function hydrateUsageSummary(reply: UsageSummary, base: UsageSummary | null): UsageSummary {
@@ -1848,6 +1862,28 @@ export function createServerEnvironmentAtoms<R, E>(
           ),
         );
       }),
+    }),
+    wrappedHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:wrapped-history",
+      tag: WS_METHODS.serverGetWrappedHistory,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+      execute: (input) =>
+        request(WS_METHODS.serverGetWrappedHistory, input).pipe(
+          Effect.timeoutOrElse({
+            duration: "2 minutes",
+            orElse: () => Effect.fail(new WrappedReadError({ cause: "Timed out." })),
+          }),
+        ),
+    }),
+    wrappedUsageSummary: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:wrapped-usage-summary",
+      tag: WS_METHODS.serverGetUsageSummary,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+      refreshTrigger: ({ environmentId }) => usageScanSettingsAtom(environmentId),
+      execute: (input) =>
+        request(WS_METHODS.serverGetUsageSummary, { ...input, awaitRefresh: true, maxStaleMs: 0 }),
     }),
     resourceTelemetry: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:resource-telemetry",
