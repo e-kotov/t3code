@@ -260,6 +260,10 @@ export const ProviderAdapterEvent = Schema.Union([
     chunk: Schema.String,
     /** Replace any retained live tail before appending (e.g., cursor-zero shell recovery). */
     replace: Schema.optional(Schema.Boolean),
+    /** In-process recovery after hub eviction. Includes this chunk, never sent to clients. */
+    snapshot: Schema.optional(
+      Schema.declare<() => string>((value): value is () => string => typeof value === "function"),
+    ),
   }),
   /** Unpersisted predicted next prompt for the run; empty `text` withdraws it. */
   Schema.Struct({
@@ -917,6 +921,11 @@ export interface ProviderAdapterSessionRuntime {
     accept?: (event: ProviderAdapterEvent) => boolean,
   ) => Effect.Effect<ProviderAdapterEventSubscription>;
   readonly hasPendingBackgroundWork?: Effect.Effect<boolean>;
+  /**
+   * Whether the process holds hooks of a skill, which a resume does not restore. Only the idle
+   * release waits for them: they are not work, so a thread can still settle or detach.
+   */
+  readonly holdsSkillHooks?: Effect.Effect<boolean>;
   /** A command can still report its exit after its wait expires. Do not pin idle sessions for it. */
   readonly hasRunningDetachedCommand?: Effect.Effect<boolean>;
   /** Root-subscription probe; replacement checks opt in to subagents owned by the live process. */
