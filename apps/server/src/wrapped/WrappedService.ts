@@ -66,11 +66,10 @@ interface TurnAndSpendRow {
   readonly outputTokens: number | null;
 }
 
-const make = Effect.gen(function* () {
+export const make = Effect.fnUntraced(function* (rates: Effect.Effect<RateTable | null>) {
   const sql = yield* SqlClient.SqlClient;
   const settings = yield* ServerSettings.ServerSettingsService;
   const providers = yield* ProviderRegistry.ProviderRegistry;
-  const usage = yield* UsageService.UsageService;
 
   // Threads from before runs were stored have none. Their model is the last one the thread used.
   // Omit ORDER BY here: buildWrappedReport sorts prompts by sentAt, avoiding a SQLite temp B-tree.
@@ -88,8 +87,8 @@ const make = Effect.gen(function* () {
     FROM orchestration_v2_projection_messages AS message
     JOIN orchestration_v2_projection_threads AS thread ON thread.thread_id = message.thread_id
     LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = message.run_id
-    WHERE thread.deleted_at IS NULL
-      AND message.role = 'user'
+    WHERE message.role = 'user'
+      AND thread.deleted_at IS NULL
       AND message.created_at >= ${WRAPPED_FROM}
       AND message.created_at < ${WRAPPED_UNTIL}
       AND json_extract(message.payload_json, '$.createdBy') = 'user'
@@ -105,9 +104,9 @@ const make = Effect.gen(function* () {
   const readSettledThreads = sql<{ readonly threadId: string; readonly settledAt: string }>`
     SELECT thread_id AS "threadId", json_extract(payload_json, '$.settledAt') AS "settledAt"
     FROM orchestration_v2_projection_threads
-    WHERE deleted_at IS NULL
-      AND json_extract(payload_json, '$.settledAt') >= ${WRAPPED_FROM}
+    WHERE json_extract(payload_json, '$.settledAt') >= ${WRAPPED_FROM}
       AND json_extract(payload_json, '$.settledAt') < ${WRAPPED_UNTIL}
+      AND deleted_at IS NULL
   `;
 
   // Single pass over provider turns for both concurrency/away spans and full-year API-value spend.
@@ -150,8 +149,8 @@ const make = Effect.gen(function* () {
     FROM orchestration_v2_projection_subagents AS task
     JOIN orchestration_v2_projection_threads AS thread ON thread.thread_id = task.thread_id
     LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = task.run_id
-    WHERE thread.deleted_at IS NULL
-      AND task.origin = 'app_owned'
+    WHERE task.origin = 'app_owned'
+      AND thread.deleted_at IS NULL
       AND task.completed_at >= ${WRAPPED_FROM}
       AND task.completed_at < ${WRAPPED_UNTIL}
   `;
@@ -160,9 +159,7 @@ const make = Effect.gen(function* () {
     aliases: ReadonlyMap<string, string>,
   ) {
     const resolveModel = makeModelResolver(aliases, yield* providers.getProviders);
-    const rateTable = yield* usage.readRates.pipe(
-      Effect.catchCause(() => Effect.succeed<RateTable | null>(null)),
-    );
+    const rateTable = yield* rates.pipe(Effect.catchCause(() => Effect.succeed(null)));
     const [promptRows, settledRows, turnRows, taskRows] = yield* sql
       .withTransaction(Effect.all([readPrompts, readSettledThreads, readTurnsAndSpend, readTasks]))
       .pipe(readOnly, Effect.mapError(readFailed));
@@ -316,10 +313,14 @@ const make = Effect.gen(function* () {
 
   const read = Effect.fn("WrappedService.read")(function* () {
     const { usageModelAliases } = yield* settings.getSettings.pipe(Effect.mapError(readFailed));
-    return yield* compute(resolveModelAliases(usageModelAliases));
+    const aliases = resolveModelAliases(usageModelAliases);
+    return yield* compute(aliases);
   });
 
   return WrappedService.of({ read });
 });
 
-export const layer = Layer.effect(WrappedService, make);
+export const layer = Layer.effect(
+  WrappedService,
+  Effect.flatMap(UsageService.UsageService, ({ readRates }) => make(readRates)),
+);

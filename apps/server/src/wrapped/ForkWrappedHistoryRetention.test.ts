@@ -6,7 +6,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as UsageService from "../usage/UsageService.ts";
 import { createOverrideRateTable } from "../usage/usagePricing.ts";
 import { readWrappedActiveSessionIds } from "../usage/forkWrappedActiveSessions.ts";
 import * as WrappedService from "./WrappedService.ts";
@@ -15,14 +14,18 @@ const dependencies = Layer.mergeAll(
   NodeSqliteClient.layer({ filename: ":memory:" }),
   ProviderRegistry.layerEmpty,
   ServerSettings.layerTest(),
-  Layer.mock(UsageService.UsageService)({
-    readRates: Effect.succeed(
+);
+
+const layer = Layer.effect(
+  WrappedService.WrappedService,
+  WrappedService.make(
+    Effect.succeed(
       createOverrideRateTable({
         "gpt-6-sol": { inputCostPerMillionTokens: 1, outputCostPerMillionTokens: 2 },
       }),
     ),
-  }),
-);
+  ),
+).pipe(Layer.provideMerge(dependencies));
 
 describe("Wrapped history retention", () => {
   it.effect("excludes every contribution of deleted threads from subsequent reads", () =>
@@ -93,6 +96,6 @@ describe("Wrapped history retention", () => {
         (yield* readWrappedActiveSessionIds(sql)).map(({ sessionId }) => sessionId).sort(),
         ["keep", "keep-prior"],
       );
-    }).pipe(Effect.provide(WrappedService.layer.pipe(Layer.provideMerge(dependencies)))),
+    }).pipe(Effect.provide(layer)),
   );
 });
