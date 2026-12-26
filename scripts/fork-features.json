@@ -525,6 +525,7 @@
         "apps/server/src/process/forkSpawnerPreflight.test.ts",
         "apps/server/src/process/forkIsolatedAccess.test.ts",
         "apps/server/src/process/forkHungMount.test.ts",
+        ".github/scripts/fork-ci-plan.test.cjs",
         "scripts/fork-process-helper-shutdown.test.py",
         "scripts/fork-failed-tests.test.py",
         "scripts/fork-vitest-batches.test.ts",
