@@ -46,6 +46,7 @@ on:
     paths:
       - ".github/workflows/nightly-fork.yml"
       - "scripts/fork-upstream-sync.sh"
+      - "scripts/fork-nightly-release*.py"
       - "packages/ssh/src/launcherTestHarness.ts"
       - "packages/ssh/src/tunnel.test.ts"
       - "packages/ssh/src/tunnel.ts"
@@ -70,7 +71,7 @@ env:
   NODE_OPTIONS: --max-old-space-size=4096
 
 jobs:
-  check:
+  plan:
     if: github.repository == 'e-kotov/t3code'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -116,17 +117,17 @@ jobs:
         run: scripts/fork-upstream-sync.sh guards
 
   validate:
-    needs: check
-    if: needs.check.outputs.changed == 'true'
+    needs: plan
+    if: needs.plan.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(needs.check.outputs.suites) }}
+        suite: ${{ fromJSON(needs.plan.outputs.suites) }}
     env:
-      CHECKOUT_REF: ${{ needs.check.outputs.sha }}
-      UPSTREAM_SHA: ${{ needs.check.outputs.upstream }}
+      CHECKOUT_REF: ${{ needs.plan.outputs.sha }}
+      UPSTREAM_SHA: ${{ needs.plan.outputs.upstream }}
       FORK_CHANGED_CHECKS_BASE: ${{ github.event.pull_request.base.sha || '' }}
       SUITE: ${{ matrix.suite }}
     steps:
@@ -150,9 +151,26 @@ jobs:
       - name: Validate the exact nightly candidate
         run: scripts/fork-upstream-sync.sh checks "$SUITE"
 
+  check:
+    needs: [plan, validate]
+    if: always() && github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require all validation lanes unless the commit was already published
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          CHANGED: ${{ needs.plan.outputs.changed }}
+          VALIDATION_RESULT: ${{ needs.validate.result }}
+        run: |
+          echo "Plan: $PLAN_RESULT, changed: $CHANGED, validation: $VALIDATION_RESULT"
+          [[ "$PLAN_RESULT" == success ]]
+          [[ ( "$CHANGED" == true && "$VALIDATION_RESULT" == success ) ||
+             ( "$CHANGED" == false && "$VALIDATION_RESULT" == skipped ) ]]
+
   publish:
-    needs: [check, validate]
-    if: needs.check.outputs.changed == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish == true))
+    needs: [plan, validate, check]
+    if: needs.plan.outputs.changed == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish == true))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -164,8 +182,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SYNC_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
-          CHECKED_SHA: ${{ needs.check.outputs.sha }}
-          RELEASE_VERSION: ${{ needs.check.outputs.version }}
+          CHECKED_SHA: ${{ needs.plan.outputs.sha }}
+          RELEASE_VERSION: ${{ needs.plan.outputs.version }}
           GIT_TERMINAL_PROMPT: "0"
         run: |
           set -euo pipefail

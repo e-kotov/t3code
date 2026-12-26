@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+import yaml
+
 sys.dont_write_bytecode = True
 
 spec = importlib.util.spec_from_file_location("nightly", Path(__file__).with_name("fork-nightly-release.py"))
@@ -56,6 +58,32 @@ class NightlyReleaseTest(unittest.TestCase):
             self.assertFalse(plan()["changed"])
             with self.assertRaisesRegex(ValueError, "No incorporated upstream nightly"):
                 nightly.plan(head, [], [], [], lambda tag: "")
+
+    def test_nightly_triggers_and_final_check(self):
+        path = Path(__file__).resolve().parents[1] / ".github/workflows/nightly-fork.yml"
+        workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+        for event in ("pull_request", "push"):
+            with self.subTest(event=event):
+                self.assertIn("scripts/fork-nightly-release*.py", workflow["on"][event]["paths"])
+        jobs = workflow["jobs"]
+        gate = jobs["check"]
+        self.assertCountEqual(gate["needs"], ["plan", "validate"])
+        self.assertIn("always()", gate["if"])
+        self.assertIn("check", jobs["publish"]["needs"])
+        for plan, changed, validation, passed in [
+            ("success", "true", "success", True),
+            ("success", "false", "skipped", True),
+            ("failure", "false", "skipped", False),
+            ("success", "true", "failure", False),
+            ("success", "true", "cancelled", False),
+            ("success", "true", "skipped", False),
+            ("success", "", "skipped", False),
+        ]:
+            with self.subTest(plan=plan, changed=changed, validation=validation):
+                env = dict(os.environ, PLAN_RESULT=plan, CHANGED=changed, VALIDATION_RESULT=validation)
+                result = subprocess.run(["bash", "-eo", "pipefail", "-c", gate["steps"][0]["run"]],
+                                        env=env, capture_output=True)
+                self.assertEqual(result.returncode == 0, passed, result.stderr)
 
     def test_validation_matrix_covers_the_selected_packages_and_propagates_failures(self):
         root = Path(__file__).resolve().parents[1]
