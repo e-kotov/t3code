@@ -1,0 +1,15 @@
+name: Fork affected-package observation
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: fork-affected-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  affected:
+    if: github.repository == 'e-kotov/t3code' && !startsWith(github.head_ref, 'sync/')
+    uses: ./.github/workflows/fork-upstream-observe.yml
+    with:
+      mode: affected
