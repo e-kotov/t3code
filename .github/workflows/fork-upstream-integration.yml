@@ -1,0 +1,16 @@
+name: Fork upstream integration observation
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: fork-integration-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  integration:
+    # The existing push workflow checks the sync head. Exercise the combined PR merge tree here.
+    if: github.repository == 'e-kotov/t3code' && startsWith(github.head_ref, 'sync/')
+    uses: ./.github/workflows/fork-upstream-observe.yml
+    with:
+      mode: sync
