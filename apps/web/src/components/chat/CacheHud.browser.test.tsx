@@ -154,7 +154,9 @@ it("labels old Codex usage after compaction and resumes the meter on fresh usage
     .element(screen.getByText("❄ compacted · was 180k · updates after next reply"))
     .toBeVisible();
   if (capture) {
-    await strip.screenshot({ path: "../../../../../.t3/active-model-quota-evidence/compacted.png" });
+    await strip.screenshot({
+      path: "../../../../../.t3/active-model-quota-evidence/compacted.png",
+    });
   }
 
   const next = {
