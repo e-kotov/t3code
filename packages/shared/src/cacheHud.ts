@@ -331,11 +331,7 @@ export function focusedCacheHud(
             "providerThreadId" | "tokenUsage" | "model"
           >
         >;
-        readonly visibleTurnItems?:
-          | ReadonlyArray<{ readonly item: CacheHudCompactionItem }>
-          | undefined;
-        readonly turnItems?: ReadonlyArray<CacheHudCompactionItem> | undefined;
-        readonly runs?: ReadonlyArray<{ readonly id: string; readonly status: string }> | undefined;
+        readonly visibleTurnItems: ReadonlyArray<{ readonly item: CacheHudCompactionItem }>;
       }
     | null
     | undefined,
