@@ -4,7 +4,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "../../test/render";
 import { openCommandPalette } from "../commandPaletteBus";
 import { useCommandPaletteStore } from "../commandPaletteStore";
-import { CommandPalette } from "./CommandPalette";
+import { CommandPalette } from "./CommandPaletteHost";
 
 const optionLabels = async () =>
   (await page.getByRole("option").all()).map(
