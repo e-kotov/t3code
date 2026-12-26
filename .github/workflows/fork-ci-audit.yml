@@ -1,0 +1,55 @@
+name: Fork nightly coverage audit
+on:
+  workflow_run:
+    workflows: [Nightly fork release]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Completed nightly run on main (defaults to latest successful push)
+        type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/fork-ci-audit.yml
+      - .github/scripts/fork_ci_audit.py
+      - .github/scripts/fork-ci-audit.test.py
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inventory:
+    if: github.repository == 'e-kotov/t3code' && (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # workflow_run always uses the default branch's code, never the source run's checkout.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Check log parsing
+        run: |
+          python3 -c 'import yaml' || python3 -m pip install PyYAML==6.0.3
+          python3 -B .github/scripts/fork-ci-audit.test.py
+      - name: Inventory the upstream revision included in the audited commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: |
+          if [[ -z "$RUN_ID" ]]; then
+            RUN_ID=$(gh api 'repos/e-kotov/t3code/actions/workflows/nightly-fork.yml/runs?branch=main&event=push&status=success&per_page=1' --jq '.workflow_runs[0].id')
+          fi
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          git fetch -q --no-tags --unshallow --filter=blob:none origin main:refs/remotes/origin/main
+          git remote add upstream https://github.com/pingdotgg/t3code.git
+          git fetch -q --no-tags --filter=blob:none upstream main:refs/remotes/upstream/main
+          python3 -B .github/scripts/fork_ci_audit.py "$RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nightly-file-audit
+          path: nightly-inventory.json
+          if-no-files-found: error
+          retention-days: 14

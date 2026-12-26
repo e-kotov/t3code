@@ -531,6 +531,7 @@
         "scripts/fork-footprint-budget.test.py",
         "scripts/fork-merge-upstream.test.py",
         "scripts/fork-feature-guard.test.py",
+        ".github/scripts/fork-ci-audit.test.py",
         "scripts/fork-prune-actions-caches.test.py",
         "packages/provider-fx/src/server/driver.test.ts"
       ]
