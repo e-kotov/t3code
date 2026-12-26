@@ -434,6 +434,9 @@ export function WrappedRouteScreen() {
         </View>
 
         <View style={{ marginLeft: "auto" }}>
+          {live.isLoading && !isBusy && !isTooFew && live.report !== null ? (
+            <SlideButton label={gt`Start anyway`} onPress={() => setPlayback(live.storyKey)} />
+          ) : null}
           {isTooFew ? null : machines.length === 0 && connectable.machines.length > 0 ? (
             <SlideButton
               label={gt`Connect all`}
@@ -443,9 +446,9 @@ export function WrappedRouteScreen() {
             />
           ) : (
             <SlideButton
-              label={isBusy ? gt`Reading your year…` : gt`Start`}
+              label={isBusy || live.isLoading ? gt`Reading your year…` : gt`Start`}
               primary
-              disabled={isBusy || live.report === null}
+              disabled={isBusy || live.isLoading || live.report === null}
               onPress={() => {
                 if (live.report) setPlayback(live.storyKey);
               }}

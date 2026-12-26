@@ -5,6 +5,7 @@ import { useRightPanelStore } from "../rightPanelStore";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
 import {
+  type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
@@ -65,6 +66,7 @@ import {
   resolveBranchTriggerLabel,
   resolveBranchToolbarPrBranch,
   resolveBranchSelectionTarget,
+  requiresUnpreparedServerCheckout,
   resolveBranchToolbarValue,
   resolveConfirmedSelectedRef,
   resolveDefaultWorktreeBaseBranch,
@@ -147,7 +149,6 @@ export function BranchToolbarBranchSelector({
   const composerFloatingLayerProps = useComposerMenuProps();
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const stopThreadSession = useAtomCommand(threadEnvironment.stopSession, "thread session stop");
   const updateThreadMetadata = useAtomCommand(
     threadEnvironment.updateMetadata,
     "thread metadata update",
@@ -207,14 +208,25 @@ export function BranchToolbarBranchSelector({
 
   const readLatestThreadState = () =>
     readThreadShell(threadRef) ??
-    serverThread ?? { runtime: null, worktreePath: activeWorktreePath };
+    serverThread ?? { runtime: null, branch: activeThreadBranch, worktreePath: activeWorktreePath };
 
-  const setThreadBranch = (
+  const reportSwitchFailure = (result: AtomCommandResult<unknown, unknown>) => {
+    if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`Failed to switch ref.`,
+        description: toBranchActionErrorMessage(squashAtomCommandFailure(result), messages),
+      }),
+    );
+  };
+
+  const setThreadBranch = async (
     branch: string | null,
     worktreePath: string | null,
     automatic = false,
-    onMetadataFailure?: () => void,
     remoteBase = false,
+    allowWorkspaceMove = false,
   ) => {
     if (
       !activeThreadId ||
@@ -236,27 +248,25 @@ export function BranchToolbarBranchSelector({
       );
       return false;
     }
-    if (latest.runtime && worktreePath !== latest.worktreePath) {
-      void stopThreadSession({
-        environmentId,
-        input: { threadId: activeThreadId },
-      });
-    }
     if (hasServerThread) {
-      void (automatic ? updateEmptyThreadMetadata : updateThreadMetadata)({
+      if (!allowWorkspaceMove && latest.worktreePath !== worktreePath) return false;
+      const result = await (automatic ? updateEmptyThreadMetadata : updateThreadMetadata)({
         environmentId,
         input: {
           threadId: activeThreadId,
           branch,
-          worktreePath,
+          ...(allowWorkspaceMove ? { worktreePath } : {}),
           ...(automatic ? { expectedEmpty: true } : {}),
         },
-      }).then((result) => {
-        if (result._tag !== "Success") onMetadataFailure?.();
       });
-    }
-    if (hasServerThread) {
-      onActiveThreadBranchOverrideChange?.(branch);
+      if (result._tag !== "Success") {
+        if (!automatic) reportSwitchFailure(result);
+        return false;
+      }
+      if (!allowWorkspaceMove && readLatestThreadState().worktreePath !== worktreePath)
+        return false;
+      if (readLatestThreadState().worktreePath === worktreePath)
+        onActiveThreadBranchOverrideChange?.(branch);
       return true;
     }
     const nextDraftEnvMode = resolveDraftEnvModeAfterBranchChange({
@@ -535,7 +545,7 @@ export function BranchToolbarBranchSelector({
     let latest = readLatestThreadState();
     if (isSelectingWorktreeBase) {
       if (latest.worktreePath) return;
-      setThreadBranch(listedRef.name, null, false, undefined, listedRef.isRemote === true);
+      await setThreadBranch(listedRef.name, null, false, listedRef.isRemote === true);
       handleOpenChange(false);
       onComposerFocusRequest?.();
       return;
@@ -570,7 +580,25 @@ export function BranchToolbarBranchSelector({
       selectionTarget.reuseExistingWorktree &&
       !(selectionTarget.staysInActiveCheckout && canWriteSourceControl)
     ) {
-      setThreadBranch(refName.name, selectionTarget.nextWorktreePath);
+      startBranchActionTransition(async () => {
+        await setThreadBranch(
+          refName.name,
+          selectionTarget.nextWorktreePath,
+          false,
+          false,
+          !selectionTarget.staysInActiveCheckout,
+        );
+      });
+      return;
+    }
+    if (requiresUnpreparedServerCheckout(hasServerThread, selectionTarget)) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "warning",
+          title: gt`Failed to switch ref.`,
+          description: gt`Check out this ref in the destination folder first, then select it again.`,
+        }),
+      );
       return;
     }
 
@@ -596,23 +624,13 @@ export function BranchToolbarBranchSelector({
           : selectedBranchName;
         pickerCheckouts.set(checkoutKey, nextBranchName);
         const movesCheckout = selectionTarget.checkoutCwd !== branchCwd;
-        let hold: BranchHold | null = null;
         const applied =
           (hasServerThread || isCurrentPick()) &&
-          setThreadBranch(
-            nextBranchName,
-            selectionTarget.nextWorktreePath,
-            false,
-            // A failed move leaves the thread in its old checkout, which never had the new branch.
-            movesCheckout
-              ? () => setBranchHold((current) => (current === hold ? null : current))
-              : undefined,
-          );
+          (await setThreadBranch(nextBranchName, selectionTarget.nextWorktreePath));
         if (applied) {
-          hold = {
+          setBranchHold({
             branch: nextBranchName,
             environmentId,
-            // The thread keeps its old checkout until the metadata update moves it to the new one.
             checkouts: [
               { cwd: branchCwd, replaces: canonicalActiveBranch },
               ...(movesCheckout
@@ -624,26 +642,14 @@ export function BranchToolbarBranchSelector({
                   ]
                 : []),
             ],
-          };
-          setBranchHold(hold);
+          });
         }
         setOptimisticBranch(applied ? nextBranchName : previousBranch);
         return;
       }
       pickerCheckouts.delete(checkoutKey);
       setOptimisticBranch(previousBranch);
-      if (!isAtomCommandInterrupted(checkoutResult)) {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Failed to switch ref.`,
-            description: toBranchActionErrorMessage(
-              squashAtomCommandFailure(checkoutResult),
-              messages,
-            ),
-          }),
-        );
-      }
+      reportSwitchFailure(checkoutResult);
     });
   };
 
@@ -674,7 +680,7 @@ export function BranchToolbarBranchSelector({
         pickerCheckouts.set(checkoutKey, nextBranchName);
         const applied =
           (hasServerThread || isCurrentPick()) &&
-          setThreadBranch(nextBranchName, activeWorktreePath);
+          (await setThreadBranch(nextBranchName, activeWorktreePath));
         if (applied) {
           setBranchHold({
             branch: nextBranchName,
@@ -748,7 +754,7 @@ export function BranchToolbarBranchSelector({
     ) {
       return;
     }
-    setThreadBranch(worktreeBaseBranchCandidate, null, true);
+    void setThreadBranch(worktreeBaseBranchCandidate, null, true);
   }, [
     activeThreadBranch,
     activeWorktreePath,
