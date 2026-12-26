@@ -30,9 +30,11 @@ jobs:
           git init -q .
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
-          git fetch -q --no-tags origin main:refs/remotes/origin/main "$GITHUB_SHA"
+          # Preserve ancestry for the upstream merge base, but skip historical blobs.
+          git fetch -q --no-tags --filter=blob:none origin main:refs/remotes/origin/main "$GITHUB_SHA"
           git checkout -q --detach "$GITHUB_SHA"
-          git fetch -q --no-tags https://github.com/pingdotgg/t3code.git main:refs/remotes/upstream/main
+          git remote add upstream https://github.com/pingdotgg/t3code.git
+          git fetch -q --no-tags --filter=blob:none upstream main:refs/remotes/upstream/main
           echo "UPSTREAM_SHA=$(git merge-base HEAD refs/remotes/upstream/main)" >> "$GITHUB_ENV"
       - name: Check for conflict markers and imports that no longer resolve
         run: |
@@ -121,7 +123,7 @@ jobs:
           git init -q .
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
-          git fetch -q --no-tags origin main:refs/remotes/origin/main "$GITHUB_SHA"
+          git fetch -q --no-tags --filter=blob:none origin main:refs/remotes/origin/main "$GITHUB_SHA"
           git checkout -q --detach "$GITHUB_SHA"
       - uses: ./.github/actions/setup-ci-deps
         with:
