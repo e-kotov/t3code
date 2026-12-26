@@ -20,11 +20,17 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          # The diff reads both commit trees, not working files. Materialize only the
+          # planner and its inputs, including manifests at any workspace depth.
           fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /*
-            !/.repos/
+            /pnpm-workspace.yaml
+            /**/package.json
+            !/.repos/**
+            /.github/scripts/ci-changes.cjs
+            /.github/scripts/fork-ci-plan.cjs
+            /.github/scripts/fork-ci-plan.test.cjs
       - name: Verify combined revision and select suites
         id: select
         env:
