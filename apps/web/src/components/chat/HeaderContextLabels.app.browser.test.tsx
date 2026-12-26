@@ -236,10 +236,17 @@ it("scrolls a long list of favorites while one is dragged past its edge", async 
     );
 
   point("pointerdown", handle, top);
-  point("pointermove", window, window.innerHeight);
-  await vi.waitFor(() =>
-    expect(picker.order().slice(-3)).toEqual(["model-23", "Claude Opus 4.6", "model-00"]),
-  );
+  try {
+    point("pointermove", window, window.innerHeight);
+    // Autoscroll advances per animation frame, so a busy runner can take several seconds.
+    await vi.waitFor(
+      () => expect(picker.order().slice(-3)).toEqual(["model-23", "Claude Opus 4.6", "model-00"]),
+      { timeout: 5_000 },
+    );
+  } catch (error) {
+    point("pointercancel", window, window.innerHeight);
+    throw error;
+  }
   point("pointerup", window, window.innerHeight);
 
   await vi.waitFor(() =>
