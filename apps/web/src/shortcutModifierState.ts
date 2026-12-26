@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import { useOwnerWindow } from "./lib/ownerWindow";
 import { isEditableFocused } from "./lib/editableFocus";
 
 interface ShortcutModifierState {
@@ -124,23 +123,6 @@ function createShortcutModifierStore(ignoreEditable: boolean, view: Window = glo
 /** Shared by every subscriber; read it from a snapshot to re-render only when a derived value changes. */
 export const shortcutModifierStore = createShortcutModifierStore(false);
 const editableIgnoringShortcutModifierStore = createShortcutModifierStore(true);
-
-const popoutStores = new WeakMap<Window, typeof shortcutModifierStore>();
-
-function modifierStoreFor(view: Window) {
-  if (view === window) return shortcutModifierStore;
-  let store = popoutStores.get(view);
-  if (!store) {
-    store = createShortcutModifierStore(false, view);
-    popoutStores.set(view, store);
-  }
-  return store;
-}
-
-export function useShiftHeld(enabled: boolean) {
-  const store = modifierStoreFor(useOwnerWindow());
-  return useSyncExternalStore(store.subscribe, () => enabled && store.getSnapshot().shiftKey);
-}
 
 export function useShortcutModifierState(ignoreEditable = false): ShortcutModifierState {
   const store = ignoreEditable ? editableIgnoringShortcutModifierStore : shortcutModifierStore;
