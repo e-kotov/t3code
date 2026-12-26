@@ -283,7 +283,7 @@
     "apps/web/src/components/BranchToolbar.logic.ts": 10,
     "apps/web/src/components/BranchToolbarBranchSelector.tsx": 89,
     "apps/web/src/components/ChatMarkdown.tsx": 31,
-    "apps/web/src/components/ChatView.tsx": 39,
+    "apps/web/src/components/ChatView.tsx": 42,
     "apps/web/src/components/CommandPalette.tsx": 32,
     "apps/web/src/components/ComposerPromptEditorTiptap.tsx": 60,
     "apps/web/src/components/CustomSnoozeDialog.tsx": 2,
