@@ -64,6 +64,7 @@ it("filters Working through the existing menu, preserves project scope, and move
     page.getByRole("combobox", { name: /^Filter threads by project or machine/ }),
   );
   const workingCheckbox = page.getByRole("checkbox", { name: "Working only (1)" });
+  await expect.element(workingCheckbox).toBeVisible();
   workingCheckbox.element().focus();
   await vi.waitFor(() => expect(document.activeElement).toBe(workingCheckbox.element()));
   await userEvent.keyboard(" ");

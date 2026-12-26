@@ -193,6 +193,7 @@ export function wrappedWebDocument(input: {
 export interface WrappedView {
   readonly environments: readonly EnvironmentWrappedStatus[];
   readonly isPending: boolean;
+  readonly isLoading: boolean;
   /** Everything the ready machines know, as one year. Null while `isPending`. */
   readonly report: WrappedReport | null;
   /** Agents that wait for permission before their spend outside T3 Code can count. */
@@ -311,7 +312,7 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
           ? wrappedSpendSince(sources.map(({ history }) => history))
           : null;
       const accessPrompts: UsageAccessPrompt[] = [];
-      let isCounting = false;
+      const counting = new Set<EnvironmentId>();
       const readUsage = (source: WrappedMachineSource, sinceAt: number): UsageSummary | null => {
         const { environmentId, label } = source;
         const session = get(options.sessionStateAtom(environmentId));
@@ -324,12 +325,12 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
           }),
         );
         if (result._tag === "Initial" || result.waiting) {
-          isCounting = true;
+          counting.add(environmentId);
           return null;
         }
         if (result._tag !== "Success") return null;
         const isScanning = result.value.sources.some(({ refreshing }) => refreshing);
-        if (isScanning) isCounting = true;
+        if (isScanning) counting.add(environmentId);
         for (const { instanceId, driver } of unansweredUsageAccessRequests({
           canAnswer: sessionGrantsScope(session.value, AuthProvidersManageScope),
           summary: result.value,
@@ -361,11 +362,15 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
             });
       const isPending =
         isReading ||
-        (isCounting && get(usagePatienceAtom(accessPrompts.length))._tag !== "Success");
+        (counting.size > 0 && get(usagePatienceAtom(accessPrompts.length))._tag !== "Success");
       const machines = wrappedMachines(counted);
+      const shown = environments.map((env): EnvironmentWrappedStatus =>
+        counting.has(env.environmentId) ? { ...env, status: "loading" } : env,
+      );
       return {
-        environments,
+        environments: shown,
         isPending,
+        isLoading: shown.some(({ status }) => status === "loading"),
         accessPrompts,
         storyKey: JSON.stringify([
           sourceKeys,

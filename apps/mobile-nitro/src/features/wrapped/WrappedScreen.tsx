@@ -307,6 +307,12 @@ export function WrappedScreen() {
             {unread.length > 0 ? (
               <SlideButton label={m(msg("Reconnect"))} onPress={reconnect} />
             ) : null}
+            {live.isLoading && !isBusy && !isTooFew && live.report !== null ? (
+              <SlideButton
+                label={m(msg("Start anyway"))}
+                onPress={() => setPlayback(live.storyKey)}
+              />
+            ) : null}
             {isTooFew ? null : machines.length === 0 && connectable.machines.length > 0 ? (
               <SlideButton
                 label={m(msg("Connect all"))}
@@ -316,9 +322,9 @@ export function WrappedScreen() {
               />
             ) : (
               <SlideButton
-                label={isBusy ? m(msg("Reading your year…")) : m(msg("Start"))}
+                label={isBusy || live.isLoading ? m(msg("Reading your year…")) : m(msg("Start"))}
                 primary
-                disabled={isBusy || live.report === null}
+                disabled={isBusy || live.isLoading || live.report === null}
                 onPress={() => {
                   if (live.report) setPlayback(live.storyKey);
                 }}

@@ -6,6 +6,7 @@ import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
 import {
   isWorktreeChangeBlocked,
   resolveBranchSelectionTarget,
+  requiresUnpreparedServerCheckout,
   resolveDraftEnvModeAfterBranchChange,
   resolveEnvironmentSelectionAfterBranchChange,
   resolveBranchToolbarValue,
@@ -201,6 +202,26 @@ describe("resolveBranchSelectionTarget", () => {
       staysInActiveCheckout: true,
     });
   });
+});
+
+describe("requiresUnpreparedServerCheckout", () => {
+  it.each([
+    [true, true, null, true],
+    [true, true, "/repo", false],
+    [true, false, null, false],
+    [false, true, null, false],
+  ] as const)(
+    "server=%s default=%s checked out=%s rejects=%s",
+    (server, isDefault, worktreePath, rejects) => {
+      const target = resolveBranchSelectionTarget({
+        activeProjectCwd: "/repo",
+        activeProjectCheckoutRoot: "/repo",
+        activeWorktreePath: "/repo/.t3/worktrees/feature",
+        refName: { isDefault, worktreePath },
+      });
+      expect(requiresUnpreparedServerCheckout(server, target)).toBe(rejects);
+    },
+  );
 });
 
 describe("isWorktreeChangeBlocked", () => {

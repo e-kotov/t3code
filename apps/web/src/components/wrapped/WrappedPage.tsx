@@ -196,7 +196,12 @@ export function WrappedPage() {
     // An open dialog has its own Escape and Enter.
     if (asksForUsage || (event.target as Element).closest?.('[role="dialog"]')) return;
     if (event.key === "Escape") close();
-    else if (event.key === "Enter" && canStart && !(event.target as Element).closest("button")) {
+    else if (
+      event.key === "Enter" &&
+      canStart &&
+      !live.isLoading &&
+      !(event.target as Element).closest("button")
+    ) {
       start();
     }
   });
@@ -263,9 +268,16 @@ export function WrappedPage() {
                   <T>Connect all</T>
                 </Button>
               ) : (
-                <Button size="lg" disabled={!canStart} onClick={start}>
-                  {isBusy ? <T>Reading your year…</T> : <T>Start</T>}
-                </Button>
+                <>
+                  {canStart && live.isLoading ? (
+                    <Button size="lg" variant="ghost" onClick={start}>
+                      <T>Start anyway</T>
+                    </Button>
+                  ) : null}
+                  <Button size="lg" disabled={!canStart || live.isLoading} onClick={start}>
+                    {isBusy || live.isLoading ? <T>Reading your year…</T> : <T>Start</T>}
+                  </Button>
+                </>
               )}
             </div>
           }

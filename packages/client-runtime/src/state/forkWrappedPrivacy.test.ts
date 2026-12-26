@@ -73,10 +73,12 @@ describe("Wrapped privacy", () => {
       } as unknown as WrappedAtomOptions)("UTC");
       const read = () => registry.get(view);
       expect(read().environments[0]?.status).toBe("loading");
+      expect(read().isLoading).toBe(true);
       expect(calls).toBe(0);
       for (const scopes of [[AuthDiagnosticsReadScope], [AuthOrchestrationReadScope]]) {
         registry.set(sessionState, AsyncResult.success(session(scopes)));
         expect(read().environments[0]?.status).toBe("denied");
+        expect(read().isLoading).toBe(false);
         expect(read().report).toBeNull();
       }
       expect(calls).toBe(0);
@@ -86,17 +88,20 @@ describe("Wrapped privacy", () => {
       );
       registry.set(presentations, new Map([[id, presentation("connected", false)]]));
       expect(read().environments[0]?.status).toBe("outdated");
+      expect(read().isLoading).toBe(false);
       expect(calls).toBe(0);
       registry.set(presentations, new Map([[id, presentation("connected")]]));
       registry.set(historyState, AsyncResult.success(history, { waiting: true }));
       expect(read().report).toBeNull();
       registry.set(historyState, AsyncResult.success(history, { timestamp: 100 }));
       const first = read();
+      expect(first.isLoading).toBe(false);
       expect(first.report?.prompts).toBe(1);
       if (!first.report) throw new Error("expected authorized report");
       const playing = first.storyKey;
       expect(wrappedPlaybackReport(playing, first)).toBe(first.report);
       registry.set(revision, "1:1:42");
+      expect(read().isLoading).toBe(true);
       expect(read().report).toBeNull();
       expect(wrappedPlaybackReport(playing, read())).toBeNull();
       registry.set(
