@@ -15,6 +15,7 @@ import {
   describeCacheHud,
   describeUsageWindows,
   hotCacheThreadIds,
+  latestCompletedCompactionAt,
   LEGACY_CODEX_CACHE_WARM_AFTER_MINUTES,
   nextCacheWarmExpiry,
   presentCacheHud,
@@ -531,6 +532,7 @@ describe("focusedCacheHud", () => {
     thread: { activeProviderThreadId: providerThreadId, modelSelection: selection },
     providerThreads: [{ id: providerThreadId, driver: ProviderDriverKind.make("pi") }],
     providerTurns: [{ providerThreadId, tokenUsage: liveReport }],
+    visibleTurnItems: [],
   };
 
   it("refreshes a focused subagent from 53k to 210k without a shell update", () => {
@@ -596,6 +598,7 @@ describe("focusedCacheHud", () => {
         },
       ],
       providerTurns: [],
+      visibleTurnItems: [],
     };
     const result = focusedCacheHud(null, acpProjection)!;
     expect(result).toEqual({
@@ -623,6 +626,7 @@ describe("focusedCacheHud", () => {
         },
       ],
       providerTurns: [],
+      visibleTurnItems: [],
     });
     expect(result?.usage).toEqual({ usedTokens: 50_000, updatedAt });
   });
@@ -682,22 +686,25 @@ describe("focusedCacheHud", () => {
     });
     expect(retiredCompaction?.usage).toEqual(liveReport);
 
-    // A rolled-back compaction run does not clear the active provider thread's HUD.
-    const rolledBackCompaction = focusedCacheHud(stale, {
-      ...projection,
-      runs: [{ id: "run:rolled-back", status: "rolled_back" }],
-      turnItems: [
+    // The full-history fallback also skips rows from rolled-back runs.
+    expect(
+      latestCompletedCompactionAt(
         {
-          type: "compaction",
-          status: "completed",
-          runId: "run:rolled-back",
-          providerThreadId,
-          completedAt: afterLiveCompaction,
-          updatedAt: afterLiveCompaction,
+          runs: [{ id: "run:rolled-back", status: "rolled_back" }],
+          turnItems: [
+            {
+              type: "compaction",
+              status: "completed",
+              runId: "run:rolled-back",
+              providerThreadId,
+              completedAt: afterLiveCompaction,
+              updatedAt: afterLiveCompaction,
+            },
+          ],
         },
-      ],
-    });
-    expect(rolledBackCompaction?.usage).toEqual(liveReport);
+        providerThreadId,
+      ),
+    ).toBeNull();
   });
 });
 
