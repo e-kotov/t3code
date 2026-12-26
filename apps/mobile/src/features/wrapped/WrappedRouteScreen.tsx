@@ -5,7 +5,6 @@ import {
   connectableWrappedEnvironments,
   deduplicateWrappedEnvironments,
   wrappedPlaybackReport,
-  type WrappedPlayback,
   WRAPPED_START as START,
   type WrappedMachineStatus,
   wrappedWebDocument,
@@ -16,7 +15,7 @@ import { WRAPPED_MIN_PROMPTS, type WrappedReport } from "@t3tools/shared/wrapped
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { T, useGT, useLocale } from "gt-react-native";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StatusBar, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,6 +37,7 @@ import { UsageAccessCard } from "../usage/UsageAccessCard";
 import { T3Reflection } from "./WrappedHorizonVisuals";
 import wrappedBundle from "./wrappedWebBundle.generated.json";
 import { openWrappedTemporaryFile } from "./forkWrappedTemporaryFile";
+import { withWrappedPng } from "./forkWrappedCache";
 
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const activeStoryFiles = new Set<string>();
@@ -71,26 +71,6 @@ function SlideButton(props: {
   );
 }
 
-async function withWrappedPng(
-  dataUrl: string,
-  filename: string,
-  use: (uri: string) => Promise<unknown>,
-): Promise<void> {
-  const cache = FileSystem.cacheDirectory;
-  if (!cache) throw new Error("Cache unavailable");
-  const directory = `${cache}t3-wrapped-${uuidv4()}/`;
-  const uri = `${directory}${filename}`;
-  try {
-    await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
-    await FileSystem.writeAsStringAsync(uri, dataUrl.slice(dataUrl.indexOf(",") + 1), {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-    await use(uri);
-  } finally {
-    await FileSystem.deleteAsync(directory, { idempotent: true }).catch(() => undefined);
-  }
-}
-
 interface WrappedWebViewMessage {
   readonly type?: string;
   readonly dataUrl?: string;
@@ -122,7 +102,12 @@ function WrappedWebViewStage({
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const [fileUri, setFileUri] = useState<string | null>(null);
+  const document = useMemo(
+    () => ({ report, appearance, locale, topInset, bottomInset }),
+    [report, appearance, locale, topInset, bottomInset],
+  );
+  const [file, setFile] = useState<{ document: typeof document; uri: string } | null>(null);
+  const fileUri = file?.document === document ? file.uri : null;
   const [isDarkSlide, setIsDarkSlide] = useState(false);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sync native stack statusBarStyle with active WebView slide contrast
@@ -135,7 +120,6 @@ function WrappedWebViewStage({
     onClose();
   };
   const failOpenEffect = useEffectEvent(failOpen);
-  const bundleVersion = wrappedBundle.js.length;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- write standalone HTML bundle to cache dir so Android/iOS WebView loads via file:// without Binder IPC limits
   useEffect(() => {
     const cache = FileSystem.cacheDirectory;
@@ -146,14 +130,13 @@ function WrappedWebViewStage({
     const dir = `${cache}t3-wrapped-story/`;
     const uri = `${dir}${uuidv4()}.html`;
     activeStoryFiles.add(uri);
-    setFileUri(null);
     const html = wrappedWebDocument({
       bundle: wrappedBundle,
-      report,
-      appearance,
-      locale,
+      report: document.report,
+      appearance: document.appearance,
+      locale: document.locale,
       background: START.bg,
-      insets: { top: topInset, bottom: bottomInset },
+      insets: { top: document.topInset, bottom: document.bottomInset },
       savesImages: mediaLibraryKind("image/png") !== null,
     });
     return openWrappedTemporaryFile({
@@ -174,10 +157,10 @@ function WrappedWebViewStage({
           activeStoryFiles.delete(uri),
         );
       },
-      ready: () => setFileUri(uri),
+      ready: () => setFile({ document, uri }),
       failed: () => failOpenEffect(),
     });
-  }, [report, topInset, bottomInset, appearance, locale, bundleVersion]);
+  }, [document]);
 
   const filename = `t3-code-wrapped-${report.year}.png`;
   const handleMessage = (event: WebViewMessageEvent) => {
@@ -278,12 +261,8 @@ export function WrappedRouteScreen() {
   const machines = deduplicateWrappedEnvironments(live.environments);
   const connectable = useConnectableMachines(live);
   const retryNow = useAtomCommand(environmentCatalog.retryNow, "environment retry");
-  const [playback, setPlayback] = useState<WrappedPlayback | null>(null);
+  const [playback, setPlayback] = useState<string | null>(null);
   const playing = wrappedPlaybackReport(playback, live);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- discard the snapshot when its authorized inputs change
-  useEffect(() => {
-    if (playback !== null && playing === null) setPlayback(null);
-  }, [playback, playing]);
   const [statusBarDark, setStatusBarDark] = useState(false);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sync native stack statusBarStyle with active Wrapped screen tone on iOS
@@ -468,7 +447,7 @@ export function WrappedRouteScreen() {
               primary
               disabled={isBusy || live.report === null}
               onPress={() => {
-                if (live.report) setPlayback({ key: live.storyKey, report: live.report });
+                if (live.report) setPlayback(live.storyKey);
               }}
             />
           )}

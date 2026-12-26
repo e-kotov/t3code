@@ -200,18 +200,11 @@ export interface WrappedView {
   readonly storyKey: string;
 }
 
-export interface WrappedPlayback {
-  readonly key: string;
-  readonly report: WrappedReport;
-}
-
 export function wrappedPlaybackReport(
-  playback: WrappedPlayback | null,
+  playbackKey: string | null,
   live: Pick<WrappedView, "isPending" | "storyKey" | "report">,
 ): WrappedReport | null {
-  return !live.isPending && live.report !== null && playback?.key === live.storyKey
-    ? playback.report
-    : null;
+  return !live.isPending && playbackKey === live.storyKey ? live.report : null;
 }
 
 /** How long the start page waits for every machine before it offers to start without the rest. */
@@ -285,6 +278,7 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
           });
           sourceKeys.push([
             environmentId,
+            revision,
             session.value.sessionId,
             session.timestamp,
             result.timestamp,

@@ -4,7 +4,6 @@ import {
   connectableWrappedEnvironments,
   deduplicateWrappedEnvironments,
   wrappedPlaybackReport,
-  type WrappedPlayback,
   T3_WORDMARK_PATH,
   WRAPPED_START as START,
   type WrappedMachineStatus,
@@ -147,12 +146,8 @@ export function WrappedScreen() {
   const live = useWrapped();
   const machines = deduplicateWrappedEnvironments(live.environments);
   const connectable = useConnectableMachines(live);
-  const [playback, setPlayback] = useState<WrappedPlayback | null>(null);
+  const [playback, setPlayback] = useState<string | null>(null);
   const playing = wrappedPlaybackReport(playback, live);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- discard the snapshot when its authorized inputs change
-  useEffect(() => {
-    if (playback !== null && playing === null) setPlayback(null);
-  }, [playback, playing]);
 
   const isBusy = live.isPending || connectable.connectingIds.size > 0;
   const hasStory = playing !== null && playing.prompts >= WRAPPED_MIN_PROMPTS;
@@ -325,7 +320,7 @@ export function WrappedScreen() {
                 primary
                 disabled={isBusy || live.report === null}
                 onPress={() => {
-                  if (live.report) setPlayback({ key: live.storyKey, report: live.report });
+                  if (live.report) setPlayback(live.storyKey);
                 }}
               />
             )}

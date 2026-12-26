@@ -11,7 +11,6 @@ import {
   connectableWrappedEnvironments,
   deduplicateWrappedEnvironments,
   wrappedPlaybackReport,
-  type WrappedPlayback,
   type EnvironmentWrappedStatus,
 } from "@t3tools/client-runtime/state/wrapped";
 import { WRAPPED_MIN_PROMPTS } from "@t3tools/shared/wrappedReport";
@@ -141,12 +140,8 @@ export function WrappedPage() {
   const refresh = useAtomCommand(relayEnvironmentDiscovery.refresh, { reportFailure: false });
   const relay = useRelayEnvironmentDiscovery();
   const live = useWrapped();
-  const [playback, setPlayback] = useState<WrappedPlayback | null>(null);
+  const [playback, setPlayback] = useState<string | null>(null);
   const playing = wrappedPlaybackReport(playback, live);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- discard the snapshot when its authorized inputs change
-  useEffect(() => {
-    if (playback !== null && playing === null) setPlayback(null);
-  }, [playback, playing]);
   const [dismissedPrompts, setDismissedPrompts] = useState<ReadonlySet<string>>(() => new Set());
   const [connecting, setConnecting] = useState<ReadonlySet<EnvironmentId>>(() => new Set());
 
@@ -193,7 +188,7 @@ export function WrappedPage() {
   const canRetry = machines.some(({ status }) => status === "offline" || status === "failed");
   const start = () => {
     if (!live.report) return;
-    setPlayback({ key: live.storyKey, report: live.report });
+    setPlayback(live.storyKey);
   };
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {

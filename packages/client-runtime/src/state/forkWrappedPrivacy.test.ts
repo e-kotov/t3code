@@ -50,8 +50,10 @@ describe("Wrapped privacy", () => {
         AsyncResult.initial(),
       );
       const historyState = Atom.make<AsyncResult.AsyncResult<WrappedHistory, Error>>(
-        AsyncResult.success(history),
+        AsyncResult.success(history, { timestamp: 100 }),
       );
+      // Refreshing the query re-reads the backing state, rather than resetting a writable atom.
+      const historyQuery = Atom.make((get) => get(historyState));
       const revision = Atom.make("1:0:0");
       let calls = 0;
       const view = createWrappedViewAtom({
@@ -61,7 +63,7 @@ describe("Wrapped privacy", () => {
         server: {
           wrappedHistory: () => {
             calls += 1;
-            return historyState;
+            return historyQuery;
           },
           wrappedUsageSummary: () => {
             throw new Error("no spend comparison");
@@ -88,11 +90,11 @@ describe("Wrapped privacy", () => {
       registry.set(presentations, new Map([[id, presentation("connected")]]));
       registry.set(historyState, AsyncResult.success(history, { waiting: true }));
       expect(read().report).toBeNull();
-      registry.set(historyState, AsyncResult.success(history));
+      registry.set(historyState, AsyncResult.success(history, { timestamp: 100 }));
       const first = read();
       expect(first.report?.prompts).toBe(1);
       if (!first.report) throw new Error("expected authorized report");
-      const playing = { key: first.storyKey, report: first.report };
+      const playing = first.storyKey;
       expect(wrappedPlaybackReport(playing, first)).toBe(first.report);
       registry.set(revision, "1:1:42");
       expect(read().report).toBeNull();
@@ -102,7 +104,7 @@ describe("Wrapped privacy", () => {
         AsyncResult.success(
           { threads: [], models: [], prompts: [], settled: [], turns: [], tasks: [] },
           {
-            timestamp: Date.now() + 1_000,
+            timestamp: 200,
           },
         ),
       );

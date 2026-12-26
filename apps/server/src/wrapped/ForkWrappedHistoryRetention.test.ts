@@ -15,18 +15,13 @@ const dependencies = Layer.mergeAll(
   NodeSqliteClient.layer({ filename: ":memory:" }),
   ProviderRegistry.layerEmpty,
   ServerSettings.layerTest(),
-  Layer.succeed(
-    UsageService.UsageService,
-    UsageService.UsageService.of({
-      readRates: Effect.succeed(
-        createOverrideRateTable({
-          "gpt-6-sol": { inputCostPerMillionTokens: 1, outputCostPerMillionTokens: 2 },
-        }),
-      ),
-      readSummary: () => Effect.die("not used"),
-      refreshRates: Effect.die("not used"),
-    }),
-  ),
+  Layer.mock(UsageService.UsageService)({
+    readRates: Effect.succeed(
+      createOverrideRateTable({
+        "gpt-6-sol": { inputCostPerMillionTokens: 1, outputCostPerMillionTokens: 2 },
+      }),
+    ),
+  }),
 );
 
 describe("Wrapped history retention", () => {
