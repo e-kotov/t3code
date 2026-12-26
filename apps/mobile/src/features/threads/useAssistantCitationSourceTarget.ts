@@ -29,6 +29,7 @@ import {
   settleSupersededReasoning,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
+  type ThreadFeedDisplay,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { AssistantCitationPassageTarget } from "./AssistantCitationPassage";
 import type { ThreadFeedHistoryControls } from "./threadFeedHistoryControls";
@@ -39,6 +40,7 @@ export function useAssistantCitationSourceTarget(input: {
   readonly threadId: string;
   readonly contentPresentation: ThreadContentPresentation;
   readonly latestRun: ThreadFeedLatestRun | null;
+  readonly cutOffRun: ThreadFeedDisplay["cutOffRun"];
   readonly runlessWorkActive: boolean;
   readonly foldAgents: boolean;
   readonly activeWorkStartedAt: string | null;
@@ -140,6 +142,7 @@ Your saved quote is unchanged.`,
           m,
           undefined,
           input.foldAgents,
+          input.cutOffRun,
         );
         for (const fold of folds.values()) {
           if (fold.hiddenEntryIds.has(entryId)) return fold.runId;

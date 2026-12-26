@@ -4800,6 +4800,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     threadId: props.threadId,
     contentPresentation: props.contentPresentation,
     latestRun: props.latestRun,
+    cutOffRun: props.cutOffRun,
     runlessWorkActive: props.runlessWorkActive ?? false,
     foldAgents: props.onOpenAgents !== undefined,
     activeWorkStartedAt: props.activeWorkStartedAt,
