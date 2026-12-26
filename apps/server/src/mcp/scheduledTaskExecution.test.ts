@@ -189,7 +189,7 @@ it.effect("saves a one-time run and its model without creating a thread", () =>
     assert.deepEqual(result.modelSelection, selection);
     assert.include(result, { boundThreadId: null, lastRunStatus: "never", nextRunAt: runAt });
     assert.equal(caller.modelSelection.model, "gpt-5");
-  }),
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
 it.effect("applies the caller runtime mode to scheduled model options", () =>
@@ -209,7 +209,7 @@ it.effect("applies the caller runtime mode to scheduled model options", () =>
       .pipe(Effect.flip);
     assert.equal(result.code, "runtime_mode_escalation_denied");
     assert.lengthOf(yield* Ref.get(saved), 0);
-  }),
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
 it.effect("rejects invalid effort and a model override for a shared thread before saving", () =>
@@ -229,7 +229,7 @@ it.effect("rejects invalid effort and a model override for a shared thread befor
       .pipe(Effect.flip);
     assert.include(modeError.message, "needs a new thread per run");
     assert.deepEqual(yield* Ref.get(saved), []);
-  }),
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
 const liveHarness = (
