@@ -19,17 +19,16 @@ function plan(mode, files) {
       lanes.push({ suite, shard: count === 1 ? "" : `${n}/${count}` });
     }
   };
-  if (outputs.test_server) add("server", 8);
-  if (outputs.test_web) add("web", 2);
+  // Offer long suites first so packages needn't wait behind two waves of server shards.
   if (outputs.test) add("packages");
+  if (outputs.test_web) add("web", 2);
+  if (full) add("native");
+  if (outputs.mobile_native || full) add("mobile-static");
+  if (outputs.test_server) add("server", 8);
   if (outputs.build || mode === "sync") add("desktop");
+  if (full) add("lint");
   if (outputs.rust) add("rust");
   if (outputs.release_smoke || mode === "sync") add("smoke");
-  if (outputs.mobile_native || full) add("mobile-static");
-  if (full) {
-    add("lint");
-    add("native");
-  }
   return { lanes, packages: outputs.test_packages };
 }
 

@@ -23,6 +23,16 @@ test("ordinary changes follow dependency edges, not just filenames", () => {
   }
 });
 
+test("broad runs offer packages and both web shards in the first four slots", () => {
+  for (const mode of ["affected", "sync", "full"]) {
+    const { lanes } = plan(mode, null);
+    const first = lanes.slice(0, 4);
+    assert.equal(first[0].suite, "packages");
+    assert.equal(first.filter((lane) => lane.suite === "web").length, 2);
+    assert.equal(lanes.length, mode === "full" ? 17 : 15);
+  }
+});
+
 test("sync always exercises the built client and release fixtures", () => {
   const rust = plan("sync", ["native/resource-monitor/src/main.rs"]);
   for (const lane of ["rust", "desktop", "smoke"]) assert.ok(suites(rust).has(lane));
