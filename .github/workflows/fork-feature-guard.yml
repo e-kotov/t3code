@@ -27,9 +27,11 @@ jobs:
           git init -q .
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
-          git fetch -q --no-tags origin main "$CHECKOUT_REF"
+          # The guards need real merge bases, not the contents of every historical revision.
+          git fetch -q --no-tags --filter=blob:none origin "$CHECKOUT_REF"
           git checkout -q --detach "$CHECKOUT_REF"
-          git fetch -q --no-tags https://github.com/pingdotgg/t3code.git main:refs/remotes/upstream/main
+          git remote add upstream https://github.com/pingdotgg/t3code.git
+          git fetch -q --no-tags --filter=blob:none upstream main:refs/remotes/upstream/main
       - name: Test the guard
         run: python3 scripts/fork-feature-guard.test.py
       - name: Test the footprint guard
