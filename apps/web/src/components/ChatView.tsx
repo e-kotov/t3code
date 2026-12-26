@@ -1853,7 +1853,10 @@ export default function ChatView(props: ChatViewProps) {
     isCompacting,
     runlessWorkStartedAt,
   });
-  const activeCacheHud = focusedCacheHud(activeThreadShell?.cacheHud, serverProjection);
+  const activeCacheHud = focusedCacheHud(
+    activeThreadShell?.cacheHud,
+    serverProjection && { ...serverProjection, visibleTurnItems: serverCompactionRows },
+  );
   // Of the rows, the snapshot reads only the latest completed compaction.
   const activeContextWindow = deriveLatestContextWindowSnapshot(
     serverCompactionRows,

@@ -1,11 +1,39 @@
-import type { OrchestrationV2CacheHud } from "@t3tools/contracts/orchestrationV2";
+import { EventId, ProviderThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2CacheHud,
+  OrchestrationV2ProviderThread,
+} from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { cacheHudQuotaForModel } from "@t3tools/shared/cacheHud";
+import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import "~/components/ChatView";
+import {
+  CODEX_PROVIDER,
+  ENVIRONMENT_ID,
+  installFakeEnvironment,
+  pushThreadEvent,
+  threadWithHistory,
+  type FakeDriver,
+} from "../../../test/fakeEnvironment";
+import { openApp } from "../../../test/openApp";
 import { render } from "../../../test/render";
 import { CacheHud } from "./CacheHud";
 import "../../index.css";
+
+vi.mock(
+  "../../../../../packages/client-runtime/src/connection/driver.ts",
+  async (importOriginal) => {
+    const [actual, { fakeDriver }, Layer] = await Promise.all([
+      importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
+      import("../../../test/fakeEnvironment"),
+      import("effect/Layer"),
+    ]);
+    return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
+  },
+);
 
 const provider = {
   driver: ProviderDriverKind.make("antigravity"),
@@ -123,4 +151,87 @@ it("says the conversation was compacted instead of leaving the strip empty", asy
       .getByTestId("quota-strip")
       .screenshot({ path: "../../../../../.t3/active-model-quota-evidence/compacted.png" });
   }
+});
+
+it("updates the app composer when a Codex compaction arrives without a new count", async () => {
+  await page.viewport(1280, 800);
+  const thread = threadWithHistory("cache-hud-compaction", 1);
+  const run = thread.runs[0]!;
+  const driver = ProviderDriverKind.make("codex");
+  const providerThread: OrchestrationV2ProviderThread = {
+    id: ProviderThreadId.make("cache-hud-provider"),
+    driver,
+    providerInstanceId: run.providerInstanceId,
+    providerSessionId: null,
+    appThreadId: thread.id,
+    ownerNodeId: null,
+    nativeThreadRef: null,
+    nativeConversationHeadRef: null,
+    status: "idle",
+    firstRunOrdinal: 1,
+    lastRunOrdinal: 1,
+    handoffIds: [],
+    forkedFrom: null,
+    pendingBackgroundTasks: [],
+    contextUsage: { usedTokens: 180_000, maxTokens: 200_000 },
+    nativeMetadata: null,
+    goal: null,
+    createdAt: run.requestedAt,
+    updatedAt: run.requestedAt,
+  };
+  using _environment = installFakeEnvironment([{ ...thread, providerThreads: [providerThread] }], {
+    providers: [CODEX_PROVIDER],
+  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const hud = page.getByText("180k/200k", { exact: false });
+  await expect.element(hud).toBeVisible();
+  const capture = import.meta.env.VITE_ACTIVE_MODEL_QUOTA_CAPTURE === "1";
+  if (capture) {
+    await hud.screenshot({
+      path: "../../../../../.t3/active-model-quota-evidence/before-compaction.png",
+    });
+  }
+
+  const compactedAt = DateTime.makeUnsafe("2026-03-17T19:13:28.000Z");
+  pushThreadEvent({
+    id: EventId.make("cache-hud-compaction-completed"),
+    type: "turn-item.updated",
+    threadId: thread.id,
+    runId: run.id,
+    occurredAt: compactedAt,
+    payload: {
+      ...thread.items[0]!,
+      id: TurnItemId.make("cache-hud-compaction"),
+      type: "compaction",
+      driver,
+      providerThreadId: providerThread.id,
+      title: "Context compacted",
+      ordinal: 2,
+      status: "completed",
+      completedAt: compactedAt,
+      updatedAt: compactedAt,
+    },
+  });
+  const compacted = page.getByText("❄ compacted · was 180k · updates after next reply");
+  await expect.element(compacted).toBeVisible();
+  if (capture) {
+    await compacted.screenshot({
+      path: "../../../../../.t3/active-model-quota-evidence/after-compaction.png",
+    });
+  }
+
+  const repliedAt = DateTime.makeUnsafe("2026-03-17T19:14:28.000Z");
+  pushThreadEvent({
+    id: EventId.make("cache-hud-reply"),
+    type: "provider-thread.updated",
+    threadId: thread.id,
+    occurredAt: repliedAt,
+    payload: {
+      ...providerThread,
+      contextUsage: { usedTokens: 40_000, maxTokens: 200_000 },
+      updatedAt: repliedAt,
+    },
+  });
+  await expect.element(page.getByText("40k/200k", { exact: false })).toBeVisible();
+  await expect.element(compacted).not.toBeInTheDocument();
 });
