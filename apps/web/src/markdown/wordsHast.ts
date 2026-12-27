@@ -1424,6 +1424,8 @@ function populateMathSearchText(walk: Walk): void {
   normalizeMathSearchText(targets, walk);
 }
 
+const SVG_POSITION = /<svg [^>]*?data-sourcepos="(\d+)-(\d+)"/g;
+
 /** Search text for all of a file's math at once, by `positionKey`: it takes a parse of the file. */
 function documentMathSearchTexts(
   html: string,
@@ -1431,7 +1433,7 @@ function documentMathSearchTexts(
   offsetOf: (byte: number) => number,
 ): ReadonlyMap<string, string> {
   const targets = new Map<string, MathSearchTarget>();
-  for (const match of html.matchAll(/<svg [^>]*?data-sourcepos="(\d+)-(\d+)"/g)) {
+  for (const match of html.matchAll(SVG_POSITION)) {
     const start = offsetOf(Number(match[1]));
     const end = offsetOf(Number(match[2]));
     const raw = walk.source.slice(start, end);
@@ -2277,9 +2279,27 @@ export function markdownTree(
   });
 }
 
+// Raw HTML can hide a formula in an open quote or comment, or write its own `<svg>`.
+const RAW_HTML = /<[a-z/!?]/i;
+
 /** The formulas Words reads in `text`, as source offsets, for editors that keep math as source. */
 export function markdownMathRanges(text: string): Array<{ start: number; end: number }> {
   if (!/[$\\]|(?:(?<!`)`{3,}|(?<!~)~{3,})[ \t]*math\b/.test(text)) return [];
+  const rendered = markdownHtml(text, { math: true, texDelimiters: true });
+  const html = rendered.render();
+  if (!html.includes("<svg")) return [];
+  // The composer asks on every key press, and most of the HTML is glyph paths.
+  // Dollar links may need literal file-label restoration after decoding their attributes.
+  if (
+    !rendered.copiesPositions &&
+    !RAW_HTML.test(text) &&
+    !(text.includes("$") && html.includes("<a "))
+  ) {
+    return Array.from(html.matchAll(SVG_POSITION), (match) => ({
+      start: rendered.offsetOf(Number(match[1])),
+      end: rendered.offsetOf(Number(match[2])),
+    }));
+  }
   const ranges: Array<{ start: number; end: number }> = [];
   const visit = (node: Root | Element) => {
     for (const child of node.children) {
@@ -2293,7 +2313,16 @@ export function markdownMathRanges(text: string): Array<{ start: number; end: nu
       visit(child);
     }
   };
-  visit(parse(text, { math: true, texDelimiters: true }));
+  visit(
+    parseHtml(
+      {
+        ...rendered,
+        render: (respell, escapeHtml) =>
+          respell || escapeHtml ? rendered.render(respell, escapeHtml) : html,
+      },
+      (part) => part,
+    ),
+  );
   return ranges;
 }
 
