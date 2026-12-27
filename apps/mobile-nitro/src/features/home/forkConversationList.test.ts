@@ -116,6 +116,30 @@ describe("arrangeForkConversationLayout", () => {
     expect(arrangeForkConversationLayout(layout, options(), false, NOW_MS)).toBe(layout);
   });
 
+  it("keeps the saved order within a named group even when a later row has newer activity", () => {
+    const group = { id: "saved", name: "Saved" };
+    const first = thread("first", {
+      group,
+      activeOrderKey: "f",
+      activeOrderAt: NOW,
+      createdAt: "2026-05-01T00:00:00Z",
+      latestUserAuthoredMessageAt: "2026-06-02T10:00:00Z",
+    });
+    const second = thread("second", {
+      group,
+      activeOrderKey: "m",
+      activeOrderAt: NOW,
+      createdAt: "2026-05-02T00:00:00Z",
+      latestUserAuthoredMessageAt: "2026-06-02T11:00:00Z",
+    });
+    const layout = layoutOf([second, first]);
+    expect(
+      arrangeForkConversationLayout(layout, options(), false, NOW_MS).items.map(
+        (row) => row.thread.id,
+      ),
+    ).toEqual(["first", "second"]);
+  });
+
   it("sorts the main list and keeps pinned rows first; a reversed sort inverts it", () => {
     const layout = layoutOf([oldest, pinned, newest, middle]);
     const byCreated = arrangeForkConversationLayout(
