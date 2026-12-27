@@ -142,6 +142,18 @@ async function openFavorites(name: string, codexModels: ReadonlyArray<string>) {
         .elements()
         .toSorted((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
         .map((option) => option.textContent.split(",")[0]?.trim()),
+    /** During a drag, visual displacement can precede the actual layout order. */
+    layoutOrder: () => {
+      const layoutTop = (option: Element) => {
+        const surface = option.closest('[data-slot="combobox-item"]') ?? option;
+        const y = Number.parseFloat(getComputedStyle(surface).translate.split(" ")[1] ?? "0") || 0;
+        return surface.getBoundingClientRect().top - y;
+      };
+      return options
+        .elements()
+        .toSorted((a, b) => layoutTop(a) - layoutTop(b))
+        .map((option) => option.textContent.split(",")[0]?.trim());
+    },
     [Symbol.asyncDispose]: () => disposable.disposeAsync(),
   };
 }
@@ -254,7 +266,8 @@ it("scrolls a long list of favorites while one is dragged past its edge", async 
     point("pointermove", window, window.innerHeight);
     // Autoscroll advances per animation frame, so a busy runner can take several seconds.
     await vi.waitFor(
-      () => expect(picker.order().slice(-3)).toEqual(["model-23", "Claude Opus 4.6", "model-00"]),
+      () =>
+        expect(picker.layoutOrder().slice(-3)).toEqual(["model-23", "Claude Opus 4.6", "model-00"]),
       { timeout: 5_000 },
     );
   } catch (error) {
@@ -272,4 +285,8 @@ it("scrolls a long list of favorites while one is dragged past its edge", async 
       ],
     ]),
   );
+  await vi.waitFor(() => {
+    expect(document.querySelector("[data-model-reorder-lifted]")).toBeNull();
+    expect(picker.order().slice(-3)).toEqual(["model-23", "Claude Opus 4.6", "model-00"]);
+  });
 });
