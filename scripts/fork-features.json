@@ -706,6 +706,15 @@
         "apps/mobile/src/features/threads/forkModelRuntimeMode.test.ts",
         "apps/web/src/components/settings/ForkProviderPermissionsRow.browser.test.tsx"
       ]
+    },
+    {
+      "id": "delegate-task-target-key-order",
+      "group": "Providers and automations",
+      "summary": "delegate_task advertises target after scalar options so strict key-order tool grammars do not drop it",
+      "readme": false,
+      "tests": [
+        "apps/server/src/mcp/forkDelegateTaskSchemaOrder.test.ts"
+      ]
     }
   ]
 }
