@@ -176,6 +176,8 @@ it("fits the width, then finds split and rotated text and jumps to its page", as
     );
     await vi.waitFor(() => expect(textReads.count).toBe(2));
 
+    await find.fill("");
+    await expect.element(screen.getByRole("status")).not.toBeInTheDocument();
     await find.fill("budget");
     await expect.element(screen.getByText("2 / 2 pages")).toBeVisible();
     await expect.element(screen.getByRole("status")).toHaveTextContent("1/1");
@@ -213,7 +215,44 @@ it("fits the width, then finds split and rotated text and jumps to its page", as
     await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
     await expect.element(find).toHaveFocus();
     await expect.element(find).toHaveValue("");
+    await find.fill("budget");
+    await expect.element(screen.getByRole("status")).toHaveTextContent("1/1");
+    await vi.waitFor(() => expect(textReads.count).toBe(4));
   } finally {
+    URL.revokeObjectURL(url);
+  }
+});
+
+it("disables Find navigation while scanning and clears matches on an error", async () => {
+  textReads.count = 0;
+  const gate = Promise.withResolvers<void>();
+  findGate.page = 2;
+  findGate.opened = gate.promise;
+  const url = URL.createObjectURL(testPdf());
+  try {
+    const container = document.createElement("div");
+    container.style.cssText = "display:flex;width:500px;height:600px";
+    await using screen = await render(<PdfViewer src={url} title="Find error PDF" />, {
+      container,
+    });
+    await expect.element(screen.getByText("1 / 2 pages"), { timeout: 10_000 }).toBeVisible();
+    await screen.getByRole("button", { name: "Find in PDF" }).click();
+    await screen.getByRole("searchbox", { name: "Find in PDF" }).fill("quarterly outlook");
+    await vi.waitFor(() => expect(textReads.count).toBe(2));
+    await expect.element(screen.getByRole("status")).toHaveTextContent("Searching…");
+    const next = screen.getByRole("button", { name: "Next matching page" });
+    await expect.element(next).toBeDisabled();
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector(".pdf-find-match")).not.toBeNull(),
+    );
+    gate.reject(new Error("Fixture text read failed"));
+    await expect.element(screen.getByText("Fixture text read failed")).toBeVisible();
+    await expect.element(next).toBeDisabled();
+    await vi.waitFor(() => expect(screen.container.querySelector(".pdf-find-match")).toBeNull());
+  } finally {
+    gate.resolve();
+    findGate.page = 0;
+    findGate.opened = Promise.resolve();
     URL.revokeObjectURL(url);
   }
 });
