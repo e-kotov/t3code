@@ -20,6 +20,7 @@ import type * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchServi
 import {
   makeScheduledTaskServiceLayer,
   makeStubLaunchResult,
+  persistStubLaunchResult,
 } from "../../testkit/ScheduledTaskHarness.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
 
@@ -116,7 +117,7 @@ const withService = <A, E>(
                 }),
             },
           }),
-      decorateLaunch: (real) => ({
+      decorateLaunch: (real, eventSink) => ({
         ...real,
         isNonGitProject: () => Effect.succeed(false),
         launch: (input) =>
@@ -130,7 +131,12 @@ const withService = <A, E>(
                     throw new Error("injected start failure");
                 }),
               ),
-              Effect.as(makeStubLaunchResult(threadId, input, false)),
+              Effect.andThen(() => {
+                const result = makeStubLaunchResult(threadId, input, false);
+                return options.failLaunches
+                  ? persistStubLaunchResult(eventSink, result)
+                  : Effect.succeed(result);
+              }),
             );
           }),
       }),

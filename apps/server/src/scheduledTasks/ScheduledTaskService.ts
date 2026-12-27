@@ -343,7 +343,10 @@ export class ScheduledTaskService extends Context.Service<
     readonly delete: (
       input: ScheduledTaskDeleteInput,
     ) => Effect.Effect<ScheduledTaskDeleteResult, ScheduledTaskError>;
-    /** Deletes only tasks that still target this thread, including their webhook deliveries. */
+    /**
+     * Deletes only tasks that still target this thread, including their webhook deliveries, and
+     * ends the unfinished run of a task that opened it.
+     */
     readonly deleteForThread: (threadId: ThreadId) => Effect.Effect<void, ScheduledTaskError>;
     /** Points tasks bound to these threads at the project the threads moved to. */
     readonly moveThreadTasks: (input: {
@@ -1145,6 +1148,23 @@ export const layer = Layer.effect(
       ),
     );
 
+    const cancelDeletedRunOutcome = (
+      taskId: ScheduledTaskId,
+      startedAtIso: string,
+      threadId: ThreadId,
+      messageId: MessageId,
+    ) =>
+      sql`
+        UPDATE scheduled_tasks
+        SET last_run_error = CASE last_run_status
+              WHEN 'succeeded' THEN ${UNSUCCESSFUL_RUN_ERRORS.cancelled} ELSE last_run_error END,
+            last_run_status = 'failed', last_run_queued = 0,
+            pending_outcome_thread_id = NULL, pending_outcome_message_id = NULL
+        WHERE task_id = ${taskId} AND last_run_at = ${startedAtIso}
+          AND pending_outcome_thread_id = ${threadId} AND pending_outcome_message_id = ${messageId}
+        RETURNING task_id
+      `.pipe(Effect.flatMap((rows) => (rows.length > 0 ? notifyChanged : Effect.void)));
+
     // A dispatch is recorded once accepted; the turn can still fail, so follow it (from the
     // pending_outcome columns again after a restart). A one-time task whose turn completed at
     // or after its runAt is spent, so it is removed; its thread stays. A paused task always
@@ -1161,8 +1181,9 @@ export const layer = Layer.effect(
         WHERE task_id = ${taskId} AND pending_outcome_message_id = ${messageId}
         RETURNING task_id
       `.pipe(Effect.flatMap((rows) => (rows.length > 0 ? notifyChanged : Effect.void)));
+      const cancelled = cancelDeletedRunOutcome(taskId, startedAtIso, threadId, messageId);
       const shell = yield* threadManagement.getThreadShell(threadId);
-      if (shell === null) return yield* finished;
+      if (shell === null || shell.deletedAt !== null) return yield* cancelled;
       const thread = { projectId: shell.projectId, threadId };
       const readMessageRunId = threadManagement
         .getProjectThreadRecords(thread, ["messages"], { messageIds: [messageId] })
@@ -1234,6 +1255,8 @@ export const layer = Layer.effect(
             AND pending_outcome_message_id = ${messageId}
         `;
         if (stillThisRun === undefined) return;
+        const currentShell = yield* threadManagement.getThreadShell(threadId);
+        if (currentShell === null || currentShell.deletedAt !== null) return yield* cancelled;
         const afterSequence = yield* threadManagement.getThreadEventSequence(threadId);
         const messageRunId = yield* readMessageRunId;
         if (messageRunId == null) {
@@ -1386,7 +1409,7 @@ export const layer = Layer.effect(
         if (run.status === "failed" && !undelivered && failure?.class === "usage_limit") {
           const waitFromSequence = yield* threadManagement.getThreadEventSequence(threadId);
           const latestShell = yield* threadManagement.getThreadShell(threadId);
-          if (latestShell === null || latestShell.deletedAt !== null) return yield* finished;
+          if (latestShell === null || latestShell.deletedAt !== null) return yield* cancelled;
           const afterRuns = yield* readRunsFrom(messageRunId);
           const mergedRuns = afterRuns.some((c) => c.id === run.id)
             ? afterRuns
@@ -1443,6 +1466,16 @@ export const layer = Layer.effect(
       messageId: MessageId,
     ) =>
       recordRunOutcome(taskId, startedAtIso, threadId, messageId).pipe(
+        Effect.catchTags({
+          ThreadManagementThreadNotFoundError: Effect.fn("ThreadManagementThreadNotFoundError")(
+            function* (error: ThreadManagementService.ThreadManagementThreadNotFoundError) {
+              const shell = yield* threadManagement.getThreadShell(threadId);
+              if (shell === null || shell.deletedAt !== null)
+                return yield* cancelDeletedRunOutcome(taskId, startedAtIso, threadId, messageId);
+              return yield* error;
+            },
+          ),
+        }),
         Effect.catchCause((cause) =>
           Effect.logWarning("Could not record scheduled run outcome", { taskId, cause }),
         ),
@@ -2651,16 +2684,28 @@ export const layer = Layer.effect(
     ) {
       // Check the current binding in the transaction: an automation may have
       // been unbound or moved since thread deletion queued this cleanup.
-      const removed = yield* sql
+      const { removed, cancelled } = yield* sql
         .withTransaction(
           Effect.gen(function* () {
             yield* sql`
             DELETE FROM scheduled_task_webhook_deliveries
             WHERE task_id IN (SELECT task_id FROM scheduled_tasks WHERE thread_id = ${threadId})
           `;
-            return yield* sql<{ task_id: ScheduledTaskId }>`
+            const removed = yield* sql<{ task_id: ScheduledTaskId }>`
             DELETE FROM scheduled_tasks WHERE thread_id = ${threadId} RETURNING task_id
           `;
+            // A task whose run opened this thread stays, but its outcome watch cannot read a
+            // deleted thread. The deletion cancelled the run, so record that here.
+            const cancelled = yield* sql`
+            UPDATE scheduled_tasks
+            SET last_run_error = CASE last_run_status
+                  WHEN 'succeeded' THEN ${UNSUCCESSFUL_RUN_ERRORS.cancelled} ELSE last_run_error END,
+                last_run_status = 'failed', last_run_queued = 0,
+                pending_outcome_thread_id = NULL, pending_outcome_message_id = NULL
+            WHERE pending_outcome_thread_id = ${threadId}
+            RETURNING task_id
+          `;
+            return { removed, cancelled };
           }),
         )
         .pipe(
@@ -2671,7 +2716,7 @@ export const layer = Layer.effect(
       yield* Effect.forEach(removed, ({ task_id }) => forgetWebhookTask(task_id), {
         discard: true,
       });
-      if (removed.length > 0) yield* notifyChanged;
+      if (removed.length > 0 || cancelled.length > 0) yield* notifyChanged;
     });
 
     const moveThreadTasks: ScheduledTaskService["Service"]["moveThreadTasks"] = Effect.fn(
