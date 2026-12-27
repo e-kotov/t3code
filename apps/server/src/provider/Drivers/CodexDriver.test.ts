@@ -133,6 +133,9 @@ it.layer(layerTest)("CodexDriver", (it) => {
     Effect.gen(function* () {
       const instanceId = ProviderInstanceId.make("restored-managed-account");
       const catalogTokens: Array<string | undefined> = [];
+      const catalogReads = yield* Queue.unbounded<void>();
+      const sharedHomeEvents = yield* Queue.unbounded<FileSystem.WatchEvent>();
+      const fs = yield* FileSystem.FileSystem;
       const probeEntered = yield* Deferred.make<void>();
       const resumeProbe = yield* Deferred.make<void>();
       yield* Effect.gen(function* () {
@@ -202,6 +205,13 @@ it.layer(layerTest)("CodexDriver", (it) => {
           environment: [{ name: "OPENAI_API_KEY", value: "ambient-key", sensitive: true }],
           config: { ...CodexDriver.defaultConfig(), setupMode: "managed", homePath: sharedHome },
         }).pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            watch: (directory, options) =>
+              directory === sharedHome
+                ? Stream.fromQueue(sharedHomeEvents)
+                : fs.watch(directory, options),
+          }),
           Effect.provideService(
             CodexAdapterSupport.CodexAppServerClientFactory,
             CodexAdapterSupport.CodexAppServerClientFactory.of({
@@ -268,6 +278,10 @@ it.layer(layerTest)("CodexDriver", (it) => {
           return;
         }
         expect(catalogTokens).toEqual(["Bearer dummy-owned-access"]);
+        yield* Queue.take(catalogReads);
+        yield* fromTimer(Queue.offer(sharedHomeEvents, { _tag: "Update", path: "config.toml" }));
+        yield* TestClock.adjust("251 millis");
+        yield* Queue.take(catalogReads);
         expect(restored.auth.email).toBe("account@example.test");
         expect(restored.runtimePaths?.homePath).toBe(sharedHome);
         expect(restored.runtimePaths?.shadowHomePath).toContain(
@@ -327,7 +341,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
         Effect.provideService(
           HttpClient.HttpClient,
           HttpClient.make((request) =>
-            Effect.sync(() => {
+            Effect.gen(function* () {
               expect([
                 "https://auth.openai.com/.well-known/openid-configuration",
                 "https://auth.openai.com/revoke",
@@ -335,6 +349,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
               ]).toContain(request.url);
               if (request.url.endsWith("/models")) {
                 catalogTokens.push(request.headers.authorization);
+                yield* Queue.offer(catalogReads, undefined);
                 return HttpClientResponse.fromWeb(request, Response.json({ models: [] }));
               }
               return HttpClientResponse.fromWeb(
@@ -725,7 +740,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
     }),
   );
 
-  it.effect("ends idle retention and probes again when auth.json in the Codex home changes", () =>
+  it.effect("probes config edits but only ends idle retention for auth changes", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const codexHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-auth-watch-" });
@@ -769,6 +784,12 @@ it.layer(layerTest)("CodexDriver", (it) => {
       yield* Queue.take(probes);
       const policy = instance.orchestrationAdapter.viewedIdlePolicy!();
       const invalidated = yield* Effect.forkScoped(policy.invalidated);
+
+      yield* fromTimer(Queue.offer(homeEvents, { _tag: "Update", path: "config.toml" }));
+      yield* TestClock.adjust("251 millis");
+
+      yield* Queue.take(probes);
+      expect(invalidated.pollUnsafe()).toBeUndefined();
 
       yield* fromTimer(Queue.offer(homeEvents, { _tag: "Update", path: "auth.json" }));
       yield* TestClock.adjust("251 millis");
@@ -930,11 +951,13 @@ it.layer(layerTest)("CodexDriver", (it) => {
     }),
   );
 
-  it.effect("stops the warm app-server helper on beforeUpdate and invalidateCaches", () =>
+  it.effect("closes the warm helper on config edits, update and invalidation", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const codexHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-helper-update-" });
-      const skillHelpers: Array<{ closed: boolean }> = [];
+      const watching = yield* Deferred.make<void>();
+      const homeEvents = yield* Queue.unbounded<FileSystem.WatchEvent>();
+      const skillHelpers: Array<{ closed: boolean; closedSignal: Deferred.Deferred<void> }> = [];
       const spawner = ChildProcessSpawner.make((command) =>
         Effect.gen(function* () {
           if (ChildProcess.isStandardCommand(command) && command.args.includes("--version")) {
@@ -956,10 +979,12 @@ it.layer(layerTest)("CodexDriver", (it) => {
           }
           const output = yield* Queue.unbounded<Uint8Array, Cause.Done>();
           const exited = yield* Deferred.make<ChildProcessSpawner.ExitCode>();
-          const helper = { closed: false };
+          const closedSignal = yield* Deferred.make<void>();
+          const helper = { closed: false, closedSignal };
           const close = Deferred.succeed(exited, ChildProcessSpawner.ExitCode(0)).pipe(
             Effect.andThen(Queue.end(output)),
             Effect.andThen(Effect.sync(() => (helper.closed = true))),
+            Effect.andThen(Deferred.succeed(closedSignal, undefined)),
             Effect.asVoid,
           );
           yield* Effect.addFinalizer(() => close);
@@ -1038,19 +1063,30 @@ it.layer(layerTest)("CodexDriver", (it) => {
           Effect.provideService(CodexHomeParentWatcher, silentParentWatcher),
           Effect.provideService(FileSystem.FileSystem, {
             ...fs,
-            watch: () => Stream.never,
+            watch: () =>
+              Stream.unwrap(
+                Deferred.succeed(watching, undefined).pipe(Effect.as(Stream.fromQueue(homeEvents))),
+              ),
           }),
         );
 
+        yield* Deferred.await(watching);
         yield* instance.snapshotForCwd!(codexHome);
         expect(skillHelpers.map((helper) => helper.closed)).toEqual([false]);
-        yield* instance.beforeUpdate ?? Effect.void;
+        yield* fromTimer(Queue.offer(homeEvents, { _tag: "Update", path: "config.toml" }));
+        yield* TestClock.adjust("251 millis");
+        yield* Deferred.await(skillHelpers[0]!.closedSignal);
         expect(skillHelpers.map((helper) => helper.closed)).toEqual([true]);
 
         yield* instance.snapshotForCwd!(codexHome);
         expect(skillHelpers.map((helper) => helper.closed)).toEqual([true, false]);
-        yield* instance.invalidateCaches ?? Effect.void;
+        yield* instance.beforeUpdate ?? Effect.void;
         expect(skillHelpers.map((helper) => helper.closed)).toEqual([true, true]);
+
+        yield* instance.snapshotForCwd!(codexHome);
+        expect(skillHelpers.map((helper) => helper.closed)).toEqual([true, true, false]);
+        yield* instance.invalidateCaches ?? Effect.void;
+        expect(skillHelpers.map((helper) => helper.closed)).toEqual([true, true, true]);
       }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
     }),
   );
