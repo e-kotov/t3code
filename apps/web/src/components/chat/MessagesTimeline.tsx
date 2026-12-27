@@ -1052,9 +1052,24 @@ const ConversationTimeline = memo(function ConversationTimeline({
       onAnchorSizeChanged(anchorMessageId, size);
     }
   };
+  // Rows that are not loaded may hold the thread's first message, so a message sent below them is
+  // a follow-up. Remembered per message: loading that history later must not pin it after all.
+  const [followUpAnchor, setFollowUpAnchor] = useState<{
+    identity: string;
+    messageId: MessageId;
+  } | null>(null);
+  const rememberedFollowUp =
+    followUpAnchor !== null &&
+    followUpAnchor.identity === listIdentityKey &&
+    followUpAnchor.messageId === anchorMessageId;
+  const anchorIsFollowUp =
+    anchorMessageId !== null && (rememberedFollowUp || historyControls?.hasMoreHistory === true);
+  if (anchorIsFollowUp && !rememberedFollowUp) {
+    setFollowUpAnchor({ identity: listIdentityKey, messageId: anchorMessageId });
+  }
   const anchoredEndSpaceConfig = resolveChatListAnchoredEndSpace(
     rows,
-    anchorMessageId,
+    anchorIsFollowUp ? null : anchorMessageId,
     (row) => (row.kind === "message" && row.message.role === "user" ? row.message.id : null),
     { anchorOffset: CHAT_TIMELINE_ANCHOR_OFFSET },
   );
