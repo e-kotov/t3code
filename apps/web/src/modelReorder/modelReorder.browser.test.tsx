@@ -9,6 +9,7 @@ import "~/index.css";
 import { act, render } from "../../test/render";
 import { ProviderModelsSection } from "../components/settings/ProviderModelsSection";
 import { ModelReorderHandle } from "./ModelReorderHandle";
+import { createModelReorderMotion } from "./modelReorderMotion";
 import { useModelPickerReorder } from "./useModelPickerReorder";
 
 const models = [
@@ -192,4 +193,81 @@ it.each([
   await screen.rerender(<PickerRows {...shown} {...next} />);
   expect(dragged()).toBe(0);
   point("pointerup", window, 10);
+});
+
+it("lifts the settings model under the pointer and clears it on a cancelled drag", async () => {
+  const onModelOrderChange = vi.fn(async () => true);
+  await using screen = await render(settings({ onModelOrderChange }));
+  const handle = screen
+    .getByRole("button", { name: "Reorder Sol, position 3", exact: true })
+    .element();
+  const row = handle.closest<HTMLElement>("[data-model-slug]")!;
+  const start = handle.getBoundingClientRect();
+  const originalTop = row.getBoundingClientRect().top;
+  const point = (type: string, target: EventTarget, clientY: number) =>
+    target.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientY }),
+    );
+  const y = (start.top + start.bottom) / 2;
+
+  point("pointerdown", handle, y);
+  expect(row.hasAttribute("data-model-reorder-lifted")).toBe(false);
+  try {
+    point("pointermove", window, y + 8);
+    await vi.waitFor(() => {
+      expect(row.hasAttribute("data-model-reorder-lifted")).toBe(true);
+      expect(row.getBoundingClientRect().top).toBeCloseTo(originalTop + 8, 0);
+      expect(getComputedStyle(row).boxShadow).not.toBe("none");
+    });
+    expect(onModelOrderChange).not.toHaveBeenCalled();
+  } finally {
+    point("pointercancel", window, y + 8);
+  }
+  expect(row.hasAttribute("data-model-reorder-lifted")).toBe(false);
+  expect(row.style.getPropertyValue("--model-reorder-y")).toBe("");
+  expect(row.getBoundingClientRect().top).toBeCloseTo(originalTop, 0);
+  expect(onModelOrderChange).not.toHaveBeenCalled();
+});
+
+it("interrupts a sibling animation without a jump and cleans up recycled rows", async () => {
+  await using screen = await render(
+    <div data-model-reorder-list>
+      {["a", "b"].map((key) => (
+        <div key={key} data-model-slug={key} className="h-10">
+          <button data-model-reorder-group="all" data-model-reorder-key={key} />
+        </div>
+      ))}
+    </div>,
+  );
+  const list = screen.container.querySelector<HTMLElement>("[data-model-reorder-list]")!;
+  const a = list.querySelector<HTMLElement>('[data-model-slug="a"]')!;
+  const b = list.querySelector<HTMLElement>('[data-model-slug="b"]')!;
+  const motion = createModelReorderMotion(list, window, "all", "a", 0);
+  // Keep the first animation at its starting point so reversing the order
+  // has zero remaining distance. It must not continue running.
+  try {
+    motion.capture(motion.positions());
+    list.insertBefore(b, a);
+    motion.animateMove(motion.positions());
+    const first = b.getAnimations()[0]!;
+    expect(first).toBeDefined();
+    first.pause();
+    first.currentTime = 0;
+    motion.capture(motion.positions());
+    list.insertBefore(a, b);
+    motion.animateMove(motion.positions());
+    expect(b.getAnimations()).toHaveLength(0);
+
+    motion.capture(motion.positions());
+    list.insertBefore(b, a);
+    motion.animateMove(motion.positions());
+    expect(b.getAnimations()).toHaveLength(1);
+    // Virtualized DOM rows can be rebound to another group between frames.
+    b.querySelector("button")!.dataset.modelReorderGroup = "other";
+    motion.positions();
+    expect(b.getAnimations()).toHaveLength(0);
+  } finally {
+    motion.clear();
+    list.insertBefore(a, b);
+  }
 });

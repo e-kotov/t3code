@@ -204,19 +204,33 @@ it.each([
   const chosen = picker.trigger.textContent;
 
   await userEvent.hover(picker.handleOf("beta"));
+  const row = picker
+    .handleOf("beta")
+    .element()
+    .closest<HTMLElement>('[data-slot="combobox-item"]')!;
+  const originalTop = row.getBoundingClientRect().top;
   await commands.pointerDown();
   try {
     // Off the handle and far enough to drag, but not to trade places.
     await userEvent.hover(page.getByRole("option", { name: /^beta/ }), {
       position: { x: 40, y: 4 },
     });
-    await vi.waitFor(() => expect(document.querySelector("[data-reordering]")).not.toBeNull());
+    await vi.waitFor(() => {
+      expect(document.querySelector("[data-reordering]")).not.toBeNull();
+      expect(row.hasAttribute("data-model-reorder-lifted")).toBe(true);
+      expect(Math.abs(row.getBoundingClientRect().top - originalTop)).toBeGreaterThan(3);
+      expect(getComputedStyle(row).boxShadow).not.toBe("none");
+    });
     if (keys) await userEvent.keyboard(keys);
   } finally {
     await commands.pointerUp();
   }
 
-  await vi.waitFor(() => expect(document.querySelector("[data-reordering]")).toBeNull());
+  await vi.waitFor(() => {
+    expect(document.querySelector("[data-reordering]")).toBeNull();
+    expect(document.querySelector("[data-model-reorder-lifted]")).toBeNull();
+    expect(document.querySelector("[data-model-reorder-layer]")).toBeNull();
+  });
   await userEvent.dragAndDrop(picker.handleOf("beta"), picker.handleOf("alpha"));
   await vi.waitFor(() => expect(picker.order()).toEqual(["beta", "alpha", "Claude Opus 4.6"]));
   expect(picker.trigger.textContent).toBe(chosen);

@@ -1,0 +1,22 @@
+/* Only the current drag's row and its virtualized stacking ancestors are elevated. */
+[data-model-reorder-layer] {
+  z-index: 20;
+}
+
+[data-model-reorder-lifted] {
+  position: relative;
+  z-index: 20;
+  translate: 0 var(--model-reorder-y, 0px);
+  background-color: var(--popover);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--foreground) 18%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--ring) 55%, transparent);
+  cursor: grabbing;
+  pointer-events: none;
+}
+
+/* Pointer feedback remains immediate without animated sibling transitions. */
+@media (prefers-reduced-motion: reduce) {
+  [data-model-reorder-lifted] {
+    transition: none;
+  }
+}
