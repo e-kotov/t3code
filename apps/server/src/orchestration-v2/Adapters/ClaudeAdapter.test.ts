@@ -5093,10 +5093,16 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         h.harness.eventsOf("provider_thread.updated").at(-1)?.pendingBackgroundWork;
       yield* h.claude.emitAndWait(F.bgTasksChanged([server, logs]));
       yield* h.harness.awaitMatchingEvent(() => pendingWake() === true);
-      assert.deepEqual(h.publishedRoster().map((task) => task.taskId), ["server", "logs", "build"]);
+      assert.deepEqual(
+        h.publishedRoster().map((task) => task.taskId),
+        ["server", "logs", "build"],
+      );
       yield* h.claude.emitAndWait(F.bgTasksChanged([server, build, logs]));
       yield* h.harness.awaitMatchingEvent(() => pendingWake() === false);
-      assert.deepEqual(h.publishedRoster().map((task) => task.taskId), ["server", "build", "logs"]);
+      assert.deepEqual(
+        h.publishedRoster().map((task) => task.taskId),
+        ["server", "build", "logs"],
+      );
       assert.deepEqual(awaited(), []);
     }).pipe(Effect.provide(layerAdapterTest)),
   );
