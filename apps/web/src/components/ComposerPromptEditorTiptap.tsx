@@ -126,6 +126,7 @@ import {
   type SkillMeta,
 } from "@t3tools/client-runtime/composer-editor/rich-text-doc";
 import {
+  closedCodeBlockNode,
   convertCodeFenceOnEnter,
   exitCodeBlockOnClosingFence,
   exitCodeBlockOnTrailingBlankLines,
@@ -1715,6 +1716,16 @@ function ComposerPromptEditorTiptapInner(
               $paste.node(-1),
             )
           : undefined;
+      // A list or quote cannot hold a code block, so a paste of exactly one closed block ends it.
+      const pastedCode =
+        nested &&
+        !onNewLine &&
+        !literalLength &&
+        view.state.selection.empty &&
+        $paste.depth >= 2 &&
+        $paste.depth <= 3
+          ? closedCodeBlockNode(view.state.schema, text)
+          : null;
       insertMarkdownParagraphs(
         text,
         skillLabelFor,
@@ -1744,6 +1755,28 @@ function ComposerPromptEditorTiptapInner(
                   const marker = String($at.node(-1).attrs.marker);
                   renumberFollowingItems(tr, listPos, $at.index(-2), marker);
                 }
+                return true;
+              }
+              if (
+                pastedCode &&
+                tr.selection.empty &&
+                tr.selection.$from.depth === $paste.depth &&
+                ["listItem", "taskItem", "blockquote"].some((name) =>
+                  hasAncestor(tr.selection.$from, name),
+                )
+              ) {
+                const { $from, from } = tr.selection;
+                if ($from.depth < 4 && $from.parentOffset === 0 && $from.parent.content.size > 0) {
+                  // Before the first character it goes above the item, which keeps its marker.
+                  tr.insert($from.before($from.index(1) === 0 ? 1 : 2), pastedCode);
+                  return true;
+                }
+                // The rest of the caret's line goes on a new line below. Unlike replaceSelection,
+                // this keeps a list whose only item is empty.
+                const line = tr.doc.type.schema.nodes.paragraph!.create();
+                tr.replace(from, from, new Slice(Fragment.from([pastedCode, line]), 0, 1));
+                const below = from + $from.depth + pastedCode.nodeSize + 1;
+                tr.setSelection(TextSelection.create(tr.doc, below));
                 return true;
               }
               const nodes = Array.isArray(content)
