@@ -87,6 +87,15 @@ describe("add project shared logic", () => {
         "https://gitlab.example.test:8443/group/sub/repo",
       ],
       ["https://git.example.test/group/repo#usage", "https://git.example.test/group/repo#usage"],
+      ["https://github.com/owner/repo/stargazers?foo#bar", "https://github.com/owner/repo"],
+      [
+        "https://alice:example@github.com:8443/owner/repo/watchers",
+        "https://alice:example@github.com:8443/owner/repo",
+      ],
+      [
+        "https://other.example.com/owner/repo/watchers",
+        "https://other.example.com/owner/repo/watchers",
+      ],
       ["https://git.cafe/pingdotgg/t3code/pull/3", "https://git.cafe/pingdotgg/t3code"],
       [
         "https://git.cafe/pingdotgg/t3code/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
