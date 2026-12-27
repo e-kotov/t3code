@@ -27,6 +27,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
 import { AssistantSelectionToolbar } from "./AssistantSelectionToolbar";
 import { pasteTextToFocusComposer, shouldTypeToFocusComposer } from "./composerFocusRedirect";
+import { useTypeToFileComment } from "../files/forkFileCommentInput";
 
 const settings = vi.hoisted(() => ({ typingWithSelection: "composer" }));
 vi.mock(import("~/hooks/useSettings"), async (importOriginal) => ({
@@ -36,6 +37,47 @@ vi.mock(import("~/hooks/useSettings"), async (importOriginal) => ({
     typingWithSelection: settings.typingWithSelection as "composer" | "cite",
   }),
 }));
+
+it("does not route fullscreen video keys or paste into file comments", async () => {
+  const previous = settings.typingWithSelection;
+  settings.typingWithSelection = "cite";
+  const source = document.createElement("p");
+  source.textContent = "Selected file text";
+  document.body.append(source);
+  using _cleanup = {
+    [Symbol.dispose]: () => {
+      settings.typingWithSelection = previous;
+      window.getSelection()?.removeAllRanges();
+      source.remove();
+    },
+  };
+  const range = document.createRange();
+  range.selectNodeContents(source);
+  window.getSelection()?.removeAllRanges();
+  window.getSelection()?.addRange(range);
+  const begin = vi.fn();
+  function FileCommentSurface() {
+    useTypeToFileComment(source, () => ({ range, begin }));
+    return null;
+  }
+  await using _screen = await render(<FileCommentSurface />, { router: false });
+  const video = document.createElement("video");
+  using fullscreen = vi.spyOn(document, "fullscreenElement", "get").mockReturnValue(video);
+  const space = new KeyboardEvent("keydown", { key: " ", cancelable: true });
+  expect(shouldTypeToFocusComposer(space)).toBe(false);
+  expect(space.defaultPrevented).toBe(false);
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", "file comment");
+  const paste = new ClipboardEvent("paste", { clipboardData, cancelable: true });
+  expect(pasteTextToFocusComposer(paste)).toBeNull();
+  expect(paste.defaultPrevented).toBe(false);
+  expect(begin).not.toHaveBeenCalled();
+  fullscreen.mockReturnValue(null);
+  const ordinary = new KeyboardEvent("keydown", { key: "x", cancelable: true });
+  expect(shouldTypeToFocusComposer(ordinary)).toBe(false);
+  expect(ordinary.defaultPrevented).toBe(true);
+  expect(begin).toHaveBeenCalledTimes(1);
+});
 
 it("jumps to a saved quote that included an old code-block label", () => {
   const source = document.createElement("section");

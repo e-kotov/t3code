@@ -125,6 +125,7 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
   if (eventPathContainsSelector(event, SECRET_REQUEST_SELECTOR)) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) return false;
   const doc = eventDocument(event);
+  if (doc.fullscreenElement) return false;
   if (doc.querySelector('[data-chat-column-maximized-away="true"]')) return false;
   if (hasBlockingCitationLayer(doc.querySelectorAll(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)))
     return false;
@@ -132,6 +133,7 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
 }
 
 function typeToFileComment(event: Event, text: string | null) {
+  if (eventDocument(event).fullscreenElement) return false;
   if (eventPathContainsSelector(event, SECRET_REQUEST_SELECTOR)) return false;
   return routeFileCommentInput(
     event,
