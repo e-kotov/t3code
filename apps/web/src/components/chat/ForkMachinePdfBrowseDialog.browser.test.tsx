@@ -31,7 +31,7 @@ import "../files/pdfDocument";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 import "~/index.css";
 import { connectionAtomRuntime } from "../../connection/runtime";
@@ -51,6 +51,10 @@ const referenceHref = formatMachineFileReference({
   path: referencePath,
 })!;
 const fixture = new URL("../../../test/fixtures/file-passwords/locked.pdf", import.meta.url);
+const searchableFixture = new URL(
+  "../../../test/fixtures/file-passwords/unlocked-machine-search.pdf",
+  import.meta.url,
+);
 const sourceFixture = new URL(
   "../../../test/fixtures/file-passwords/standard.docx",
   import.meta.url,
@@ -71,6 +75,7 @@ function registryFor(options: {
   readonly allowed: boolean;
   readonly truncated?: boolean;
   readonly query?: string;
+  readonly searchable?: boolean;
 }) {
   const searches: Array<{ environmentId: EnvironmentId; input: ProjectSearchEntriesInput }> = [];
   const grants: Array<{ environmentId: EnvironmentId; input: AssetCreateUrlInput }> = [];
@@ -153,7 +158,9 @@ function registryFor(options: {
                     resource.path === alternatePath);
                 if (!selected && !other) throw new Error("Unexpected fixture file");
                 return {
-                  relativeUrl: selected ? fixture.href : sourceFixture.href,
+                  relativeUrl: selected
+                    ? (options.searchable ? searchableFixture : fixture).href
+                    : sourceFixture.href,
                   expiresAt: 4_102_444_800_000,
                 };
               }),
@@ -292,89 +299,106 @@ function sourceChat() {
   );
 }
 
-it("opens the selected destination PDF from a source-chat reference without changing threads", async () => {
-  using stack = new DisposableStack();
-  // Use PDF.js itself with the untransformed worker, as in the repository PDF viewer tests.
-  const oldWorker = GlobalWorkerOptions.workerSrc;
-  const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
-  GlobalWorkerOptions.workerSrc = workerUrl;
-  stack.defer(() => {
-    GlobalWorkerOptions.workerSrc = oldWorker;
-    URL.revokeObjectURL(workerUrl);
-  });
-  const { registry, searches, grants } = registryFor({
-    connected: true,
-    allowed: true,
-    query: "draft.pdf",
-  });
-  stack.defer(() => registry.dispose());
-  await using screen = await render(
-    <RegistryContext value={registry}>{sourceChat()}</RegistryContext>,
-    { router: "/source/source-thread" },
-  );
-  const sourceLocation = screen.router?.state.location.pathname;
-  expect(sourceLocation).toBe("/source/source-thread");
-  await expect.element(page.getByText("Destination · draft.pdf", { exact: true })).toBeVisible();
-  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-  await page.getByRole("button", { name: "File picker" }).click();
-  await expect.element(page.getByRole("dialog")).toBeVisible();
-  await expect
-    .element(page.getByRole("dialog").getByText(referencePath, { exact: true }))
-    .toBeVisible();
-  await expect.element(page.getByText("Source project")).not.toBeInTheDocument();
-  await expect
-    .element(page.getByRole("textbox", { name: "Search files…" }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(page.getByRole("button", { name: /Search files… · draft.pdf/ }))
-    .not.toBeInTheDocument();
-  await page.getByRole("button", { name: /Destination project/ }).click();
-  await expect.element(page.getByRole("textbox", { name: "Search files…" })).toHaveValue("");
-  await expect.element(page.getByRole("button", { name: path })).not.toBeInTheDocument();
-  expect(searches).toEqual([]);
-  expect(grants).toEqual([]);
-  await page.getByRole("button", { name: /Search files… · draft.pdf/ }).click();
-  await expect
-    .element(page.getByRole("textbox", { name: "Search files…" }))
-    .toHaveValue("draft.pdf");
-  await expect.element(page.getByRole("button", { name: alternatePath })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: path })).toBeVisible();
-  expect(searches).toContainEqual({
-    environmentId: destinationId,
-    input: { cwd, query: "draft.pdf", limit: 80, kind: "file" },
-  });
-  expect(
-    searches.every(
-      (target) =>
-        target.environmentId === destinationId &&
-        target.input.cwd === cwd &&
-        target.input.query === "draft.pdf" &&
-        target.input.limit === 80 &&
-        target.input.kind === "file",
-    ),
-  ).toBe(true);
-  expect(grants).toEqual([]);
-  await expect.element(page.getByText("This file requires a password.")).not.toBeInTheDocument();
-  await page.getByRole("button", { name: path }).click();
-  await expect.element(page.getByRole("dialog").getByText(/outputs\/draft.pdf/)).toBeVisible();
-  await expect
-    .element(page.getByText("This file requires a password."), { timeout: 15_000 })
-    .toBeVisible();
-  expect(grants).toContainEqual({
-    environmentId: destinationId,
-    input: { resource: { _tag: "draft-workspace-file", cwd, path } },
-  });
-  expect(
-    grants.every(
-      (target) =>
-        target.environmentId === destinationId &&
-        target.input.resource._tag === "draft-workspace-file" &&
-        target.input.resource.cwd === cwd &&
-        target.input.resource.path === path,
-    ),
-  ).toBe(true);
-  expect(screen.router?.state.location.pathname).toBe(sourceLocation);
-});
+it.each([false, true])(
+  "opens the selected destination PDF from a source-chat reference without changing threads (searchable: %s)",
+  async (searchable) => {
+    using stack = new DisposableStack();
+    // Use PDF.js itself with the untransformed worker, as in the repository PDF viewer tests.
+    const oldWorker = GlobalWorkerOptions.workerSrc;
+    const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
+    GlobalWorkerOptions.workerSrc = workerUrl;
+    stack.defer(() => {
+      GlobalWorkerOptions.workerSrc = oldWorker;
+      URL.revokeObjectURL(workerUrl);
+    });
+    const { registry, searches, grants } = registryFor({
+      connected: true,
+      allowed: true,
+      query: "draft.pdf",
+      searchable,
+    });
+    stack.defer(() => registry.dispose());
+    await using screen = await render(
+      <RegistryContext value={registry}>{sourceChat()}</RegistryContext>,
+      { router: "/source/source-thread" },
+    );
+    const sourceLocation = screen.router?.state.location.pathname;
+    expect(sourceLocation).toBe("/source/source-thread");
+    await expect.element(page.getByText("Destination · draft.pdf", { exact: true })).toBeVisible();
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "File picker" }).click();
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    await expect
+      .element(page.getByRole("dialog").getByText(referencePath, { exact: true }))
+      .toBeVisible();
+    await expect.element(page.getByText("Source project")).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("textbox", { name: "Search files…" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: /Search files… · draft.pdf/ }))
+      .not.toBeInTheDocument();
+    await page.getByRole("button", { name: /Destination project/ }).click();
+    await expect.element(page.getByRole("textbox", { name: "Search files…" })).toHaveValue("");
+    await expect.element(page.getByRole("button", { name: path })).not.toBeInTheDocument();
+    expect(searches).toEqual([]);
+    expect(grants).toEqual([]);
+    await page.getByRole("button", { name: /Search files… · draft.pdf/ }).click();
+    await expect
+      .element(page.getByRole("textbox", { name: "Search files…" }))
+      .toHaveValue("draft.pdf");
+    await expect.element(page.getByRole("button", { name: alternatePath })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: path })).toBeVisible();
+    expect(searches).toContainEqual({
+      environmentId: destinationId,
+      input: { cwd, query: "draft.pdf", limit: 80, kind: "file" },
+    });
+    expect(
+      searches.every(
+        (target) =>
+          target.environmentId === destinationId &&
+          target.input.cwd === cwd &&
+          target.input.query === "draft.pdf" &&
+          target.input.limit === 80 &&
+          target.input.kind === "file",
+      ),
+    ).toBe(true);
+    expect(grants).toEqual([]);
+    await expect.element(page.getByText("This file requires a password.")).not.toBeInTheDocument();
+    await page.getByRole("button", { name: path }).click();
+    await expect.element(page.getByRole("dialog").getByText(/outputs\/draft.pdf/)).toBeVisible();
+    if (searchable) {
+      await expect.element(page.getByText("1 / 2 pages"), { timeout: 15_000 }).toBeVisible();
+      (page.getByRole("button", { name: "Back", exact: true }).element() as HTMLElement).focus();
+      await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
+      const find = page.getByRole("searchbox", { name: "Find in PDF" });
+      await expect.element(find).toHaveFocus();
+      await find.fill("Destination-only budget");
+      await expect.element(page.getByText("2 / 2 pages")).toBeVisible();
+      await userEvent.keyboard("{Escape}");
+      await expect.element(find).not.toBeInTheDocument();
+      await expect.element(page.getByRole("dialog")).toBeVisible();
+    } else {
+      await expect
+        .element(page.getByText("This file requires a password."), { timeout: 15_000 })
+        .toBeVisible();
+    }
+    expect(grants).toContainEqual({
+      environmentId: destinationId,
+      input: { resource: { _tag: "draft-workspace-file", cwd, path } },
+    });
+    expect(
+      grants.every(
+        (target) =>
+          target.environmentId === destinationId &&
+          target.input.resource._tag === "draft-workspace-file" &&
+          target.input.resource.cwd === cwd &&
+          target.input.resource.path === path,
+      ),
+    ).toBe(true);
+    expect(screen.router?.state.location.pathname).toBe(sourceLocation);
+  },
+);
 
 it.each([
   { connected: false, allowed: true, message: "Not connected" },
