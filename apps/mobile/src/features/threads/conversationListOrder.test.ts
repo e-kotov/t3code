@@ -145,6 +145,72 @@ describe("conversation sort in buildThreadListItems", () => {
     ]);
   });
 
+  it("preserves the server's named group order in Recent activity, including after a new message", () => {
+    const alpha = { id: "group-alpha", name: "Alpha" };
+    const beta = { id: "group-beta", name: "Beta" };
+    const make = (id: string, key: string, group: typeof alpha | null, hour: string) =>
+      makeThread({
+        id: ThreadId.make(id),
+        title: id,
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test-model" },
+        createdAt: "2026-05-01T00:00:00Z",
+        activeOrderKey: key,
+        activeOrderAt: NOW,
+        group,
+        latestUserAuthoredMessageAt: `2026-06-02T${hour}:00:00Z`,
+        latestUserMessageAt: `2026-06-02T${hour}:00:00Z`,
+      });
+    const grouped = [
+      make("beta-2", "n", beta, "09"),
+      make("alpha-2", "g", alpha, "11"),
+      make("plain", "e", null, "07"),
+      make("beta-1", "m", beta, "08"),
+      make("alpha-1", "f", alpha, "10"),
+    ];
+    const build = (
+      conversationSortOrder: Parameters<typeof buildThreadListItems>[0]["conversationSortOrder"],
+      rows = grouped,
+      conversationGrouping: Parameters<
+        typeof buildThreadListItems
+      >[0]["conversationGrouping"] = "none",
+    ) =>
+      buildThreadListItems({
+        threads: rows,
+        conversationSortOrder,
+        conversationGrouping,
+        environmentId: null,
+        searchQuery: "",
+        now: NOW,
+      });
+    const order = (layout: ReturnType<typeof build>) => layout.items.map((row) => row.thread.id);
+    const canonical = build(undefined);
+    expect(order(canonical)).toEqual(["alpha-1", "alpha-2", "beta-1", "beta-2", "plain"]);
+    const recent = build("updated_at");
+    expect(order(recent)).toEqual(order(canonical));
+    expect(recent.groupHeadings).toEqual(canonical.groupHeadings);
+    expect(order(build("updated_at", grouped, "machine"))).toEqual(order(canonical));
+    expect(order(build("updated_at", grouped, "project"))).toEqual([
+      "alpha-2",
+      "alpha-1",
+      "beta-2",
+      "beta-1",
+      "plain",
+    ]);
+    const newActivity = grouped.map((row) =>
+      row.id === "beta-2"
+        ? { ...row, latestUserAuthoredMessageAt: NOW, latestUserMessageAt: NOW }
+        : row,
+    );
+    expect(order(build("updated_at", newActivity))).toEqual(order(canonical));
+    expect(order(build("updated_at_reversed"))).toEqual([
+      "plain",
+      "beta-1",
+      "beta-2",
+      "alpha-1",
+      "alpha-2",
+    ]);
+  });
+
   it("leads the active shelf with a hot cache until it expires", () => {
     // The pinned row's hotter cache does not lift it out of pin order.
     expect(ids({ conversationSortOrder: "cache_expiry" })).toEqual([

@@ -25,7 +25,7 @@ import type {
   SidebarConversationSortOrder,
   SnoozePresetSetting,
 } from "@t3tools/contracts/settings";
-import { sortSidebarConversations } from "./conversationSort.ts";
+import { sortConversationShelf } from "./conversationSort.ts";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import * as Schema from "effect/Schema";
 import { mSource, msg, type M } from "gt-i18n";
@@ -1396,15 +1396,6 @@ export function buildThreadListItems(input: {
   const orderedPinned = adjacentGroupMembers(
     applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending),
   );
-  const sortConversationShelf = (threads: readonly EnvironmentThreadShell[]) =>
-    input.conversationSortOrder === undefined
-      ? threads
-      : sortSidebarConversations(
-          threads,
-          input.conversationSortOrder,
-          Date.now(),
-          input.conversationGrouping ?? "none",
-        );
   const orderedActive = sortConversationShelf(
     projectFolders !== null || workingShelfEnabled
       ? partition.activeThreads
@@ -1412,10 +1403,13 @@ export function buildThreadListItems(input: {
           applyPendingThreadOrder(partition.activeThreads, "active", pending),
           true,
         ),
+    input,
+    Date.now(),
+    projectFolders === null,
   );
   const selectedThreadKey = input.selectedThreadKey ?? null;
   const shelves = deriveThreadListShelves({
-    workingThreads: sortConversationShelf(partition.workingThreads),
+    workingThreads: sortConversationShelf(partition.workingThreads, input, Date.now(), false),
     snoozedThreads: partition.snoozedThreads,
     settledThreads: partition.settledThreads,
     workingShelfExpanded: input.workingShelfExpanded === true,

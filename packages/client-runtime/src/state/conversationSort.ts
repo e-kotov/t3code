@@ -45,13 +45,20 @@ export function sortSidebarConversations<
     readonly cacheHud?: EnvironmentThreadShell["cacheHud"];
     readonly environmentId?: string;
     readonly projectId?: string | null;
+    readonly group?: { readonly id: string } | null | undefined;
   },
 >(
   threads: readonly T[],
   order: SidebarConversationSortOrder,
   nowMs: number,
   grouping: SidebarConversationGrouping = "none",
+  activeShelf = false,
 ): T[] {
+  // The canonical Active order includes saved group positions and drag keys.
+  // Machine and project buckets are applied separately by the navigation layouts.
+  if (activeShelf && order === "updated_at" && threads.some((thread) => thread.group != null)) {
+    return [...threads];
+  }
   const direction = isSidebarConversationSortReversed(order) ? -1 : 1;
   const criterion = getSidebarConversationSortCriterion(order);
   const identity = (left: T, right: T) =>
@@ -95,4 +102,26 @@ export function sortSidebarConversations<
     }
     return direction * (activity(right) - activity(left)) || identity(left, right);
   });
+}
+
+/** Apply the optional fork sort without disrupting canonical or pending Active group order. */
+export function sortConversationShelf(
+  threads: readonly EnvironmentThreadShell[],
+  input: {
+    readonly conversationSortOrder?: SidebarConversationSortOrder;
+    readonly conversationGrouping?: SidebarConversationGrouping;
+  },
+  nowMs: number,
+  activeShelf: boolean,
+): readonly EnvironmentThreadShell[] {
+  return input.conversationSortOrder === undefined
+    ? threads
+    : sortSidebarConversations(
+        threads,
+        input.conversationSortOrder,
+        nowMs,
+        input.conversationGrouping ?? "none",
+        // Flat legacy project sorting has no separate project bucket pass on mobile.
+        activeShelf && !isSidebarProjectGrouping(input.conversationGrouping ?? "none"),
+      );
 }
