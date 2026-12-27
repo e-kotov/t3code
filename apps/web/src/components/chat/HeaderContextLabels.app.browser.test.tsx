@@ -142,6 +142,18 @@ async function openFavorites(name: string, codexModels: ReadonlyArray<string>) {
         .elements()
         .toSorted((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
         .map((option) => option.textContent.split(",")[0]?.trim()),
+    /** During a drag, visual displacement can precede the actual layout order. */
+    layoutOrder: () => {
+      const layoutTop = (option: Element) => {
+        const surface = option.closest('[data-slot="combobox-item"]') ?? option;
+        const y = Number.parseFloat(getComputedStyle(surface).translate.split(" ")[1] ?? "0") || 0;
+        return surface.getBoundingClientRect().top - y;
+      };
+      return options
+        .elements()
+        .toSorted((a, b) => layoutTop(a) - layoutTop(b))
+        .map((option) => option.textContent.split(",")[0]?.trim());
+    },
     [Symbol.asyncDispose]: () => disposable.disposeAsync(),
   };
 }
@@ -204,19 +216,33 @@ it.each([
   const chosen = picker.trigger.textContent;
 
   await userEvent.hover(picker.handleOf("beta"));
+  const row = picker
+    .handleOf("beta")
+    .element()
+    .closest<HTMLElement>('[data-slot="combobox-item"]')!;
+  const originalTop = row.getBoundingClientRect().top;
   await commands.pointerDown();
   try {
     // Off the handle and far enough to drag, but not to trade places.
     await userEvent.hover(page.getByRole("option", { name: /^beta/ }), {
       position: { x: 40, y: 4 },
     });
-    await vi.waitFor(() => expect(document.querySelector("[data-reordering]")).not.toBeNull());
+    await vi.waitFor(() => {
+      expect(document.querySelector("[data-reordering]")).not.toBeNull();
+      expect(row.hasAttribute("data-model-reorder-lifted")).toBe(true);
+      expect(Math.abs(row.getBoundingClientRect().top - originalTop)).toBeGreaterThan(3);
+      expect(getComputedStyle(row).boxShadow).not.toBe("none");
+    });
     if (keys) await userEvent.keyboard(keys);
   } finally {
     await commands.pointerUp();
   }
 
-  await vi.waitFor(() => expect(document.querySelector("[data-reordering]")).toBeNull());
+  await vi.waitFor(() => {
+    expect(document.querySelector("[data-reordering]")).toBeNull();
+    expect(document.querySelector("[data-model-reorder-lifted]")).toBeNull();
+    expect(document.querySelector("[data-model-reorder-layer]")).toBeNull();
+  });
   await userEvent.dragAndDrop(picker.handleOf("beta"), picker.handleOf("alpha"));
   await vi.waitFor(() => expect(picker.order()).toEqual(["beta", "alpha", "Claude Opus 4.6"]));
   expect(picker.trigger.textContent).toBe(chosen);
@@ -240,7 +266,8 @@ it("scrolls a long list of favorites while one is dragged past its edge", async 
     point("pointermove", window, window.innerHeight);
     // Autoscroll advances per animation frame, so a busy runner can take several seconds.
     await vi.waitFor(
-      () => expect(picker.order().slice(-3)).toEqual(["model-23", "Claude Opus 4.6", "model-00"]),
+      () =>
+        expect(picker.layoutOrder().slice(-3)).toEqual(["model-23", "Claude Opus 4.6", "model-00"]),
       { timeout: 5_000 },
     );
   } catch (error) {
@@ -258,4 +285,8 @@ it("scrolls a long list of favorites while one is dragged past its edge", async 
       ],
     ]),
   );
+  await vi.waitFor(() => {
+    expect(document.querySelector("[data-model-reorder-lifted]")).toBeNull();
+    expect(picker.order().slice(-3)).toEqual(["model-23", "Claude Opus 4.6", "model-00"]);
+  });
 });

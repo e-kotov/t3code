@@ -3,6 +3,7 @@ import { type PointerEvent as ReactPointerEvent, useLayoutEffect, useRef, useSta
 
 import { useStableCallback } from "../hooks/useStableCallback";
 import { moveKey, neighborInGroup, sortByKeys } from "./modelReorder.logic";
+import { createModelReorderMotion } from "./modelReorderMotion";
 
 const DRAG_THRESHOLD_PX = 4;
 const SCROLL_EDGE_PX = 24;
@@ -38,26 +39,6 @@ function scrollParent(element: HTMLElement, view: Window): HTMLElement | null {
 
 function visibleBounds(scroller: HTMLElement | null, view: Window) {
   return scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: view.innerHeight };
-}
-
-/** The group's handles inside the visible part of the list, top to bottom. */
-function visibleHandles(
-  container: HTMLElement,
-  bounds: { readonly top: number; readonly bottom: number },
-  group: string,
-) {
-  return [
-    ...container.querySelectorAll<HTMLElement>(`[data-model-reorder-group="${CSS.escape(group)}"]`),
-  ]
-    .flatMap((handle) => {
-      const { top, bottom } = handle.getBoundingClientRect();
-      const key = handle.dataset.modelReorderKey;
-      const center = (top + bottom) / 2;
-      return key !== undefined && center >= bounds.top && center <= bounds.bottom
-        ? [{ key, center }]
-        : [];
-    })
-    .toSorted((left, right) => left.center - right.center);
 }
 
 /** A release over the dragged model's own row would otherwise click it, which picks it. */
@@ -162,20 +143,37 @@ export function useModelReorder({
     let dragging = false;
     let frame = 0;
     let next = order;
+    const rect = handle.getBoundingClientRect();
+    const motion = createModelReorderMotion(
+      container,
+      view,
+      group,
+      key,
+      startY - (rect.top + rect.bottom) / 2,
+    );
 
     const follow = () => {
       const bounds = visibleBounds(scroller, view);
-      const handles = visibleHandles(container, bounds, group);
+      const positions = motion.positions();
+      const handles = positions
+        .filter((row) => row.center >= bounds.top && row.center <= bounds.bottom)
+        .toSorted((left, right) => left.center - right.center);
       const shown = new Set(handles.map((row) => row.key));
       const expected = next.filter((candidate) => shown.has(candidate));
       // The last move isn't on screen yet, so the positions belong to the old order.
-      if (handles.some((row, index) => row.key !== expected[index])) return;
+      if (handles.some((row, index) => row.key !== expected[index])) {
+        motion.paint(positions, pointerY, bounds);
+        return;
+      }
+      motion.animateMove(positions);
+      motion.paint(positions, pointerY, bounds);
       const y = Math.min(Math.max(pointerY, bounds.top), bounds.bottom);
       let nearest = handles[0];
       for (const row of handles) {
         if (nearest && Math.abs(row.center - y) < Math.abs(nearest.center - y)) nearest = row;
       }
       if (!nearest || nearest.key === key) return;
+      motion.capture(motion.positions());
       onMove?.(key);
       next = moveKey(next, key, nearest.key);
       setDrag({ key, order: next });
@@ -201,6 +199,7 @@ export function useModelReorder({
       listeners.abort();
       view.cancelAnimationFrame(frame);
       activeRef.current = null;
+      motion.clear();
       if (!dragging) return;
       setDrag(null);
       if (save) commit(next);
@@ -217,6 +216,7 @@ export function useModelReorder({
         if (dragging || Math.abs(pointerY - startY) < DRAG_THRESHOLD_PX) return;
         dragging = true;
         setDrag({ key, order: next });
+        motion.paint(motion.positions(), pointerY, visibleBounds(scroller, view));
         frame = view.requestAnimationFrame(tick);
       },
       options,
