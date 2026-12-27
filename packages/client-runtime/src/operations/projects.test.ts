@@ -87,6 +87,15 @@ describe("add project shared logic", () => {
         "https://gitlab.example.test:8443/group/sub/repo",
       ],
       ["https://git.example.test/group/repo#usage", "https://git.example.test/group/repo#usage"],
+      ["https://github.com/owner/repo/stargazers?foo#bar", "https://github.com/owner/repo"],
+      [
+        "https://alice:example@github.com:8443/owner/repo/watchers",
+        "https://alice:example@github.com:8443/owner/repo",
+      ],
+      [
+        "https://other.example.com/owner/repo/watchers",
+        "https://other.example.com/owner/repo/watchers",
+      ],
       ["https://git.cafe/pingdotgg/t3code/pull/3", "https://git.cafe/pingdotgg/t3code"],
       [
         "https://git.cafe/pingdotgg/t3code/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -117,6 +126,16 @@ describe("add project shared logic", () => {
       ["https://codeberg.org/owner/repo/src/branch/main/a.md", "https://codeberg.org/owner/repo"],
       ["https://codeberg.org/owner/wiki/issues/3", "https://codeberg.org/owner/wiki"],
       ["https://codeberg.org/owner/releases", "https://codeberg.org/owner/releases"],
+      ["https://codeberg.org/Codeberg/Design#logo", "https://codeberg.org/Codeberg/Design"],
+      [
+        "https://codeberg.org/owner/repo?access_token=example",
+        "https://codeberg.org/owner/repo?access_token=example",
+      ],
+      [
+        "https://me:token@gitea.example.test:3000/owner/repo/?display=source#usage",
+        "https://me:token@gitea.example.test:3000/owner/repo",
+      ],
+      ["https://codeberg.org/user/settings#x", "https://codeberg.org/user/settings#x"],
       ["https://codeberg.org/user/settings/actions", "https://codeberg.org/user/settings/actions"],
       ["https://gitea.com/owner/repo/releases", "https://gitea.com/owner/repo"],
       // Below a mount path this is a repository named `wiki`.

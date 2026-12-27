@@ -92,6 +92,7 @@ describe("resolveMarkdownLinkPath", () => {
     ["../../x.ts", String.raw`\\server\share\a`, String.raw`\\server\share\a\..\..\x.ts`],
     // Collapsed, this would read as a network path, which Windows signs in to.
     [String.raw`../\evil\share\x.txt`, "/repo", String.raw`/repo/../\evil\share\x.txt`],
+    [String.raw`./\host\share`, "/", String.raw`/./\host\share`],
   ])("leaves %s against %s uncollapsed", (path, baseDir, expected) => {
     expect(resolveMarkdownLinkPath(path, baseDir)).toBe(expected);
   });
@@ -115,6 +116,18 @@ describe("resolvePathLinkTarget", () => {
       String.raw`C:\Users\Jane Doe\project`,
       String.raw`C:\Users\Jane Doe\project\src\index.ts:12:7`,
     ],
+    [
+      String.raw`./.\src\index.ts:12:7`,
+      String.raw`C:\Users\Jane Doe\project`,
+      String.raw`C:\Users\Jane Doe\project\src\index.ts:12:7`,
+    ],
+    // On POSIX `\` is a valid filename character, so leading `.\` must stay intact.
+    [
+      String.raw`.\src\index.ts:12`,
+      "/home/jane/project",
+      String.raw`/home/jane/project/.\src\index.ts:12`,
+    ],
+    [String.raw`./\host\share:12`, "/", String.raw`/./\host\share:12`],
     ["src/index.ts:12", "/home/jane/project", "/home/jane/project/src/index.ts:12"],
     ["./reports/draft.md:2", "/home/jane/project", "/home/jane/project/reports/draft.md:2"],
     ["~/notes.md:3", "/root/project", "/root/notes.md:3"],

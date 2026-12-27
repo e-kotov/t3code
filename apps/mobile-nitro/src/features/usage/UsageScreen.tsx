@@ -301,7 +301,7 @@ export function UsageScreen() {
         }}
       >
         <View layout={{ flex: 1, gap: 2 }}>
-          <Text fontSize={12} fontWeight="semibold" color={theme.primary}>
+          <Text fontSize={12} fontWeight="semibold" color={theme.primaryText}>
             {m(msg("Wrapped 2026"))}
           </Text>
           <Text fontSize={15} fontWeight="medium" color={theme.foreground}>

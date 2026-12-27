@@ -1277,6 +1277,42 @@ it.live("resolves a path inside a git worktree of the project's repository to th
     assert.include(ambiguous.message, "sample (project-sample)");
     assert.include(ambiguous.message, "feature (project-feature)");
 
+    const tracked = {
+      ...project("project-tracked", path.join(root, "tracked-project")),
+      trackedFolders: [{ path: path.join(repo, "pkg"), name: "Tracked" }],
+    };
+    const otherTracked = {
+      ...project("project-other-tracked", path.join(root, "other-tracked-project")),
+      trackedFolders: [{ path: path.join(feature, "pkg"), name: "Other tracked" }],
+    };
+    const directTracked = {
+      ...project("project-direct-tracked", path.join(root, "direct-tracked-project")),
+      trackedFolders: [{ path: path.join(worktree, "pkg"), name: "Direct tracked" }],
+    };
+    for (const trackedProject of [tracked, otherTracked, directTracked]) {
+      yield* fileSystem.makeDirectory(trackedProject.workspaceRoot);
+    }
+    const trackedPath = path.join(worktree, "pkg");
+    assert.deepStrictEqual(yield* resolveFrom([tracked], trackedPath), tracked);
+    const discoveredOnly = {
+      ...tracked,
+      trackedFolders: [{ path: path.join(repo, "pkg"), name: "Tracked", discovered: true }],
+    };
+    const notFound = yield* Effect.flip(resolveFrom([discoveredOnly], trackedPath));
+    assert.strictEqual(notFound._tag, "ThreadProjectNotFoundError");
+    assert.deepStrictEqual(
+      yield* resolveFrom([tracked, directTracked, otherTracked], trackedPath),
+      directTracked,
+    );
+    assert.deepStrictEqual(
+      yield* resolveFrom([tracked, directTracked, sample], trackedPath),
+      sample,
+    );
+    const ambiguousTracked = yield* Effect.flip(resolveFrom([tracked, otherTracked], trackedPath));
+    assert.strictEqual(ambiguousTracked._tag, "ThreadUsageError");
+    assert.include(ambiguousTracked.message, "project-tracked");
+    assert.include(ambiguousTracked.message, "project-other-tracked");
+
     const aliasRoot = path.join(root, "sample-alias");
     yield* Effect.promise(() => NodeFSP.symlink(repo, aliasRoot, "junction"));
     const alias = project("project-alias", aliasRoot);

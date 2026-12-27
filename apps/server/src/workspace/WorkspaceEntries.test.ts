@@ -648,6 +648,25 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
 
+    it.effect("finds positioned symlink paths and literal colon names", () =>
+      Effect.gen(function* () {
+        if ((yield* HostProcess.Platform) === "win32") return;
+        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-symlink-position-" });
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* writeTextFile(cwd, "target.txt");
+        yield* fileSystem.symlink("target.txt", path.join(cwd, "plain-link.ts"));
+        yield* fileSystem.symlink("target.txt", path.join(cwd, "literal-link.ts:12:3"));
+        const search = (query: string) =>
+          searchWorkspaceEntries({ cwd, query, limit: 100, kind: "file" }).pipe(
+            Effect.map((result) => result.entries.map((entry) => entry.path)),
+          );
+
+        expect(yield* search("plain-link.ts:12:3")).toContain("plain-link.ts");
+        expect(yield* search("literal-link.ts:12:3")).toContain("literal-link.ts:12:3");
+      }),
+    );
+
     it.effect("keeps a short bang word as text for symlinked files like fff", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
