@@ -152,6 +152,7 @@ describe("conversation sort in buildThreadListItems", () => {
       makeThread({
         id: ThreadId.make(id),
         title: id,
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test-model" },
         createdAt: "2026-05-01T00:00:00Z",
         activeOrderKey: key,
         activeOrderAt: NOW,
