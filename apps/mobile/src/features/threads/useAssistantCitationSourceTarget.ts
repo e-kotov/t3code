@@ -34,6 +34,7 @@ import {
   type ThreadFeedDisplay,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { AssistantCitationPassageTarget } from "./AssistantCitationPassage";
+import type { ThreadFeedRow } from "./pending-thread-feed";
 import type { ThreadFeedHistoryControls } from "./threadFeedHistoryControls";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 
@@ -48,7 +49,7 @@ export function useAssistantCitationSourceTarget(input: {
   readonly display: ThreadFeedFoldDisplay;
   readonly activeWorkStartedAt: string | null;
   readonly feed: ReadonlyArray<ThreadFeedEntry>;
-  readonly visible: ReadonlyArray<ThreadFeedEntry>;
+  readonly visible: ReadonlyArray<ThreadFeedRow>;
   readonly history?: ThreadFeedHistoryControls;
   readonly listRef: RefObject<LegendListRef | null>;
   readonly listKey: string;
