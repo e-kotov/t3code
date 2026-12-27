@@ -252,7 +252,7 @@ it("anchors until-found text to the outer rendered fold without revealing it", (
        </div>
      </div>`,
   );
-  const row = timeline.container.querySelector("[data-timeline-row-id]")!;
+  const row = timeline.container.querySelector<HTMLElement>("[data-timeline-row-id]")!;
   const wrapper = row.querySelector("[data-fold]")!;
   const fold = row.querySelector("[hidden]")!;
   const range = collectThreadFindRanges(row, "needle")[0]!.range;
