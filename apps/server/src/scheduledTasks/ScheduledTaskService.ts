@@ -1466,14 +1466,15 @@ export const layer = Layer.effect(
       messageId: MessageId,
     ) =>
       recordRunOutcome(taskId, startedAtIso, threadId, messageId).pipe(
-        Effect.catchTag("ThreadManagementThreadNotFoundError", (error) =>
-          Effect.gen(function* () {
-            const shell = yield* threadManagement.getThreadShell(threadId);
-            if (shell === null || shell.deletedAt !== null)
-              return yield* cancelDeletedRunOutcome(taskId, startedAtIso, threadId, messageId);
-            return yield* Effect.fail(error);
-          }),
-        ),
+        Effect.catchTags({
+          ThreadManagementThreadNotFoundError: (error) =>
+            Effect.gen(function* () {
+              const shell = yield* threadManagement.getThreadShell(threadId);
+              if (shell === null || shell.deletedAt !== null)
+                return yield* cancelDeletedRunOutcome(taskId, startedAtIso, threadId, messageId);
+              return yield* error;
+            }),
+        }),
         Effect.catchCause((cause) =>
           Effect.logWarning("Could not record scheduled run outcome", { taskId, cause }),
         ),
