@@ -334,7 +334,7 @@ function UsageScreen(props: {
               className="flex-row items-center justify-between rounded-[24px] border-continuous bg-grouped-card px-4 py-3.5 active:opacity-80"
             >
               <View className="flex-1 gap-0.5 pr-3">
-                <Text className="text-xs font-t3-semibold text-primary">
+                <Text className="text-xs font-t3-semibold text-primary-text">
                   <T>Wrapped 2026</T>
                 </Text>
                 <Text className="text-base font-t3-medium text-foreground">
