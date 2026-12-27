@@ -294,7 +294,7 @@
     "apps/server/src/provider/antigravityUsageLimits.test.ts": 16,
     "apps/server/src/provider/antigravityUsageLimits.ts": 7,
     "apps/server/src/scheduledTasks/ScheduledTaskService.test.ts": 191,
-    "apps/server/src/scheduledTasks/ScheduledTaskService.ts": 47,
+    "apps/server/src/scheduledTasks/ScheduledTaskService.ts": 48,
     "apps/server/src/scheduledTasks/ScheduledTaskService.webhook.test.ts": 10,
     "apps/server/src/server.ts": 38,
     "apps/server/src/serverRuntimeStartup.test.ts": 1,
