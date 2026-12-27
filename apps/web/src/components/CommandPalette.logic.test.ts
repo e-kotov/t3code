@@ -138,6 +138,43 @@ describe("buildThreadActionItems", () => {
     expect(labels("pnpm up")).toEqual(["Threads"]);
   });
 
+  it("places title phrases before message phrases and suppresses their duplicates", () => {
+    const threadSearchItems = buildThreadActionItems({
+      threads: [
+        makeThread({ id: ThreadId.make("title"), title: "Fix sidebar now" }),
+        makeThread({ id: ThreadId.make("message"), title: "Other notes" }),
+        makeThread({ id: ThreadId.make("reversed"), title: "Sidebar fix now" }),
+      ],
+      projectByKey: new Map(),
+      icon: null,
+      runThread: async () => undefined,
+    });
+    const [title, message, reversed] = threadSearchItems;
+    const threadMessageItems = [message!, title!, reversed!].map((item) => ({
+      ...item,
+      threadContentMatch: {
+        source: "user" as const,
+        snippet: "fix sidebar",
+        query: "fix sidebar",
+        quality: 1.25,
+      },
+    }));
+    const result = filterCommandPaletteGroups({
+      activeGroups: [],
+      query: "fix sidebar",
+      isInSubmenu: false,
+      projectSearchItems: [],
+      threadSearchItems,
+      threadMessageItems,
+    }).flatMap((group) => group.items);
+    expect(result.map((item) => item.value)).toEqual([
+      title!.value,
+      message!.value,
+      reversed!.value,
+    ]);
+    expect(result.map((item) => Boolean(item.threadContentMatch))).toEqual([false, true, true]);
+  });
+
   it("labels a thread by its latest run, not only its last message", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-03-04T00:01:00.000Z"));

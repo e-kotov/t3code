@@ -5,6 +5,7 @@ import { render } from "../../../test/render";
 import {
   collectFindRuns,
   collectThreadFindRanges,
+  findMatchRect,
   findRunRange,
   useThreadFindHighlights,
 } from "./threadFindHighlights";
@@ -241,4 +242,20 @@ it("anchors hidden matches to their enclosing rendered box in readThreadFindPosi
   } finally {
     wrapper.remove();
   }
+});
+
+it("anchors until-found text to the outer rendered fold without revealing it", () => {
+  using timeline = mountTimeline(
+    `<div data-timeline-row-id="row">
+       <div data-fold style="height: 120px">
+         <div hidden="until-found" data-thread-find-text>needle</div>
+       </div>
+     </div>`,
+  );
+  const row = timeline.container.querySelector("[data-timeline-row-id]")!;
+  const wrapper = row.querySelector("[data-fold]")!;
+  const fold = row.querySelector("[hidden]")!;
+  const range = collectThreadFindRanges(row, "needle")[0]!.range;
+  expect(findMatchRect(range, row).bottom).toBe(wrapper.getBoundingClientRect().bottom);
+  expect(fold.getAttribute("hidden")).toBe("until-found");
 });
