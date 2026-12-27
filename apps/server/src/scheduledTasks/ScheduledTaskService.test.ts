@@ -40,6 +40,7 @@ import { makeRun, makeThread } from "../../testkit/PersistenceFixtures.ts";
 import {
   makeScheduledTaskServiceLayer,
   makeStubLaunchResult,
+  persistStubLaunchResult,
 } from "../../testkit/ScheduledTaskHarness.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -355,11 +356,16 @@ const restartAfterInterruptedRun = (
         yield* Layer.build(
           makeScheduledTaskServiceLayer({
             sql,
-            decorateLaunch: (real) => ({
+            decorateLaunch: (real, eventSink) => ({
               ...real,
               launch: (input) =>
                 Ref.update(launches, (all) => [...all, input.initialMessage?.text ?? ""]).pipe(
-                  Effect.as(makeStubLaunchResult(ThreadId.make("thread:once"), input)),
+                  Effect.andThen(
+                    persistStubLaunchResult(
+                      eventSink,
+                      makeStubLaunchResult(ThreadId.make("thread:once"), input),
+                    ),
+                  ),
                 ),
             }),
           }),
@@ -614,11 +620,16 @@ const restartAfterInterruptedFixedTimeRun = (options: {
         yield* Layer.build(
           makeScheduledTaskServiceLayer({
             sql,
-            decorateLaunch: (real) => ({
+            decorateLaunch: (real, eventSink) => ({
               ...real,
               launch: (input) =>
                 Ref.update(launches, (all) => [...all, input.initialMessage?.text ?? ""]).pipe(
-                  Effect.as(makeStubLaunchResult(ThreadId.make("thread:fixed"), input)),
+                  Effect.andThen(
+                    persistStubLaunchResult(
+                      eventSink,
+                      makeStubLaunchResult(ThreadId.make("thread:fixed"), input),
+                    ),
+                  ),
                 ),
             }),
           }),

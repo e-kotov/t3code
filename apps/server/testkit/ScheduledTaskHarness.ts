@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EventId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -78,6 +78,7 @@ export interface ScheduledTaskDepsOptions {
   readonly processRunner?: ProcessRunner.ProcessRunner["Service"];
   readonly decorateLaunch?: (
     real: ThreadLaunchService.ThreadLaunchService["Service"],
+    eventSink: EventSink.EventSinkV2Shape,
   ) => ThreadLaunchService.ThreadLaunchService["Service"];
   readonly decorateThreadManagement?: (
     real: ThreadManagementService.ThreadManagementService["Service"],
@@ -370,11 +371,12 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
       ? layerBaseThreadLaunch
       : Layer.effect(
           ThreadLaunchService.ThreadLaunchService,
-          Effect.map(
-            Effect.service(ThreadLaunchService.ThreadLaunchService),
-            options.decorateLaunch,
-          ),
-        ).pipe(Layer.provide(layerBaseThreadLaunch));
+          Effect.gen(function* () {
+            const real = yield* ThreadLaunchService.ThreadLaunchService;
+            const eventSink = yield* EventSink.EventSinkV2;
+            return options.decorateLaunch!(real, eventSink);
+          }),
+        ).pipe(Layer.provide(Layer.mergeAll(layerBaseThreadLaunch, layerOrchestrator)));
 
   const layerScheduler =
     options.scheduler === undefined
@@ -441,6 +443,26 @@ export function makeStubLaunchResult(
     updatedAt: now,
   };
   return { threadId, projection, resumed };
+}
+
+// Model a successful dispatch whose accepted thread exists, without running a provider turn.
+export function persistStubLaunchResult(
+  eventSink: EventSink.EventSinkV2Shape,
+  result: ThreadLaunchService.ThreadLaunchResult,
+) {
+  return eventSink
+    .write({
+      events: [
+        {
+          id: EventId.make(`stub-launch:${result.threadId}`),
+          type: "thread.created",
+          threadId: result.threadId,
+          occurredAt: result.projection.thread.createdAt,
+          payload: result.projection.thread,
+        },
+      ],
+    })
+    .pipe(Effect.orDie, Effect.as(result));
 }
 
 export function makeScheduledTaskServiceLayer(options: ScheduledTaskDepsOptions = {}) {
