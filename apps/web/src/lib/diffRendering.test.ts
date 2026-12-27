@@ -122,6 +122,44 @@ describe("getRenderablePatch", () => {
     expect(getDiffLineStat(filtered.files)).toEqual({ additions, deletions });
   });
 
+  it("keeps a rewritten hunk and its review lines after hiding an earlier whitespace hunk", () => {
+    const patch = [
+      "diff --git a/example.ts b/example.ts",
+      "--- a/example.ts",
+      "+++ b/example.ts",
+      "@@ -1 +1 @@",
+      "-const x = 1;",
+      "+const x=1;",
+      "@@ -10,3 +10,3 @@",
+      " context",
+      "-oldValue();",
+      "+newValue();",
+      " context",
+      "",
+    ].join("\n");
+    const shown = getRenderablePatch(patch, "pr", { compactPartialHunkOffsets: true });
+    const hidden = getRenderablePatch(patch, "pr", {
+      compactPartialHunkOffsets: true,
+      ignoreWhitespace: true,
+    });
+    if (shown?.kind !== "files" || hidden?.kind !== "files") throw new Error("expected files");
+    const original = shown.files[0]!.hunks[1]!;
+    const file = hidden.files[0]!;
+    expect(getDiffLineStat(hidden.files)).toEqual({ additions: 1, deletions: 1 });
+    expect(file.hunks[1]).toEqual({
+      ...original,
+      unifiedLineStart: original.unifiedLineStart - 1,
+    });
+    expect(resolveDiffReviewPosition(file, 11, "additions")).toEqual({
+      kind: "added",
+      newLine: 11,
+    });
+    expect(resolveDiffReviewPosition(file, 11, "deletions")).toEqual({
+      kind: "deleted",
+      oldLine: 11,
+    });
+  });
+
   it("keeps a pure insertion where git placed it when hiding whitespace", () => {
     const patch = [
       "diff --git a/example.ts b/example.ts",

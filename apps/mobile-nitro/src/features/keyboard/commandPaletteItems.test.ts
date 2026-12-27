@@ -60,4 +60,34 @@ describe("commandPaletteItems & hardwareKeyboardCommands & triageTarget", () => 
     unregister();
     expect(dispatchHardwareKeyboardCommand("cycleHost")).toBe(false);
   });
+
+  it("ranks a title phrase above message-only matches without duplicating it", () => {
+    const now = Date.UTC(2026, 9, 23);
+    const candidate = (key: string, title: string): CommandPaletteItem => ({
+      key,
+      title,
+      kind: "thread",
+      searchTerms: [],
+      run: noop,
+      threadSearch: { title, activityAt: now },
+    });
+    const candidates = [
+      candidate("title", "Fix sidebar now"),
+      candidate("messages", "Other notes"),
+      candidate("reversed", "Sidebar fix now"),
+    ];
+    const result = filterCommandPaletteItems(
+      candidates,
+      "fix sidebar",
+      ["messages", "title", "reversed"],
+      now,
+      new Map([
+        ["messages", { quality: 1.25 }],
+        ["title", { quality: 1.25 }],
+        ["reversed", { quality: 1.25 }],
+      ]),
+    );
+    expect(result.map((entry) => entry.key)).toEqual(["title", "messages", "reversed"]);
+    expect(result.map((entry) => Boolean(entry.fromMessages))).toEqual([false, true, true]);
+  });
 });

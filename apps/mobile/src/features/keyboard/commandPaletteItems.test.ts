@@ -44,4 +44,25 @@ describe("filterCommandPaletteItems", () => {
     ]);
     expect(keys(filterCommandPaletteItems(items, "keyboard short", [], NOW))).toEqual(["siva:one"]);
   });
+
+  it("ranks a title phrase above message-only matches without duplicating it", () => {
+    const candidates = [
+      item("title", "Fix sidebar now", "thread"),
+      item("messages", "Other notes", "thread"),
+      item("reversed", "Sidebar fix now", "thread"),
+    ];
+    const result = filterCommandPaletteItems(
+      candidates,
+      "fix sidebar",
+      ["messages", "title", "reversed"],
+      NOW,
+      new Map([
+        ["messages", { quality: 1.25 }],
+        ["title", { quality: 1.25 }],
+        ["reversed", { quality: 1.25 }],
+      ]),
+    );
+    expect(keys(result)).toEqual(["title", "messages", "reversed"]);
+    expect(result.map((entry) => Boolean(entry.fromMessages))).toEqual([false, true, true]);
+  });
 });

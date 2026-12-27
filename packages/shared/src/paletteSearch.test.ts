@@ -658,6 +658,24 @@ describe("rankMessageMatches", () => {
     ).not.toContain("c-titled");
   });
 
+  it("keeps a title phrase instead of its duplicate exact message phrase", () => {
+    const subjects = new Map([
+      ["title-phrase", thread("Fix sidebar now")],
+      ["reversed-title", thread("Sidebar fix now")],
+      ["message-only", thread("Other notes")],
+    ]);
+    const matches = [...subjects.keys()].map((key) => ({ key, quality: 1.25 }));
+    const ranked = rankMessageMatches(
+      matches,
+      (match) => subjects.get(match.key),
+      "fix sidebar",
+      NOW,
+      { withoutTitleMatches: true },
+    );
+    const keys = ranked.map((match) => match.key).toSorted();
+    expect(keys).toEqual(["message-only", "reversed-title"]);
+  });
+
   it("ranks user-authored message matches ahead of verbose assistant mentions", () => {
     const subjects = new Map([
       ["user-asked", thread("Search notes", { activityAt: NOW - DAY })],

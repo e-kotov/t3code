@@ -590,6 +590,23 @@ describe("wordsHast", () => {
     ]);
   });
 
+  it("returns UTF-16 source offsets for generated math without parsing glyph paths", () => {
+    const source = "😀 text $x^2$ then \\(y\\).";
+    const formulas = ["$x^2$", "\\(y\\)"];
+    expect(markdownMathRanges(source)).toEqual(
+      formulas.map((formula) => {
+        const start = source.indexOf(formula);
+        return { start, end: start + formula.length };
+      }),
+    );
+  });
+
+  it("does not return an authored SVG's copied source position as math", () => {
+    const source = '<svg data-sourcepos="0-3"></svg>\n\nReal $x$.';
+    const start = source.indexOf("$x$");
+    expect(markdownMathRanges(source)).toEqual([{ start, end: start + "$x$".length }]);
+  });
+
   it("keeps prose direction separate from inline math", () => {
     const dir = (source: string) =>
       /^<\w+[^>]* dir="(\w+)"/.exec(wordsHtml(source, { math: true }))?.[1];
