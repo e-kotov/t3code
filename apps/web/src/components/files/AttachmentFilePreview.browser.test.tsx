@@ -78,6 +78,7 @@ import {
   __setClientSettingsForTests,
 } from "~/hooks/useSettings";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
+import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import LargeTextViewer from "./LargeTextViewer";
 import { MermaidFilePreview } from "./MermaidFilePreview";
 import JSZip from "jszip";
@@ -1344,6 +1345,37 @@ it("finds text in a rendered Markdown attachment while focus is on the panel hea
   await expect.element(find).not.toBeInTheDocument();
   expect(marked()).toBeNull();
   await expect.element(screen.getByRole("button", { name: "Show markdown source" })).toHaveFocus();
+});
+
+it("recounts refreshed Markdown text after no matches without jumping until asked", async () => {
+  const showRow = vi.fn(async (_row: number) => {});
+  const preview = (offscreen: string) => (
+    <div data-preview-panel-mode="inline" className="flex h-[400px]">
+      <button type="button">Preview header</button>
+      <RenderedMarkdownFind
+        fileKey="find-refresh"
+        content={offscreen}
+        rowCount={2}
+        rowText={(row) => (row === 0 ? "Visible text" : offscreen)}
+        showRow={showRow}
+      >
+        <div data-markdown-find-row={0}>Visible text</div>
+      </RenderedMarkdownFind>
+    </div>
+  );
+  await using screen = await render(preview("Other offscreen text"));
+  (screen.getByRole("button", { name: "Preview header" }).element() as HTMLElement).focus();
+  await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
+  const find = screen.getByRole("searchbox", { name: "Find in file" });
+  await find.fill("needle");
+  await expect.element(screen.getByRole("status")).toHaveTextContent("0/0");
+  expect(showRow).not.toHaveBeenCalled();
+
+  await screen.rerender(preview("Refreshed offscreen needle"));
+  await expect.element(screen.getByRole("status")).toHaveTextContent("1/1");
+  expect(showRow).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(showRow).toHaveBeenCalledWith(1));
 });
 
 it("pages a rendered Markdown attachment with Space and Shift+Space instead of typing into the composer", async () => {

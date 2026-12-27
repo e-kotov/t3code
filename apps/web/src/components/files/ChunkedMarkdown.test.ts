@@ -73,6 +73,23 @@ it.each([
   },
 );
 
+it("refreshes the same piece's cached find text when host path capabilities change", () => {
+  const tree = markdownPieces(
+    "See `C:\\ci\\src\\app.ts`, `c:\\x\\app.ts` and `src/app.ts`.",
+    false,
+  )[0]!.tree;
+  const base = { cwd: "/repo", dir: "/repo" };
+  expect(renderedMarkdownText(tree, { ...base, windowsDrivePaths: false })).toBe(
+    "See C:\\ci\\src\\app.ts, c:\\x\\app.ts and app.ts.",
+  );
+  expect(renderedMarkdownText(tree, { ...base, windowsDrivePaths: true })).toBe(
+    "See app.ts · ci/src, app.ts · c:/x and app.ts · repo/src.",
+  );
+  expect(renderedMarkdownText(tree, { ...base, windowsDrivePaths: false })).toBe(
+    "See C:\\ci\\src\\app.ts, c:\\x\\app.ts and app.ts.",
+  );
+});
+
 const elements = (node: Nodes): Element[] =>
   node.type === "element"
     ? [node, ...node.children.flatMap(elements)]
