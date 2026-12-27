@@ -44,6 +44,7 @@ it("advertises schedule_task target after scalar options", () => {
     properties?: Record<string, unknown>;
   };
   expectFieldAfter(schema.properties, "target", [
+    "scheduledTaskId",
     "title",
     "enabled",
     "bindToCurrentThread",
