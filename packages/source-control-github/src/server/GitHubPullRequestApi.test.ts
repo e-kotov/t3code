@@ -796,6 +796,47 @@ it.effect(
 );
 
 layer("GitHubPullRequestApi.layer", (it) => {
+  it.effect("updates pull request fields in one REST request", () =>
+    Effect.gen(function* () {
+      const api = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+      mockedExecute.mockReturnValue(Effect.succeed(output("{}")));
+      yield* api.updatePullRequest({
+        ...pullRequestInput,
+        title: "New title",
+        body: "",
+        maintainerCanModify: false,
+      });
+      expect(mockedExecute.mock.calls).toEqual([
+        [
+          {
+            kind: "rest",
+            host: pullRequestInput.host,
+            operation: "updatePullRequest",
+            method: "PATCH",
+            path: "repos/acme/web/pulls/7",
+            body: { title: "New title", body: "", maintainer_can_modify: false },
+            discardSuccessBody: true,
+          },
+        ],
+      ]);
+      mockedExecute.mockClear();
+      yield* api.updatePullRequest({ ...pullRequestInput, title: "Only title" });
+      expect(mockedExecute.mock.calls).toEqual([
+        [
+          {
+            kind: "rest",
+            host: pullRequestInput.host,
+            operation: "updatePullRequest",
+            method: "PATCH",
+            path: "repos/acme/web/pulls/7",
+            body: { title: "Only title" },
+            discardSuccessBody: true,
+          },
+        ],
+      ]);
+    }),
+  );
+
   it.effect("tails Actions job logs and re-runs a run's failed jobs together", () =>
     Effect.gen(function* () {
       const runOf: Record<string, number> = {
