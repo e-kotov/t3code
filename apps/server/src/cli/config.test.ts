@@ -8,6 +8,7 @@ import * as NodePath from "node:path";
 import { assert, expect, it, vi } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as Duration from "effect/Duration";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -35,7 +36,18 @@ import { deriveServerPaths } from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServerOwnership } from "../serverOwnership.ts";
 import { resolveLocalOrigin } from "../startupAccess.ts";
-import { resolveServerConfig } from "./config.ts";
+import { resolveServerConfig, TtlFromString } from "./config.ts";
+
+it.effect("rejects unrepresentable auth and pairing lifetimes without changing ordinary TTLs", () =>
+  Effect.gen(function* () {
+    const decode = Schema.decodeUnknownEffect(TtlFromString);
+    expect(Duration.toMillis(yield* decode("5m"))).toBe(5 * 60 * 1000);
+    expect(Duration.toMillis(yield* decode("30d"))).toBe(30 * 24 * 60 * 60 * 1000);
+    for (const ttl of ["Infinity", "100000000000d"]) {
+      expect(yield* decode(ttl).pipe(Effect.result, Effect.map(Result.isFailure))).toBe(true);
+    }
+  }),
+);
 
 const deriveExplicitServerPaths = (baseDir: string, devUrl: URL | undefined) =>
   deriveServerPaths(baseDir, devUrl, { baseDirIsExplicit: true });

@@ -13,7 +13,7 @@ import "../index.css";
 import { filesystemEnvironment } from "../state/filesystem";
 import { hostRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
-import { HostImageUrlContext } from "./chat/hostImageUrl";
+import { AttachedImagesContext, HostImageUrlContext } from "./chat/hostImageUrl";
 import { markdownTree } from "../markdown/wordsHast";
 
 const { workspaceSearch, filesystemMetadata } = vi.hoisted(() => ({
@@ -620,6 +620,45 @@ it("loads a host image through the page's own route when there is no environment
   expect(new Set(hostImageUrl.mock.calls.map(([path]) => path))).toEqual(
     new Set(["/work/my shot.png"]),
   );
+});
+
+it("keeps inert notebook attachments cell-local and never resolves missing pictures on the host", async () => {
+  setup();
+  const pixel =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+  const hostImageUrl = vi.fn((_path: string) => pixel);
+  const markdown = (
+    <ChatMarkdown
+      cwd={undefined}
+      extensions={{ inert: true }}
+      text="![Saved](attachment:chart.png) ![Missing](attachment:missing.png) ![Remote](https://example.test/remote.png)"
+    />
+  );
+  await using screen = await render(
+    <HostImageUrlContext value={hostImageUrl}>
+      <AttachedImagesContext value={new Map([["chart.png", pixel]])}>
+        {markdown}
+      </AttachedImagesContext>
+      <AttachedImagesContext value={new Map()}>
+        <ChatMarkdown
+          cwd={undefined}
+          extensions={{ inert: true }}
+          text="![Other cell](attachment:chart.png)"
+        />
+      </AttachedImagesContext>
+      <ChatMarkdown
+        cwd={undefined}
+        extensions={{ inert: true }}
+        text="![No map](attachment:chart.png)"
+      />
+    </HostImageUrlContext>,
+  );
+  await expect.element(screen.getByAltText("Saved")).toHaveAttribute("src", pixel);
+  for (const label of ["Missing", "Remote", "Other cell", "No map"]) {
+    expect(screen.container.textContent).toContain(label);
+  }
+  expect(screen.container.querySelectorAll("img")).toHaveLength(1);
+  expect(hostImageUrl).not.toHaveBeenCalled();
 });
 
 it("treats a thread link on the app's own origin as a thread, not a web page", async () => {
