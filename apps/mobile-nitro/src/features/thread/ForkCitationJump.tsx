@@ -1,6 +1,8 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   type ThreadFeedEntry,
+  type ThreadFeedLatestRun,
+  type ThreadFeedFoldDisplay,
   messageFoldRunId,
   threadFeedEntryMatchesSource,
 } from "@t3tools/client-runtime/work-log/thread-feed";
@@ -68,6 +70,8 @@ export function createCitationReveal(
     feed: ReadonlyArray<ThreadFeedEntry>,
     presented: ReadonlyArray<ThreadFeedEntry>,
     canLoad: boolean,
+    latestRun: ThreadFeedLatestRun | null,
+    display: ThreadFeedFoldDisplay,
   ): (() => void) | undefined => {
     if (id === undefined || messageId === null) return;
     const row = presented.find((entry) => threadFeedEntryMatchesSource(entry, messageId));
@@ -80,7 +84,7 @@ export function createCitationReveal(
         });
     }
     if (feed.some((entry) => threadFeedEntryMatchesSource(entry, messageId))) {
-      const runId = messageFoldRunId(feed, messageId, presented);
+      const runId = messageFoldRunId(feed, messageId, presented, latestRun, display);
       const fold = presented.find((entry) => entry.type === "run-fold" && entry.runId === runId);
       if (fold?.type === "run-fold" && !folds.getState().expandedRuns.has(fold.runId)) {
         folds.toggle(fold.runId, fold.deferredWorkItemIds);
