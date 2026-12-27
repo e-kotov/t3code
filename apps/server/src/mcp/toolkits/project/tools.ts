@@ -213,7 +213,6 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     ),
     title: TrimmedNonEmptyString,
     generateTitle: Schema.optional(Schema.Boolean),
-    modelSelection: Schema.optional(OrchestratorMcpModelSelection),
     runtimeMode: Schema.optional(RuntimeMode),
     interactionMode: Schema.optional(ProviderInteractionMode),
     workspaceStrategy: Schema.optional(
@@ -240,6 +239,8 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
           "Wake you once when its first run ends, only to act on its result. Best effort.",
       }),
     ),
+    // Keep `modelSelection` after scalar options for strict key-order GBNF tool grammars.
+    modelSelection: Schema.optional(OrchestratorMcpModelSelection),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */
