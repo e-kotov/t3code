@@ -15,7 +15,7 @@ import {
 } from "@t3tools/contracts/orchestrationV2";
 import {
   OrchestratorMcpFailure,
-  type OrchestratorMcpImportedMessage,
+  OrchestratorMcpImportedMessage,
   type OrchestratorMcpThreadImportInput,
 } from "@t3tools/contracts/orchestratorMcp";
 import { ThreadHandoffError } from "@t3tools/contracts/peerLink";
@@ -31,6 +31,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as HttpBody from "effect/http/HttpBody";
@@ -530,6 +531,9 @@ const make = Effect.gen(function* () {
   };
 
   const conversationByteLimit = 4 * 1024 * 1024;
+  const encodeImportedMessage = Schema.encodeEffect(
+    Schema.fromJsonString(OrchestratorMcpImportedMessage),
+  );
 
   /** The conversation the thread shows: with what a fork inherits, without what was rewound. */
   const shownMessages = Effect.fn("ThreadHandoff.shownMessages")(function* (threadId: ThreadId) {
@@ -554,7 +558,7 @@ const make = Effect.gen(function* () {
           text: item.text.slice(0, 200_000),
           createdAt: DateTime.formatIso(item.startedAt ?? item.updatedAt),
         };
-        bytes += Buffer.byteLength(JSON.stringify(message)) + 1;
+        bytes += Buffer.byteLength(yield* encodeImportedMessage(message)) + 1;
         if (bytes > conversationByteLimit) return newestFirst;
         newestFirst.push(message);
       }

@@ -263,7 +263,7 @@
     "apps/server/src/peer/PeerLinks.ts": 180,
     "apps/server/src/peer/handoff/HandoffGit.test.ts": 40,
     "apps/server/src/peer/handoff/HandoffGit.ts": 17,
-    "apps/server/src/peer/handoff/ThreadHandoff.ts": 14,
+    "apps/server/src/peer/handoff/ThreadHandoff.ts": 20,
     "apps/server/src/persistence/Migrations.ts": 1,
     "apps/server/src/persistence/Migrations/190_LaunchNotices.ts": 19,
     "apps/server/src/persistence/initializeV2Database.ts": 3,
