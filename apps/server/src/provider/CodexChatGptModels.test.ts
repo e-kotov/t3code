@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -44,6 +45,13 @@ it.effect(
                           default_reasoning_level: "high",
                           supported_reasoning_levels: [{ effort: "high", description: "Deep" }],
                         },
+                        {
+                          slug: "borrowed",
+                          display_name: "Borrowed from OpenAI",
+                          visibility: "list",
+                          default_reasoning_level: "low",
+                          supported_reasoning_levels: [{ effort: "low", description: "Fast" }],
+                        },
                       ]
                     : [
                         {
@@ -59,7 +67,7 @@ it.effect(
           );
         }),
       );
-      const native = [
+      const native: ReadonlyArray<ServerProviderModel> = [
         {
           slug: "first",
           name: "Cached first",
@@ -68,8 +76,27 @@ it.effect(
           capabilities: { optionDescriptors: [] },
         },
         { slug: "not-entitled", name: "Cached other", isCustom: false, capabilities: null },
+        {
+          slug: "borrowed",
+          name: "Custom model with borrowed options",
+          isCustom: true,
+          capabilities: {
+            optionDescriptors: [
+              {
+                id: "reasoningEffort",
+                label: "Reasoning",
+                type: "select",
+                options: [
+                  { id: "low", label: "Low", isDefault: true },
+                  { id: "high", label: "High" },
+                ],
+                currentValue: "low",
+              },
+            ],
+          },
+        },
       ];
-      const a = yield* chatGptModels("account-a", native).pipe(
+      const a = yield* chatGptModels("account-a", native, "high").pipe(
         Effect.provideService(HttpClient.HttpClient, http),
       );
       assert.deepEqual(
@@ -77,23 +104,27 @@ it.effect(
         [
           ["second", "Second from OpenAI"],
           ["first", "First from OpenAI"],
+          ["borrowed", "Borrowed from OpenAI"],
         ],
       );
       assert.deepEqual(a[1]!.capabilities, native[0]!.capabilities);
       assert.isNotTrue(a[1]!.supportsAudioInput);
+      // A matched custom slug does not prove that the configured high effort is supported.
+      assert.deepEqual(a[2]!.capabilities, native[2]!.capabilities);
+      assert.isFalse(a[2]!.isCustom);
       assert.deepEqual(a[0]!.capabilities?.optionDescriptors, [
         {
           id: "reasoningEffort",
           label: "Reasoning",
           type: "select",
           options: [
-            { id: "low", label: "Low", isDefault: true },
-            { id: "high", label: "High" },
+            { id: "low", label: "Low" },
+            { id: "high", label: "High", isDefault: true },
           ],
-          currentValue: "low",
+          currentValue: "high",
         },
       ]);
-      const b = yield* chatGptModels("account-b", native).pipe(
+      const b = yield* chatGptModels("account-b", native, "high").pipe(
         Effect.provideService(HttpClient.HttpClient, http),
       );
       assert.deepEqual(
