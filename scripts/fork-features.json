@@ -706,6 +706,13 @@
         "apps/mobile/src/features/threads/forkModelRuntimeMode.test.ts",
         "apps/web/src/components/settings/ForkProviderPermissionsRow.browser.test.tsx"
       ]
+    },
+    {
+      "id": "delegate-task-target-key-order",
+      "group": "Providers and automations",
+      "summary": "delegate_task, create_threads, schedule_task, and t3_thread_launch advertise target/modelSelection after scalar options so strict key-order tool grammars do not drop them",
+      "readme": false,
+      "tests": ["apps/server/src/mcp/forkDelegateTaskSchemaOrder.test.ts"]
     }
   ]
 }
