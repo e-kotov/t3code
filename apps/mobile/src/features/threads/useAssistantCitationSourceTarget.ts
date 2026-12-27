@@ -26,12 +26,15 @@ import {
 import { assistantCitationSourceStep } from "../../lib/assistantCitationMessage";
 import {
   deriveThreadFeedRunFolds,
+  messageFoldRunId,
+  type ThreadFeedFoldDisplay,
   settleSupersededReasoning,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
   type ThreadFeedDisplay,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { AssistantCitationPassageTarget } from "./AssistantCitationPassage";
+import type { ThreadFeedRow } from "./pending-thread-feed";
 import type { ThreadFeedHistoryControls } from "./threadFeedHistoryControls";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 
@@ -43,9 +46,10 @@ export function useAssistantCitationSourceTarget(input: {
   readonly cutOffRun: ThreadFeedDisplay["cutOffRun"];
   readonly runlessWorkActive: boolean;
   readonly foldAgents: boolean;
+  readonly display: ThreadFeedFoldDisplay;
   readonly activeWorkStartedAt: string | null;
   readonly feed: ReadonlyArray<ThreadFeedEntry>;
-  readonly visible: ReadonlyArray<{ readonly id: string }>;
+  readonly visible: ReadonlyArray<ThreadFeedRow>;
   readonly history?: ThreadFeedHistoryControls;
   readonly listRef: RefObject<LegendListRef | null>;
   readonly listKey: string;
@@ -123,6 +127,15 @@ Your saved quote is unchanged.`,
       presentation: input.contentPresentation,
       synchronization,
       foldRunId: (entryId) => {
+        if (input.display.foldBackgroundUpdates && input.display.toolCallVisibility !== "zen") {
+          return messageFoldRunId(
+            input.feed,
+            entryId,
+            input.visible,
+            input.latestRun,
+            input.display,
+          );
+        }
         const retained = input.feed.filter(
           (entry) =>
             entry.type !== "run-fold" &&
@@ -143,6 +156,7 @@ Your saved quote is unchanged.`,
           undefined,
           input.foldAgents,
           input.cutOffRun,
+          false,
         );
         for (const fold of folds.values()) {
           if (fold.hiddenEntryIds.has(entryId)) return fold.runId;
