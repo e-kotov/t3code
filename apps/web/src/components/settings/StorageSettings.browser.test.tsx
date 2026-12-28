@@ -281,3 +281,24 @@ it("saves a stepped first age only once it is committed", async () => {
   await userEvent.keyboard("{Enter}");
   expect(saves()).toEqual([{ browserArtifactsAfterDays: 10 }]);
 });
+
+it.each([
+  { removed: 0, kept: 1, failed: 0, expected: "0 removed, 1 kept" },
+  { removed: 1, kept: 2, failed: 1, expected: "1 removed, 2 kept, 1 failed" },
+  { removed: 2, kept: 0, failed: 2, expected: "2 removed, 0 kept, 2 failed" },
+])("shows the last cleanup counts: $expected", async ({ removed, kept, failed, expected }) => {
+  setup();
+  state.targets = state.targets.slice(0, 1);
+  state.report = {
+    trigger: "manual",
+    startedAt: "2026-01-01T00:00:00.000Z",
+    finishedAt: "2026-01-01T00:00:01.000Z",
+    entries: [],
+    counts: { removed, kept, failed },
+    omittedCount: removed + kept + failed,
+    bytesFreed: 0,
+  };
+  await using screen = await render(panel());
+  await expect.element(screen.getByText(expected, { exact: true })).toBeVisible();
+  expect(state.run).not.toHaveBeenCalled();
+});
