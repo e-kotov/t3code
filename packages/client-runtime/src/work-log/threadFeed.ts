@@ -1486,9 +1486,15 @@ export function threadFeedEntryMatchesSource(
   if (entry.type === "message") return entry.id === sourceId;
   if (entry.type === "sent-message" || entry.type === "html-render")
     return entry.itemId === sourceId;
-  if (entry.type !== "activity-group") return false;
-  const item = entry.activities?.[0]?.projectedItem.item;
-  return item?.type === "proposed_plan" && item.id === sourceId;
+  if (entry.type !== "activity-group" || !entry.activities) return false;
+  return entry.activities.some(
+    ({ projectedItem: { item } }) =>
+      item.id === sourceId &&
+      (item.type === "proposed_plan" ||
+        (item.type === "user_input_request" &&
+          "questionAnswer" in item &&
+          item.questionAnswer != null)),
+  );
 }
 
 /**

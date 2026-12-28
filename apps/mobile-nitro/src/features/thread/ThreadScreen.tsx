@@ -15,7 +15,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   finishThreadMessageJump,
-  pendingThreadMessageJump,
+  pendingThreadMessageJumpRequest,
   subscribeThreadMessageJump,
   threadMessageJumpStep,
 } from "@t3tools/client-runtime/thread-message-jump";
@@ -171,6 +171,7 @@ import { Composer, insertComposerCitation, useComposerQuoteLocked } from "./Comp
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
+import { ForkThreadFindBar } from "./ForkThreadFindBar.tsx";
 import { useThreadTitleMenu } from "./useThreadTitleMenu.ts";
 import { LinkedThreadScreen } from "./LinkedThreadScreen.tsx";
 import { threadLinkStep } from "./messageLinks.ts";
@@ -1443,6 +1444,10 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                 },
               })}
         />
+        <ForkThreadFindBar
+          threadRef={threadRef}
+          enabled={inspectorPreview === undefined && shell !== null}
+        />
         <ThreadTimelinePane
           threadRef={threadRef}
           guestShare={guestShare}
@@ -1653,9 +1658,10 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   }
   const { expandedRuns, failedAnchorsByRun } = foldExpansionState;
   const threadKey = scopedThreadKey(threadRef);
-  const jumpId = useSyncExternalStore(subscribeThreadMessageJump, () =>
-    pendingThreadMessageJump(threadKey),
+  const jumpRequest = useSyncExternalStore(subscribeThreadMessageJump, () =>
+    pendingThreadMessageJumpRequest(threadKey),
   );
+  const jumpId = jumpRequest?.messageId ?? null;
   const [jumpAnchor, setJumpAnchor] = useState<JumpAnchor | null>(null);
   const revealedMessageId = jumpId ?? jumpAnchor?.sourceId ?? null;
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
@@ -1972,7 +1978,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           sourceId: jumpId,
           lastUserMessageKey: lastUserMessage?.key,
         }));
-        finishThreadMessageJump(threadKey);
+        finishThreadMessageJump(threadKey, jumpRequest);
       } else if (step._tag === "unfold") {
         foldExpansion.toggle(step.fold.runId, step.fold.deferredWorkItemIds);
       } else if (step._tag === "load" && (projection === null || historyLoading)) {
@@ -1987,7 +1993,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           input: { threadId, throughEntryId: jumpId },
         });
       } else {
-        finishThreadMessageJump(threadKey);
+        finishThreadMessageJump(threadKey, jumpRequest);
       }
     } else if (jumpAnchor !== null && lastUserMessage?.key !== jumpAnchor.lastUserMessageKey) {
       // A sent message takes the view back from the jump.
@@ -2129,6 +2135,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     items,
     jumpAnchor,
     jumpId,
+    jumpRequest,
     openAnchorKey,
     openAtLastUserMessage,
     latestRun,

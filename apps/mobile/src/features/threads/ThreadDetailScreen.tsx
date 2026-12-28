@@ -114,6 +114,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -181,6 +182,7 @@ import {
 import { editPendingThreadMessage } from "../../state/edit-pending-thread-message";
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadDevicePreviewCount } from "../../state/device";
+import { ForkThreadFindBar } from "./ForkThreadFindBar";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
 import { previewEnvironment, useThreadServerBrowserTabCount } from "../../state/preview";
 import { useHtmlRenderTheme } from "./HtmlRenderWebView";
@@ -188,7 +190,7 @@ import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   finishThreadMessageJump,
-  pendingThreadMessageJump,
+  pendingThreadMessageJumpRequest,
   subscribeThreadMessageJump,
 } from "@t3tools/client-runtime/thread-message-jump";
 import {
@@ -1135,9 +1137,14 @@ function ThreadDetailBody(
   const rowsRef = selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null;
   // A palette message result opens the thread at that message: earlier
   // history loads until the message is in the feed, which then scrolls to it.
-  const jumpMessageId = useSyncExternalStore(subscribeThreadMessageJump, () =>
-    pendingThreadMessageJump(selectedThreadKey),
+  const jumpRequest = useSyncExternalStore(subscribeThreadMessageJump, () =>
+    pendingThreadMessageJumpRequest(selectedThreadKey),
   );
+  const jumpMessageId = jumpRequest?.messageId ?? null;
+  const jumpRequestRef = useRef(jumpRequest);
+  useLayoutEffect(() => {
+    jumpRequestRef.current = jumpRequest;
+  }, [jumpRequest]);
   const selectJumpMessageInRows = useMemo(
     () => (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
       rows.some(({ item }) => {
@@ -1147,6 +1154,7 @@ function ThreadDetailBody(
         return (
           String(item.id) === String(jumpMessageId) &&
           (item.type === "proposed_plan" ||
+            (item.type === "user_input_request" && item.questionAnswer != null) ||
             (item.type === "dynamic_tool" &&
               item.status === "completed" &&
               htmlRenderFromToolItem(item) !== undefined))
@@ -1180,7 +1188,7 @@ function ThreadDetailBody(
     if (jumpMessageId === null || jumpMessageLoaded || contentPresentationKind !== "ready") return;
     if (historyForJump?.loading) return;
     if (!jumpHistoryUnloaded || historyForJump?.error !== null) {
-      finishThreadMessageJump(selectedThreadKey);
+      finishThreadMessageJump(selectedThreadKey, jumpRequest);
       return;
     }
     loadEarlierForJump();
@@ -1190,6 +1198,7 @@ function ThreadDetailBody(
     historyForJump?.loading,
     jumpHistoryUnloaded,
     jumpMessageId,
+    jumpRequest,
     jumpMessageLoaded,
     selectedThreadKey,
   ]);
@@ -1512,7 +1521,7 @@ function ThreadDetailBody(
     return () => {
       scope.abort();
       if (composerHeightSettle.current !== null) clearTimeout(composerHeightSettle.current);
-      finishThreadMessageJump(selectedThreadKey);
+      finishThreadMessageJump(selectedThreadKey, jumpRequestRef.current);
     };
   }, [selectedThreadKey]);
   const handleToggleUserInputCollapsed = () => {
@@ -1895,7 +1904,8 @@ function ThreadDetailBody(
     anchorMessageId,
     openAtLastUserMessage,
     jumpToMessageId: jumpMessageLoaded ? jumpMessageId : null,
-    onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey),
+    jumpRequest: jumpMessageLoaded ? jumpRequest : null,
+    onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey, jumpRequest),
     contentInsetEndAdjustment: combinedContentInsetEndAdjustment,
     keyboardOffset: composerKeyboardOffset,
     sendingWithKeyboard,
@@ -1982,6 +1992,13 @@ function ThreadDetailBody(
         <View className="flex-1" />
       )}
 
+      {props.selectedThreadDetailRef !== null ? (
+        <ForkThreadFindBar
+          threadRef={props.selectedThreadDetailRef}
+          enabled={showContent && !props.draftMode}
+          top={navigationHeaderHeight + 4}
+        />
+      ) : null}
       {showContent ? (
         <ThreadBrowserFloat
           key={selectedThreadKey}

@@ -10,7 +10,7 @@ import {
   threadTitleActions,
   threadTitleDeadline,
 } from "@t3tools/client-runtime/state/thread-list";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
@@ -24,6 +24,9 @@ import {
 } from "../../state/session";
 import { useNowAfter } from "../../lib/clock";
 import { useThreadListActions } from "../home/useThreadListActions";
+import { useForkThreadScheduledTasksMenu } from "./ForkThreadScheduledTasks";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { forkThreadFindOpen } from "@t3tools/client-runtime/fork-mobile-thread-find";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { useThreadListNow } from "./use-thread-list-now";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -129,6 +132,21 @@ export function ThreadHeader(props: {
           : { title: gt({ context: "verb, thread action" })`Settle`, icon: "checkmark" };
     titleMenu.push({ id, ...action, onPress: () => void triage[id](thread) });
   }
+  const scheduledTasks = useForkThreadScheduledTasksMenu(
+    props.gitControls,
+    props.draft,
+    props.title,
+  );
+  if (scheduledTasks.item) titleMenu.push(scheduledTasks.item);
+  const canReadFind = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const findThread = scheduledTasks.target;
+  if (findThread && canReadFind && serverConfig?.threadFind === true)
+    titleMenu.push({
+      id: "find-in-thread",
+      title: gt`Find in thread`,
+      icon: "magnifyingglass",
+      onPress: () => forkThreadFindOpen.open(scopedThreadKey(findThread)),
+    });
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
@@ -190,7 +208,10 @@ export function ThreadHeader(props: {
       hideBottomBorder
     />
   );
-  const header = props.children ? createElement(Fragment, null, bar, props.children) : bar;
+  const header =
+    props.children || scheduledTasks.sheet
+      ? createElement(Fragment, null, bar, props.children, scheduledTasks.sheet)
+      : bar;
   if (!thread || !customFor || customFor !== snoozeKey) return header;
   return (
     <>

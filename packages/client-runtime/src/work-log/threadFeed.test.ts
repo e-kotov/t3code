@@ -941,6 +941,10 @@ describe("buildThreadFeed", () => {
       type: "activity-group",
       activities: [{ workEntry: { questionAnswer: question.questionAnswer } }],
     });
+    expect(feed.some((entry) => threadFeedEntryMatchesSource(entry, question.id))).toBe(true);
+    expect(feed.some((entry) => threadFeedEntryMatchesSource(entry, "missing-question"))).toBe(
+      false,
+    );
     expect(getQuestionAnswerHistory(answer, question.questions).preview).toBe(
       "Submit empty value · None selected",
     );
@@ -1052,6 +1056,18 @@ describe("buildThreadFeed", () => {
       expect(presented[2]).toMatchObject({
         activities: [{ workEntry: { questionAnswer: question.questionAnswer } }],
       });
+      const step = (sourceId: string) =>
+        threadMessageJumpStep({
+          sourceId,
+          feed,
+          presented,
+          latestRun: null,
+          display: { toolCallVisibility: "showAll" },
+        });
+      expect(step(question.id)).toMatchObject({ _tag: "show", entry: { id: presented[2]!.id } });
+      expect(
+        presented.some((entry) => threadFeedEntryMatchesSource(entry, "missing-question")),
+      ).toBe(false);
       expect(
         deriveThreadFeedPresentation(feed, null, new Set([runId])).map((entry) => entry.type),
       ).toEqual(["message", "run-fold", "activity-group", "activity-group", "message"]);
