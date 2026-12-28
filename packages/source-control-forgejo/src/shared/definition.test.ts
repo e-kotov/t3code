@@ -110,3 +110,17 @@ describe("Forgejo remotes", () => {
     expect(recognizeRemoteWith(definition, "https://git.example.test/team/repo")).toBeNull();
   });
 });
+
+describe("Forgejo repository page URLs", () => {
+  it.each(["codeberg.org", "gitea.com"])("recognises settings and packages on %s", (host) => {
+    const base = `https://${host}/team/repo`;
+    for (const page of ["settings", "settings/hooks", "packages", "packages/example"]) {
+      expect(definition.repositoryUrlFromPage?.(new URL(`${base}/${page}`), true)).toBe(base);
+    }
+    for (const ownerPage of ["team/-/packages", "team/%2D/settings", "team/%2d/settings"]) {
+      expect(
+        definition.repositoryUrlFromPage?.(new URL(`https://${host}/${ownerPage}`), true),
+      ).toBeNull();
+    }
+  });
+});
