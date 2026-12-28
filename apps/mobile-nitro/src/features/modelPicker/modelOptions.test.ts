@@ -46,6 +46,48 @@ describe("buildModelOptions", () => {
     expect(keys(buildModelOptions(config, select("b"), null))).toEqual(["codex:a", "codex:b"]);
   });
 
+  it("keeps same-driver account badges distinct without changing model keys or saved order", () => {
+    const base = makeConfig([]);
+    const first = base.providers[0]!;
+    const config = {
+      ...base,
+      providers: [
+        {
+          ...first,
+          instanceId: "codexAlice",
+          displayName: "Work Team Alice",
+          accentColor: "#123456",
+        },
+        { ...first, instanceId: "codexBob", displayName: "Work Team Bob" },
+      ],
+      settings: {
+        ...base.settings,
+        providerInstances: {
+          codexAlice: { driver: "codex", enabled: true },
+          codexBob: { driver: "codex", enabled: true },
+        },
+        providerModelPreferences: {
+          codexAlice: { hiddenModels: ["c"], modelOrder: ["c", "b", "a"] },
+          codexBob: { hiddenModels: ["c"], modelOrder: ["b", "a"] },
+        },
+      },
+    } as unknown as ServerConfig;
+    const current = { instanceId: "codexAlice", model: "c" } as ModelSelection;
+    const options = buildModelOptions(config, current, null);
+    expect(keys(options)).toEqual([
+      "codexAlice:c",
+      "codexAlice:b",
+      "codexAlice:a",
+      "codexBob:b",
+      "codexBob:a",
+    ]);
+    const groups = groupByProvider(options);
+    expect(groups.map((group) => group.providerBadge?.initials)).toEqual(["AL", "BO"]);
+    expect(groups.map((group) => group.providerBadge?.showBadge)).toEqual([true, true]);
+    expect(groups[0]?.providerBadge?.accentColor).toBe("#123456");
+    expect(groups[1]?.providerBadge?.accentColor).toBeUndefined();
+  });
+
   it("preserves official ACP provider icon URLs on options and groups", () => {
     const iconUrl = "https://cdn.agentclientprotocol.com/registry/v1/latest/devin.svg";
     const config = {

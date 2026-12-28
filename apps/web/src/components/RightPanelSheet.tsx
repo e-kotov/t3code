@@ -1,14 +1,21 @@
 import { T } from "gt-react";
 import { type ReactNode } from "react";
 
+import { useOwnerWindow } from "~/lib/ownerWindow";
+
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
+import { useCloseMobileSidebarOnOpen } from "./ui/sidebar";
 
 export function RightPanelSheet(props: {
   animationDurationMs: number;
   children: ReactNode;
   open: boolean;
+  openScope?: string;
   onClose: () => void;
 }) {
+  // A thread pop-out's panel leaves the main window's sidebar alone.
+  const inMainWindow = useOwnerWindow() === window;
+  useCloseMobileSidebarOnOpen(props.open && inMainWindow ? (props.openScope ?? "") : null);
   return (
     <Sheet
       open={props.open}

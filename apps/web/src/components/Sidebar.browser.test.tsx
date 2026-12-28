@@ -57,7 +57,7 @@ import Sidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
-import { SidebarProvider, useSidebar } from "./ui/sidebar";
+import { SidebarProvider, useSidebar, useCloseMobileSidebarOnOpen } from "./ui/sidebar";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { settleAndAdvance } from "../settleAndAdvance";
 
@@ -1148,6 +1148,39 @@ async function usePhoneViewport() {
   await page.viewport(390, 844);
   return { [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height) };
 }
+
+function PanelOpeningProbe({ scope }: { scope: string | null }) {
+  useCloseMobileSidebarOnOpen(scope);
+  return <MobileSheetProbe />;
+}
+
+it("closes the mobile sidebar for a new panel target, not a deliberately reopened same target", async () => {
+  await using _viewport = await usePhoneViewport();
+  const ui = (scope: string | null) => (
+    <SidebarProvider>
+      <PanelOpeningProbe scope={scope} />
+    </SidebarProvider>
+  );
+  await using screen = await render(ui(null));
+  const openSidebar = async () => {
+    await userEvent.click(screen.getByRole("button", { name: "Sheet closed" }));
+    await expect.element(screen.getByRole("button", { name: "Sheet open" })).toBeInTheDocument();
+  };
+  await openSidebar();
+  await screen.rerender(ui("thread-a:files"));
+  await expect.element(screen.getByRole("button", { name: "Sheet closed" })).toBeInTheDocument();
+  await openSidebar();
+  await screen.rerender(ui("thread-a:files"));
+  await expect.element(screen.getByRole("button", { name: "Sheet open" })).toBeInTheDocument();
+  await screen.rerender(ui("thread-a:diff"));
+  await expect.element(screen.getByRole("button", { name: "Sheet closed" })).toBeInTheDocument();
+  await openSidebar();
+  await screen.rerender(ui("thread-b:diff"));
+  await expect.element(screen.getByRole("button", { name: "Sheet closed" })).toBeInTheDocument();
+  await openSidebar();
+  await screen.rerender(ui(null));
+  await expect.element(screen.getByRole("button", { name: "Sheet open" })).toBeInTheDocument();
+});
 
 describe("sidebar thread menu on a phone", () => {
   it("closes the sheet when Add project opens the picker, as New thread does", async () => {
