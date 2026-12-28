@@ -246,7 +246,7 @@ describe("tailscale", () => {
   it("finds what holds a Serve port's root", () => {
     const target = { host: "127.0.0.1", port: 3773 };
     const status = JSON.stringify({
-      TCP: { "8443": { TCPForward: "127.0.0.1:22" } },
+      TCP: { "443": { HTTPS: true }, "8443": { TCPForward: "127.0.0.1:22" } },
       Web: {
         "box.tailnet.ts.net:443": {
           Handlers: { "/": { Proxy: "http://127.0.0.1:3773" }, "/x": { Proxy: "9000" } },
@@ -263,7 +263,7 @@ describe("tailscale", () => {
       },
     });
     assert.deepEqual(parseTailscaleServeRootHolders(status, 443, target), [
-      { ours: true },
+      { ours: true, host: "box.tailnet.ts.net" },
       { ours: false, loopback: { host: "::1", port: 4000 } },
     ]);
     assert.deepEqual(parseTailscaleServeRootHolders(status, 10000, target), [
@@ -274,6 +274,30 @@ describe("tailscale", () => {
     assert.deepEqual(parseTailscaleServeRootHolders(status, 8443, target), [{ ours: false }]);
     assert.deepEqual(parseTailscaleServeRootHolders("null", 443, target), []);
     assert.isUndefined(parseTailscaleServeRootHolders("not json", 443, target));
+    const holder = (host: string, proxy: string, https: boolean) =>
+      parseTailscaleServeRootHolders(
+        JSON.stringify({
+          TCP: { "443": { HTTPS: https } },
+          Web: { [host]: { Handlers: { "/": { Proxy: proxy } } } },
+        }),
+        443,
+        target,
+      );
+    assert.deepEqual(holder("BOX.TAILNET.TS.NET.:443", "http://127.0.0.1:3773", true), [
+      { ours: true, host: "box.tailnet.ts.net" },
+    ]);
+    for (const proxy of [
+      "http://other-host:3773",
+      "http://127.0.0.1:3773/path",
+      "https://127.0.0.1:3773",
+      "http://127.0.0.1:3773extra",
+    ]) {
+      assert.deepEqual(holder("box.tailnet.ts.net:443", proxy, true), [{ ours: true }]);
+    }
+    assert.deepEqual(holder("box.tailnet.ts.net:443", "http://127.0.0.1:3773", false), [
+      { ours: true },
+    ]);
+    assert.deepEqual(holder(":443", "http://127.0.0.1:3773", true), [{ ours: true }]);
   });
 
   it.effect("parses status facts", () =>
@@ -412,13 +436,40 @@ describe("tailscale", () => {
     readonly serveStatusDelay?: Duration.Input;
     readonly stallOnShutdown?: "status" | "off";
   }) => {
-    const state = { currentRoot: null as string | null, serveStatusCalls: 0, serveBgCalls: 0 };
+    const state = {
+      machineName: "desktop.tail.ts.net",
+      nameStatusUnavailable: false,
+      nameStatusSequence: [] as string[],
+      claimAfterNameRead: false,
+      extraRoutes: {} as Record<string, { Handlers: { "/": { Proxy: string } } }>,
+      serveArgs: [] as ReadonlyArray<string>[],
+      // Tailscale keeps the route under the old name when the machine is renamed.
+      routeNames: ["desktop.tail.ts.net"],
+      currentRoot: null as string | null,
+      serveStatusCalls: 0,
+      serveBgCalls: 0,
+    };
     const layer = Layer.mergeAll(
       layerSpawner(
         ChildProcessSpawner.make((command) => {
           const { args } = command as unknown as { readonly args: ReadonlyArray<string> };
           if (args[0] === "status") {
-            return Effect.succeed(mockHandle({ stdout: tailscaleStatusJson }));
+            if (args.includes("--peers=false")) {
+              state.machineName = state.nameStatusSequence.shift() ?? state.machineName;
+              if (state.claimAfterNameRead) {
+                state.extraRoutes[`${state.machineName}:8443`] = {
+                  Handlers: { "/": { Proxy: "http://other-host:9000" } },
+                };
+                state.claimAfterNameRead = false;
+              }
+            }
+            return Effect.succeed(
+              state.nameStatusUnavailable && args.includes("--peers=false")
+                ? mockHandle({ code: 1 })
+                : mockHandle({
+                    stdout: JSON.stringify({ Self: { DNSName: `${state.machineName}.` } }),
+                  }),
+            );
           }
           if (args[1] === "status") {
             state.serveStatusCalls += 1;
@@ -431,9 +482,13 @@ describe("tailscale", () => {
                       : JSON.stringify({
                           TCP: { "8443": { HTTPS: true } },
                           Web: {
-                            "desktop.tail.ts.net:8443": {
-                              Handlers: { "/": { Proxy: state.currentRoot } },
-                            },
+                            ...Object.fromEntries(
+                              state.routeNames.map((name) => [
+                                `${name}:8443`,
+                                { Handlers: { "/": { Proxy: state.currentRoot } } },
+                              ]),
+                            ),
+                            ...state.extraRoutes,
                           },
                         }),
                 });
@@ -444,10 +499,12 @@ describe("tailscale", () => {
               : Effect.succeed(handle);
           }
           if (args.includes("--bg")) {
+            state.serveArgs.push(args);
             state.serveBgCalls += 1;
             if (input.failServeBg?.(state.serveBgCalls)) {
               return Effect.succeed(mockHandle({ code: 1, stderr: "connection refused" }));
             }
+            state.routeNames = [...new Set([...state.routeNames, state.machineName])];
             state.currentRoot = "http://127.0.0.1:3773";
           }
           if (args[args.length - 1] === "off") {
@@ -530,6 +587,64 @@ describe("tailscale", () => {
       yield* TestClock.adjust(Duration.seconds(30));
       assert.equal(state.currentRoot, "http://127.0.0.1:3773");
       yield* Scope.close(scope, Exit.void);
+    }),
+  );
+
+  it.effect("manageTailscaleServe publishes under the new name after a machine rename", () =>
+    Effect.gen(function* () {
+      const { state, layer } = layerEmptyServePort({});
+      const scope = yield* Scope.make("sequential");
+      yield* manageTailscaleServe({ localPort: 3773, servePort: 8443 }).pipe(
+        Scope.provide(scope),
+        Effect.provide(layer),
+      );
+      state.machineName = "renamed.tail.ts.net";
+      yield* TestClock.adjust(Duration.seconds(30));
+      assert.deepEqual(state.routeNames, ["desktop.tail.ts.net", "renamed.tail.ts.net"]);
+
+      yield* TestClock.adjust(Duration.seconds(30));
+      assert.equal(state.serveBgCalls, 2, "a route under the current name is left alone");
+      assert.deepEqual(state.serveArgs, [
+        ["serve", "--bg", "--https=8443", "http://127.0.0.1:3773"],
+        ["serve", "--bg", "--https=8443", "http://127.0.0.1:3773"],
+      ]);
+      yield* Scope.close(scope, Exit.void);
+    }),
+  );
+
+  it.effect.each([
+    "ambiguous",
+    "unreachable-status",
+    "different-tailnet",
+    "other-live-root",
+    "identity-changed-during-repair",
+    "root-claimed-during-repair",
+  ] as const)("does not repair a renamed route when %s", (reason) =>
+    Effect.gen(function* () {
+      const { state, layer } = layerEmptyServePort({});
+      const scope = yield* Scope.make("sequential");
+      yield* manageTailscaleServe({ localPort: 3773, servePort: 8443 }).pipe(
+        Scope.provide(scope),
+        Effect.provide(layer),
+      );
+      state.machineName =
+        reason === "different-tailnet" ? "renamed.other.ts.net" : "renamed.tail.ts.net";
+      if (reason === "ambiguous") state.currentRoot = "http://other-host:3773";
+      if (reason === "unreachable-status") state.nameStatusUnavailable = true;
+      if (reason === "identity-changed-during-repair") {
+        state.nameStatusSequence = ["renamed.tail.ts.net", "renamed.other.ts.net"];
+      }
+      if (reason === "root-claimed-during-repair") state.claimAfterNameRead = true;
+      if (reason === "other-live-root") {
+        state.extraRoutes["renamed.tail.ts.net:8443"] = {
+          Handlers: { "/": { Proxy: "http://other-host:9000" } },
+        };
+      }
+      yield* TestClock.adjust(Duration.seconds(30));
+      assert.equal(state.serveBgCalls, 1);
+      assert.deepEqual(state.routeNames, ["desktop.tail.ts.net"]);
+      yield* Scope.close(scope, Exit.void);
+      assert.isNotNull(state.currentRoot, "cleanup cannot turn off another or old-name root");
     }),
   );
 

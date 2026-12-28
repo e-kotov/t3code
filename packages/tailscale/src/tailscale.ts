@@ -471,6 +471,17 @@ export class TailscaleServeHttpsDisabledError extends Schema.TaggedError<Tailsca
   }
 }
 
+const publishTailscaleServe = (input: {
+  readonly localPort: number;
+  readonly servePort?: number;
+  readonly localHost?: string;
+}) => {
+  const servePort = input.servePort ?? DEFAULT_TAILSCALE_SERVE_PORT;
+  const localHost = input.localHost ?? "127.0.0.1";
+  const args = ["serve", "--bg", `--https=${servePort}`, `http://${localHost}:${input.localPort}`];
+  return runTailscaleCommand(args, TAILSCALE_SERVE_TIMEOUT);
+};
+
 export const ensureTailscaleServe = Effect.fn("tailscale.ensureTailscaleServe")(function* (input: {
   readonly localPort: number;
   readonly servePort?: number;
@@ -486,10 +497,7 @@ export const ensureTailscaleServe = Effect.fn("tailscale.ensureTailscaleServe")(
   if (Option.isSome(status) && status.value.httpsServeEnabled === false) {
     return yield* new TailscaleServeHttpsDisabledError();
   }
-  const servePort = input.servePort ?? DEFAULT_TAILSCALE_SERVE_PORT;
-  const localHost = input.localHost ?? "127.0.0.1";
-  const args = ["serve", "--bg", `--https=${servePort}`, `http://${localHost}:${input.localPort}`];
-  return yield* runTailscaleCommand(args, TAILSCALE_SERVE_TIMEOUT);
+  return yield* publishTailscaleServe(input);
 });
 
 /** A Serve route: a web handler at `mount` on `servePort`, or a TCP forward without one. */
@@ -545,7 +553,13 @@ export const disableTailscaleServeTcp = (servePort: number) =>
 
 const TailscaleServeConfigJson = Schema.Struct({
   TCP: Schema.optional(
-    Schema.Record(Schema.String, Schema.Struct({ TCPForward: Schema.optional(Schema.String) })),
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        TCPForward: Schema.optional(Schema.String),
+        HTTPS: Schema.optional(Schema.Unknown),
+      }),
+    ),
   ),
   Web: Schema.optional(
     Schema.Record(
@@ -696,8 +710,43 @@ export const readTailscaleServeRoutesTo = (target: {
 
 /** A handler at the root of a Serve port: this server's, or another with the loopback port it dials. */
 export type TailscaleServeRootHolder =
-  | { readonly ours: true }
+  | { readonly ours: true; readonly host?: string }
   | { readonly ours: false; readonly loopback?: { readonly host: string; readonly port: number } };
+
+// A rename repair needs an unambiguous HTTPS root under a valid MagicDNS name, not merely a
+// hostname that might resolve to the local listener.
+const canonicalMagicDnsHost = (value: string): string | undefined => {
+  const name = value.toLowerCase().replace(/\.$/u, "");
+  return name.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}ts\.net$/u.test(name)
+    ? name
+    : undefined;
+};
+
+const exactRenameRootHost = (
+  hostPort: string,
+  servePort: number,
+  url: string,
+  target: { readonly host: string; readonly port: number },
+  https: unknown,
+): string | undefined => {
+  const separator = hostPort.lastIndexOf(":");
+  if (https !== true || separator <= 0 || hostPort.slice(separator + 1) !== String(servePort))
+    return undefined;
+  if (reachesTarget(url, target)?.reach !== "exact" || !isLocalLoopbackHost(target.host))
+    return undefined;
+  if (!URL.canParse(url)) return undefined;
+  const proxy = new URL(url);
+  if (
+    proxy.protocol !== "http:" ||
+    proxy.username ||
+    proxy.password ||
+    proxy.pathname !== "/" ||
+    proxy.search ||
+    proxy.hash
+  )
+    return undefined;
+  return canonicalMagicDnsHost(hostPort.slice(0, separator));
+};
 
 /**
  * What answers at the root of `servePort` outside any Tailscale Service, where
@@ -716,11 +765,20 @@ export const parseTailscaleServeRootHolders = (
   const web = Object.entries(config?.Web ?? {}).flatMap(
     ([hostPort, site]): ReadonlyArray<TailscaleServeRootHolder> => {
       const root = site.Handlers?.["/"];
-      if (Number(hostPort.slice(hostPort.lastIndexOf(":") + 1)) !== servePort || root === undefined)
-        return [];
+      const separator = hostPort.lastIndexOf(":");
+      if (Number(hostPort.slice(separator + 1)) !== servePort || root === undefined) return [];
       if (root.Proxy === undefined) return [{ ours: false }];
       const url = expandProxy(root.Proxy);
-      if (reachesTarget(url, target) !== undefined) return [{ ours: true }];
+      if (reachesTarget(url, target) !== undefined) {
+        const host = exactRenameRootHost(
+          hostPort,
+          servePort,
+          url,
+          target,
+          config?.TCP?.[String(servePort)]?.HTTPS,
+        );
+        return [host === undefined ? { ours: true } : { ours: true, host }];
+      }
       const dialed = dialedHostPort(url);
       return [
         dialed !== undefined && isLocalLoopbackHost(dialed.host)
@@ -748,6 +806,20 @@ const readTailscaleServeRootHolders = (
     }),
   );
 
+// Read on every repair round, so it leaves out the peer list, which grows with the tailnet.
+const readCurrentMagicDnsName = readTailscaleOutput("status", [
+  "status",
+  "--json",
+  "--peers=false",
+]).pipe(
+  Effect.flatMap(parseTailscaleStatus),
+  Effect.map((status) =>
+    status.running === false || status.httpsServeEnabled === false || status.magicDnsName === null
+      ? null
+      : (canonicalMagicDnsHost(status.magicDnsName) ?? null),
+  ),
+);
+
 /**
  * Who holds the root of `servePort`: nobody, the server at `target`, only dead loopback ports (an
  * unclean exit leaves one), or another live server or app, whose route must be left alone.
@@ -767,12 +839,36 @@ export const readTailscaleServeRootHolder = Effect.fn("tailscale.readTailscaleSe
   },
 );
 
+// Only the managed periodic repair may interpret an old-name HTTPS root as a rename. Keep the
+// public holder API (also used by CLI pairing and dev share) unchanged.
+const readTailscaleServeRenameTarget = Effect.fn("tailscale.readTailscaleServeRenameTarget")(
+  function* (servePort: number, target: { readonly host: string; readonly port: number }) {
+    const holders = yield* readTailscaleServeRootHolders(servePort, target);
+    if (holders.length === 0 || holders.some((holder) => !holder.ours || holder.host === undefined))
+      return null;
+    const currentName = yield* readCurrentMagicDnsName.pipe(Effect.orElseSucceed(() => null));
+    if (currentName === null) return null;
+    const tailnet = currentName.slice(currentName.indexOf("."));
+    if (
+      holders.some(
+        (holder) =>
+          !holder.ours ||
+          holder.host === undefined ||
+          holder.host === currentName ||
+          holder.host.slice(holder.host.indexOf(".")) !== tailnet,
+      )
+    )
+      return null;
+    return currentName;
+  },
+);
+
 const TAILSCALE_SERVE_REPAIR_INTERVAL = Duration.seconds(30);
 
 /**
  * Publishes `localHost:localPort` on Tailscale Serve's HTTPS `servePort` for the lifetime of the
- * scope, leaving another live server's route alone, claiming the port once it is empty or left on
- * a dead port, and turning off only the root route we still own on release. Returns whether
+ * scope, leaving another live server's route alone, claiming the port once it is empty or holds
+ * only dead routes, and turning off only the root route we still own on release. Returns whether
  * startup published the route.
  */
 export const manageTailscaleServe = Effect.fn("tailscale.manageTailscaleServe")(function* (input: {
@@ -898,24 +994,34 @@ export const manageTailscaleServe = Effect.fn("tailscale.manageTailscaleServe")(
   if (configured === null) return false;
 
   // Startup can fail to publish and the route can go stale later, so whoever finds the port
-  // empty or held by a dead port takes it.
+  // empty or holding only dead routes takes it.
   yield* Effect.sleep(TAILSCALE_SERVE_REPAIR_INTERVAL).pipe(
     Effect.andThen(readHolder),
     Effect.flatMap((holder) =>
-      holder === "none" || holder === "dead"
-        ? ensureTailscaleServe({
-            localPort: configured.route.localPort,
-            servePort: configured.route.servePort,
-            localHost: configured.route.urlHost,
-          }).pipe(
-            Effect.andThen(
-              Effect.logInfo("Tailscale Serve repaired", {
-                localPort: configured.route.localPort,
-                servePort: configured.route.servePort,
-              }),
-            ),
-          )
-        : Effect.void,
+      Effect.gen(function* () {
+        const input = {
+          localPort: configured.route.localPort,
+          servePort: configured.route.servePort,
+          localHost: configured.route.urlHost,
+        };
+        if (holder === "none" || holder === "dead") {
+          yield* ensureTailscaleServe(input);
+        } else if (holder === "ours") {
+          const renamed = yield* readTailscaleServeRenameTarget(input.servePort, target);
+          if (renamed === null) return;
+          // Recheck both the root owner and the expected DNS identity immediately before serving.
+          // A changed profile, a new owner or an unreadable status must not trigger a publish.
+          const confirmed = yield* readTailscaleServeRenameTarget(input.servePort, target);
+          if (confirmed !== renamed) return;
+          yield* publishTailscaleServe(input);
+        } else {
+          return;
+        }
+        yield* Effect.logInfo("Tailscale Serve repaired", {
+          localPort: configured.route.localPort,
+          servePort: configured.route.servePort,
+        });
+      }),
     ),
     Effect.ignore,
     Effect.forever,
