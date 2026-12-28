@@ -20,7 +20,10 @@ import {
   type ConnectionAttemptError,
   type SupervisorConnectionState,
 } from "./model.ts";
-import { ManagedRelayRequestFailedError } from "../relay/managedRelay.ts";
+import {
+  ManagedRelayRequestFailedError,
+  ManagedRelayRequestTimeoutError,
+} from "../relay/managedRelay.ts";
 
 const backoff = (lastFailure: ConnectionAttemptError): SupervisorConnectionState => ({
   ...AVAILABLE_CONNECTION_STATE,
@@ -106,6 +109,28 @@ describe("presentConnectionDiagnosis", () => {
       "tunnel:unchecked",
       "server:unchecked",
     ]);
+  });
+
+  it("distinguishes a relay timeout from network reachability failure", () => {
+    const error = new ManagedRelayRequestTimeoutError({
+      activity: "Relay environment connection",
+      timeoutMs: 15_000,
+      traceId: null,
+    });
+    const failure = mapManagedRelayError(error);
+    const state = backoff(failure);
+    expect(failure.reason).toBe("timeout");
+    expect(failure.hop).toBe("relay");
+    expect(diagnose(state)?.headline).toBe("T3 Connect did not answer in time");
+    expect(diagnose(state)?.steps).toContain("Wait a few minutes. T3 Code retries on its own.");
+    expect(diagnose(state)?.retryAttempt).toBe(3);
+    expect(results(state)).toEqual([
+      "device:ok",
+      "relay:failed",
+      "tunnel:unchecked",
+      "server:unchecked",
+    ]);
+    expect(error.message).toContain("T3 Connect may be slow right now");
   });
 
   it("uses the relay health check before any connect attempt fails", () => {
