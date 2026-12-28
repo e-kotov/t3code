@@ -10,12 +10,19 @@ import { expect, it, vi } from "vite-plus/test";
 import { IdleThreadSettings, type IdleThreadMachineTarget } from "./IdleThreadSettings";
 
 const numberInputs = vi.hoisted(
-  () => new Map<string, { value: string; onEndEditing: (event: { nativeEvent: { text: string } }) => void }>(),
+  () =>
+    new Map<
+      string,
+      { value: string; onEndEditing: (event: { nativeEvent: { text: string } }) => void }
+    >(),
 );
 
 vi.mock("react-native", () => ({
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  TextInput: ({ accessibilityLabel, ...props }: {
+  TextInput: ({
+    accessibilityLabel,
+    ...props
+  }: {
     accessibilityLabel: string;
     value: string;
     onEndEditing: (event: { nativeEvent: { text: string } }) => void;
@@ -93,7 +100,9 @@ function setup(target: IdleThreadMachineTarget, others: ReadonlyArray<IdleThread
   const previous = globals.IS_REACT_ACT_ENVIRONMENT;
   globals.IS_REACT_ACT_ENVIRONMENT = true;
   const render = (target: IdleThreadMachineTarget) =>
-    act(() => root.render(<IdleThreadSettings machine={target} others={others} canWrite onSave={onSave} />));
+    act(() =>
+      root.render(<IdleThreadSettings machine={target} others={others} canWrite onSave={onSave} />),
+    );
   render(target);
   return {
     host,
@@ -190,9 +199,13 @@ it.each(["off", { idleMinutes: 50, minContextTokens: 300_000 }] as const)(
 
 it("rolls back a stale Android cutoff edit and displays a newer Orchestrator Off", async () => {
   const capabilities = { machineIdlePolicy: true, modelAwareIdlePolicy: true };
-  const target = machine("Phone", {
-    machineIdlePolicy: { mode: "compact", antigravityOrchestrator: {} },
-  }, capabilities);
+  const target = machine(
+    "Phone",
+    {
+      machineIdlePolicy: { mode: "compact", antigravityOrchestrator: {} },
+    },
+    capabilities,
+  );
   using screen = setup(target, []);
   await screen.press("Advanced");
   const label = "Antigravity Orchestrator · Idle time (min)";
@@ -205,11 +218,19 @@ it("rolls back a stale Android cutoff edit and displays a newer Orchestrator Off
     machineIdlePolicy: { antigravityOrchestrator: { idleMinutes: 42 } },
   });
   expect(numberInputs.get(label)?.value).toBe("55");
-  screen.render(machine("Phone", {
-    machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" },
-  }, capabilities));
+  screen.render(
+    machine(
+      "Phone",
+      {
+        machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" },
+      },
+      capabilities,
+    ),
+  );
   expect(screen.host.querySelector(`input[aria-label="${label}"]`)).toBeNull();
-  expect([...screen.host.querySelectorAll('[aria-checked="true"]')].map((row) => row.textContent)).toContain("Off");
+  expect(
+    [...screen.host.querySelectorAll('[aria-checked="true"]')].map((row) => row.textContent),
+  ).toContain("Off");
 });
 
 it("reports a machine that cannot take Never instead of skipping it", async () => {

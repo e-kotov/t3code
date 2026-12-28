@@ -147,12 +147,20 @@ it("switches Antigravity Orchestrator from inherited settings to Off", async () 
 
 it("restores a rejected Orchestrator number edit and follows the refreshed mode", async () => {
   const capabilities = { ...FORK, modelAwareIdlePolicy: true };
-  const custom = view(machine("Mac", {
-    machineIdlePolicy: { mode: "compact", antigravityOrchestrator: {} },
-  }, capabilities));
+  const custom = view(
+    machine(
+      "Mac",
+      {
+        machineIdlePolicy: { mode: "compact", antigravityOrchestrator: {} },
+      },
+      capabilities,
+    ),
+  );
   await using screen = await render(custom.element);
   await screen.getByRole("button", { name: "Advanced" }).click();
-  const wait = screen.getByRole("spinbutton", { name: "Antigravity Orchestrator · Idle time (min)" });
+  const wait = screen.getByRole("spinbutton", {
+    name: "Antigravity Orchestrator · Idle time (min)",
+  });
   await userEvent.clear(wait);
   await userEvent.type(wait, "42");
   await userEvent.keyboard("{Enter}");
@@ -163,12 +171,20 @@ it("restores a rejected Orchestrator number edit and follows the refreshed mode"
   const [, reject] = custom.onSave.mock.calls[0]!;
   reject!();
   await expect.element(wait).toHaveValue(55);
-  const off = view(machine("Mac", {
-    machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" },
-  }, capabilities));
+  const off = view(
+    machine(
+      "Mac",
+      {
+        machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" },
+      },
+      capabilities,
+    ),
+  );
   await screen.rerender(off.element);
   await expect.element(wait).not.toBeInTheDocument();
-  await expect.element(screen.getByRole("combobox", { name: "Antigravity Orchestrator" })).toHaveTextContent("Off");
+  await expect
+    .element(screen.getByRole("combobox", { name: "Antigravity Orchestrator" }))
+    .toHaveTextContent("Off");
   expect(off.onSave).not.toHaveBeenCalled();
 });
 

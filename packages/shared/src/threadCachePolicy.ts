@@ -391,7 +391,10 @@ function withoutThreadIdleActions({ threadCachePolicies, cacheWarmingSessions }:
 }
 
 /** Check against the current policy before applying a write. Retained cutoffs aren't active. */
-export function isStaleIdleCutoffEdit(current: ServerSettings, patch: ServerSettingsPatch): boolean {
+export function isStaleIdleCutoffEdit(
+  current: ServerSettings,
+  patch: ServerSettingsPatch,
+): boolean {
   const edit = patch.machineIdlePolicy;
   if (edit == null) return false;
   const orchestrator = edit.antigravityOrchestrator;

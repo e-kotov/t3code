@@ -200,7 +200,9 @@ it("decodes older machine policies and round-trips an optional Orchestrator over
 });
 
 it("distinguishes stale number edits from explicit Custom mode and bulk copy", () => {
-  const base = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { machineIdlePolicy: { mode: "compact" } });
+  const base = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+    machineIdlePolicy: { mode: "compact" },
+  });
   const off = applyServerSettingsPatch(base, orchestratorIdleModePatch("off"));
   const custom = applyServerSettingsPatch(off, orchestratorIdleModePatch("custom"));
   const idleMinutes = 45;
@@ -213,14 +215,19 @@ it("distinguishes stale number edits from explicit Custom mode and bulk copy", (
   }
   expect(isStaleIdleCutoffEdit(off, decodePatch(orchestratorIdleModePatch("custom")))).toBe(false);
   const capabilities = { machineIdlePolicy: true, modelAwareIdlePolicy: true };
-  const patch = copyIdleThreadSettingsPatch({ settings: custom, capabilities }, { settings: off, capabilities });
+  const patch = copyIdleThreadSettingsPatch(
+    { settings: custom, capabilities },
+    { settings: off, capabilities },
+  );
   expect(isStaleIdleCutoffEdit(off, decodePatch(patch))).toBe(false);
 });
 
 it.each(["claudeAgent", "codex", "antigravity"] as const)(
   "rejects a stale %s cutoff after disabling or removing the machine policy",
   (driver) => {
-    const active = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { machineIdlePolicy: { mode: "compact" } });
+    const active = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      machineIdlePolicy: { mode: "compact" },
+    });
     const edit = { machineIdlePolicy: { [driver]: { idleMinutes: 40 } } };
     for (const machineIdlePolicy of [{ mode: "off" } as const, null]) {
       const stopped = applyServerSettingsPatch(active, { machineIdlePolicy });
