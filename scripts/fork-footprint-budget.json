@@ -254,6 +254,7 @@
     "apps/server/src/cloud/pinnedRuntime.test.ts": 87,
     "apps/server/src/cloud/pinnedRuntime.ts": 2,
     "apps/server/src/environment/ServerEnvironment.ts": 9,
+    "apps/server/src/git/GitManager.test.ts": 48,
     "apps/server/src/http.ts": 4,
     "apps/server/src/mcp/LaunchNotices.test.ts": 179,
     "apps/server/src/mcp/LaunchNotices.ts": 243,
