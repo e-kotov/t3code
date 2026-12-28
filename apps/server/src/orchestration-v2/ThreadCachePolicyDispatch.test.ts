@@ -521,6 +521,7 @@ function checkMachineIdleTimer(scenario: {
       }),
     ).pipe(Layer.provide(runtime));
     const layerSettings = ServerSettings.layerTest(settings);
+    let reactorCursor: number;
     const layerOrchestrator = Layer.effect(
       Orchestrator.OrchestratorV2,
       Effect.gen(function* () {
@@ -528,6 +529,8 @@ function checkMachineIdleTimer(scenario: {
         const settingsService = yield* ServerSettings.ServerSettingsService;
         return Orchestrator.OrchestratorV2.of({
           ...orchestrator,
+          // Anchor each subscription before startup so the first completion cannot slip past it.
+          streamReactorEvents: (reactor) => orchestrator.streamReactorEvents(reactor, reactorCursor),
           dispatch: (command) =>
             Effect.gen(function* () {
               if (scenario.beforeAcceptance !== undefined && command.type === "message.dispatch") {
@@ -613,7 +616,11 @@ function checkMachineIdleTimer(scenario: {
         ],
       });
       const firstScope = yield* Scope.fork(yield* Effect.scope);
-      const start = IdleCompactionService.make.pipe(Effect.flatMap((service) => service.start()));
+      const start = Effect.gen(function* () {
+        reactorCursor = yield* sink.latestSequence();
+        const service = yield* IdleCompactionService.make;
+        yield* service.start();
+      });
       yield* start.pipe(Scope.provide(firstScope));
       yield* Deferred.await(initialRefresh);
       yield* sink.write({
