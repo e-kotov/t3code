@@ -50,6 +50,30 @@ describe("add project shared logic", () => {
     }
   });
 
+  it("clones the repository when given a git clone command", () => {
+    const url = "https://github.com/octocat/Hello-World.git";
+    expect(normalizePastedCloneUrl(`git clone ${url}`)).toBe(url);
+    expect(normalizePastedCloneUrl("git clone git@github.com:octocat/Hello-World.git")).toBe(
+      "git@github.com:octocat/Hello-World.git",
+    );
+    expect(normalizePastedCloneUrl("git clone ssh://git@github.com/octocat/Hello-World.git")).toBe(
+      "ssh://git@github.com/octocat/Hello-World.git",
+    );
+    for (const unchanged of [
+      `git clone --depth 1 ${url}`,
+      "git clone demo.git",
+      `git clone ${url} destination`,
+      `git clone "${url}"`,
+      `git\nclone ${url}`,
+      `git clone ${url}>file`,
+      `git clone ${url}\`echo\``,
+      `git clone ${url}$(whoami)`,
+      `git clone ${url}\\suffix`,
+    ]) {
+      expect(normalizePastedCloneUrl(unchanged)).toBe(unchanged);
+    }
+  });
+
   it("clones the repository when given a page URL copied from the browser", () => {
     for (const [pageUrl, pageRoute, repository] of [
       ["https://github.com/pingdotgg/t3code/tree/main", "/tree/", "t3code"],
