@@ -55,7 +55,7 @@ function access(account: LimitAccount, expected: ReadonlySet<string> | undefined
   let blockedUntil = 0;
   for (const w of checks) {
     const expired = usageWindowExpired(w, cutoff);
-    const spent = !expired && w.usedPercent >= 100;
+    const spent = !expired && w.usedPercent >= 100 && w.overageAllowed !== true;
     if (spent) empty.push(w);
     const until = spent ? (resetMillis(w) ?? Infinity) : 0;
     if (byFamily && !(account.driver === "cursor" && w.id === "totalPercentUsed")) {
@@ -93,17 +93,8 @@ function limitCell(member: LimitPoolMember, row: ReturnType<typeof access>, now:
   const at = resetMillis(window);
   const stale = usageWindowExpired(window, row.cutoff);
   const scoped = account.driver === "claudeAgent" && isScoped(window);
-  const blockers = row.empty.filter((empty) => {
-    if (scoped) return true;
-    if (account.driver === "opencode" && window.id === "go_rolling") {
-      return empty.id === "go_weekly" || empty.id === "go_monthly";
-    }
-    if (window.kind !== "session" || empty.kind !== "weekly") return false;
-    if (account.driver === "antigravity") {
-      return modelFamily(account, empty) === modelFamily(account, window);
-    }
-    return account.driver === "codex" || account.driver === "claudeAgent";
-  });
+  // Keep the dashboard and compact availability display on the same explicit pairings.
+  const blockers = scoped ? row.empty : member.blockedBy ? [member.blockedBy] : [];
   const unlock = blockers.length ? Math.max(...blockers.map((w) => resetMillis(w) ?? Infinity)) : 0;
   const locked = !stale && unlock > 0 && window.usedPercent < 100;
   const late =

@@ -164,6 +164,7 @@ function SegmentPopover({
   account,
   badgeText,
   window,
+  blockedBy,
   reset,
   now,
   redeem,
@@ -172,6 +173,7 @@ function SegmentPopover({
   readonly account: LimitAccount;
   readonly badgeText: string | undefined;
   readonly window: LimitPoolMember["window"];
+  readonly blockedBy?: string;
   readonly reset: LimitPoolWindow["resets"][number] | undefined;
   readonly now: number;
   readonly redeem: ReturnType<typeof useResetCredit> | null;
@@ -183,7 +185,7 @@ function SegmentPopover({
   const m = useMessages();
   const remaining = remainingPercent(window);
   const displayed = usageLimitDisplayPercent(remaining, showUsed);
-  const timeLeft = paceRemainingPercent(window, now);
+  const timeLeft = blockedBy ? null : paceRemainingPercent(window, now);
   const resetsIn = formatResetsIn(window, now, m, "in");
   const where =
     account.environments.length > 0
@@ -240,6 +242,7 @@ function SegmentPopover({
         >
           {displayed}%
         </Row>
+        {blockedBy ? <Row label={gt`Unavailable`}>{blockedBy}</Row> : null}
         {window.resetsAt ? (
           <Row label={gt({ context: "when the usage window resets" })`Resets`}>
             {formatUpcomingTimestamp(window.resetsAt, timestampFormat, now, undefined, m)}
@@ -315,7 +318,8 @@ function ActiveSegmentPopover({
           member.account.key === payload.account.key &&
           member.window.id === payload.window.id &&
           member.window.kind === payload.window.kind &&
-          Boolean(member.account.redeem) === Boolean(payload.redeem),
+          Boolean(member.account.redeem) === Boolean(payload.redeem) &&
+          member.blockedBy?.label === payload.blockedBy,
       ),
     ),
   );
@@ -353,6 +357,7 @@ function PoolSegment({
 }: {
   readonly account: LimitAccount;
   readonly window: LimitPoolMember["window"];
+  readonly blockedBy?: string;
   readonly reset: LimitPoolWindow["resets"][number] | undefined;
   readonly refillPercent: number;
   readonly color: string;
@@ -408,6 +413,7 @@ function RedeemableSegment({
 function SegmentTriggers({
   account,
   window,
+  blockedBy,
   reset,
   redeem,
   refillPercent,
@@ -424,10 +430,16 @@ function SegmentTriggers({
 }) {
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const popover = use(SegmentPopoverContext) ?? undefined;
-  const payload: SegmentPayload = { account, window, reset, redeem };
+  const payload: SegmentPayload = {
+    account,
+    window,
+    reset,
+    redeem,
+    ...(blockedBy ? { blockedBy } : {}),
+  };
   const remaining = remainingPercent(window);
   const displayed = usageLimitDisplayPercent(remaining, showUsed);
-  const timeLeft = paceRemainingPercent(window, now);
+  const timeLeft = blockedBy ? null : paceRemainingPercent(window, now);
   const pacePercent = timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed);
   const [segmentRef, paceMark] = usePaceMark(pacePercent);
   const fullHeightMarker = !showAccountName && pacePercent !== null;
@@ -442,6 +454,7 @@ function SegmentTriggers({
     showUsed
       ? gt`${{ name }}: ${{ used: displayed }}% used`
       : gt`${{ name }}: ${{ remaining }}% left`,
+    blockedBy ? `${gt`Unavailable`} · ${blockedBy}` : null,
     resetsIn,
     timeLeft === null ? null : gt`${{ timeLeft }}% of the window left`,
     credits
@@ -456,7 +469,7 @@ function SegmentTriggers({
   ]
     .filter(Boolean)
     .join(", ");
-  const showRefillHatch = remaining < 100 && Boolean(reset) && refillPercent > 0;
+  const showRefillHatch = !blockedBy && remaining < 100 && Boolean(reset) && refillPercent > 0;
   const hatchWidth = Math.min(100 - remaining, refillPercent);
   // A bare 45° gradient repeats every 5√2px, so some stripes rasterize thinner; a whole-pixel tile doesn't.
   const hatchPattern = {
@@ -475,6 +488,7 @@ function SegmentTriggers({
             type="button"
             style={{ gridColumn: index, gridRow: 1 }}
             aria-label={segmentLabel}
+            data-quota-blocked={blockedBy !== undefined || undefined}
             className="relative h-5 min-w-0 cursor-pointer rounded-md bg-muted text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[popup-open]:ring-1 data-[popup-open]:ring-inset data-[popup-open]:ring-border @2xl/pool:h-8"
           />
         }
@@ -597,7 +611,7 @@ function LegendRow({
 }) {
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const popover = use(SegmentPopoverContext) ?? undefined;
-  const { account, window } = payload;
+  const { account, window, blockedBy } = payload;
   const remaining = remainingPercent(window);
   const m = useMessages();
   const resetsIn = formatResetsIn(window, now, m, "refill");
@@ -625,7 +639,7 @@ function LegendRow({
         {usageLimitDisplayPercent(remaining, showUsed)}%
       </span>
       <span className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
-        {resetsIn ?? ""}
+        {blockedBy ? [gt`Unavailable`, resetsIn].filter(Boolean).join(" · ") : (resetsIn ?? "")}
         {credits ? (
           <>
             {resetsIn ? <span aria-hidden>·</span> : null}
@@ -674,10 +688,15 @@ function PoolBar({
             <PoolSegment
               key={member.account.key}
               account={member.account}
-              window={member.window}
+              window={member.reported}
+              {...(member.blockedBy ? { blockedBy: member.blockedBy.label } : {})}
               reset={restores.get(member.account.key)}
               refillPercent={member.refillPercent}
-              color={normalizeProviderAccentColor(member.account.accentColor) ?? color}
+              color={
+                member.blockedBy
+                  ? "var(--muted-foreground)"
+                  : (normalizeProviderAccentColor(member.account.accentColor) ?? color)
+              }
               now={now}
               index={position + 1}
               showAccountName={pool.columns.length > 1}
@@ -725,7 +744,7 @@ function PoolWindowCard({
         ) : null}
         <span className="flex items-baseline gap-2">
           <span className="text-3xl font-semibold text-foreground tabular-nums">
-            {usageLimitDisplayPercent(pool.remainingPercent, showUsed)}%
+            {showUsed ? pool.reportedUsedPercent : pool.remainingPercent}%
           </span>
           <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
             <span>

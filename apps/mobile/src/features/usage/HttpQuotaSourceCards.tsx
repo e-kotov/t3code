@@ -3,6 +3,7 @@ import {
   remainingPercent,
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
+import { blockingHttpQuotaWindow } from "@t3tools/shared/forkQuotaAvailability";
 import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
@@ -31,6 +32,7 @@ export function HttpQuotaSourceCards({
               <Text className="text-sm font-t3-medium text-foreground">{account.label}</Text>
               {account.windows.map((window) => {
                 const remaining = remainingPercent(window);
+                const blockedBy = blockingHttpQuotaWindow(source, account, window, now);
                 const reset = resetLabels(window, now, m);
                 return (
                   <View key={window.id} className="flex-row justify-between gap-3">
@@ -39,6 +41,7 @@ export function HttpQuotaSourceCards({
                       {showUsed
                         ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
                         : gt`${{ remaining }}% left`}
+                      {blockedBy ? ` · ${gt`Unavailable`}` : ""}
                       {reset ? ` · ${reset.compact}` : ""}
                     </Text>
                   </View>

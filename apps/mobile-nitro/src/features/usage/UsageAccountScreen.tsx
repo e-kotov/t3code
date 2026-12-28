@@ -187,8 +187,9 @@ export function UsageAccountScreen() {
   const pool = collectLimitPools(accounts, now)
     .find((candidate) => candidate.driver === account?.driver)
     ?.windows.find((candidate) => candidate.id === windowId && candidate.kind === windowKind);
-  const window = pool?.members.find((member) => member.account.key === accountKey)?.window;
-  const evenPace = window ? paceRemainingPercent(window, now) : null;
+  const member = pool?.members.find((member) => member.account.key === accountKey);
+  const window = member?.reported;
+  const evenPace = window && !member?.blockedBy ? paceRemainingPercent(window, now) : null;
   const reset = pool?.resets.find((candidate) => candidate.member.account.key === accountKey);
 
   return (
@@ -236,6 +237,11 @@ export function UsageAccountScreen() {
                   )
                 : m(msg`${{ remaining: remainingPercent(window) }}% left`)}
             </Text>
+            {member?.blockedBy ? (
+              <Text fontSize={14} color={theme.secondary}>
+                {m(msg("Unavailable"))} · {member.blockedBy.label}
+              </Text>
+            ) : null}
             {window.resetsAt ? (
               <Text fontSize={14} color={theme.secondary}>
                 {m(

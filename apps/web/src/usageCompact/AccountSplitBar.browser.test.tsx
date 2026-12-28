@@ -297,3 +297,44 @@ it("shows initials fallback for unnamed accounts in a mixed-name legend", async 
   await expect.element(page.elementLocator(label)).toBeVisible();
   expect(label.textContent).toBe("LE");
 });
+
+it("greys a weekly-blocked account's reported session without inflating the compact quota", async () => {
+  const personal = agy("A1", 59);
+  const blocked = agy("A2", 100, "A2", "2026-12-09T22:10:00Z");
+  const { screen, agy: column } = await openAntigravity([
+    {
+      ...personal,
+      quotaPlan: { preset: "ai-ultra" },
+      limits: {
+        ...personal.limits,
+        windows: personal.limits.windows.map((w) =>
+          w.kind === "session" ? { ...w, usedPercent: 1 } : w,
+        ),
+      },
+    },
+    {
+      ...blocked,
+      quotaPlan: { preset: "ai-pro" },
+      limits: {
+        ...blocked.limits,
+        windows: blocked.limits.windows.map((w) =>
+          w.kind === "session" ? { ...w, usedPercent: 0, resetsAt: undefined } : w,
+        ),
+      },
+    },
+  ]);
+  await using _screen = screen;
+  await expect.element(column.getByText("79%", { exact: true })).toBeVisible();
+  await expect.element(column.getByText("100%", { exact: true })).toBeVisible();
+  await expect.element(column.getByText("Unavailable", { exact: true })).toBeVisible();
+  const greySegment = column.getByRole("img", { name: /A2: 100% left.*Unavailable/ });
+  await expect.element(greySegment).toBeVisible();
+  expect(greySegment.element().getAttribute("data-quota-blocked")).toBe("true");
+  expect(greySegment.element().querySelector("[data-pace-marker]")).toBeNull();
+  expect((greySegment.element().firstElementChild as HTMLElement).style.opacity).toBe("0.35");
+  await expect
+    .element(
+      page.getByRole("button", { name: /^Usage remaining/ }).getByText("79%", { exact: true }),
+    )
+    .toBeVisible();
+});
