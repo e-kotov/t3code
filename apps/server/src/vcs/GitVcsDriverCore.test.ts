@@ -7165,6 +7165,22 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
+    it.effect("reports untracked files when Git's untracked-file setting is empty", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTmpDir();
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        yield* initRepoWithCommit(cwd);
+        yield* writeTextFile(cwd, "new.txt", "local work\n");
+        yield* git(cwd, ["config", "status.showUntrackedFiles", ""]);
+        const status = yield* driver.statusDetailsLocal(cwd);
+        assert.isTrue(status.hasWorkingTreeChanges);
+        assert.deepStrictEqual(
+          status.workingTree.files.map((file) => file.path),
+          ["new.txt"],
+        );
+      }),
+    );
+
     it.effect(
       "counts many untracked files exactly while collapsing their directory in status",
       () =>

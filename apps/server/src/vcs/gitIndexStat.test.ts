@@ -235,12 +235,31 @@ describe("indexHasAdditionalEntries", () => {
         git(repo, ["add", "a.txt"]);
         assert.strictEqual(indexHasAdditionalEntries(NodeFS.readFileSync(indexPath), base), false);
 
+        git(repo, ["config", "core.ignorecase", "true"]);
+        NodeFS.writeFileSync(NodePath.join(repo, ".git", "info", "exclude"), "sub/b.txt\n");
         NodeFS.writeFileSync(NodePath.join(repo, "sub", "b.txt"), "beta\n");
-        git(repo, ["add", "sub/b.txt"]);
+        git(repo, ["add", "-f", "sub/b.txt"]);
         const withSub = NodeFS.readFileSync(indexPath);
         assert.strictEqual(indexHasAdditionalEntries(withSub, base), true);
         assert.strictEqual(indexHasAdditionalEntries(withSub, base, { prefix: "other/" }), false);
         assert.strictEqual(indexHasAdditionalEntries(withSub, base, { prefix: "sub/" }), true);
+        assert.strictEqual(
+          indexHasAdditionalEntries(withSub, base, { prefix: "other/", ignoreCase: true }),
+          false,
+        );
+        assert.strictEqual(
+          indexHasAdditionalEntries(withSub, base, { prefix: "SUB/", ignoreCase: true }),
+          true,
+        );
+        assert.strictEqual(
+          indexHasAdditionalEntries(withSub, base, { prefix: "sub2/", ignoreCase: true }),
+          false,
+        );
+        // Case-insensitive non-ASCII workspace names keep the prior full scan.
+        assert.strictEqual(
+          indexHasAdditionalEntries(withSub, base, { prefix: "Öther/", ignoreCase: true }),
+          true,
+        );
         assert.strictEqual(
           indexHasAdditionalEntries(withSub, base, { ignorePaths: new Set(["sub/b.txt"]) }),
           false,
