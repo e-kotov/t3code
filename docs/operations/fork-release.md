@@ -73,10 +73,14 @@ be available (normally three days). Future full releases include Termux automati
 
 ## Nightly prereleases
 
-`nightly-fork.yml` attempts a release at 04:47 UTC each day. It skips a commit that already
+`nightly-fork.yml` schedules a release at 18:47 UTC each day (19:47 in Berlin in winter,
+20:47 in summer), targeting core publication before 07:00 Berlin time the following morning.
+GitHub may delay scheduled starts; this is a target, not a guaranteed completion time.
+The release uses the exact candidate checked when the run starts. It skips a commit that already
 has a published EK release. If that exact commit has a new-style core release but no Mac assets, the next nightly dispatches only a Mac repair, without allocating a tag or rebuilding the core platforms. A partial Mac upload must be resumed from its original signed artifact. For a changed candidate it runs the eight package typechecks,
 selected fork/upstream regression tests and edit-budget gate, then creates an annotated tag
-and dispatches `release-fork.yml`. GitHub may delay scheduled starts.
+and dispatches `release-fork.yml`. The independently attached signed Mac assets may finish later
+if macOS runner capacity is limited.
 
 Nightlies retain `vX.Y.Z-ek.N` tags and GitHub's prerelease flag. `X.Y.Z` comes from the newest
 upstream nightly incorporated into the candidate. `N` is UTC `YYYYMMDD` followed by a

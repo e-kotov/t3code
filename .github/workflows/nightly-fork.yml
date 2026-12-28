@@ -2,7 +2,8 @@ name: Nightly fork release
 
 on:
   schedule:
-    - cron: "47 4 * * *"
+    # Give delayed GitHub schedules an overnight lead before 07:00 Europe/Berlin.
+    - cron: "47 18 * * *"
   pull_request:
     branches: [main]
     paths:
