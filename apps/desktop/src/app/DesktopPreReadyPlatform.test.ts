@@ -10,6 +10,7 @@ const {
   hasSwitchMock,
   registerSchemesMock,
   setDesktopNameMock,
+  onceMock,
   mkdirSyncMock,
   writeFileSyncMock,
   copyFileSyncMock,
@@ -23,6 +24,7 @@ const {
   hasSwitchMock: vi.fn(),
   registerSchemesMock: vi.fn(),
   setDesktopNameMock: vi.fn(),
+  onceMock: vi.fn<(event: string, callback: () => void) => void>(),
   mkdirSyncMock: vi.fn(),
   writeFileSyncMock: vi.fn(),
   copyFileSyncMock: vi.fn(),
@@ -35,6 +37,7 @@ const {
 vi.mock("electron", () => ({
   app: {
     on: vi.fn(),
+    once: onceMock,
     setDesktopName: setDesktopNameMock,
     getVersion: () => "0.0.37",
     isPackaged: true,
@@ -74,6 +77,7 @@ describe("DesktopPreReadyPlatform", () => {
     hasSwitchMock.mockReset();
     registerSchemesMock.mockReset();
     setDesktopNameMock.mockReset();
+    onceMock.mockReset();
     mkdirSyncMock.mockReset();
     writeFileSyncMock.mockReset();
     copyFileSyncMock.mockReset();
@@ -82,6 +86,42 @@ describe("DesktopPreReadyPlatform", () => {
     symlinkSyncMock.mockReset();
     readlinkSyncMock.mockReset();
   });
+
+  it.effect.each([
+    { platform: "linux" as const, launchValue: undefined },
+    { platform: "linux" as const, launchValue: "0" },
+    { platform: "linux" as const, launchValue: "1" },
+    { platform: "linux" as const, launchValue: "" },
+    { platform: "darwin" as const, launchValue: "0" },
+  ])(
+    "restores the original accessibility bridge value only on Linux ready ($platform, $launchValue)",
+    ({ platform, launchValue }) => {
+      vi.stubEnv("VITE_DEV_SERVER_URL", "");
+      vi.stubEnv("NO_AT_BRIDGE", launchValue);
+      getSwitchValueMock.mockReturnValue("");
+      return Effect.scoped(
+        Effect.gen(function* () {
+          yield* Layer.build(
+            DesktopPreReadyPlatform.layer.pipe(
+              Layer.provide(Layer.succeed(HostProcess.Platform, platform)),
+              Layer.provide(Layer.succeed(HostProcess.HomeDirectory, "/home/alice")),
+              Layer.provide(DesktopConfig.layerTest({ XDG_DATA_HOME: "/xdg" })),
+            ),
+          );
+          assert.equal((yield* HostProcess.Environment).NO_AT_BRIDGE, launchValue);
+          const ready = onceMock.mock.calls.find(([event]) => event === "ready")?.[1];
+          if (platform !== "linux") {
+            assert.isUndefined(ready);
+            return;
+          }
+          assert.isFunction(ready);
+          vi.stubEnv("NO_AT_BRIDGE", "1");
+          ready?.();
+          assert.equal((yield* HostProcess.Environment).NO_AT_BRIDGE, launchValue);
+        }),
+      ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
+    },
+  );
 
   it.effect.each([
     { previousEntry: undefined, label: "missing" },
