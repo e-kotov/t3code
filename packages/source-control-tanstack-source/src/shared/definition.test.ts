@@ -124,6 +124,10 @@ describe("TanStack Source definition", () => {
         "https://source.tanstack.com/@TanStack/router",
       ],
       [
+        "https://source.tanstack.com/@TanStack/router#get-involved",
+        "https://source.tanstack.com/@TanStack/router",
+      ],
+      [
         "https://source.tanstack.com/TanStack/router/commits/main",
         "https://source.tanstack.com/TanStack/router",
       ],
@@ -131,6 +135,13 @@ describe("TanStack Source definition", () => {
       expect(repoUrl(pageUrl), pageUrl).toBe(expected);
     }
     for (const pageUrl of [
+      "https://source.tanstack.com/TanStack/router",
+      "https://source.tanstack.com/%40TanStack/router",
+      "https://source.tanstack.com/TanStack/router.git/?foo=bar",
+      "https://source.tanstack.com/TanStack/router.git#get-involved",
+      "https://source.tanstack.com/TanStack/router%2Egit#get-involved",
+      "https://source.tanstack.com/TanStack/router%2Fother#get-involved",
+      "https://source.tanstack.com/TanStack/router%ZZ#get-involved",
       "https://source.tanstack.com/TanStack/router/settings",
       "https://source.tanstack.com/@/router/tree/main",
       "https://source.tanstack.com/%41TanStack/router/tree/main",

@@ -5,6 +5,7 @@ import { expect, it } from "vite-plus/test";
 
 import { renderedMarkdownText } from "./ChunkedMarkdown";
 import { findMarkdownFragment, type MarkdownPiece, markdownPieces } from "./markdownPieces";
+import { wordsBlocks } from "~/markdown/wordsHast";
 
 const shownText = (markdown: string, windowsDrivePaths?: boolean) =>
   markdownPieces(markdown, false)
@@ -111,6 +112,41 @@ const find = (pieces: readonly MarkdownPiece[], matches: (node: Element) => bool
       .map((node) => ({ index, piece, node })),
   );
 const filler = `${"Words. ".repeat(1200)}\n\n`;
+
+it("defers Find math normalization for split Markdown wrappers without moving pieces", () => {
+  const formula = String.raw`The set is $\{x\}$.`;
+  const markdown = `<div id="top">\n\n${filler}${formula}\n\n${filler}## End\n\n</div>`;
+  const pieces = markdownPieces(markdown, true);
+  expect(pieces.length).toBeGreaterThan(1);
+  const { blocks, hast } = wordsBlocks(markdown, true);
+  const mathText = (tree: Nodes) =>
+    elements(tree)
+      .map((node) => node.properties.dataThreadFindMath)
+      .filter((value): value is string => typeof value === "string");
+  const expected = mathText(hast(0, blocks.length, true));
+  expect(expected).toHaveLength(1);
+  const mathPieces = pieces.filter((piece) => mathText(piece.tree).length > 0);
+  expect(mathPieces).toHaveLength(1);
+  expect(mathText(mathPieces[0]!.tree)).not.toEqual(expected);
+  expect(pieces.filter((piece) => mathText(piece.tree).length === 0).length).toBeGreaterThan(0);
+  for (const piece of pieces) {
+    const before = { source: piece.source, start: piece.start, ids: piece.ids };
+    const tree = piece.tree;
+    const findTree = piece.findTree;
+    if (mathText(tree).length > 0) {
+      expect(findTree).not.toBe(tree);
+      expect(mathText(findTree)).toEqual(expected);
+    } else {
+      expect(findTree).toBe(tree);
+    }
+    expect(piece.findTree).toBe(findTree);
+    expect(piece.tree).toBe(tree);
+    expect(elements(findTree).map((node) => node.position)).toEqual(
+      elements(tree).map((node) => node.position),
+    );
+    expect({ source: piece.source, start: piece.start, ids: piece.ids }).toEqual(before);
+  }
+});
 
 it("resolves references, footnotes and repeated headings across the pieces of a file", () => {
   const pieces = markdownPieces(
