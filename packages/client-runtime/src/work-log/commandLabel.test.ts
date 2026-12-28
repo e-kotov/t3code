@@ -56,6 +56,7 @@ describe("commandProgramName", () => {
     [".venv\\Scripts\\python.exe -m pytest", "python.exe"],
     ["node_modules\\.bin\\vitest run", "vitest"],
     ["bash -c 'my\\tool --version'", "mytool"],
+    ["dir src\\", "dir"],
   ])("reads bare backslash paths as Windows paths on a Windows host: %s", (command, program) => {
     expect(commandProgramName(command, true)).toBe(program);
   });

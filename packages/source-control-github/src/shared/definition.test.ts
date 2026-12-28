@@ -180,6 +180,12 @@ describe("GitHub repository page URLs", () => {
     );
     expect(repositoryUrl("https://github.com/o/r.git?ref=main")).toBe("https://github.com/o/r.git");
     expect(repositoryUrl("https://github.com/o/r/pulls")).toBe("https://github.com/o/r");
+    expect(repositoryUrl("https://github.com/o/r/settings/branches?x=1")).toBe(
+      "https://github.com/o/r",
+    );
+    expect(repositoryUrl("https://github.acme.test:8443/o/r/deployments")).toBe(
+      "https://github.acme.test:8443/o/r",
+    );
     expect(repositoryUrl("https://github.com/o/r/security/advisories")).toBe(
       "https://github.com/o/r",
     );
@@ -190,6 +196,9 @@ describe("GitHub repository page URLs", () => {
       "https://github.com/orgs/pingdotgg/discussions",
       "https://github.com/pulls/review-requested?query=foo",
       "https://github.com/o/r/commit-list",
+      "https://github.com/organizations/o/settings",
+      "https://github.com/o/r/settings-extra",
+      "https://example.test/o/r/deployments",
     ]) {
       expect(repositoryUrl(url), url).toBeNull();
     }

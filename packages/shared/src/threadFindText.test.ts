@@ -1,6 +1,22 @@
 import { expect, it } from "vite-plus/test";
 import { searchableMessageSegments, searchablePlanSegments } from "./threadFindText.ts";
 
+it("keeps literal syslog process ids searchable across CRLF lines", () => {
+  const first = "Dec 28 12:00:00 host daemon[123]: started";
+  const second = "Dec 28 12:00:01 host daemon[123]: done";
+  const text = first + "\r\n" + second;
+  expect(searchableMessageSegments({ role: "user", text, streaming: false })).toEqual([
+    first,
+    " " + second,
+  ]);
+  expect(
+    searchableMessageSegments({ role: "assistant", text, streaming: false })?.join(" "),
+  ).toContain(first);
+  expect(
+    searchableMessageSegments({ role: "assistant", text, streaming: false })?.join(" "),
+  ).toContain(second);
+});
+
 it("skips the footnotes label that only screen readers get", () => {
   const text = "Release notes are out.[^1]\n\n[^1]: Footnotes live here.";
   expect(searchableMessageSegments({ role: "assistant", text, streaming: false })).toEqual([

@@ -644,6 +644,7 @@ it.effect("an agent here works on a linked environment's threads within its own 
         links: [
           { environmentId: box.environmentId, label: "Box", status: "reachable", access: "auto" },
         ],
+        notListed: expect.stringMatching(/This machine.*already running on it/i),
       });
 
       const threads = yield* a.call("thread:laptop-full", "t3_thread_list", {
