@@ -345,7 +345,7 @@
     "apps/server/src/policy/fixtures/current.json": 18,
     "apps/server/src/policy/managedSettings.ts": 18,
     "apps/server/src/preview/Manager.ts": 5,
-    "apps/server/src/preview/ServerBrowser.test.ts": 63,
+    "apps/server/src/preview/ServerBrowser.test.ts": 95,
     "apps/server/src/preview/ServerBrowser.ts": 90,
     "apps/server/src/preview/ServerBrowserContexts.ts": 11,
     "apps/server/src/process/NonBlockingSpawner.ts": 9,
