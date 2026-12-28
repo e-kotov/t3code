@@ -106,6 +106,45 @@ vi.mock(import("~/state/issues"), async (original) => {
       url: "https://example.atlassian.net/browse/SUP-13",
     }),
   );
+  const githubPr = {
+    repository: "owner/repo",
+    number: 42,
+    title: "Linked GitHub change",
+    url: "https://github.com/owner/repo/pull/42",
+    state: "open" as const,
+    isDraft: false,
+    closesIssue: false,
+  };
+  const linkedGithubAtom = Atom.make(
+    AsyncResult.success({
+      ...detail,
+      key: "8",
+      displayKey: "#8",
+      url: "https://github.com/owner/repo/issues/8",
+      linkedPullRequests: [githubPr],
+    }),
+  );
+  const linkedLinearAtom = Atom.make(
+    AsyncResult.success({
+      ...detail,
+      tracker: "linear",
+      host: "linear.app",
+      scope: "ENG",
+      key: "ENG-7",
+      displayKey: "ENG-7",
+      url: "https://linear.app/team/issue/ENG-7",
+      linkedPullRequests: [
+        githubPr,
+        {
+          ...githubPr,
+          repository: "group/project",
+          number: 8,
+          title: "Linked GitLab change",
+          url: "https://gitlab.com/group/project/-/merge_requests/8",
+        },
+      ],
+    }),
+  );
   const candidatesAtom = Atom.make(
     AsyncResult.success({
       labels: [
@@ -128,13 +167,17 @@ vi.mock(import("~/state/issues"), async (original) => {
     issueEnvironment: {
       ...actual.issueEnvironment,
       detail: (({ input }: { input: { key: string } }) =>
-        input.key === "SUP-12"
-          ? serviceDeskAtom
-          : input.key === "SUP-13"
-            ? otherIssueAtom
-            : input.key === "404"
-              ? failedAtom
-              : detailAtom) as never,
+        input.key === "ENG-7"
+          ? linkedLinearAtom
+          : input.key === "8"
+            ? linkedGithubAtom
+            : input.key === "SUP-12"
+              ? serviceDeskAtom
+              : input.key === "SUP-13"
+                ? otherIssueAtom
+                : input.key === "404"
+                  ? failedAtom
+                  : detailAtom) as never,
       candidates: (() => candidatesAtom) as never,
       comment: { ...actual.issueEnvironment.comment, permissionAtom: () => allowed },
     },
@@ -157,6 +200,51 @@ function setComments(comments: IssueDetail["comments"]) {
 }
 
 describe("IssueDetailPanel", () => {
+  it("opens Linear-linked changes as external URLs, not a Linear-host PR", async () => {
+    const onSelectPullRequest = vi.fn();
+    await using screen = await render(
+      <IssueDetailPanel
+        environmentId={EnvironmentId.make("env-1")}
+        reference={{
+          ...reference,
+          tracker: "linear" as never,
+          host: "linear.app",
+          scope: "ENG",
+          key: "ENG-7",
+        }}
+        onSelectPullRequest={onSelectPullRequest}
+      />,
+    );
+    for (const [title, href] of [
+      ["Linked GitHub change", "https://github.com/owner/repo/pull/42"],
+      ["Linked GitLab change", "https://gitlab.com/group/project/-/merge_requests/8"],
+    ]) {
+      const link = screen.getByRole("link", { name: new RegExp(title!) });
+      await expect.element(link).toHaveAttribute("href", href!);
+      await expect.element(link).toHaveAttribute("target", "_blank");
+      await expect.element(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+    expect(onSelectPullRequest).not.toHaveBeenCalled();
+  });
+
+  it("keeps linked changes on a git-host issue in the current project", async () => {
+    const onSelectPullRequest = vi.fn();
+    await using screen = await render(
+      <IssueDetailPanel
+        environmentId={EnvironmentId.make("env-1")}
+        reference={{ ...reference, host: "github.com", key: "8" }}
+        onSelectPullRequest={onSelectPullRequest}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Linked GitHub change/ }));
+    expect(onSelectPullRequest).toHaveBeenCalledExactlyOnceWith({
+      projectId: reference.projectId,
+      host: "github.com",
+      repository: "owner/repo",
+      number: 42,
+    });
+  });
+
   it("requires an explicit customer audience again for the next comment", async () => {
     state.comment.mockClear();
     state.comment.mockResolvedValueOnce(AsyncResult.failure(Cause.fail("Temporary error")));
