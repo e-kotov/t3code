@@ -59,6 +59,10 @@ import {
   fromRunner,
   decodeJsonReply,
 } from "@t3tools/provider-core/server/textGenerationOperations";
+import {
+  buildCommitMessagePrompt,
+  buildPrContentPrompt,
+} from "@t3tools/provider-core/server/textGenerationPrompts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
@@ -2453,6 +2457,50 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         ),
       ).toBe("Implement stacked git actions");
     }),
+  );
+
+  it.effect(
+    "keeps repository instructions in the prompt when commit subjects fill its policy budget",
+    () =>
+      Effect.gen(function* () {
+        const repoDir = yield* makeTempDir("t3code-git-manager-");
+        yield* initRepo(repoDir);
+        const instruction = "Use the repository's exact terminology.";
+        NodeFS.writeFileSync(NodePath.join(repoDir, "AGENTS.md"), instruction);
+        yield* runGit(repoDir, ["add", "AGENTS.md"]);
+        yield* runGit(repoDir, ["commit", "-m", "history".repeat(3_100)]);
+        NodeFS.writeFileSync(NodePath.join(repoDir, "README.md"), "hello\nworld\n");
+        const policies: Array<TextGeneration.CommitMessageGenerationInput["policy"]> = [];
+        const { manager } = yield* makeManager({
+          serverSettings: { sourceControlWritingStyle: { mode: "repo_conventions" as const } },
+          textGeneration: {
+            generateCommitMessage: (input) => {
+              policies.push(input.policy);
+              return Effect.succeed({ subject: "Update documentation", body: "" });
+            },
+          },
+        });
+        yield* runStackedAction(manager, { cwd: repoDir, action: "commit" });
+        const policy = policies.at(-1);
+        expect(policy?.commitInstructions?.length).toBeGreaterThan(20_000);
+        expect(policy?.commitInstructions).toContain(
+          "Recent commit subjects from this repository:",
+        );
+        expect(
+          buildCommitMessagePrompt({ branch: "main", stagedSummary: "", stagedPatch: "", policy })
+            .prompt,
+        ).toContain(instruction);
+        expect(
+          buildPrContentPrompt({
+            baseBranch: "main",
+            headBranch: "feature",
+            commitSummary: "",
+            diffSummary: "",
+            diffPatch: "",
+            policy,
+          }).prompt,
+        ).toContain(instruction);
+      }),
   );
 
   it.effect("shows hook output lines without terminal colour codes", () =>
