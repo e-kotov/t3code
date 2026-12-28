@@ -530,7 +530,8 @@ function checkMachineIdleTimer(scenario: {
         return Orchestrator.OrchestratorV2.of({
           ...orchestrator,
           // Anchor each subscription before startup so the first completion cannot slip past it.
-          streamReactorEvents: (reactor) => orchestrator.streamReactorEvents(reactor, reactorCursor),
+          streamReactorEvents: (reactor) =>
+            orchestrator.streamReactorEvents(reactor, reactorCursor),
           dispatch: (command) =>
             Effect.gen(function* () {
               if (scenario.beforeAcceptance !== undefined && command.type === "message.dispatch") {
