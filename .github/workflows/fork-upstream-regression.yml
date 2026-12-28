@@ -1,8 +1,8 @@
 name: Fork full regression observation
 on:
-  # Start 90 minutes ahead of the scheduled nightly. Compare SHAs, not calendar dates.
+  # Start 150 minutes ahead of the scheduled nightly. Compare SHAs, not calendar dates.
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 16 * * *"
   workflow_dispatch:
     inputs:
       expected_sha:
