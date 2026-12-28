@@ -50,6 +50,33 @@ describe("add project shared logic", () => {
     }
   });
 
+  it("normalizes only a single public GitHub repository shorthand in gh clone commands", () => {
+    const url = "https://github.com/octocat/Hello-World.git";
+    for (const command of [
+      "gh repo clone octocat/Hello-World",
+      "gh repo clone octocat/Hello-World.git",
+      "gh\trepo\tclone\toctocat/Hello-World",
+    ]) {
+      expect(normalizePastedCloneUrl(command)).toBe(url);
+    }
+    for (const command of [
+      "gh\nrepo clone octocat/Hello-World",
+      "gh repo\nclone octocat/Hello-World",
+      "gh repo clone\noctocat/Hello-World",
+      "gh repo clone --depth 1 octocat/Hello-World",
+      "gh repo clone octocat/Hello-World -- --depth 1",
+      "gh repo clone octocat/Hello-World target",
+      'gh repo clone "octocat/Hello-World"',
+      "gh repo clone octocat/Hello-World;pwd",
+      "gh repo clone $(pwd)",
+      "gh repo clone my_org/repo",
+      "gh repo clone enterprise.example/octocat/Hello-World",
+      "gh repo clone https://github.com/octocat/Hello-World",
+    ]) {
+      expect(normalizePastedCloneUrl(command)).toBe(command);
+    }
+  });
+
   it("clones the repository when given a git clone command", () => {
     const url = "https://github.com/octocat/Hello-World.git";
     expect(normalizePastedCloneUrl(`git clone ${url}`)).toBe(url);
