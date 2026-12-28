@@ -19,6 +19,8 @@ import {
   copyIdleThreadSettingsPatch,
   idleThreadModePatch,
   idleThreadState,
+  isStaleIdleCutoffEdit,
+  orchestratorIdleModePatch,
   resolveThreadIdleCompaction,
   sameIdleThreadSettings,
   shouldCopyIdleThreadSettings,
@@ -196,6 +198,37 @@ it("decodes older machine policies and round-trips an optional Orchestrator over
     applyServerSettingsPatch(saved, copyIdleThreadSettingsPatch(source, target)!).machineIdlePolicy,
   ).toEqual(old.machineIdlePolicy);
 });
+
+it("distinguishes stale number edits from explicit Custom mode and bulk copy", () => {
+  const base = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { machineIdlePolicy: { mode: "compact" } });
+  const off = applyServerSettingsPatch(base, orchestratorIdleModePatch("off"));
+  const custom = applyServerSettingsPatch(off, orchestratorIdleModePatch("custom"));
+  const idleMinutes = 45;
+  const minContextTokens = 300_000;
+  for (const edit of [{ idleMinutes }, { minContextTokens }, { idleMinutes, minContextTokens }]) {
+    const patch = decodePatch({ machineIdlePolicy: { antigravityOrchestrator: edit } });
+    expect(isStaleIdleCutoffEdit(off, patch)).toBe(true);
+    expect(isStaleIdleCutoffEdit(base, patch)).toBe(true);
+    expect(isStaleIdleCutoffEdit(custom, patch)).toBe(false);
+  }
+  expect(isStaleIdleCutoffEdit(off, decodePatch(orchestratorIdleModePatch("custom")))).toBe(false);
+  const capabilities = { machineIdlePolicy: true, modelAwareIdlePolicy: true };
+  const patch = copyIdleThreadSettingsPatch({ settings: custom, capabilities }, { settings: off, capabilities });
+  expect(isStaleIdleCutoffEdit(off, decodePatch(patch))).toBe(false);
+});
+
+it.each(["claudeAgent", "codex", "antigravity"] as const)(
+  "rejects a stale %s cutoff after disabling or removing the machine policy",
+  (driver) => {
+    const active = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { machineIdlePolicy: { mode: "compact" } });
+    const edit = { machineIdlePolicy: { [driver]: { idleMinutes: 40 } } };
+    for (const machineIdlePolicy of [{ mode: "off" } as const, null]) {
+      const stopped = applyServerSettingsPatch(active, { machineIdlePolicy });
+      expect(isStaleIdleCutoffEdit(stopped, edit)).toBe(true);
+    }
+    expect(isStaleIdleCutoffEdit(active, edit)).toBe(false);
+  },
+);
 
 it.each(["off", { idleMinutes: 45, minContextTokens: 350_000 }] as const)(
   "never partially copies an unsupported Orchestrator %s setting",

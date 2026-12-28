@@ -390,6 +390,31 @@ function withoutThreadIdleActions({ threadCachePolicies, cacheWarmingSessions }:
   };
 }
 
+/** Check against the current policy before applying a write. Retained cutoffs aren't active. */
+export function isStaleIdleCutoffEdit(current: ServerSettings, patch: ServerSettingsPatch): boolean {
+  const edit = patch.machineIdlePolicy;
+  if (edit == null) return false;
+  const orchestrator = edit.antigravityOrchestrator;
+  const numbers = orchestrator !== "off" ? orchestrator : undefined;
+  const hasIdle = numbers?.idleMinutes !== undefined;
+  const hasContext = numbers?.minContextTokens !== undefined;
+  // Existing clients send {} for an explicit Custom selection, and a mode with both numbers
+  // for a deliberate bulk copy. Numeric editors send only numbers, never a mode.
+  const copiesOrchestrator = edit.mode === "compact" && hasIdle && hasContext;
+  const policy = current.machineIdlePolicy;
+  if (
+    (hasIdle || hasContext) &&
+    !copiesOrchestrator &&
+    (policy?.mode !== "compact" || typeof policy.antigravityOrchestrator !== "object")
+  )
+    return true;
+  return (
+    edit.mode === undefined &&
+    policy?.mode !== "compact" &&
+    (edit.claudeAgent !== undefined || edit.codex !== undefined || edit.antigravity !== undefined)
+  );
+}
+
 /** Old clients and bulk switches still write booleans. Keep both representations coherent. */
 export function threadCachePolicySettingsPatch(
   current: ServerSettings,

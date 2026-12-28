@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  atomCommandFailureMessage,
+  isAtomCommandInterrupted,
+  runAtomCommand,
+} from "@t3tools/client-runtime/state/runtime";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
@@ -21,7 +25,7 @@ import { useMessages } from "../../i18n/messages.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
-import { prompt } from "../../ui/uikit.ts";
+import { alert, prompt } from "../../ui/uikit.ts";
 import { ChoiceRow } from "./controls.tsx";
 import { settingsTargetsAtom } from "./EnvironmentPicker.tsx";
 import {
@@ -60,6 +64,9 @@ export function ForkMachineIdleSettings(props: {
     void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
       environmentId,
       input: { patch },
+    }).then((result) => {
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result))
+        alert(m(msg("Could not save settings")), atomCommandFailureMessage(result, m));
     });
   };
   const editNumber = async (input: {

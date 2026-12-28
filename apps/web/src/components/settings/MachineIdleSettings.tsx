@@ -102,7 +102,7 @@ function ScopedMachineIdleSettings() {
       }
       others={others}
       canWrite={canWrite}
-      onSave={update}
+      onSave={(patch, onFailed) => update(patch, onFailed === undefined ? undefined : { onFailed })}
       onSaveElsewhere={async (target, patch) => {
         const result = await persist({
           environmentId: target.environmentId,
@@ -128,7 +128,7 @@ export function IdleThreadSettings(props: {
   readonly unsaved: boolean;
   readonly others: ReadonlyArray<IdleThreadMachineTarget>;
   readonly canWrite: boolean;
-  readonly onSave: (patch: ServerSettingsPatch) => void;
+  readonly onSave: (patch: ServerSettingsPatch, onFailed?: () => void) => void;
   readonly onSaveElsewhere: (
     target: IdleThreadMachineTarget,
     patch: ServerSettingsPatch,
@@ -301,7 +301,7 @@ function IdleProviderRow({
   readonly provider: string;
   readonly machine: IdleThreadMachine;
   readonly canWrite: boolean;
-  readonly onSave: (patch: ServerSettingsPatch) => void;
+  readonly onSave: (patch: ServerSettingsPatch, onFailed?: () => void) => void;
 }) {
   const gt = useGT();
   const policy = machineIdlePolicy(machine.settings);
@@ -311,8 +311,11 @@ function IdleProviderRow({
   const limits = typeof current === "object" ? current : null;
   const mode = orchestratorIdleMode(policy);
   const modeLabels = { default: gt`Use default`, custom: gt`Custom`, off: gt`Off` };
-  const save = (values: Partial<typeof defaults>) =>
-    onSave({ machineIdlePolicy: { [driver]: values } });
+  const save = (values: Partial<typeof defaults>, onFailed?: () => void) => {
+    const patch = { machineIdlePolicy: { [driver]: values } };
+    if (onFailed === undefined) onSave(patch);
+    else onSave(patch, onFailed);
+  };
   return (
     <SettingsRow
       serverScoped={serverScoped}
@@ -365,7 +368,7 @@ function IdleProviderRow({
                 value={limits.idleMinutes}
                 max={MAX_IDLE_MINUTES[custom ? "antigravity" : driver]}
                 disabled={!canWrite}
-                onSave={(idleMinutes) => save({ idleMinutes })}
+                onSave={(idleMinutes, onFailed) => save({ idleMinutes }, onFailed)}
               />
               <IdleNumber
                 label={gt`Minimum context (k tokens)`}
@@ -373,7 +376,7 @@ function IdleProviderRow({
                 value={limits.minContextTokens / 1_000}
                 max={10_000}
                 disabled={!canWrite}
-                onSave={(value) => save({ minContextTokens: value * 1_000 })}
+                onSave={(value, onFailed) => save({ minContextTokens: value * 1_000 }, onFailed)}
               />
             </div>
           )}
@@ -389,7 +392,7 @@ function IdleNumber(props: {
   readonly value: number;
   readonly max: number;
   readonly disabled: boolean;
-  readonly onSave: (value: number) => void;
+  readonly onSave: (value: number, onFailed: () => void) => void;
 }) {
   const gt = useGT();
   return (
@@ -413,7 +416,10 @@ function IdleNumber(props: {
             input.value = String(props.value);
             return;
           }
-          if (value !== props.value) props.onSave(value);
+          if (value !== props.value)
+            props.onSave(value, () => {
+              if (input.valueAsNumber === value) input.value = String(props.value);
+            });
         }}
       />
     </label>

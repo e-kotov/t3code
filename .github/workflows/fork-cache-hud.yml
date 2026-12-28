@@ -126,7 +126,7 @@ jobs:
           vp test run apps/mobile/src/features/threads/forkThreadRowCacheLogic.test.ts
           vp test run apps/server/src/orchestration-v2/ProjectionCacheHud.test.ts
           vp test run apps/server/src/orchestration-v2/Adapters/AntigravityTurnUsage.test.ts
-          vp test run apps/server/src/orchestration-v2/IdleCompaction.test.ts apps/server/src/orchestration-v2/ThreadCachePolicyDispatch.test.ts
+          vp test run apps/server/src/orchestration-v2/IdleCompaction.test.ts apps/server/src/orchestration-v2/ThreadCachePolicyDispatch.test.ts apps/server/src/orchestration-v2/IdleCutoffSettings.test.ts
           vp test run packages/shared/src/threadCachePolicy.test.ts packages/shared/src/cacheWarmingSettings.test.ts
           vp test run apps/web/src/components/threadCachePolicyContextMenu.test.ts
           vp test run apps/mobile/src/features/settings/IdleThreadSettings.test.tsx

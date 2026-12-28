@@ -9,9 +9,20 @@ import { idleThreadState } from "@t3tools/shared/threadCachePolicy";
 import { expect, it, vi } from "vite-plus/test";
 import { IdleThreadSettings, type IdleThreadMachineTarget } from "./IdleThreadSettings";
 
+const numberInputs = vi.hoisted(
+  () => new Map<string, { value: string; onEndEditing: (event: { nativeEvent: { text: string } }) => void }>(),
+);
+
 vi.mock("react-native", () => ({
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  TextInput: () => null,
+  TextInput: ({ accessibilityLabel, ...props }: {
+    accessibilityLabel: string;
+    value: string;
+    onEndEditing: (event: { nativeEvent: { text: string } }) => void;
+  }) => {
+    numberInputs.set(accessibilityLabel, props);
+    return <input aria-label={accessibilityLabel} readOnly value={props.value} />;
+  },
   Pressable: (props: { children: ReactNode; disabled?: boolean; onPress: () => void }) => (
     <button disabled={props.disabled} onClick={props.onPress}>
       {props.children}
@@ -81,12 +92,13 @@ function setup(target: IdleThreadMachineTarget, others: ReadonlyArray<IdleThread
   const globals = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = globals.IS_REACT_ACT_ENVIRONMENT;
   globals.IS_REACT_ACT_ENVIRONMENT = true;
-  act(() =>
-    root.render(<IdleThreadSettings machine={target} others={others} canWrite onSave={onSave} />),
-  );
+  const render = (target: IdleThreadMachineTarget) =>
+    act(() => root.render(<IdleThreadSettings machine={target} others={others} canWrite onSave={onSave} />));
+  render(target);
   return {
     host,
     onSave,
+    render,
     press: (label: string) =>
       act(async () => {
         const buttons = [...host.querySelectorAll("button")];
@@ -96,6 +108,7 @@ function setup(target: IdleThreadMachineTarget, others: ReadonlyArray<IdleThread
       }),
     [Symbol.dispose]() {
       act(() => root.unmount());
+      numberInputs.clear();
       globals.IS_REACT_ACT_ENVIRONMENT = previous;
     },
   };
@@ -174,6 +187,30 @@ it.each(["off", { idleMinutes: 50, minContextTokens: 300_000 }] as const)(
     });
   },
 );
+
+it("rolls back a stale Android cutoff edit and displays a newer Orchestrator Off", async () => {
+  const capabilities = { machineIdlePolicy: true, modelAwareIdlePolicy: true };
+  const target = machine("Phone", {
+    machineIdlePolicy: { mode: "compact", antigravityOrchestrator: {} },
+  }, capabilities);
+  using screen = setup(target, []);
+  await screen.press("Advanced");
+  const label = "Antigravity Orchestrator · Idle time (min)";
+  const editor = numberInputs.get(label)!;
+  expect(editor.value).toBe("55");
+  // The number editor hasn't received the other client's Off yet; the server rejects the edit.
+  screen.onSave.mockResolvedValueOnce(false);
+  await act(async () => editor.onEndEditing({ nativeEvent: { text: "42" } }));
+  expect(screen.onSave).toHaveBeenCalledExactlyOnceWith("Phone", {
+    machineIdlePolicy: { antigravityOrchestrator: { idleMinutes: 42 } },
+  });
+  expect(numberInputs.get(label)?.value).toBe("55");
+  screen.render(machine("Phone", {
+    machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" },
+  }, capabilities));
+  expect(screen.host.querySelector(`input[aria-label="${label}"]`)).toBeNull();
+  expect([...screen.host.querySelectorAll('[aria-checked="true"]')].map((row) => row.textContent)).toContain("Off");
+});
 
 it("reports a machine that cannot take Never instead of skipping it", async () => {
   using screen = setup(machine("Phone", { machineIdlePolicy: { mode: "off" } }), [

@@ -19,6 +19,7 @@
         "packages/shared/src/orchestrationV2Timeline.test.ts",
         "apps/server/src/orchestration-v2/ThreadCachePolicyService.test.ts",
         "apps/server/src/orchestration-v2/ThreadCachePolicyDispatch.test.ts",
+        "apps/server/src/orchestration-v2/IdleCutoffSettings.test.ts",
         "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.idleCachePolicy.test.ts",
         "packages/shared/src/threadCachePolicy.test.ts",
         "packages/shared/src/cacheWarmingSettings.test.ts",

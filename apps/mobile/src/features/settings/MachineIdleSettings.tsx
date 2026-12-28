@@ -1,4 +1,10 @@
+import {
+  atomCommandFailureMessage,
+  isAtomCommandInterrupted,
+} from "@t3tools/client-runtime/state/runtime";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { useGT } from "gt-react-native";
+import * as Dialog from "../../components/ui/Dialog";
 import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -15,6 +21,7 @@ const idleMachine = (target: SettingsTarget): IdleThreadMachineTarget => ({
 });
 
 function MachineIdleSettings({ environment }: { readonly environment: SettingsTarget }) {
+  const gt = useGT();
   const canWrite = useEnvironmentScope(environment.environmentId, AuthSettingsWriteScope);
   const { environments } = useEnvironments();
   const update = useAtomCommand(serverEnvironment.updateSettings, {
@@ -31,9 +38,13 @@ function MachineIdleSettings({ environment }: { readonly environment: SettingsTa
       machine={idleMachine(environment)}
       others={others.map(idleMachine)}
       canWrite={canWrite}
-      onSave={async (environmentId, patch) =>
-        (await update({ environmentId, input: { patch } }))._tag === "Success"
-      }
+      onSave={async (environmentId, patch) => {
+        const result = await update({ environmentId, input: { patch } });
+        if (result._tag === "Success") return true;
+        if (environmentId === environment.environmentId && !isAtomCommandInterrupted(result))
+          Dialog.alert(gt`Could not save settings`, atomCommandFailureMessage(result));
+        return false;
+      }}
     />
   );
 }
