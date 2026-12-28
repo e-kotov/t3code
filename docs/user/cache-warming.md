@@ -48,9 +48,9 @@ enabled scheduled task is due to continue that conversation before or at the
 estimated expiry time. If the task is paused or skips that run, T3 can still
 compact if the original compaction window is open. This uses Claude's reported
 expiry, or an estimate of 60 minutes from turn completion for Antigravity and
-120 minutes for Codex.
-Scheduled tasks that start a fresh session do not count. The server must be running
-when the time is up.
+120 minutes for Codex. Scheduled tasks that start a fresh session do not count.
+After a server restart, recovered timers stop at cache expiry, even if a longer
+idle time was configured.
 
 ## Older settings
 

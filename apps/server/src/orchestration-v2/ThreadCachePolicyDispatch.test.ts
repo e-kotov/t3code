@@ -18,7 +18,9 @@ import { DEFAULT_SERVER_SETTINGS, type ServerSettingsPatch } from "@t3tools/cont
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
@@ -450,6 +452,7 @@ function checkMachineIdleTimer(scenario: {
   readonly afterDeferral?: ReadonlyArray<ScheduledTask>;
   readonly changeAfterMs?: number;
   readonly newIdle?: number;
+  readonly restartAfterDeferral?: boolean;
   readonly beforeAcceptance?: {
     readonly delayMs: number;
     readonly tasks?: ReadonlyArray<ScheduledTask>;
@@ -467,7 +470,7 @@ function checkMachineIdleTimer(scenario: {
     const run = data.runs[0]!;
     const armed = yield* Deferred.make<void>();
     const listed = yield* Deferred.make<void>();
-    const finished = yield* Deferred.make<void>();
+    let finished = yield* Deferred.make<void>();
     const initialRefresh = yield* Deferred.make<void>();
     const refreshedAgain = yield* Deferred.make<void>();
     const submitted = yield* Deferred.make<void>();
@@ -609,8 +612,9 @@ function checkMachineIdleTimer(scenario: {
           },
         ],
       });
-      const service = yield* IdleCompactionService.make;
-      yield* service.start();
+      const firstScope = yield* Scope.fork(yield* Effect.scope);
+      const start = IdleCompactionService.make.pipe(Effect.flatMap((service) => service.start()));
+      yield* start.pipe(Scope.provide(firstScope));
       yield* Deferred.await(initialRefresh);
       yield* sink.write({
         events: [
@@ -633,8 +637,14 @@ function checkMachineIdleTimer(scenario: {
           });
           yield* Deferred.await(refreshedAgain);
         }
+        if (scenario.restartAfterDeferral) yield* Scope.close(firstScope, Exit.void);
         if (scenario.changeAfterMs !== undefined) yield* TestClock.adjust(scenario.changeAfterMs);
         tasks = scenario.afterDeferral;
+        if (scenario.restartAfterDeferral) {
+          finished = yield* Deferred.make<void>();
+          yield* start;
+          yield* Deferred.await(finished);
+        }
       }
       if (scenario.beforeAcceptance !== undefined) {
         if (scenario.afterDeferral !== undefined) yield* TestClock.adjust(30_000);
@@ -723,6 +733,23 @@ it.effect("never resumes a deferred compaction after estimated expiry", () =>
     changeAfterMs: 2 * MINUTE_MS,
     compactAt: null,
   }),
+);
+
+it.effect.each([
+  { restartMinute: 59, compactAt: 59 * MINUTE_MS + 1 },
+  { restartMinute: 61, compactAt: null },
+])(
+  "recovers idle compaction after restart at minute $restartMinute only with a warm cache",
+  ({ restartMinute, compactAt }) =>
+    checkMachineIdleTimer({
+      driver: "antigravity",
+      idle: 58,
+      tasks: [scheduledSlot(59)],
+      afterDeferral: [scheduledSlot(90)],
+      changeAfterMs: (restartMinute - 58) * MINUTE_MS + 1,
+      restartAfterDeferral: true,
+      compactAt,
+    }),
 );
 
 it.effect("a settings refresh cannot rearm a deferred run past its original deadline", () =>

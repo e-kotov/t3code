@@ -38,7 +38,8 @@ export const make = Effect.gen(function* () {
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const backgroundCompactions = yield* BackgroundCompactions;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
-  const idleDispatch = makeIdleCompactionDispatch(orchestrator, scheduledTasks);
+  const startedAt = yield* DateTime.now;
+  const idleDispatch = makeIdleCompactionDispatch(orchestrator, scheduledTasks, startedAt);
 
   /** When the task behind this message next continues the thread, or null to not compact for it. */
   const scheduledContinuation = Effect.fn("IdleCompactionService.scheduledContinuation")(function* (

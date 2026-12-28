@@ -169,6 +169,7 @@ export const checkBackgroundCachePolicy = Effect.fn("ThreadCachePolicyDispatch.c
 export function makeIdleCompactionDispatch(
   orchestrator: Pick<OrchestratorV2Shape, "dispatch">,
   scheduledTasks: Pick<ScheduledTaskService["Service"], "list">,
+  startedAt: DateTime.Utc,
 ) {
   // Keep the bound even after it passes, until a newer run or deletion retires it.
   const deferred = new Map<
@@ -186,7 +187,11 @@ export function makeIdleCompactionDispatch(
     // Record a narrowed deadline even if the new window is already over.
     const eligible = idleCompactionWindow(records, nowMs, policy, { includeExpired: true });
     if (eligible === null) return null;
-    const endMs = bound(records.thread.id, eligible);
+    const completedAt = records.runs.find((run) => run.id === eligible.runId)?.completedAt;
+    // An earlier server might have deferred this run. Without its bound, assume cache expiry.
+    const recovered = completedAt != null && DateTime.isLessThan(completedAt, startedAt);
+    const boundMs = bound(records.thread.id, eligible);
+    const endMs = recovered ? Math.min(boundMs, eligible.cacheExpiryMs) : boundMs;
     return endMs > Math.max(nowMs, eligible.startMs) ? { ...eligible, endMs } : null;
   };
   const observe = (timers: FiberMap.FiberMap<ThreadId>) => (event: OrchestrationV2DomainEvent) => {
