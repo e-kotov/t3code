@@ -1,3 +1,4 @@
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 function createLocalStorageStub(): Storage {
@@ -37,8 +38,29 @@ afterEach(() => {
 });
 
 describe("clientPersistenceStorage", () => {
-  it.each(['{"wordWrap":"invalid"}'])(
-    "does not treat invalid saved settings as absent: %s",
+  it("recovers an unreadable preference without discarding other saved settings", async () => {
+    const testWindow = getTestWindow();
+    const value = JSON.stringify({
+      wordWrap: "invalid",
+      fontSizeInterface: 17,
+      followUpBehavior: "queue",
+      confirmThreadArchive: true,
+      telemetryTier: "future-opt-out",
+    });
+    testWindow.localStorage.setItem("t3code:client-settings:v1", value);
+    const { readBrowserClientSettings } = await import("./clientPersistenceStorage");
+    expect(readBrowserClientSettings()).toMatchObject({
+      wordWrap: DEFAULT_CLIENT_SETTINGS.wordWrap,
+      fontSizeInterface: 17,
+      followUpBehavior: "queue",
+      confirmThreadArchive: true,
+      telemetryTier: "off",
+    });
+    expect(testWindow.localStorage.getItem("t3code:client-settings:v1")).toBe(value);
+  });
+
+  it.each(['{"wordWrap":'])(
+    "does not treat malformed saved settings as absent: %s",
     async (value) => {
       const testWindow = getTestWindow();
       testWindow.localStorage.setItem("t3code:client-settings:v1", value);
