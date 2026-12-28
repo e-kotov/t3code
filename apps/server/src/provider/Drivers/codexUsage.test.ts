@@ -163,6 +163,10 @@ describe("parseCodexLine", () => {
       // One interrupted turn whose requests straddle midnight.
       request("1T23:59:59", counters(150, 10)),
       request("2T00:00:01", counters(50, 5)),
+      // A rate-limit refresh repeats the last snapshot before any reports the interrupted requests.
+      snapshot("2T00:00:02", counters(100, 20), counters(100, 20)),
+      // A metadata-only refresh must not discard the still unreported requests.
+      line("event_msg", "2T00:00:02", { type: "token_count", info: {} }),
       tier("2T00:00:02", "priority"),
       context("2T00:00:02", "turn-2", "gpt-6-astra"),
       request("2T00:00:03", counters(50, 5)),

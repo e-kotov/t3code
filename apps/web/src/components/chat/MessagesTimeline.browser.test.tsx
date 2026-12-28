@@ -975,6 +975,14 @@ describe("MessagesTimeline work rows", () => {
       }
       expect(region?.querySelector('[aria-hidden="true"]')).toBeNull();
       expect(details?.textContent).not.toMatch(/L\d+-\d+/);
+      // Copy takes the selection's text, which must keep the file's blank lines.
+      const selection = document.getSelection()!;
+      selection.selectAllChildren(region!);
+      try {
+        expect(selection.toString()).toBe(content);
+      } finally {
+        selection.removeAllRanges();
+      }
     },
   );
 
