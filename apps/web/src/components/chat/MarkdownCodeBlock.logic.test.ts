@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { markdownTree } from "../../markdown/wordsHast";
-import { extractFenceTitle, isClosedCodeFence } from "./MarkdownCodeBlock.logic";
+import {
+  extractFenceTitle,
+  highlighterLanguageOf,
+  isClosedCodeFence,
+} from "./MarkdownCodeBlock.logic";
+
+it("maps mixed-case gitignore and highlight languages without changing the fence label", () => {
+  expect(highlighterLanguageOf("GitIgnore")).toBe("ini");
+  expect(highlighterLanguageOf("ANSI")).toBe("ansi");
+});
 
 describe("isClosedCodeFence", () => {
   it.each(["\n"])("tells closed from unclosed fences with %j line endings", (eol) => {
