@@ -99,3 +99,27 @@ describe("Bitbucket repository keys", () => {
     },
   );
 });
+
+describe("Bitbucket Cloud repository page URLs", () => {
+  const repositoryUrl = (url: string) => definition.repositoryUrlFromPage?.(new URL(url)) ?? null;
+
+  it("recognizes additional Cloud pages without expanding other hosts or workspace routes", () => {
+    for (const page of ["deployments", "jira", "admin/repository/settings"]) {
+      expect(repositoryUrl(`https://bitbucket.org/workspace/repo/${page}?x=1#top`)).toBe(
+        "https://bitbucket.org/workspace/repo",
+      );
+    }
+    for (const url of [
+      "https://bitbucket.org/workspace/repo/administer",
+      "https://bitbucket.org/workspace/workspace/pull-requests/",
+      "https://bitbucket.example.com/workspace/repo/deployments",
+      "https://code.bitbucket.org/workspace/repo/jira",
+      "https://example.test/workspace/repo/admin",
+    ]) {
+      expect(repositoryUrl(url), url).toBeNull();
+    }
+    expect(repositoryUrl("https://bitbucket.example.com/workspace/repo/src/main")).toBe(
+      "https://bitbucket.example.com/workspace/repo",
+    );
+  });
+});

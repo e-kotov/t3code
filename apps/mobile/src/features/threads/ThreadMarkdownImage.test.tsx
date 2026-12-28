@@ -176,6 +176,7 @@ it("retries a failed image once its URI comes back through null", async () => {
 
 it("still renders an SVG whose stylesheet the CSS middleware cannot apply", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const { inlineStyles } = await import("react-native-svg/css");
   const css = '@namespace svg "http://www.w3.org/2000/svg"; svg|rect { stroke: red }';
   const xml = `<svg width="100" height="50"><style>${css}</style><rect width="100"/></svg>`;
   vi.mocked(parse).mockImplementation((_source, middleware) => {
@@ -212,6 +213,10 @@ it("still renders an SVG whose stylesheet the CSS middleware cannot apply", asyn
         />,
       ),
     );
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(parse).toHaveBeenCalledWith(xml, inlineStyles);
     await vi.waitFor(() => expect(parse).toHaveBeenLastCalledWith(xml));
     expect(container.textContent).not.toContain("Image unavailable");
   } finally {
