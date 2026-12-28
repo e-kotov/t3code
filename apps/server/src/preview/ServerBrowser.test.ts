@@ -626,7 +626,7 @@ it.effect("preview_open reports its navigation timeout instead of the request bu
 it.effect("preview_open fails within a minute when a desktop page stops answering its setup", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const { broker } = yield* ready;
+      const { broker, tabId } = yield* ready;
       const manager = yield* Manager.PreviewManager;
       const stalled = Promise.withResolvers<void>();
       const answered = Promise.withResolvers<void>();
@@ -659,17 +659,24 @@ it.effect("preview_open fails within a minute when a desktop page stops answerin
           Effect.forkScoped,
         );
       yield* Effect.promise(() => stalled.promise);
+      const opening = yield* manager.list({ threadId: scope.thread.threadId });
+      expect(opening.sessions).toHaveLength(2);
+      const pendingTab = opening.sessions.find((session) => session.tabId !== tabId);
+      expect(pendingTab).toMatchObject({ runtime: "server" });
       yield* Effect.promise(() => vi.advanceTimersByTimeAsync(59_000));
       yield* TestClock.adjust("59 seconds");
       yield* TestClock.adjust("1 second");
 
       expect(yield* Fiber.join(outcome)).toBe("PreviewAutomationTimeoutError");
+      // Preserve the unrelated baseline tab, and confirm the failed opening is already gone.
+      const afterTimeout = yield* manager.list({ threadId: scope.thread.threadId });
+      expect(afterTimeout.sessions.map((session) => session.tabId)).toEqual([tabId]);
+      expect(desktopConnections[0]!.browser.close).toHaveBeenCalled();
       // A late CDP response cannot publish the agent's timed-out tab.
       answered.resolve();
       yield* Effect.promise(() => vi.advanceTimersByTimeAsync(1));
       const { sessions } = yield* manager.list({ threadId: scope.thread.threadId });
-      expect(sessions).toEqual([]);
-      expect(desktopConnections[0]!.browser.close).toHaveBeenCalled();
+      expect(sessions.map((session) => session.tabId)).toEqual([tabId]);
     }),
   ).pipe(Effect.provide(layer)),
 );
