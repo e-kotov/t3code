@@ -10512,6 +10512,25 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
   });
 
   describe("commit context", () => {
+    it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+      "preserves a trailing space in the commit draft filename without staging other changes",
+      () =>
+        Effect.gen(function* () {
+          const cwd = yield* makeTmpDir();
+          yield* initRepoWithCommit(cwd);
+          const driver = yield* GitVcsDriver.GitVcsDriver;
+          const filename = "trailing.txt ";
+          yield* writeTextFile(cwd, filename, "new file\n");
+          yield* git(cwd, ["add", "--", filename]);
+          const indexTree = yield* git(cwd, ["write-tree"]);
+          const head = yield* git(cwd, ["rev-parse", "HEAD"]);
+          const context = yield* driver.prepareCommitContext(cwd, [filename]);
+          assert.equal(context?.stagedSummary, `A\t${filename}`);
+          assert.equal(yield* git(cwd, ["write-tree"]), indexTree);
+          assert.equal(yield* git(cwd, ["rev-parse", "HEAD"]), head);
+        }),
+    );
+
     it.effect("previews and commits staged submodule updates hidden by diff.ignoreSubmodules", () =>
       withGitFileProtocol(
         Effect.gen(function* () {

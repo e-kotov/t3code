@@ -6,6 +6,9 @@ describe("classifyChangedFile", () => {
   it.each([
     ["App.xcworkspace/xcshareddata/swiftpm/Package.resolved", "generated"],
     ["go.work.sum", "generated"],
+    ["gems.locked", "generated"],
+    ["ruby/GEMS.LOCKED", "generated"],
+    ["ruby/gems.locked.rb", "code"],
     ["dist/bundle.min.mjs", "generated"],
     ["dist/bundle.MIN.CJS", "generated"],
     ["dist/bundle.min.js", "generated"],
