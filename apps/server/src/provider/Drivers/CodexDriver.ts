@@ -37,6 +37,7 @@ import {
 } from "../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
+import { makeForkCodexQuotaProbeTracker } from "../../orchestration-v2/Adapters/forkCodexOrdinaryQuotaObservation.ts";
 import {
   checkCodexProviderStatus,
   makeCodexAppServerHelper,
@@ -244,6 +245,7 @@ export const CodexDriver: ProviderDriver<
     const homeLayout = yield* resolveCodexHomeLayout(homeConfig);
     const processEnv = withCodexSqliteHome(homeLayout, instanceEnv);
     let login = { changed: Deferred.makeUnsafe<void>(), account: "" };
+    const forkQuota = makeForkCodexQuotaProbeTracker();
     const continuationIdentity = codexContinuationIdentity(homeLayout);
     const stampInstance = withInstanceIdentity({
       instanceId,
@@ -321,6 +323,7 @@ export const CodexDriver: ProviderDriver<
           {
             onUsageLimits: (update) => snapshot.applyUsageLimits(update),
             usageLogin: () => login,
+            forkQuotaIdentity: forkQuota.identity,
             models: Effect.suspend(() => snapshot.getSnapshot).pipe(
               Effect.map((value) => value.models),
             ),
@@ -376,6 +379,7 @@ export const CodexDriver: ProviderDriver<
         if (checked === login && email && workspaceId) {
           login.account = `${email}\0${workspaceId}`;
         }
+        if (checked === login) forkQuota.updateAuth(provider.auth);
         return provider;
       }),
       checkUsageLimits,
@@ -512,6 +516,7 @@ export const CodexDriver: ProviderDriver<
     const invalidateLogin = Effect.sync(() => {
       const previous = login.changed;
       login = { changed: Deferred.makeUnsafe<void>(), account: "" };
+      forkQuota.invalidate();
       Deferred.doneUnsafe(previous, Exit.void);
     });
     // A missing home cannot be watched, so wait for it, watch it, and recheck once that watch

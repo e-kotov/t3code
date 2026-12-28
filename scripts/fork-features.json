@@ -80,6 +80,8 @@
         "apps/web/src/components/settings/ForkProviderQuotaPlanRow.browser.test.tsx",
         "apps/server/src/provider/forkAntigravityQuotaIdentity.test.ts",
         "apps/server/src/provider/CodexProvider.usageLimits.test.ts",
+        "apps/server/src/orchestration-v2/Adapters/forkCodexOrdinaryQuotaObservation.test.ts",
+        "apps/server/src/orchestration-v2/Adapters/forkCodexQuotaProtocolPrivacy.test.ts",
         "packages/shared/src/antigravityUsagePool.test.ts",
         "packages/shared/src/forkAccountFingerprintEmail.test.ts",
         "packages/shared/src/forkQuotaPlan.test.ts",
