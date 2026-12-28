@@ -11,13 +11,17 @@ on:
         required: true
         type: string
       publish:
-        description: "Publish a GitHub release after every build succeeds"
+        description: "Publish core installers, then attach signed Mac installers when ready"
         default: false
         type: boolean
       commit:
         description: "Exact main commit to build; empty uses the dispatch commit"
         default: ""
         type: string
+      mac_only:
+        description: "Retry only missing Mac installers for an existing core release"
+        default: false
+        type: boolean
       nightly:
         description: "Label this prerelease as a nightly build"
         default: false
@@ -47,9 +51,18 @@ jobs:
         env:
           REQUESTED_VERSION: ${{ inputs.version }}
           REQUESTED_COMMIT: ${{ inputs.commit || github.sha }}
+          EXPLICIT_COMMIT: ${{ inputs.commit }}
+          PUBLISH: ${{ inputs.publish }}
+          MAC_ONLY: ${{ inputs.mac_only }}
         run: |
           set -euo pipefail
           version="$REQUESTED_VERSION"
+          if [[ "$PUBLISH" == true ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Publication must be dispatched on main.'; exit 1; }
+          fi
+          if [[ "$MAC_ONLY" == true ]]; then
+            [[ "$PUBLISH" == true && -n "$EXPLICIT_COMMIT" ]] || { echo 'Mac-only repair needs publish and an explicit commit.'; exit 1; }
+          fi
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-ek\.[0-9]+$ ]] || { echo 'Expected MAJOR.MINOR.PATCH-ek.NUMBER'; exit 1; }
           [[ "$REQUESTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a full build commit SHA.'; exit 1; }
           printf 'sha=%s\nversion=%s\ntag=v%s\n' "$REQUESTED_COMMIT" "$version" "$version" >> "$GITHUB_OUTPUT"
@@ -75,6 +88,35 @@ jobs:
             exit 1
           }
           [[ "$tag_sha" == "$RELEASE_SHA" ]] || { echo 'Release tag must point to the selected build commit.'; exit 1; }
+      - name: Checkout release asset verifier
+        if: inputs.mac_only
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: scripts/fork-release-assets.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify the existing core release before rebuilding Mac
+        if: inputs.mac_only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_SHA: ${{ steps.version.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          python3 scripts/fork-release-assets.py verify-remote core "$RELEASE_VERSION" "$RUNNER_TEMP/SHA256SUMS" --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
+          # A new signed build may not be byte-identical to an earlier one.
+          # Resume a partial upload by rerunning its original attachment job instead.
+          jq -e --arg version "$RELEASE_VERSION" '
+            [.assets[].name | select(. == "SHA256SUMS-mac" or
+              . == ("T3-Code-" + $version + "-arm64.dmg") or
+              . == ("T3-Code-" + $version + "-arm64.zip"))] | length == 0
+          ' "$RUNNER_TEMP/release.json" >/dev/null || {
+            echo 'Mac assets already exist. Rerun the original attachment or cask job.'
+            exit 1
+          }
 
   bundle:
     needs: prepare
@@ -105,6 +147,7 @@ jobs:
           done
       - run: vp run build:desktop:bundle
       - name: Package native Termux ARM64 server
+        if: "!inputs.mac_only"
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -112,6 +155,7 @@ jobs:
           python3 scripts/build-termux-server.test.py
           python3 scripts/build-termux-server.py --bundle apps/server/dist --output release-termux --version "$RELEASE_VERSION"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: "!inputs.mac_only"
         with:
           name: fork-termux-server
           path: release-termux/*
@@ -196,6 +240,7 @@ jobs:
 
   linux_server:
     needs: [prepare, bundle]
+    if: "!inputs.mac_only"
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -260,6 +305,7 @@ jobs:
 
   android:
     needs: prepare
+    if: "!inputs.mac_only"
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -381,31 +427,62 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+  core_collect:
+    # Mac capacity/signing must not gate a validated core release.
+    needs: [prepare, bundle, linux_server, android]
+    if: "!inputs.mac_only"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: scripts/fork-release-assets.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: fork-linux-server
+          path: assets
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: fork-android
+          path: assets
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: fork-termux-server
+          path: assets
+      - name: Collect core installers and checksums
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python3 scripts/fork-release-assets.py collect core "$RELEASE_VERSION" assets
+          jq -n --arg version "$RELEASE_VERSION" --arg sha "$RELEASE_SHA" --arg run "$GITHUB_RUN_ID" \
+            '{version: $version, sha: $sha, run_id: $run}' > assets/BUILD.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: release-core-installers
+          path: assets/*
+          compression-level: 0
+          if-no-files-found: error
   release:
-    needs: [prepare, mac_signed, linux_server, android]
+    # Keep immutable collection separate from release creation so a failed
+    # network/publication step can be retried without rebuilding any installer.
+    needs: [prepare, core_collect]
+    if: inputs.publish && !inputs.mac_only
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: scripts/fork-release-assets.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          pattern: fork-*
+          name: release-core-installers
           path: assets
-          merge-multiple: true
-      - name: Collect installers and checksums
-        working-directory: assets
-        run: |
-          set -euo pipefail
-          # Each architecture emits a latest-mac.yml with the same name. Manual
-          # installers are released until a merged fork updater feed is added.
-          find . -name '*.yml' -delete
-          sha256sum -- * > SHA256SUMS
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: release-installers
-          path: assets/*
-          compression-level: 0
-          if-no-files-found: error
       - name: Publish fork release
         if: inputs.publish
         env:
@@ -416,33 +493,95 @@ jobs:
           NIGHTLY: ${{ inputs.nightly }}
         run: |
           set -euo pipefail
+          mv assets/BUILD.json "$RUNNER_TEMP/build.json"
+          jq -e --arg sha "$RELEASE_SHA" --arg version "$RELEASE_VERSION" --arg run "$GITHUB_RUN_ID" '
+            .sha == $sha and .version == $version and .run_id == $run
+          ' "$RUNNER_TEMP/build.json" >/dev/null
+          python3 scripts/fork-release-assets.py verify-files core "$RELEASE_VERSION" assets
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" == "$RELEASE_SHA" ]]
+          # A previous attempt or the recovery workflow may already have published
+          # the same immutable core. Verify it and let the original Mac job proceed.
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"; then
+            python3 scripts/fork-release-assets.py verify-remote core "$RELEASE_VERSION" assets/SHA256SUMS --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
+            exit 0
+          fi
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          Fork installers for Mac (Apple Silicon), Android, Linux x64 server, and native Termux ARM64 server (with web UI).
+          Fork installers for Android, Linux x64 server, and native Termux ARM64 server (with web UI). Signed Apple Silicon Mac installers are attached to this release separately when ready.
           The Termux bundle installs with t3-termux update from Egor's Termux dotfiles; native dependencies are prepared on the phone.
           Mac builds use an Apple Development certificate for a personal team and are not notarized. Android uses the fork's own signing key and package ID.
           Direct SSH/Tailscale pairing works without upstream cloud configuration. Upstream Expo updates are disabled.
           Android direct notifications use the paired SSH/Tailscale server connection and do not require T3 Connect; Android keeps an ongoing connection notification while listening.
           Cache warming is off by default. The global Warm all control updates each eligible conversation toggle on the selected server; warm turns are visible and billable.
           Herdr-style cache/context HUD on Mac, web and Android: estimated countdown, last-request cache hit percentage, cached tokens and context used/max. Claude reported lifetime and Codex estimates are distinguished. Install this Linux server too for the HUD on remote connections.
-          Verify downloaded assets against SHA256SUMS.
+          Verify core assets against SHA256SUMS and Mac assets against SHA256SUMS-mac (when available).
           NOTES
           printf '\nBuild commit: %s.\n' "$RELEASE_SHA" >> "$RUNNER_TEMP/release-notes.md"
           title="T3 Code EK $RELEASE_VERSION"
           if [[ "$NIGHTLY" == true ]]; then title="$title (nightly $(date -u +%F))"; fi
-          gh release create "$RELEASE_TAG" assets/* --repo "$GITHUB_REPOSITORY" \
+          # The tag may not move while builds are queued.
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" == "$RELEASE_SHA" ]]
+          gh release create "$RELEASE_TAG" assets/*.apk assets/*.tar.gz assets/*.sha256 assets/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "$title" \
             --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease --latest=false
+
+  mac_publish:
+    needs: [prepare, mac_signed, release]
+    # The core job is intentionally skipped for a validated Mac-only repair.
+    if: >-
+      ${{ !cancelled() && inputs.publish &&
+      needs.prepare.result == 'success' && needs.mac_signed.result == 'success' &&
+      (needs.release.result == 'success' || (inputs.mac_only && needs.release.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: scripts/fork-release-assets.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: fork-mac-signed
+          path: mac-assets
+      - name: Attach the independently verified signed Mac installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" == "$RELEASE_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          python3 scripts/fork-release-assets.py verify-remote core "$RELEASE_VERSION" "$RUNNER_TEMP/SHA256SUMS" --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
+          python3 scripts/fork-release-assets.py collect mac "$RELEASE_VERSION" mac-assets
+          python3 scripts/fork-release-assets.py mac-missing mac "$RELEASE_VERSION" mac-assets --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA" > "$RUNNER_TEMP/mac-missing"
+          # Upload the checksum last. Retrying only this job with the same signed
+          # artifact can resume a partial upload without overwriting anything.
+          while IFS= read -r name; do
+            [[ -n "$name" ]] || continue
+            gh release upload "$RELEASE_TAG" "mac-assets/$name" --repo "$GITHUB_REPOSITORY"
+          done < "$RUNNER_TEMP/mac-missing"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"
+          python3 scripts/fork-release-assets.py verify-remote mac "$RELEASE_VERSION" mac-assets/SHA256SUMS-mac --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
 
   homebrew_tap:
     # Points e-kotov/tap's t3-code-ek cask at the release just published, so
     # `brew upgrade --cask t3-code-ek` finds it. Installing stays manual.
-    needs: [prepare, release]
-    if: inputs.publish
+    needs: [prepare, mac_publish]
+    if: ${{ !cancelled() && inputs.publish && needs.prepare.result == 'success' && needs.mac_publish.result == 'success' }}
     runs-on: ubuntu-24.04
     concurrency:
       group: homebrew-tap-t3-code-ek
       cancel-in-progress: false
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: scripts/fork-release-assets.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Update t3-code-ek cask
         env:
           GH_TOKEN: ${{ github.token }}
@@ -457,16 +596,12 @@ jobs:
             exit 0
           fi
 
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" == "$RELEASE_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern SHA256SUMS --dir "$RUNNER_TEMP"
-          checksum() {
-            awk -v name="$1" '$2 == name { print $1 }' "$RUNNER_TEMP/SHA256SUMS"
-          }
-          arm="$(checksum "T3-Code-$RELEASE_VERSION-arm64.dmg")"
-          [[ "$arm" =~ ^[0-9a-f]{64}$ ]] || {
-            echo 'The Apple Silicon DMG checksum must be present in SHA256SUMS.'
-            exit 1
-          }
+            --pattern SHA256SUMS-mac --dir "$RUNNER_TEMP"
+          arm="$(python3 scripts/fork-release-assets.py verify-remote mac "$RELEASE_VERSION" "$RUNNER_TEMP/SHA256SUMS-mac" --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA")"
+          [[ "$arm" =~ ^[0-9a-f]{64}$ ]]
 
           # Trust only the host keys GitHub publishes over authenticated HTTPS.
           ssh_dir="$RUNNER_TEMP/tap-ssh"

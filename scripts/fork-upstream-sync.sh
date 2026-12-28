@@ -24,6 +24,7 @@ case "$cmd" in
     python3 scripts/fork-feature-guard.test.py
     python3 scripts/fork-failed-tests.test.py
     python3 scripts/fork-nightly-release.test.py
+    python3 scripts/fork-release-assets.test.py
     python3 scripts/build-termux-server.test.py
     UPSTREAM_SHA="$upstream" python3 scripts/fork-footprint-budget.py
     # Upstream must not add a telemetry sender or turn fork analytics back on.

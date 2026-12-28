@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Fork release run containing release-installers"
+        description: "Fork release run containing release-core-installers or legacy release-installers"
         required: true
         type: string
       version:
@@ -16,12 +16,22 @@ permissions:
   contents: write
   actions: read
 
+concurrency:
+  group: fork-release-${{ inputs.version }}
+  cancel-in-progress: false
+
 jobs:
   publish:
-    if: github.repository == 'e-kotov/t3code'
+    if: github.repository == 'e-kotov/t3code' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: scripts/fork-release-assets.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Validate tag and download built installers
+        id: verify
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN: ${{ inputs.run_id }}
@@ -30,17 +40,52 @@ jobs:
           set -euo pipefail
           [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-ek\.[0-9]+$ ]]
-          run_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .head_sha)"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" > "$RUNNER_TEMP/run.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .path == ".github/workflows/release-fork.yml" and .event == "workflow_dispatch"
+            and .head_branch == "main" and .head_repository.full_name == $repo
+          ' "$RUNNER_TEMP/run.json" >/dev/null
           tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)"
-          [[ "$run_sha" == "$tag_sha" ]] || { echo 'Tag does not match the installer source commit.'; exit 1; }
-          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name release-installers --dir assets
-          (cd assets && sha256sum --check SHA256SUMS)
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$tag_sha...main" --jq .status)"
+          [[ "$status" == identical || "$status" == ahead ]]
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/artifacts?per_page=100" > "$RUNNER_TEMP/artifacts.json"
+          count() { jq -r --arg name "$1" '[.[].artifacts[] | select(.name == $name and .expired == false)] | length' "$RUNNER_TEMP/artifacts.json"; }
+          if [[ "$(count release-core-installers)" == 1 ]]; then
+            gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name release-core-installers --dir assets
+            mv assets/BUILD.json "$RUNNER_TEMP/build.json"
+            jq -e --arg sha "$tag_sha" --arg version "$VERSION" --arg run "$SOURCE_RUN" '
+              .sha == $sha and .version == $version and .run_id == $run
+            ' "$RUNNER_TEMP/build.json" >/dev/null
+            python3 scripts/fork-release-assets.py verify-files core "$VERSION" assets
+            echo "kind=core" >> "$GITHUB_OUTPUT"
+          elif [[ "$(count release-core-installers)" == 0 && "$(count release-installers)" == 1 ]]; then
+            # Legacy artifacts predate the pinned build-commit receipt.
+            [[ "$(jq -r .head_sha "$RUNNER_TEMP/run.json")" == "$tag_sha" ]] || { echo 'Tag does not match the legacy installer source commit.'; exit 1; }
+            gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name release-installers --dir assets
+            (cd assets && sha256sum --check SHA256SUMS)
+            echo "kind=legacy" >> "$GITHUB_OUTPUT"
+          else
+            echo 'No unique retained installer artifact.'
+            exit 1
+          fi
+          echo "sha=$tag_sha" >> "$GITHUB_OUTPUT"
+
       - name: Publish verified installers
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ steps.verify.outputs.sha }}
+          KIND: ${{ steps.verify.outputs.kind }}
         run: |
           set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" == "$RELEASE_SHA" ]]
+          if [[ "$KIND" == core ]]; then
+            notes='Android, Linux x64 and Termux ARM64 installers. Signed Mac installers are attached separately when ready. Verify core assets against SHA256SUMS and Mac assets against SHA256SUMS-mac.'
+          elif [[ "$KIND" == legacy ]]; then
+            notes='Mac installers, signed Android APK, and Linux x64 server with web UI. Mac builds are not notarized. Verify SHA256SUMS before installation.'
+          else
+            exit 1
+          fi
           gh release create "v$VERSION" assets/* --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "T3 Code EK $VERSION" --prerelease --latest=false \
-            --notes 'Mac Apple Silicon/Intel, signed Android APK, and Linux x64 server with web UI. Herdr-style cache/context HUD requires the fork client and server. Mac builds are not notarized. Verify SHA256SUMS before installation.'
+            --notes "$(printf '%s\n\nBuild commit: %s.\n' "$notes" "$RELEASE_SHA")"

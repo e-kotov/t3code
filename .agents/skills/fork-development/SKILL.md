@@ -93,10 +93,12 @@ Procedure: `docs/operations/fork-release.md`.
   updaters in agreement. Never reuse or move a tag, even for a failed build.
 - For a checkpoint, push the tag and dispatch `release-fork.yml` on main with its version and
   `publish=true`; a tag push alone does not build. The nightly driver does this automatically
-  after validation, passing the exact checked commit. Every build must pass before publication.
-  Releases remain GitHub prereleases, then the `homebrew_tap` job moves
-  the `e-kotov/tap` cask `t3-code-ek` to it. Edit the cask by hand only if that job failed;
-  copy the DMG checksums from the release's `SHA256SUMS`.
+  after validation, passing the exact checked commit. Android, Linux and Termux builds must
+  pass before core publication. The separately signed Mac installers attach to the same
+  prerelease when ready; the `homebrew_tap` job moves the `e-kotov/tap` cask `t3-code-ek`
+  only after the verified attachment. Never overwrite an existing installer. Edit the cask by
+  hand only if that job failed; use the DMG checksum from `SHA256SUMS-mac` (older releases
+  use `SHA256SUMS`).
 - Never install or upgrade T3 Code on Egor's Mac (`brew upgrade`, replacing the app): agent
   sessions often run inside it. Egor installs the Mac app and the Android APK.
 - The GWDG server is upgraded only when Egor says so, by changing its version pin in GWDG

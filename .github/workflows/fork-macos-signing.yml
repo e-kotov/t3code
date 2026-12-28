@@ -54,14 +54,21 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-ek\.[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$RELEASE_VERSION" > "$RUNNER_TEMP/release.json"
+          manifest=SHA256SUMS
+          if jq -e '.assets[] | select(.name == "SHA256SUMS-mac")' "$RUNNER_TEMP/release.json" >/dev/null; then
+            manifest=SHA256SUMS-mac
+          fi
           gh release download "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
-            --pattern "T3-Code-$RELEASE_VERSION-arm64.dmg" --pattern SHA256SUMS --dir unsigned-mac
+            --pattern "T3-Code-$RELEASE_VERSION-arm64.dmg" --pattern "$manifest" --dir unsigned-mac
+          mv "unsigned-mac/$manifest" "$RUNNER_TEMP/mac-checksums"
           python3 - <<'PY'
           import hashlib
+          import os
           from pathlib import Path
           root = Path("unsigned-mac")
           for dmg in root.glob("*.dmg"):
-              matches = [line.split()[0] for line in (root / "SHA256SUMS").read_text().splitlines()
+              matches = [line.split()[0] for line in (Path(os.environ["RUNNER_TEMP"]) / "mac-checksums").read_text().splitlines()
                          if line.split()[-1] == dmg.name]
               assert matches == [hashlib.file_digest(dmg.open("rb"), "sha256").hexdigest()], "DMG checksum mismatch"
           PY
