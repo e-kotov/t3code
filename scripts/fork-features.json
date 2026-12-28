@@ -544,7 +544,8 @@
         ".github/scripts/fork-ci-audit.test.py",
         "scripts/fork-prune-actions-caches.test.py",
         "packages/provider-fx/src/server/driver.test.ts",
-        "apps/web/src/components/settings/AcpRegistryIcon.test.ts"
+        "apps/web/src/components/settings/AcpRegistryIcon.test.ts",
+        "apps/web/src/speech/forkSystemReadAloud.browser.test.ts"
       ]
     },
     {

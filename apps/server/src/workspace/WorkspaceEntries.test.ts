@@ -687,6 +687,37 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
     );
   });
 
+  it.effect("rebuilds warm path and content indexes when the root directory is replaced", () =>
+    Effect.gen(function* () {
+      const parent = yield* makeTempDir();
+      const path = yield* Path.Path;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const cwd = path.join(parent, "workspace");
+      const moved = path.join(parent, "old-workspace");
+      yield* writeTextFile(cwd, "old-note.txt", "needle old");
+      const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+      const findPaths = () => workspaceEntries.search({ cwd, query: "note", limit: 10 });
+      const findContents = () =>
+        workspaceEntries.searchContents({
+          cwd,
+          query: "needle",
+          limit: 10,
+          caseSensitive: true,
+          wholeWord: true,
+          useRegex: false,
+        });
+      expect((yield* findPaths()).entries.map((entry) => entry.path)).toEqual(["old-note.txt"]);
+      expect((yield* findContents()).matches.map((match) => match.path)).toEqual(["old-note.txt"]);
+      yield* fileSystem.rename(cwd, moved);
+      yield* writeTextFile(cwd, "new-note.txt", "needle new");
+      expect((yield* findPaths()).entries.map((entry) => entry.path)).toEqual(["new-note.txt"]);
+      expect((yield* findContents()).matches.map((match) => match.path)).toEqual(["new-note.txt"]);
+      expect((yield* workspaceEntries.list({ cwd })).entries.map((entry) => entry.path)).toEqual([
+        "new-note.txt",
+      ]);
+    }),
+  );
+
   describe("searchContents", () => {
     it.effect("returns content matches with file paths, line numbers, and ranges", () =>
       Effect.gen(function* () {
