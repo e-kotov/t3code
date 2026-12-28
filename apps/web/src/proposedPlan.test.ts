@@ -59,6 +59,8 @@ describe("buildCollapsedProposedPlanPreviewMarkdown", () => {
 describe("buildProposedPlanMarkdownFilename", () => {
   it.each([
     ["# Café Résumé Plan\n", "cafe-resume-plan.md"],
+    ["# Don't / stop\n", "dont-stop.md"],
+    ["# Don’t / stop\n", "dont-stop.md"],
     ["# 修复登录问题\n", "修复登录问题.md"],
     ["# Исправить вход\n", "исправить-вход.md"],
     ["# Σχέδιο για τον Κόσμος\n", "σχέδιο-για-τον-κόσμος.md"],

@@ -36,6 +36,7 @@ import {
   type PreparedConnection,
   type SupervisorConnectionState,
 } from "../connection/model.ts";
+import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
@@ -100,6 +101,7 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
     persistence,
     initialState,
     rpcSession,
+    environmentLabel = QUERY_ENVIRONMENT.label,
     isFinal,
     onAnswer,
   }: {
@@ -111,8 +113,32 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
     readonly persistence?: QueryPersistence<A>;
     readonly initialState?: SupervisorConnectionState;
     readonly rpcSession?: RpcSession.RpcSession;
+    readonly environmentLabel?: string | null;
   } = {},
 ) {
+  const environmentEntries = yield* SubscriptionRef.make<
+    ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>
+  >(
+    new Map(
+      environmentLabel === null
+        ? []
+        : [
+            [
+              QUERY_ENVIRONMENT.environmentId,
+              {
+                target: new PrimaryConnectionTarget({
+                  environmentId: QUERY_ENVIRONMENT.environmentId,
+                  label: environmentLabel,
+                  httpBaseUrl: QUERY_ENVIRONMENT.httpBaseUrl,
+                  wsBaseUrl: QUERY_ENVIRONMENT.wsBaseUrl,
+                }),
+                profile: Option.none(),
+                enabled: true,
+              },
+            ],
+          ],
+    ),
+  );
   const supervisorState = yield* SubscriptionRef.make(initialState ?? queryConnectionState());
   const supervisorSession = yield* SubscriptionRef.make(
     // A test session names no capability unless it brings its own config, as an older server does.
@@ -147,6 +173,7 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
       ),
     );
   const environmentRegistry = EnvironmentRegistry.EnvironmentRegistry.of({
+    entries: environmentEntries,
     run,
     followStream,
     stateChanges: () => SubscriptionRef.changes(supervisorState),
@@ -2170,27 +2197,61 @@ describe("environment query lifecycle", () => {
   it.effect.each([
     {
       condition: "after a manual disconnect",
+      label: QUERY_ENVIRONMENT.label,
       state: queryConnectionState({
         desired: false,
         phase: "available",
         stage: null,
         attempt: 0,
       }),
-      expectedFailure: null,
+      expected: new EnvironmentRpcUnavailableError({
+        environmentId: QUERY_ENVIRONMENT.environmentId,
+        message: "Environment Query environment is not connected.",
+      }),
     },
     {
       condition: "while the environment is offline",
+      label: QUERY_ENVIRONMENT.label,
       state: queryConnectionState({
         network: "offline",
         phase: "offline",
         stage: null,
         lastFailure: OFFLINE_QUERY_FAILURE,
       }),
-      expectedFailure: OFFLINE_QUERY_FAILURE,
+      expected: OFFLINE_QUERY_FAILURE,
     },
-  ] as const)("settles as unavailable $condition", ({ state, expectedFailure }) =>
+    {
+      condition: "offline without a more specific failure",
+      label: "  Named machine  ",
+      state: queryConnectionState({ network: "offline", phase: "offline", stage: null }),
+      expected: new EnvironmentRpcUnavailableError({
+        environmentId: QUERY_ENVIRONMENT.environmentId,
+        message: "Environment Named machine is offline.",
+      }),
+    },
+    {
+      condition: "blocked with a blank label",
+      label: " ",
+      state: queryConnectionState({ phase: "blocked", stage: null }),
+      expected: new EnvironmentRpcUnavailableError({
+        environmentId: QUERY_ENVIRONMENT.environmentId,
+        message: "Environment query-environment is blocked.",
+      }),
+    },
+    {
+      condition: "disconnected without a registry entry",
+      label: null,
+      state: queryConnectionState({ desired: false, phase: "available", stage: null, attempt: 0 }),
+      expected: new EnvironmentRpcUnavailableError({
+        environmentId: QUERY_ENVIRONMENT.environmentId,
+        message: "Environment query-environment is not connected.",
+      }),
+    },
+  ] as const)("settles as unavailable $condition", ({ state, expected, label }) =>
     Effect.gen(function* () {
-      const harness = yield* makeEnvironmentQueryHarness(Effect.succeed("connected"));
+      const harness = yield* makeEnvironmentQueryHarness(Effect.succeed("connected"), {
+        environmentLabel: label,
+      });
       const registry = yield* mountEnvironmentQuery(harness.atom);
 
       expect(
@@ -2205,8 +2266,17 @@ describe("environment query lifecycle", () => {
       const result = registry.get(harness.atom);
       expect(AsyncResult.isFailure(result)).toBe(true);
       expect(result.waiting).toBe(false);
-      if (AsyncResult.isFailure(result) && expectedFailure !== null) {
-        expect(Cause.squash(result.cause)).toBe(expectedFailure);
+      if (AsyncResult.isFailure(result)) {
+        const failure = Cause.squash(result.cause);
+        if (state.lastFailure !== null) {
+          expect(failure).toBe(state.lastFailure);
+        } else {
+          expect(failure).toMatchObject({
+            _tag: expected._tag,
+            environmentId: QUERY_ENVIRONMENT.environmentId,
+            message: expected.message,
+          });
+        }
       }
     }),
   );

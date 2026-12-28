@@ -532,7 +532,7 @@ describe("composer rich text document model", () => {
 });
 
 describe("serializeSelection", () => {
-  function copy(value: string, first: string, last: string) {
+  function copy(value: string, first: string, last: string, endOffset = last.length) {
     const doc = ProseMirrorNode.fromJSON(
       schema,
       buildDocJson(value, (name) => ({ label: name, description: null })),
@@ -543,11 +543,25 @@ describe("serializeSelection", () => {
       if (!node.isText) return true;
       const text = node.text ?? "";
       if (from < 0 && text.includes(first)) from = pos + text.indexOf(first);
-      if (text.includes(last)) to = pos + text.lastIndexOf(last) + last.length;
+      if (text.includes(last)) to = pos + text.lastIndexOf(last) + endOffset;
       return false;
     });
     return serializeSelection(doc, from, to);
   }
+
+  it.each(["~~~ts\nBravo\n~~~", "# Bravo", "> Bravo", "- Bravo", "- [ ] Bravo", "Bravo"])(
+    "copies the line break but not the next unselected block's markers: %j",
+    (block) => {
+      expect(copy(`Alpha\n${block}`, "Alpha", "Bravo", 0)).toBe("Alpha\n");
+    },
+  );
+
+  it("keeps a selected character and preserves an inline context reference before the boundary", () => {
+    expect(copy("Alpha\n# Bravo", "Alpha", "Bravo", 1)).toBe("Alpha\n# B");
+    const chip = "[a](t3-context://v1/thread/a)";
+    expect(copy(`Alpha ${chip}\n# Bravo`, "Alpha", "Bravo", 0)).toBe(`Alpha ${chip}\n`);
+    expect(copy("- Alpha\n  - Bravo", "Alpha", "Bravo", 0)).toBe("- Alpha\n");
+  });
 
   it("keeps the markers of the list items it spans", () => {
     expect(copy("- one\n- two\n- three", "one", "two")).toBe("- one\n- two");

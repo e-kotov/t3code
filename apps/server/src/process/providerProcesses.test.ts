@@ -65,7 +65,11 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
       const directory = NodePath.join(config.stateDir, "provider-processes");
       NodeFS.mkdirSync(directory, { recursive: true });
       type Identity = { readonly pid: number; readonly startTime: string };
-      const record = (owner: Identity, processes: ReadonlyArray<Identity>) => {
+      const record = (
+        owner: Identity,
+        processes: ReadonlyArray<Identity>,
+        hostname = NodeOS.hostname(),
+      ) => {
         const instanceId = NodeCrypto.randomUUID();
         const recordPath = NodePath.join(directory, `${instanceId}.json`);
         NodeFS.writeFileSync(
@@ -73,7 +77,7 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
           JSON.stringify({
             version: 1,
             instanceId,
-            hostname: NodeOS.hostname(),
+            hostname,
             stateDir: config.stateDir,
             owner: { pid: owner.pid, startTime: owner.startTime },
             processes: processes.map(({ pid, startTime }) => ({ pid, startTime, pgid: 0 })),
@@ -113,6 +117,8 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
       const orphan = yield* ownedProcess;
       const orphanOfReusedOwner = yield* ownedProcess;
       const unrecorded = yield* ownedProcess;
+      const foreignProvider = yield* ownedProcess;
+      const foreignRecord = record(deadOwner, [foreignProvider], `${NodeOS.hostname()}-other`);
       record(liveOwner, [liveProvider]);
       record(deadOwner, [reused(reusedProvider)]);
       record(deadOwner, [orphan]);
@@ -131,6 +137,8 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
         reusedProvider: reusedProvider.running(),
         reusedOwner: reusedOwner.running(),
         unrecorded: unrecorded.running(),
+        foreignProvider: foreignProvider.running(),
+        foreignRecord: NodeFS.existsSync(foreignRecord),
       }).toEqual({
         orphan: false,
         orphanOfReusedOwner: false,
@@ -138,12 +146,48 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
         reusedProvider: true,
         reusedOwner: true,
         unrecorded: true,
+        foreignProvider: true,
+        foreignRecord: true,
       });
     }).pipe(
       Effect.scoped,
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provide(
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-restart-ownership-" }).pipe(
+          Layer.provideMerge(NodeServices.layer),
+        ),
+      ),
+    ),
+  );
+
+  it.live("sees a live server whose record has the hostname from before a rename", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const directory = NodePath.join(config.stateDir, "provider-processes");
+      NodeFS.mkdirSync(directory, { recursive: true });
+      const { pid, startTime } = yield* ownedProcess;
+      const instanceId = NodeCrypto.randomUUID();
+      NodeFS.writeFileSync(
+        NodePath.join(directory, `${instanceId}.json`),
+        JSON.stringify({
+          version: 1,
+          instanceId,
+          hostname: `${NodeOS.hostname()}-before-rename`,
+          stateDir: config.stateDir,
+          owner: { pid, startTime },
+          processes: [],
+        }),
+      );
+
+      const context = yield* Layer.build(ProviderProcesses.layer);
+      expect(Context.get(context, ProviderProcesses.ProviderProcesses).hasOtherLiveOwner).toBe(
+        true,
+      );
+    }).pipe(
+      Effect.scoped,
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provide(
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-renamed-host-" }).pipe(
           Layer.provideMerge(NodeServices.layer),
         ),
       ),
