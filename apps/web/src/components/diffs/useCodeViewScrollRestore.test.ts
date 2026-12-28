@@ -6,8 +6,18 @@ import { createCodeViewScrollRestore } from "./useCodeViewScrollRestore";
 const rect = (top: number, bottom = top + 20) => ({ top, bottom, left: 0, width: 600 }) as DOMRect;
 
 // A file whose first readable row under the sticky header is `topLineNumber`.
-function renderedFile(topLineNumber: number) {
+function renderedFile(topLineNumber: number, fallback = false) {
+  const root = {
+    elementsFromPoint: fallback
+      ? undefined
+      : () => [
+          { closest: () => ({ getRootNode: () => ({}), getAttribute: () => "999" }) },
+          { closest: () => row },
+        ],
+    elementFromPoint: () => ({ closest: () => row }),
+  };
   const row = {
+    getRootNode: (): object => root,
     getAttribute: (name: string) =>
       name === "data-line" ? String(topLineNumber) : "change-addition",
     closest: () => null,
@@ -18,7 +28,8 @@ function renderedFile(topLineNumber: number) {
     id: "notes.txt",
     element: {
       getBoundingClientRect: () => rect(-500, 2000),
-      shadowRoot: { elementFromPoint: () => ({ closest: () => row }) },
+      // The menu that switches the diff still covers it when the viewer detaches.
+      shadowRoot: root,
     } as unknown as HTMLElement,
   };
 }
@@ -34,6 +45,16 @@ function splitRow(lineNumber: number, lineType: string, pane: "deletions" | "add
 }
 
 function splitViewer(hits: Partial<Record<number, ReturnType<typeof splitRow>>>) {
+  const root = {
+    elementsFromPoint: (x: number) => [
+      {
+        closest: () => {
+          const row = hits[x];
+          return row ? { ...row, getRootNode: (): object => root } : null;
+        },
+      },
+    ],
+  };
   const instance = {
     scrollHeight: 10_000,
     height: 500,
@@ -46,12 +67,7 @@ function splitViewer(hits: Partial<Record<number, ReturnType<typeof splitRow>>>)
         id: "notes.txt",
         element: {
           getBoundingClientRect: () => rect(-500, 2000),
-          shadowRoot: {
-            elementFromPoint: (x: number) => {
-              const row = hits[x];
-              return row ? { closest: () => row } : { closest: () => null };
-            },
-          },
+          shadowRoot: root,
         } as unknown as HTMLElement,
       },
     ],
@@ -145,6 +161,76 @@ describe("createCodeViewScrollRestore", () => {
     ]);
   });
 
+  it("uses the single-hit API when multi-hit lookup is unavailable", () => {
+    const first = viewer(10_000, 500, 18);
+    first.instance.getRenderedItems = () => [renderedFile(18, true)];
+    const left = mount("fallback-api", first);
+    first.instance.scrollTop = 644;
+    left.onScroll(644, first.instance);
+    left.attach(null);
+    const again = viewer(10_160);
+    mount("fallback-api", again);
+    expect(again.targets).toEqual([
+      { type: "line", id: "notes.txt", lineNumber: 18, side: "additions", align: "start" },
+    ]);
+  });
+
+  it.each([false, true])(
+    "only probes below a separator inside the current file (%s)",
+    (outside) => {
+      const first = viewer(10_000, 500, 18);
+      const seen: number[] = [];
+      const root = {
+        elementsFromPoint: (_x: number, y: number) => {
+          seen.push(y);
+          return [
+            {
+              closest: (selector: string) =>
+                y === 33
+                  ? selector === "[data-separator]"
+                    ? separator
+                    : null
+                  : selector === "[data-line]"
+                    ? row
+                    : null,
+            },
+          ];
+        },
+      };
+      const separator = {
+        getRootNode: (): object => root,
+        getBoundingClientRect: () => rect(30, outside ? 1999 : 50),
+      };
+      const row = {
+        ...splitRow(24, "change-addition", "additions"),
+        getRootNode: (): object => root,
+      };
+      first.instance.getRenderedItems = () => [
+        {
+          id: "notes.txt",
+          element: {
+            getBoundingClientRect: () => rect(-500, 2000),
+            shadowRoot: root,
+          } as unknown as HTMLElement,
+        },
+      ];
+      const left = mount("separator-" + outside, first);
+      first.instance.scrollTop = 644;
+      left.onScroll(644, first.instance);
+      left.attach(null);
+      const again = viewer(10_160);
+      mount("separator-" + outside, again);
+      if (outside) {
+        expect(seen.every((y) => y === 33)).toBe(true);
+        expect(again.scrolls).toEqual([644]);
+      } else {
+        expect(seen).toContain(51);
+        expect(again.targets).toEqual([
+          { type: "line", id: "notes.txt", lineNumber: 24, side: "additions", align: "start" },
+        ]);
+      }
+    },
+  );
   it("anchors split diff scroll restore to the additions pane when the midpoint hits the gutter", () => {
     const first = splitViewer({ 450: splitRow(24, "change-addition", "additions") });
     const left = mount("split-add", first);

@@ -4,6 +4,7 @@ import {
   MessageId,
   ThreadId,
   ProjectId,
+  trimAsciiWhitespace,
   type EnvironmentId,
   type RunId,
 } from "@t3tools/contracts/baseSchemas";
@@ -197,7 +198,7 @@ const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(functio
     })
     .pipe(Effect.orElseSucceed(() => null));
   if (head?.exitCode === 1) return undefined;
-  const branch = head?.exitCode === 0 ? head.stdout.trim() : "";
+  const branch = head?.exitCode === 0 ? trimAsciiWhitespace(head.stdout) : "";
   if (branch.length === 0) return yield* unreadable;
   return { type: "worktree" as const, baseRef: branch };
 });
