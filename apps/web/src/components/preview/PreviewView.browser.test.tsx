@@ -8,17 +8,20 @@ import {
   DEFAULT_PREVIEW_ZOOM_FACTOR,
   FILL_PREVIEW_VIEWPORT,
 } from "@t3tools/contracts/preview";
-import { type ComponentProps } from "react";
+import { type ComponentProps, type Ref, useEffect, useImperativeHandle } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 
 import type { PreviewableServer } from "./useDiscoveredLocalServers";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(async (_tabId: string, _url: string): Promise<void> => undefined),
+  serverNavigate: vi.fn((_url: string) => {}),
+  serverControl: null as ((control: { controller: "you" } | null) => void) | null,
+  recents: [] as Array<{ url: string; lastVisitedAt: number; title?: string }>,
   rememberPreviewUrl: vi.fn(),
   readPreparedConnection: vi.fn(() => ({ httpBaseUrl: "http://172.25.85.75:3773" })),
   readEnvironmentScope: vi.fn((_environmentId?: unknown, _scope?: unknown) => true),
@@ -92,6 +95,7 @@ vi.mock(import("./previewBridge"), async (original) => ({
 vi.mock(import("~/browserHistoryStore"), async (original) => ({
   ...(await original()),
   recordVisitForThread: mocks.recordVisitForThread,
+  useThreadRecentHistory: () => mocks.recents,
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
@@ -216,9 +220,20 @@ vi.mock(import("~/browser/browserViewportActions"), { spy: true });
 // The real surface opens a preview stream to the server; only its box matters here.
 vi.mock(import("~/browser/ServerBrowserSurface"), async (original) => ({
   ...(await original()),
-  ServerBrowserSurface: ((props: { className?: string }) => (
-    <div data-testid="server-browser-surface" className={props.className} />
-  )) as never,
+  ServerBrowserSurface: ((props: {
+    className?: string;
+    onControl?: (control: { controller: "you" } | null) => void;
+    ref?: Ref<{ navigate: (url: string) => void }>;
+  }) => {
+    useImperativeHandle(props.ref, () => ({ navigate: mocks.serverNavigate }), []);
+    useEffect(() => {
+      mocks.serverControl = props.onControl ?? null;
+      return () => {
+        mocks.serverControl = null;
+      };
+    }, [props.onControl]);
+    return <div data-testid="server-browser-surface" className={props.className} />;
+  }) as never,
 }));
 
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -265,6 +280,8 @@ function setup() {
   mocks.streamedServerTab = false;
   mocks.serverEpoch = null;
   mocks.servers = [];
+  mocks.recents = [];
+  mocks.serverControl = null;
   mocks.recordingTabIds = new Set();
   mocks.recordingRuntimeTabId = null;
   useComposerDraftStore.setState({
@@ -327,6 +344,68 @@ describe("PreviewView", () => {
       .element(page.getByText("Open the chat this capture came from and try again."))
       .toBeVisible();
     expect(mocks.readArtifact).toHaveBeenCalledOnce();
+  });
+
+  it("keeps idle server cards disabled until the current tab grants control", async () => {
+    setup();
+    mocks.idleServerTab = true;
+    mocks.recents = [
+      {
+        url: "https://recent.example.test/",
+        title: "Recent site",
+        lastVisitedAt: 1_700_000_000_000,
+      },
+    ];
+    mocks.servers = [
+      {
+        host: "127.0.0.1",
+        port: 4100,
+        url: "http://127.0.0.1:4100/",
+        requestedUrl: "http://127.0.0.1:4100/",
+        processName: "Local app",
+        pid: null,
+        terminal: null,
+        source: "scanner",
+      },
+    ];
+    await using screen = await render(view());
+    const recent = screen.getByRole("button", { name: /Recent site/ });
+    const local = screen.getByRole("button", { name: /Local app/ });
+    await expect.element(recent).toBeDisabled();
+    await expect.element(local).toBeDisabled();
+    const recentButton = recent.element();
+    const localButton = local.element();
+    if (
+      !(recentButton instanceof HTMLButtonElement) ||
+      !(localButton instanceof HTMLButtonElement)
+    ) {
+      throw new Error("Expected native preview buttons");
+    }
+    recentButton.click();
+    localButton.click();
+    expect(mocks.serverNavigate).not.toHaveBeenCalled();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.recordVisitForThread).not.toHaveBeenCalled();
+
+    await act(async () => mocks.serverControl?.({ controller: "you" }));
+    await expect.element(recent).toBeEnabled();
+    await expect.element(local).toBeEnabled();
+    await userEvent.click(recent);
+    expect(mocks.serverNavigate).toHaveBeenCalledWith("https://recent.example.test/");
+    await vi.waitFor(() =>
+      expect(mocks.recordVisitForThread).toHaveBeenCalledWith(
+        TEST_THREAD_REF,
+        "https://recent.example.test/",
+      ),
+    );
+
+    await act(async () => mocks.serverControl?.(null));
+    await expect.element(recent).toBeDisabled();
+    mocks.idleServerTab = false;
+    mocks.idleDesktopTab = true;
+    mocks.idleDesktopOverlay = true;
+    await screen.rerender(view());
+    await expect.element(local).toBeEnabled();
   });
 
   it("disables Float preview over chat on an idle server tab until a page loads", async () => {

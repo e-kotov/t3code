@@ -480,6 +480,28 @@ export function usableRoutes(entry: ConnectionCatalogEntry): ReadonlyArray<Conne
   return routes.filter((route) => !sendsTokenInClear(routes, route));
 }
 
+/** Reorder eligible saved routes without creating a fallback or relaxing explicit route selection. */
+export function connectionRouteAttemptTiers(
+  entry: ConnectionCatalogEntry,
+  options?: {
+    readonly onlyRouteId?: string;
+    readonly cooledDownRouteIds?: ReadonlySet<string>;
+    readonly stalledSshRouteIds?: ReadonlySet<string>;
+  },
+): ReadonlyArray<ReadonlyArray<ConnectionRoute>> {
+  const ready: Array<ConnectionRoute> = [];
+  const cooled: Array<ConnectionRoute> = [];
+  const stalled: Array<ConnectionRoute> = [];
+  for (const route of usableRoutes(entry)) {
+    const id = connectionRouteId(route.target);
+    if (options?.onlyRouteId !== undefined && id !== options.onlyRouteId) continue;
+    if (options?.stalledSshRouteIds?.has(id)) stalled.push(route);
+    else if (options?.cooledDownRouteIds?.has(id)) cooled.push(route);
+    else ready.push(route);
+  }
+  return [ready, cooled, stalled].filter((tier) => tier.length > 0);
+}
+
 export interface ReportedEndpoint {
   readonly httpBaseUrl: string;
   readonly kind?: string;

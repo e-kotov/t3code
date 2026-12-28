@@ -27,6 +27,37 @@ const REPOSITORY_PAGE_PATH = /^\/([^/]+\/[^/]+)\/(?:src|pull-requests|commits)\/
 // Cloud has no context path, so a repository is two segments; a workspace lists its own pull requests.
 const CLOUD_PAGE_PATH =
   /^\/(?![^/]+\/workspace\/pull-requests\/?$)([^/]+\/[^/]+)\/(?:(?:src|pull-requests|commits|branch|branches|pipelines|deployments|jira|admin)(?:\/|$)|downloads\/?$)/u;
+// The repository's own page, which a README heading's link opens with a fragment.
+const CLOUD_REPOSITORY_HOME_PATH = /^\/([^/]+\/[^/]+)\/?$/u;
+const CLOUD_HOME_RESERVED = new Set([
+  "account",
+  "dashboard",
+  "product",
+  "repo",
+  "site",
+  "socialauth",
+]);
+
+function cloudRepositoryHeadingUrl(url: URL): string | null {
+  // A README heading is a navigation link, not an arbitrary clone URL with query credentials.
+  if (!url.hash || [...url.searchParams.keys()].some((key) => key !== "at")) return null;
+  const path = CLOUD_REPOSITORY_HOME_PATH.exec(url.pathname)?.[1];
+  if (!path) return null;
+  try {
+    const [workspace = "", repository = ""] = path.split("/").map(decodeURIComponent);
+    if (
+      CLOUD_HOME_RESERVED.has(workspace.toLowerCase()) ||
+      repository.toLowerCase() === "workspace" ||
+      repository.toLowerCase().endsWith(".git") ||
+      /[\s/\\]/u.test(workspace) ||
+      /[\s/\\]/u.test(repository)
+    )
+      return null;
+  } catch {
+    return null;
+  }
+  return repositoryUrlFromPagePath(url, CLOUD_REPOSITORY_HOME_PATH);
+}
 
 const KIND = SourceControlProviderKind.make("bitbucket");
 
@@ -147,8 +178,12 @@ export const definition = defineSourceControl({
   parseCommitUrl: (url) =>
     isBitbucketHost(url.hostname) ? parseCommitPath(url, COMMIT_PATH) : null,
   repositoryUrlFromPage: (url) => {
-    const route = url.hostname === "bitbucket.org" ? CLOUD_PAGE_PATH : REPOSITORY_PAGE_PATH;
-    return isBitbucketHost(url.hostname) ? repositoryUrlFromPagePath(url, route) : null;
+    if (url.hostname === "bitbucket.org") {
+      return repositoryUrlFromPagePath(url, CLOUD_PAGE_PATH) ?? cloudRepositoryHeadingUrl(url);
+    }
+    return isBitbucketHost(url.hostname)
+      ? repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH)
+      : null;
   },
   changeRequestUrlFromReferenceAutolink: () => null,
   // No endpoint reopens a declined pull request, and nothing documented moves one in or out of

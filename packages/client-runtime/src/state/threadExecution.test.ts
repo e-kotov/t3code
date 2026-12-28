@@ -34,6 +34,7 @@ import {
   presentRunStop,
   threadRuntimeHasInterruptibleRun,
   deriveThreadPendingBackgroundTasks,
+  makeBackgroundWorkTurnItemsSelector,
 } from "./threadExecution.ts";
 
 const now = DateTime.makeUnsafe("2026-07-28T10:00:00.000Z");
@@ -710,5 +711,49 @@ describe("usageLimitNoticeResetAt", () => {
         nowMs: Date.parse(now),
       }),
     ).toBe(expected);
+  });
+});
+
+describe("makeBackgroundWorkTurnItemsSelector", () => {
+  const taskSelector = makeBackgroundWorkTurnItemsSelector([
+    {
+      kind: "command",
+      taskId: "task-1",
+      itemId: TurnItemId.make("explicit"),
+      nativeItemId: "native",
+    },
+    { kind: "subagent", taskId: "child" },
+  ]);
+  const item = (id: string, extra: object = {}) => ({
+    id: TurnItemId.make(id),
+    type: "command_execution",
+    status: "running",
+    nativeItemRef: null,
+    ...extra,
+  });
+  const unrelated = item("unrelated");
+  const explicit = item("explicit");
+  const native = item("native-row", { nativeItemRef: { nativeId: "native" } });
+  const child = item("child-row", { type: "subagent", subagentId: "child" });
+  const duplicate = item("duplicate-native-row", { nativeItemRef: { nativeId: "native" } });
+  const structure = (...turnItems: ReturnType<typeof item>[]) =>
+    ({ ...v2Projection, turnItems }) as unknown as Parameters<typeof taskSelector>[0];
+
+  it("keeps all matches in projection order and excludes unrelated tool items", () => {
+    const source = structure(native, unrelated, explicit, child, duplicate);
+    const matches = taskSelector(source);
+    expect(matches).toEqual([native, explicit, child, duplicate]);
+    expect(taskSelector(source)).toBe(matches);
+  });
+
+  it("updates matching rows on a new projection, clears missing threads, and changes with tasks", () => {
+    const updated = { ...explicit, status: "completed", output: "new output" };
+    expect(taskSelector(structure(updated, unrelated))).toEqual([updated]);
+    expect(taskSelector(null)).toEqual([]);
+    const nextTaskSelector = makeBackgroundWorkTurnItemsSelector([
+      { kind: "command", taskId: "unrelated" },
+    ]);
+    expect(nextTaskSelector(structure(updated, unrelated))).toEqual([unrelated]);
+    expect(makeBackgroundWorkTurnItemsSelector([])(structure(updated))).toEqual([]);
   });
 });
