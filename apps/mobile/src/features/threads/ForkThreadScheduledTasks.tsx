@@ -94,6 +94,7 @@ function ThreadScheduledTasks(props: {
 }) {
   const m = useMessages();
   const [now, setNow] = useState(Date.now);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the visible sheet follows a wall-clock timer until it closes
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);

@@ -3,12 +3,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import {
   use,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
-  type RefObject,
 } from "react";
 import { Keyboard, Pressable, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
@@ -46,6 +46,10 @@ export function ForkThreadFindBar(props: {
     forkThreadFindOpen.isOpen(key),
   );
   const inputRef = useRef<TextInputInstance>(null);
+  const attachInput = useCallback((input: TextInputInstance | null) => {
+    inputRef.current = input;
+  }, []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release the thread's open-store entry on blur, permission loss, or unmount
   useLayoutEffect(() => {
     if (!enabled) return;
     return () => forkThreadFindOpen.close(key);
@@ -62,20 +66,25 @@ export function ForkThreadFindBar(props: {
       threadRef={props.threadRef}
       theme={themeAppearance}
       top={props.top}
-      inputRef={inputRef}
+      attachInput={attachInput}
     />
   ) : null;
 }
-function FindBar(props: {
+function FindBar({
+  threadRef,
+  theme,
+  top,
+  attachInput,
+}: {
   threadRef: ScopedThreadRef;
   theme: "dark" | "light";
   top: number;
-  inputRef: RefObject<TextInputInstance | null>;
+  attachInput: (input: TextInputInstance | null) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { environmentId, threadId } = props.threadRef;
-  const key = scopedThreadKey(props.threadRef);
+  const { environmentId, threadId } = threadRef;
+  const key = scopedThreadKey(threadRef);
   const [session] = useState(() => {
     const allowed = () =>
       forkThreadFindOpen.isOpen(key) &&
@@ -89,7 +98,7 @@ function FindBar(props: {
           input: {
             threadId,
             ...query,
-            theme: props.theme,
+            theme: theme,
             noneSelectedLabel: noneSelectedLabel(m),
           },
         });
@@ -104,6 +113,7 @@ function FindBar(props: {
         allowed() ? requestThreadMessageJump(key, MessageId.make(entryId)) : undefined,
     });
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel in-flight search and the owned jump when the bar unmounts
   useEffect(() => () => session.clear(), [session]);
   const state = useSyncExternalStore(session.subscribe, session.read);
   const total = state.result?.totalMatches ?? 0;
@@ -123,12 +133,12 @@ function FindBar(props: {
   return (
     <View
       className="absolute left-3 right-3 z-30 rounded-xl border border-border bg-screen p-2"
-      style={{ top: props.top }}
+      style={{ top: top }}
     >
       <View className="flex-row items-center gap-2">
         <TextInput
           autoFocus
-          ref={props.inputRef}
+          ref={attachInput}
           value={state.draft}
           onChangeText={session.setQuery}
           placeholder={gt`Find in thread`}

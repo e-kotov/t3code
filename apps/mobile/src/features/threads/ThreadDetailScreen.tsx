@@ -1142,6 +1142,7 @@ function ThreadDetailBody(
   );
   const jumpMessageId = jumpRequest?.messageId ?? null;
   const jumpRequestRef = useRef(jumpRequest);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- preserve the exact committed external jump request for scoped unmount cleanup
   useLayoutEffect(() => {
     jumpRequestRef.current = jumpRequest;
   }, [jumpRequest]);

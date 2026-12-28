@@ -48,6 +48,26 @@ function harness() {
   return { requests, cancel, jump, session };
 }
 describe("mobile thread find", () => {
+  it("debounces only the latest query and cancels the delay when closed", async () => {
+    vi.useFakeTimers();
+    try {
+      const search = vi.fn(async () => null);
+      const session = createForkThreadFindSession({ debounceMs: 250, search, jump: vi.fn() });
+      session.setQuery("old");
+      await vi.advanceTimersByTimeAsync(100);
+      session.setQuery("new");
+      await vi.advanceTimersByTimeAsync(249);
+      expect(search).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(search).toHaveBeenCalledExactlyOnceWith({ query: "new" }, expect.any(AbortSignal));
+      session.setQuery("later");
+      session.clear();
+      await vi.advanceTimersByTimeAsync(250);
+      expect(search).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("only lands the latest request and cancels work when closed", async () => {
     const h = harness();
     h.session.setQuery(" old ");

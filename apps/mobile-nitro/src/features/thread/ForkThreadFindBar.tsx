@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type RefObject,
 } from "react";
 import { Text, TextInput, type TextInputRef, View } from "nitro-ui-renderer";
 import { msg } from "gt-i18n";
@@ -46,6 +45,10 @@ export function ForkThreadFindBar(props: { threadRef: ScopedThreadRef; enabled: 
     forkThreadFindOpen.isOpen(key),
   );
   const inputRef = useRef<TextInputRef | null>(null);
+  const attachInput = useCallback((input: TextInputRef | null) => {
+    inputRef.current = input;
+    input?.focus();
+  }, []);
   useLayoutEffect(() => {
     if (!enabled) return;
     return () => forkThreadFindOpen.close(key);
@@ -57,22 +60,25 @@ export function ForkThreadFindBar(props: { threadRef: ScopedThreadRef; enabled: 
     return true;
   });
   return enabled && open ? (
-    <FindBar key={`${key}:${theme.appearance}`} threadRef={props.threadRef} inputRef={inputRef} />
+    <FindBar
+      key={`${key}:${theme.appearance}`}
+      threadRef={props.threadRef}
+      attachInput={attachInput}
+    />
   ) : null;
 }
-function FindBar(props: { threadRef: ScopedThreadRef; inputRef: RefObject<TextInputRef | null> }) {
+function FindBar({
+  threadRef,
+  attachInput,
+}: {
+  threadRef: ScopedThreadRef;
+  attachInput: (input: TextInputRef | null) => void;
+}) {
   const m = useMessages();
   const theme = useTheme();
-  const { environmentId, threadId } = props.threadRef;
-  const key = scopedThreadKey(props.threadRef);
+  const { environmentId, threadId } = threadRef;
+  const key = scopedThreadKey(threadRef);
   const [resetKey, setResetKey] = useState(0);
-  const field = useCallback(
-    (input: TextInputRef | null) => {
-      props.inputRef.current = input;
-      input?.focus();
-    },
-    [props.inputRef],
-  );
   const [session] = useState(() => {
     const allowed = () =>
       forkThreadFindOpen.isOpen(key) &&
@@ -142,7 +148,7 @@ function FindBar(props: { threadRef: ScopedThreadRef; inputRef: RefObject<TextIn
         <TextInput
           key={resetKey}
           defaultValue=""
-          ref={field}
+          ref={attachInput}
           placeholder={m(msg("Find in thread"))}
           onBeforeTextChange={(edit) =>
             edit.proposedText.length <= 200 ? edit.proposedText : edit.text

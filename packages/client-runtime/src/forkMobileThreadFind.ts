@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import type {
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -43,7 +44,7 @@ export function createForkThreadFindSession(input: {
 }) {
   let state = EMPTY;
   let request: AbortController | null = null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: AbortController | null = null;
   let cancelOwnedJump: (() => void) | undefined;
   const listeners = new Set<() => void>();
   const publish = (next: State) => {
@@ -51,7 +52,7 @@ export function createForkThreadFindSession(input: {
     listeners.forEach((listen) => listen());
   };
   const stop = () => {
-    if (timer !== null) clearTimeout(timer);
+    timer?.abort();
     timer = null;
     request?.abort();
     request = null;
@@ -84,11 +85,17 @@ export function createForkThreadFindSession(input: {
     publish({ draft, loading: query.length > 0, error: false, result: null });
     if (!query) return;
     if ((input.debounceMs ?? 250) === 0) void run({ query });
-    else
-      timer = setTimeout(() => {
+    else {
+      const controller = new AbortController();
+      timer = controller;
+      void Effect.runPromiseExit(Effect.sleep(input.debounceMs ?? 250), {
+        signal: controller.signal,
+      }).then((exit) => {
+        if (exit._tag !== "Success" || timer !== controller || controller.signal.aborted) return;
         timer = null;
         void run({ query });
-      }, input.debounceMs ?? 250);
+      });
+    }
   };
   const step = (offset: 1 | -1) => {
     const match = state.result?.match;
