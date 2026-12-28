@@ -207,6 +207,47 @@ describe("CommandPalette open intents", () => {
     );
   });
 
+  it.each([
+    { text: "li", key: "1", opens: "lima" },
+    { text: "li", key: "2", opens: null },
+    { text: "no matching project", key: "1", opens: null },
+  ])(
+    "uses the typed filter before numbered shortcut $key ($text)",
+    async ({ text, key, opens }) => {
+      using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+      setup({ projects: [makeProject("server"), makeProject("lima")] });
+      await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+      openCommandPalette({ open: "new-thread-in" });
+      const oldRow = page.getByRole("option", { name: /server/ });
+      await expect.element(oldRow).toBeVisible();
+      const input = page.getByRole("combobox").element() as HTMLInputElement;
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      // One task, before React can render the deferred project rows.
+      setValue.call(input, text);
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key,
+          code: `Digit${key}`,
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await expect.element(oldRow).not.toBeInTheDocument();
+      if (opens !== null) {
+        await vi.waitFor(() =>
+          expect(entities.handleNewThread).toHaveBeenCalledExactlyOnceWith({
+            environmentId: EnvironmentId.make("local"),
+            projectId: ProjectId.make(opens),
+          }),
+        );
+      } else {
+        expect(entities.handleNewThread).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   it("lets Shift+Home and Shift+End select text in the search input", async () => {
     setup({ projects: [makeProject("server"), makeProject("lima")] });
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
