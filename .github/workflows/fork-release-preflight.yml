@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/fork-release-preflight.yml"
       - ".github/workflows/release-fork.yml"
+      - ".github/workflows/publish-fork-artifacts.yml"
+      - ".github/workflows/fork-macos-signing.yml"
+      - "scripts/fork-release-assets*.py"
       - ".github/workflows/release-desktop.yml"
       - "apps/desktop/scripts/build-apple-speech.mjs"
       - "native/apple-speech/**"
@@ -39,6 +42,10 @@ jobs:
           git sparse-checkout set --no-cone '/*' '!/.repos/'
           git fetch -q --no-tags --depth=1 origin "$CHECKOUT_REF"
           git checkout -q --detach FETCH_HEAD
+      - name: Test release asset collection and publication gates without publishing
+        run: |
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install -q PyYAML==6.0.3
+          python3 scripts/fork-release-assets.test.py
       - uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=t3... --filter=@t3tools/scripts...
