@@ -2327,6 +2327,87 @@ it.layer(
     }).pipe(Effect.provide(layerWithHostPlatform("darwin"))),
   );
 
+  it.effect.each(["installed", "missing", "error"] as const)(
+    "uses Linux's C.UTF-8 fallback only when installed: %s",
+    (state) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { manager, ptyAdapter } = yield* createManager(5, {
+          env: { PATH: "/usr/bin:/bin" },
+        }).pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            exists: (file) =>
+              file !== "/usr/lib/locale/C.utf8/LC_CTYPE"
+                ? fs.exists(file)
+                : state === "error"
+                  ? Effect.fail(
+                      PlatformError.systemError({
+                        _tag: "Unknown",
+                        module: "FileSystem",
+                        method: "exists",
+                        cause: { code: "EACCES" },
+                      }),
+                    )
+                  : Effect.succeed(state === "installed"),
+          }),
+        );
+        yield* manager.open(openInput());
+        expect(ptyAdapter.spawnInputs).toHaveLength(1);
+        expect(ptyAdapter.spawnInputs[0]?.env.LC_CTYPE).toBe(
+          state === "installed" ? "C.UTF-8" : undefined,
+        );
+      }).pipe(Effect.provide(layerWithHostPlatform("linux"))),
+  );
+
+  it.effect.each(["LC_ALL", "LC_CTYPE", "LANG"] as const)(
+    "does not overwrite an explicitly set, empty, or unset Linux %s",
+    (name) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        for (const [source, value] of [
+          ["base", "C"],
+          ["runtime", ""],
+          ["unset", undefined],
+        ] as const) {
+          let probes = 0;
+          const { manager, ptyAdapter } = yield* createManager(5, {
+            env: {
+              PATH: "/usr/bin:/bin",
+              ...(source === "base" || source === "unset" ? { [name]: "C" } : {}),
+            },
+            ...(source === "unset"
+              ? {
+                  resolveProviderInstanceEnvironment: () =>
+                    Effect.succeed({ env: {}, unset: [name] }),
+                }
+              : {}),
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, {
+              ...fs,
+              exists: (file) => {
+                if (file !== "/usr/lib/locale/C.utf8/LC_CTYPE") return fs.exists(file);
+                probes++;
+                return Effect.succeed(true);
+              },
+            }),
+          );
+          yield* manager.open(
+            openInput({
+              ...(source === "runtime" ? { env: { [name]: "" } } : {}),
+              ...(source === "unset"
+                ? { providerInstanceId: ProviderInstanceId.make("codex_work") }
+                : {}),
+            }),
+          );
+          const result = ptyAdapter.spawnInputs[0]?.env;
+          expect(result?.[name]).toBe(value);
+          if (name !== "LC_CTYPE") expect(result?.LC_CTYPE).toBeUndefined();
+          expect(probes).toBe(0);
+        }
+      }).pipe(Effect.provide(layerWithHostPlatform("linux"))),
+  );
+
   it.effect("strips AppImage runtime env from terminal sessions", () =>
     Effect.gen(function* () {
       const appDir = "/tmp/.mount_T3Codeabc123";
