@@ -55,6 +55,14 @@ describe("workspace file previews", () => {
     expect(isWorkspacePreviewEntryPath(`${name}?download=1`)).toBe(false);
     expect(hostPreviewMimeTypeFromExtension(`.${extension}`)).toBe(mimeType);
   });
+  it.each([
+    ["radio.m3u", "audio/x-mpegurl", "text"],
+    ["STATION.M3U", "Audio/MPEGURL; charset=utf-8", "text"],
+    ["stream.m3u8", "audio/x-mpegurl", "audio"],
+    ["song.mp3", "audio/mpeg", "audio"],
+  ])("classifies playlist and audio preview %s", (name, mimeType, kind) => {
+    expect(filePreviewKind({ name, mimeType })).toBe(kind);
+  });
   it("previews a TypeScript file the OS labels as MPEG transport stream as text", () => {
     expect(filePreviewKind({ name: "clamp.ts", mimeType: "video/mp2t" })).toBe("text");
   });

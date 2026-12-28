@@ -36,6 +36,8 @@ it.live("keeps file filters and whitespace in regex searches", () =>
     yield* fileSystem.writeFileString(path.join(cwd, "other/app.ts"), "HELLO\n");
     yield* fileSystem.writeFileString(path.join(cwd, "other/app.js"), " HELLO\n");
     yield* fileSystem.writeFileString(path.join(cwd, "other/crlf.txt"), "tail;\r\n");
+    yield* fileSystem.writeFileString(path.join(cwd, "src/brace.ts"), "  {  key\n");
+    yield* fileSystem.writeFileString(path.join(cwd, "other/brace.ts"), " { key\n");
 
     const searchIndex = yield* WorkspaceSearchIndex.make(cwd, "content");
     const search = (query: string) =>
@@ -54,6 +56,8 @@ it.live("keeps file filters and whitespace in regex searches", () =>
     expect(yield* paths("^  hello")).toEqual(["src/app.ts"]);
     expect(yield* paths("src/ ^  hello")).toEqual(["src/app.ts"]);
     expect(yield* paths("^  hello src/")).toEqual(["src/app.ts"]);
+    expect(yield* paths(String.raw`^  \{  key`)).toEqual(["src/brace.ts"]);
+    expect(yield* paths(String.raw`src/ ^  \{  key`)).toEqual(["src/brace.ts"]);
     expect(yield* paths("(?x)^  hello")).toEqual(["other/app.ts"]);
     expect(yield* paths("(?-x)^  hello")).toEqual(["src/app.ts"]);
     const caseSensitive = yield* searchIndex.searchContents({
