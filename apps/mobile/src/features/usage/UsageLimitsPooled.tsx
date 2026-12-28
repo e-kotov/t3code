@@ -250,9 +250,9 @@ function PoolWindowRow({
     ? refillLabel(nextRefill.member.window, now, nextRefill.restoresPercent, m)
     : null;
   const reset = refill ?? (single && resetLabels(single.window, now, m)?.full);
-  const timeLeft = single ? paceRemainingPercent(single.window, now) : null;
+  const timeLeft = single && !single.blockedBy ? paceRemainingPercent(single.reported, now) : null;
   const quotaLabel = showUsed
-    ? gt`${{ used: usageLimitDisplayPercent(pool.remainingPercent, true) }}% used`
+    ? gt`${{ used: pool.reportedUsedPercent }}% used`
     : gt`${{ remaining: pool.remainingPercent }}% left`;
   const summary = (
     <View className="gap-1.5">
@@ -280,14 +280,28 @@ function PoolWindowRow({
           >
             <View className="absolute inset-0 overflow-hidden rounded-full bg-subtle">
               <AccountSegment
-                remaining={pool.remainingPercent}
-                color={normalizeProviderAccentColor(single.account.accentColor) ?? color}
-                refillPercent={single.window.resetsAt ? single.refillPercent : 0}
+                remaining={
+                  single.blockedBy ? remainingPercent(single.reported) : pool.remainingPercent
+                }
+                color={
+                  single.blockedBy
+                    ? "#808080"
+                    : (normalizeProviderAccentColor(single.account.accentColor) ?? color)
+                }
+                refillPercent={
+                  !single.blockedBy && single.window.resetsAt ? single.refillPercent : 0
+                }
                 solid
               />
             </View>
           </PaceGap>
         </View>
+      ) : null}
+      {single?.blockedBy ? (
+        <Text className="text-sm text-foreground-muted">
+          {gt`${{ remaining: remainingPercent(single.reported) }}% left`} · {gt`Unavailable`} ·{" "}
+          {single.blockedBy.label}
+        </Text>
       ) : null}
       {reset || pool.pace ? (
         <View className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -337,10 +351,10 @@ function PoolWindowRow({
               className={wide ? "h-9 min-w-0 flex-1" : "h-7 min-w-0 flex-1"}
             />
           );
-        const { account, window } = member;
+        const { account, reported: window, blockedBy } = member;
         const remaining = remainingPercent(window);
         const used = usageLimitDisplayPercent(remaining, true);
-        const timeLeft = paceRemainingPercent(window, now);
+        const timeLeft = blockedBy ? null : paceRemainingPercent(window, now);
         const credits = account.limits.resetCredits?.availableCount ?? 0;
         const resetsIn = resetLabels(window, now, m)?.compact;
         return (
@@ -356,7 +370,11 @@ function PoolWindowRow({
                   ? gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, m) }}, ${{ remaining }}% left`
                   : gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, m) }}, ${{ remaining }}% left, ${{ timeLeft }}% of the window left`
             }
-            accessibilityHint={gt`Show account details`}
+            accessibilityHint={
+              blockedBy
+                ? `${gt`Unavailable`} · ${blockedBy.label} · ${gt`Show account details`}`
+                : gt`Show account details`
+            }
             onPress={() => openAccount(account)}
             className={wide ? "h-9 min-w-0 flex-1 rounded-md" : "h-7 min-w-0 flex-1 rounded-md"}
           >
@@ -368,8 +386,12 @@ function PoolWindowRow({
               <View className="absolute inset-0 overflow-hidden rounded-md">
                 <AccountSegment
                   remaining={remainingPercent(window)}
-                  color={normalizeProviderAccentColor(account.accentColor) ?? color}
-                  refillPercent={window.resetsAt ? member.refillPercent : 0}
+                  color={
+                    blockedBy
+                      ? "#808080"
+                      : (normalizeProviderAccentColor(account.accentColor) ?? color)
+                  }
+                  refillPercent={!blockedBy && window.resetsAt ? member.refillPercent : 0}
                 />
               </View>
             </PaceGap>
@@ -437,9 +459,12 @@ function PoolWindowRow({
   );
   const legend = (
     <View>
-      {pool.columns.map(({ account, window }, index) => {
-        if (!window) return null;
-        const segmentColor = normalizeProviderAccentColor(account.accentColor) ?? color;
+      {pool.columns.map((member, index) => {
+        if (!member.window) return null;
+        const { account, reported: window, blockedBy } = member;
+        const segmentColor = blockedBy
+          ? "#808080"
+          : (normalizeProviderAccentColor(account.accentColor) ?? color);
         const remaining = remainingPercent(window);
         const used = usageLimitDisplayPercent(remaining, true);
         const credits = account.limits.resetCredits?.availableCount ?? 0;
@@ -490,7 +515,9 @@ function PoolWindowRow({
                         )}`
                       : gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, m) }}, ${{ remaining }}% left`
             }
-            accessibilityHint={gt`Show account details`}
+            accessibilityHint={
+              blockedBy ? `${gt`Unavailable`} · ${blockedBy.label}` : gt`Show account details`
+            }
             onPress={() => openAccount(account)}
             className="min-h-[44px] flex-row items-center gap-2 active:opacity-60"
           >
@@ -514,6 +541,9 @@ function PoolWindowRow({
               {usageLimitDisplayPercent(remainingPercent(window), showUsed)}%
             </Text>
             <View className="flex-row items-center gap-1">
+              {blockedBy ? (
+                <Text className="text-xs text-foreground-muted">{gt`Unavailable`}</Text>
+              ) : null}
               {resetsIn ? (
                 <>
                   <SymbolView
@@ -743,8 +773,9 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
   const pool = collectLimitPools(accounts, now)
     .find((candidate) => candidate.driver === account?.driver)
     ?.windows.find((candidate) => candidate.id === windowId && candidate.kind === windowKind);
-  const window = pool?.members.find((member) => member.account.key === accountKey)?.window;
-  const evenPace = window ? paceRemainingPercent(window, now) : null;
+  const member = pool?.members.find((member) => member.account.key === accountKey);
+  const window = member?.reported;
+  const evenPace = window && !member?.blockedBy ? paceRemainingPercent(window, now) : null;
   const reset = pool?.resets.find((candidate) => candidate.member.account.key === accountKey);
   const [revealed, setRevealed] = useState(false);
   const gt = useGT();
@@ -801,6 +832,11 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                   </T>
                 )}
               </Text>
+              {member?.blockedBy ? (
+                <Text className="text-sm text-foreground-muted">
+                  {gt`Unavailable`} · {member.blockedBy.label}
+                </Text>
+              ) : null}
               {window.resetsAt ? (
                 <Text selectable className="text-sm text-foreground-muted">
                   <T>

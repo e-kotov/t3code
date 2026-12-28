@@ -98,7 +98,7 @@ export function CompactUsageControl({
   const hour12 = resolveHour12(timestampFormat);
   const now = explicitNow ?? Date.parse(`${nowMinute}:00Z`);
   const providers = compactUsage(accounts, now, drivers, activeModel, activeDriver);
-  const customQuotas = compactHttpQuotas(quotaSources);
+  const customQuotas = compactHttpQuotas(quotaSources, now);
   const totalSections = providers.length + customQuotas.length;
   if (totalSections === 0) return null;
   const sectionPooled = [
@@ -189,14 +189,17 @@ export function CompactUsageControl({
                       </span>
                       <span className="h-0.5 w-3 overflow-hidden rounded-full bg-muted">
                         <span
-                          className={cn("block h-full rounded-full", quotaFillClass(bar.remaining))}
+                          className={cn(
+                            "block h-full rounded-full",
+                            bar.blocked ? "bg-muted-foreground/50" : quotaFillClass(bar.remaining),
+                          )}
                           style={{ width: `${bar.remaining}%` }}
                         />
                       </span>
                       <span
                         className={cn(
                           "font-mono text-4xs whitespace-nowrap tabular-nums font-medium",
-                          quotaColor(bar.remaining),
+                          bar.blocked ? "text-muted-foreground" : quotaColor(bar.remaining),
                         )}
                       >
                         {percent(bar.remaining)}
@@ -231,14 +234,17 @@ export function CompactUsageControl({
                       </span>
                       <span className="h-0.5 w-3 overflow-hidden rounded-full bg-muted">
                         <span
-                          className={cn("block h-full rounded-full", quotaFillClass(bar.remaining))}
+                          className={cn(
+                            "block h-full rounded-full",
+                            bar.blocked ? "bg-muted-foreground/50" : quotaFillClass(bar.remaining),
+                          )}
                           style={{ width: `${bar.remaining}%` }}
                         />
                       </span>
                       <span
                         className={cn(
                           "font-mono text-4xs whitespace-nowrap tabular-nums font-medium",
-                          quotaColor(bar.remaining),
+                          bar.blocked ? "text-muted-foreground" : quotaColor(bar.remaining),
                         )}
                       >
                         {percent(bar.remaining)}
@@ -374,7 +380,8 @@ export function CompactUsageControl({
                                   {percent(window.remainingPercent)}
                                 </span>
                               </div>
-                              {provider.accounts.length > 1 ? (
+                              {provider.accounts.length > 1 ||
+                              window.members.some((member) => member.blockedBy) ? (
                                 <AccountSplitBar window={window} now={now} />
                               ) : (
                                 <>
@@ -466,24 +473,43 @@ export function CompactUsageControl({
                                   >
                                     {compactCountLabel(label)}
                                   </TooltipTrigger>
-                                  <TooltipPopup>{window.label}</TooltipPopup>
+                                  <TooltipPopup>
+                                    {window.blockedBy
+                                      ? `${window.label} · ${gt`Unavailable`} (${window.blockedBy})`
+                                      : window.label}
+                                  </TooltipPopup>
                                 </Tooltip>
                                 <span
                                   className={cn(
                                     "shrink-0 font-mono font-semibold tabular-nums",
-                                    quotaColor(window.remainingPercent),
+                                    window.blockedBy
+                                      ? "text-muted-foreground"
+                                      : quotaColor(window.remainingPercent),
                                   )}
                                 >
                                   {percent(window.remainingPercent)}
                                 </span>
                               </div>
-                              <div className="relative mt-1 h-1.5 rounded-full bg-muted">
+                              <div
+                                className="relative mt-1 h-1.5 rounded-full bg-muted"
+                                data-quota-blocked={window.blockedBy !== undefined || undefined}
+                              >
                                 <div
-                                  className="h-full rounded-full bg-muted-foreground"
+                                  className={cn(
+                                    "h-full rounded-full bg-muted-foreground",
+                                    window.blockedBy && "opacity-35",
+                                  )}
                                   style={{ width: `${remaining}%` }}
                                 />
                               </div>
-                              {resetAt !== null ? (
+                              {window.blockedBy ? (
+                                <div
+                                  className="mt-1 text-right text-3xs text-muted-foreground"
+                                  title={window.blockedBy}
+                                >
+                                  <T>Unavailable</T>
+                                </div>
+                              ) : resetAt !== null ? (
                                 <div className="mt-1 flex items-baseline justify-between gap-2 font-mono text-3xs tabular-nums text-muted-foreground">
                                   <span className="whitespace-nowrap text-foreground/85">
                                     {`↻ ${formatDuration(resetAt - now, m)}`}

@@ -6,6 +6,7 @@ import {
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import { collectStableLimitPools } from "@t3tools/shared/forkStableAccountOrder";
+import { blockingHttpQuotaWindow } from "@t3tools/shared/forkQuotaAvailability";
 
 export type CompactHttpQuotaSource = ReturnType<typeof collectHttpQuotaSources>[number];
 
@@ -20,6 +21,7 @@ export const COMPACT_USAGE_DRIVERS = PROVIDERS.map((provider) => provider.driver
 export interface CompactUsageBar {
   readonly label: string;
   readonly remaining: number;
+  readonly blocked?: true;
 }
 
 function isArgonModel(model?: string | null | undefined): boolean {
@@ -144,10 +146,28 @@ export function compactUsage(
     const session = tightest("session");
     const weekly = tightest("weekly");
     const monthly = session === null && weekly === null ? tightest("monthly") : null;
+    const bar = (
+      label: string,
+      remaining: number,
+      kind: LimitPoolWindow["kind"],
+    ): CompactUsageBar => {
+      const members = headlineWindows
+        .filter((window) => window.kind === kind)
+        .flatMap((window) =>
+          window.currentMembers.length ? window.currentMembers : window.members,
+        );
+      return {
+        label,
+        remaining,
+        ...(members.length > 0 && members.every((member) => member.blockedBy !== undefined)
+          ? { blocked: true as const }
+          : {}),
+      };
+    };
     const bars: CompactUsageBar[] = [
-      ...(session === null ? [] : [{ label: "5h", remaining: session }]),
-      ...(weekly === null ? [] : [{ label: "w", remaining: weekly }]),
-      ...(monthly === null ? [] : [{ label: "mo", remaining: monthly }]),
+      ...(session === null ? [] : [bar("5h", session, "session")]),
+      ...(weekly === null ? [] : [bar("w", weekly, "weekly")]),
+      ...(monthly === null ? [] : [bar("mo", monthly, "monthly")]),
     ];
 
     const remaining =
@@ -185,17 +205,19 @@ function httpBarTag(window: {
   return null;
 }
 
-export function compactHttpQuotas(sources: readonly CompactHttpQuotaSource[]) {
+export function compactHttpQuotas(sources: readonly CompactHttpQuotaSource[], now: number) {
   return sources.flatMap((source) =>
     (source.quotaAccounts ?? []).map((account) => {
       const windows = account.windows.map((window) => {
         const parsed = window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt);
+        const blocker = blockingHttpQuotaWindow(source, account, window, now);
         return {
           id: window.id,
           kind: window.kind,
           label: window.label,
           remainingPercent: remainingPercent(window),
           resetAt: Number.isFinite(parsed) ? parsed : null,
+          ...(blocker ? { blockedBy: blocker.label } : {}),
         };
       });
 
@@ -204,16 +226,22 @@ export function compactHttpQuotas(sources: readonly CompactHttpQuotaSource[]) {
         const tag = httpBarTag(window);
         if (tag === null) continue;
         const previous = tightestByTag.get(tag);
-        tightestByTag.set(
-          tag,
-          previous === undefined
-            ? window.remainingPercent
-            : Math.min(previous, window.remainingPercent),
-        );
+        const effective = window.blockedBy ? 0 : window.remainingPercent;
+        tightestByTag.set(tag, previous === undefined ? effective : Math.min(previous, effective));
       }
       const bars: CompactUsageBar[] = HTTP_BAR_ORDER.flatMap((tag) => {
         const value = tightestByTag.get(tag);
-        return value === undefined ? [] : [{ label: tag, remaining: value }];
+        return value === undefined
+          ? []
+          : [
+              {
+                label: tag,
+                remaining: value,
+                ...(windows.filter((w) => httpBarTag(w) === tag).every((w) => w.blockedBy)
+                  ? { blocked: true as const }
+                  : {}),
+              },
+            ];
       }).slice(0, 2);
 
       const remaining =

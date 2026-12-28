@@ -112,8 +112,10 @@ function AccountRow({
   const colors = accountColors(segment.account);
   const initials = accountInitials(segment.account, position);
   const resetTone = isSoonest ? "text-foreground" : "text-muted-foreground";
+  const blocked = segment.blockedBy !== undefined;
+  const rawRemaining = segment.reportedRemaining ?? segment.remaining;
   const pctTone =
-    segment.remaining === null
+    blocked || segment.remaining === null
       ? "text-muted-foreground"
       : segment.remaining <= 10
         ? "text-destructive-foreground"
@@ -121,10 +123,17 @@ function AccountRow({
           ? "text-warning-foreground"
           : "text-foreground";
   return (
-    <div className="grid grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-1 text-3xs leading-tight">
+    <div
+      className="grid grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-1 text-3xs leading-tight"
+      data-quota-blocked={blocked || undefined}
+    >
       <span
         className="inline-flex h-3.5 min-w-4.5 shrink-0 items-center justify-center rounded-sm px-1 text-4xs leading-none font-bold"
-        style={{ backgroundColor: colors.chip, color: colors.chipForeground }}
+        style={
+          blocked
+            ? { backgroundColor: "var(--muted)", color: "var(--muted-foreground)" }
+            : { backgroundColor: colors.chip, color: colors.chipForeground }
+        }
       >
         {initials}
       </span>
@@ -133,9 +142,19 @@ function AccountRow({
       ) : (
         <>
           <span className={cn("text-right font-mono font-semibold tabular-nums", pctTone)}>
-            {`${segment.remaining}%`}
+            {`${rawRemaining}%`}
           </span>
-          {segment.resetAt !== null ? (
+          {blocked ? (
+            <span
+              className="col-span-2 text-right text-muted-foreground"
+              title={`${segment.blockedBy}${segment.reportedResetAt ? ` · ↻ ${formatResetWeekdayTime(segment.reportedResetAt, { hour12 })}` : ""}`}
+            >
+              {gt`Unavailable`}
+              {segment.reportedResetAt
+                ? ` · ↻ ${formatResetWeekdayTime(segment.reportedResetAt, { hour12 })}`
+                : ""}
+            </span>
+          ) : segment.resetAt !== null ? (
             <>
               <span
                 className={cn("text-right font-mono whitespace-nowrap tabular-nums", resetTone)}
@@ -194,17 +213,26 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
             <span
               key={segment.account.key}
               role="img"
-              aria-label={gt`${{ name }}: ${{ remaining: segment.remaining }}% left`}
+              aria-label={
+                segment.blockedBy
+                  ? `${gt`${{ name }}: ${{ remaining: segment.reportedRemaining ?? 0 }}% left`} · ${unavailable} (${segment.blockedBy})`
+                  : gt`${{ name }}: ${{ remaining: segment.remaining }}% left`
+              }
+              data-quota-blocked={segment.blockedBy !== undefined || undefined}
+              title={segment.blockedBy ? `${unavailable} · ${segment.blockedBy}` : undefined}
               className="relative h-1.5 rounded-full bg-muted"
             >
               <span
                 className="block h-full rounded-full"
                 style={{
-                  width: `${segment.remaining}%`,
-                  backgroundColor: accountColors(segment.account).fill,
+                  width: `${segment.reportedRemaining ?? segment.remaining}%`,
+                  backgroundColor: segment.blockedBy
+                    ? "var(--muted-foreground)"
+                    : accountColors(segment.account).fill,
+                  opacity: segment.blockedBy ? 0.35 : 1,
                 }}
               />
-              <CompactPaceMark timeLeft={segment.timeLeft} />
+              <CompactPaceMark timeLeft={segment.blockedBy ? null : segment.timeLeft} />
             </span>
           );
         })}

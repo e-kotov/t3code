@@ -34,6 +34,7 @@ import {
 } from "./forkQuotaPlan.ts";
 import * as ForkIdentity from "./forkAccountFingerprintEmail.ts";
 import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
+import { blockingQuotaWindow } from "./forkQuotaAvailability.ts";
 
 const MINUTE = 60_000;
 
@@ -687,6 +688,7 @@ export interface LimitPoolMember {
   readonly reported: ServerProviderUsageWindow;
   readonly window: ServerProviderUsageWindow;
   readonly refillPercent: number;
+  readonly blockedBy?: ServerProviderUsageWindow;
 }
 
 export interface LimitPoolWindow {
@@ -700,6 +702,8 @@ export interface LimitPoolWindow {
   >;
   readonly remainingPercent: number;
   readonly usedPercent: number;
+  /** Reported usage excludes quota locked by a longer window. */
+  readonly reportedUsedPercent: number;
   readonly pace: LimitPace | null;
   readonly paceRemainingPercent: number | null;
   readonly resets: ReadonlyArray<{
@@ -890,17 +894,12 @@ function poolKey(driver: ServerProvider["driver"], window: ServerProviderUsageWi
     : `${window.kind}:${window.id}`;
 }
 
-function poolMember(account: LimitAccount, reported: ServerProviderUsageWindow, now: number) {
-  const spentWeekly =
-    reported.kind === "session"
-      ? account.limits.windows.find(
-          (window) =>
-            window.usedPercent >= 100 &&
-            (account.driver === "claudeAgent"
-              ? window.id === "seven_day"
-              : account.driver === "codex" && window.kind === "weekly"),
-        )
-      : undefined;
+function poolMember(
+  account: LimitAccount,
+  reported: ServerProviderUsageWindow,
+  now: number,
+): LimitPoolMember {
+  const spentWeekly = blockingQuotaWindow(account.driver, account.limits, reported, now);
   if (!spentWeekly)
     return { account, reported, window: reported, refillPercent: reported.usedPercent };
 
@@ -911,6 +910,15 @@ function poolMember(account: LimitAccount, reported: ServerProviderUsageWindow, 
   let refillPercent = 0;
   // A stale or missing clock cannot tell us when blocked quota becomes usable.
   if (
+    weeklyReset !== null &&
+    weeklyReset > cutoff &&
+    reported.resetsAt === undefined &&
+    reported.usedPercent === 0
+  ) {
+    // An untouched short window may have no clock yet; its reported balance unlocks with the gate.
+    resetsAt = spentWeekly.resetsAt;
+    refillPercent = 100 - Math.max(0, Math.min(100, reported.usedPercent));
+  } else if (
     weeklyReset !== null &&
     sessionReset !== null &&
     weeklyReset > cutoff &&
@@ -933,6 +941,7 @@ function poolMember(account: LimitAccount, reported: ServerProviderUsageWindow, 
     // Suppression is not session spending, so it has no session pace clock.
     window: { ...reported, usedPercent: 100, resetsAt, windowDurationMins: undefined },
     refillPercent,
+    blockedBy: spentWeekly,
   };
 }
 
@@ -982,6 +991,10 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
     const usedPercent =
       compensatedSum(readings.map((m) => m.window.usedPercent * weight(m)).sort((a, b) => a - b)) /
       totalWeight;
+    const reportedUsedPercent =
+      compensatedSum(
+        readings.map((m) => m.reported.usedPercent * weight(m)).sort((a, b) => a - b),
+      ) / totalWeight;
     // Judge pace only for windows with reset clocks; others add spend without elapsed time.
     const timed = currentMembers.flatMap((m) => {
       const share = elapsedShare(m.window, now);
@@ -1022,6 +1035,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
         (account) => memberByAccount.get(account.key) ?? { account, window: null },
       ),
       usedPercent: Math.round(clampedUsed),
+      reportedUsedPercent: 100 - Math.round(100 - Math.max(0, Math.min(100, reportedUsedPercent))),
       remainingPercent: Math.round(100 - clampedUsed),
       pace: meanElapsed === null ? null : paceOfShares(timedUsed, meanElapsed),
       paceRemainingPercent: meanElapsed === null ? null : Math.round((1 - meanElapsed) * 100),
