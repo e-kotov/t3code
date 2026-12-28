@@ -6,6 +6,12 @@ describe("classifyChangedFile", () => {
   it.each([
     ["App.xcworkspace/xcshareddata/swiftpm/Package.resolved", "generated"],
     ["go.work.sum", "generated"],
+    ["dist/bundle.min.mjs", "generated"],
+    ["dist/bundle.MIN.CJS", "generated"],
+    ["dist/bundle.min.js", "generated"],
+    ["dist/style.min.css", "generated"],
+    ["src/ordinary.mjs", "code"],
+    ["src/ordinary.cjs", "code"],
     ["MODULE.bazel.lock", "generated"],
     ["pixi.lock", "generated"],
     ["gen/user_pb.d.ts", "generated"],

@@ -444,6 +444,12 @@ describe("wordsHast", () => {
     );
   });
 
+  it("keeps mixed-case Mermaid diagrams inert in saved Markdown", () => {
+    expect(wordsHtml("```Mermaid\nA\n```", { extensions: { inert: true } })).toBe(
+      '<pre><code class="language-text">A\n</code></pre>',
+    );
+  });
+
   it("links a change request's references and resolves its root-relative media", () => {
     const autolinks = (text: string) =>
       [...text.matchAll(/#(\d+)/g)].map((match) => ({

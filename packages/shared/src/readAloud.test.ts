@@ -52,6 +52,7 @@ it("reads only the first definition of each footnote reached from the reply", ()
 it("never reads diagram source, and reads formulas as the words it is given for them", () => {
   const diagram = "Flow:\n\n```mermaid\ngraph TD\n  A-->B\n```\n\nDone.";
   expect(readAloudText(diagram, false)).toBe("Flow:\nDone.");
+  expect(readAloudText(diagram.replace("mermaid", "Mermaid"), false)).toBe("Flow:\nDone.");
 
   const markdown = "Area is $\\pi r^2$ here.\n\n$$\n\\frac{a}{b}\n$$\n\nCosts $5 or $10.";
   const words: Record<string, string> = { "\\pi r^2": "pi r squared", "\\frac{a}{b}": "a over b" };

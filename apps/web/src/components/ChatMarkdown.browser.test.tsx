@@ -757,6 +757,19 @@ describe("Markdown fence previews", () => {
 });
 
 describe("ChatMarkdown code block language", () => {
+  it("renders mixed-case Mermaid as a diagram without renaming its fence", async () => {
+    setup();
+    await using screen = await render(
+      <ChatMarkdown cwd="/tmp/project" text={"```Mermaid\ngraph TD\nA --> B\n```"} />,
+    );
+    await expect.element(screen.getByRole("img", { name: "Diagram" })).toBeVisible();
+    expect(screen.container.querySelector("[data-language]")?.getAttribute("data-language")).toBe(
+      "Mermaid",
+    );
+    await screen.getByRole("button", { name: "Show code" }).click();
+    await expect.element(screen.getByRole("button", { name: "Show diagram" })).toBeVisible();
+  });
+
   it("labels a gitignore fence as gitignore while it highlights as ini", async () => {
     setup();
     await using screen = await render(
@@ -881,6 +894,8 @@ describe("ChatMarkdown streaming", () => {
     for (const text of [
       "```bash\necho one\necho two\n```",
       "```typescript\necho hello\n```",
+      "```BASH\necho hello\n```",
+      "```Shell\necho hello\n```",
       "```bash\n\n```",
       "```bash\necho hello\n\n```",
       "```bash\necho hello\\\n```",
