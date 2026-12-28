@@ -184,7 +184,7 @@ it("pastes below a rich-text divider when the composer is unfocused", async () =
     );
   });
   const editor = editorIn(app.container);
-  expect(serializeEditorDoc(editor.state.doc).value).toBe("text\n---\nCopied from Word");
+  expect(serializeEditorDoc(editor.state.doc).value).toBe("text\n\n---\nCopied from Word");
   expect(app.container.querySelector(".tiptap hr")).not.toBeNull();
   expect(useComposerDraftStore.getState().getComposerDraft(app.draftId)?.images).toHaveLength(0);
 });
