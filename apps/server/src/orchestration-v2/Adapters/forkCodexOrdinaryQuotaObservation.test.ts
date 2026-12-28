@@ -28,7 +28,7 @@ import {
 
 const now = Date.parse("2026-12-27T12:00:00Z");
 const resetMs = now + 60 * 60 * 1000;
-const resetAt = new Date(resetMs).toISOString();
+const resetAt = "2026-12-27T13:00:00.000Z";
 const sessionId = ProviderSessionId.make("fixture-session");
 const threadId = ThreadId.make("fixture-thread");
 const runId = RunId.make("fixture-run");
@@ -118,8 +118,14 @@ describe("private Codex ordinary quota detector", () => {
     assert.equal(observer.claimRead(turn, failure.code), undefined);
   });
   it("rejects current helper identity if the live account differs within the same workspace", () => {
-    const other = { ...liveAccount, account: { type: "chatgpt" as const, email: "other", planType: "pro" } };
-    for (const [before, after] of [[other, liveAccount], [liveAccount, other]] as const) {
+    const other = {
+      ...liveAccount,
+      account: { type: "chatgpt" as const, email: "other", planType: "pro" },
+    };
+    for (const [before, after] of [
+      [other, liveAccount],
+      [liveAccount, other],
+    ] as const) {
       const { observer } = fixture();
       observe(observer, blocked, before, after);
       assert.equal(observer.get(threadId, runId), undefined);
@@ -140,7 +146,10 @@ describe("private Codex ordinary quota detector", () => {
     const claim = observer.claimRead(turn, failure.code)!;
     const replacement = { ...turn, attemptId: RunAttemptId.make("fixture-attempt-2") };
     observer.noteStart(replacement, true, nativeId, modelSelection.model);
-    assert.equal(observer.verifyRead(turn, claim, liveAccount, liveAccount, blocked, now), undefined);
+    assert.equal(
+      observer.verifyRead(turn, claim, liveAccount, liveAccount, blocked, now),
+      undefined,
+    );
     assert.equal(observer.claimRead(replacement, failure.code), undefined);
     assert.equal(observer.get(threadId, runId), undefined);
   });
@@ -160,7 +169,10 @@ describe("private Codex ordinary quota detector", () => {
     const { observer } = fixture();
     const claim = observer.claimRead(turn, failure.code)!;
     observer.noteQuotaMutation(now + 1);
-    assert.equal(observer.verifyRead(turn, claim, liveAccount, liveAccount, blocked, now), undefined);
+    assert.equal(
+      observer.verifyRead(turn, claim, liveAccount, liveAccount, blocked, now),
+      undefined,
+    );
   });
   it("rejects ambiguous, paid, nonmatching and unknown ordinary blocker evidence", () => {
     const rejected: readonly ForkCodexOrdinaryQuotaRead[] = [
@@ -172,10 +184,22 @@ describe("private Codex ordinary quota detector", () => {
       { ...blocked, rateLimits: { ...blocked.rateLimits, rateLimitReachedType: null } },
       { ...blocked, rateLimits: { ...blocked.rateLimits, spendControlReached: null } },
       { ...blocked, rateLimits: { ...blocked.rateLimits, credits: null } },
-      { ...blocked, rateLimits: { ...blocked.rateLimits, credits: { hasCredits: true, unlimited: false } } },
+      {
+        ...blocked,
+        rateLimits: { ...blocked.rateLimits, credits: { hasCredits: true, unlimited: false } },
+      },
       { ...blocked, rateLimits: { ...blocked.rateLimits, secondary: null } },
-      { ...blocked, rateLimits: { ...blocked.rateLimits, primary: { ...blocked.rateLimits.primary!, resetsAt: resetMs / 1000 + 1 } } },
-      { ...blocked, rateLimitsByLimitId: { codex: blocked.rateLimits, premium: blocked.rateLimits } },
+      {
+        ...blocked,
+        rateLimits: {
+          ...blocked.rateLimits,
+          primary: { ...blocked.rateLimits.primary!, resetsAt: resetMs / 1000 + 1 },
+        },
+      },
+      {
+        ...blocked,
+        rateLimitsByLimitId: { codex: blocked.rateLimits, premium: blocked.rateLimits },
+      },
     ];
     for (const read of rejected) {
       const { observer } = fixture();
@@ -203,7 +227,12 @@ describe("private Codex ordinary quota detector", () => {
   });
   it("private status identity invalidates across credential generations", () => {
     const tracker = makeForkCodexQuotaProbeTracker();
-    const auth = { status: "authenticated" as const, type: "chatgpt" as const, email: "fixture", workspaceId: "account-A" };
+    const auth = {
+      status: "authenticated" as const,
+      type: "chatgpt" as const,
+      email: "fixture",
+      workspaceId: "account-A",
+    };
     tracker.updateAuth(auth);
     const generation = tracker.identity();
     tracker.updateAuth(auth);
@@ -217,93 +246,106 @@ describe("private Codex ordinary quota detector", () => {
 
 const layer = Layer.merge(AdapterHarness.testLayer(), ServerSettings.layerTest());
 const settings = Schema.decodeSync(CodexSettings)({});
-it.effect.each(["known", "unknown", "stalled-account", "other-user", "generation-changed"] as const)(
-  "original terminal precedes private proof (%s)",
-  (mode) =>
-    Effect.gen(function* () {
-      yield* TestClock.setTime(now);
-      let currentIdentity = login;
-      let rateReads = 0;
-      const accountStarted = yield* Deferred.make<void>();
-      const observationStarted = yield* Deferred.make<void>();
-      const fake = yield* makeFakeCodexClient({
-        onTurnStart: ({ threadId: nativeThread, turnId, controller }) =>
-          Effect.gen(function* () {
-            if (mode === "known")
-              yield* controller.emitNotification("account/rateLimits/updated", {
-                rateLimits: blocked.rateLimits,
-              });
-            yield* controller.completeTurn({
-              threadId: nativeThread,
-              turnId,
-              status: "failed",
-              error: { message: "Usage limit reached.", codexErrorInfo: "usageLimitExceeded" },
+it.effect.each([
+  "known",
+  "unknown",
+  "stalled-account",
+  "other-user",
+  "generation-changed",
+] as const)("original terminal precedes private proof (%s)", (mode) =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(now);
+    let currentIdentity = login;
+    let rateReads = 0;
+    const accountStarted = yield* Deferred.make<void>();
+    const observationStarted = yield* Deferred.make<void>();
+    const fake = yield* makeFakeCodexClient({
+      onTurnStart: ({ threadId: nativeThread, turnId, controller }) =>
+        Effect.gen(function* () {
+          if (mode === "known")
+            yield* controller.emitNotification("account/rateLimits/updated", {
+              rateLimits: blocked.rateLimits,
             });
-          }),
-        onRequest: (method, _, _controller, fallback) => {
-          if (method === "account/read") {
-            if (mode === "stalled-account")
-              return Deferred.succeed(accountStarted, undefined).pipe(Effect.andThen(Effect.never));
-            return Effect.succeed(
-              mode === "other-user"
-                ? { ...liveAccount, account: { type: "chatgpt", email: "other", planType: "pro" } }
-                : liveAccount,
-            );
-          }
-          if (method !== "account/rateLimits/read") return fallback();
-          return Effect.gen(function* () {
-            ++rateReads;
-            if (mode !== "known" && rateReads === 1) return blocked;
-            if (mode === "generation-changed") currentIdentity = { ...login };
-            yield* Deferred.succeed(observationStarted, undefined);
-            return blocked;
+          yield* controller.completeTurn({
+            threadId: nativeThread,
+            turnId,
+            status: "failed",
+            error: { message: "Usage limit reached.", codexErrorInfo: "usageLimitExceeded" },
           });
-        },
-      });
-      const serverConfig = yield* makeReplayServerConfig("fork-codex-ordinary-quota").pipe(Effect.orDie);
-      const adapter = yield* makeCodexAdapter({
-        instanceId: CODEX_DEFAULT_INSTANCE_ID,
-        settings,
-        environment: {},
-        clientFactory: { open: () => Effect.succeed(fake.client) },
-        digest: yield* Digest.Digest,
-        fileSystem: yield* FileSystem.FileSystem,
-        idAllocator: yield* IdAllocator.IdAllocatorV2,
-        serverConfig,
-        sampleUsage: yield* CodexSampleUsage.CodexSampleUsage.pipe(
-          Effect.provide(CodexSampleUsage.layer),
-          Effect.provideService(ServerConfig, serverConfig),
-        ),
-        forkQuotaIdentity: () => currentIdentity,
-      });
-      const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        cwd: "/workspace",
-      });
-      const harness = yield* AdapterHarness.open(adapter, {
-        threadId,
-        providerSessionId: sessionId,
-        modelSelection,
-        runtimePolicy,
-      });
-      const thread = yield* harness.ensureThread({ threadId, modelSelection, runtimePolicy });
-      const result = yield* thread.turn("Synthetic test fixture.", { runId });
-      assert.equal(result.terminal.status, "failed");
-      if (result.terminal.status === "failed") assert.equal(result.terminal.failure.resetAt, resetAt);
-      if (mode === "stalled-account") {
-        // The account RPC never returns. The existing timer and terminal must not wait for it.
-        yield* Deferred.await(accountStarted);
-        assert.equal(rateReads, 1);
-        yield* TestClock.adjust("2 seconds");
-      } else if (mode !== "other-user") yield* Deferred.await(observationStarted);
-      yield* TestClock.adjust("1 millis");
-      const positive = mode === "known" || mode === "unknown";
-      assert.equal(harness.session.forkObservedOrdinaryQuotaBlock?.(threadId, runId)?.resetAt, positive ? resetAt : undefined);
-      const expectedReadCount = mode === "known" || mode === "other-user" || mode === "stalled-account" ? 1 : 2;
-      assert.equal(rateReads, expectedReadCount);
-      assert.equal(harness.session.forkOrdinaryQuotaRecoveryHint?.(threadId, runId, now + 2000), undefined);
-      yield* fake.controller.emitNotification("account/login/completed", { success: true });
-      assert.equal(harness.session.forkObservedOrdinaryQuotaBlock?.(threadId, runId), undefined);
-    }).pipe(Effect.scoped, Effect.provide(layer)),
+        }),
+      onRequest: (method, _, _controller, fallback) => {
+        if (method === "account/read") {
+          if (mode === "stalled-account")
+            return Deferred.succeed(accountStarted, undefined).pipe(Effect.andThen(Effect.never));
+          return Effect.succeed(
+            mode === "other-user"
+              ? { ...liveAccount, account: { type: "chatgpt", email: "other", planType: "pro" } }
+              : liveAccount,
+          );
+        }
+        if (method !== "account/rateLimits/read") return fallback();
+        return Effect.gen(function* () {
+          ++rateReads;
+          if (mode !== "known" && rateReads === 1) return blocked;
+          if (mode === "generation-changed") currentIdentity = { ...login };
+          yield* Deferred.succeed(observationStarted, undefined);
+          return blocked;
+        });
+      },
+    });
+    const serverConfig = yield* makeReplayServerConfig("fork-codex-ordinary-quota").pipe(
+      Effect.orDie,
+    );
+    const adapter = yield* makeCodexAdapter({
+      instanceId: CODEX_DEFAULT_INSTANCE_ID,
+      settings,
+      environment: {},
+      clientFactory: { open: () => Effect.succeed(fake.client) },
+      digest: yield* Digest.Digest,
+      fileSystem: yield* FileSystem.FileSystem,
+      idAllocator: yield* IdAllocator.IdAllocatorV2,
+      serverConfig,
+      sampleUsage: yield* CodexSampleUsage.CodexSampleUsage.pipe(
+        Effect.provide(CodexSampleUsage.layer),
+        Effect.provideService(ServerConfig, serverConfig),
+      ),
+      forkQuotaIdentity: () => currentIdentity,
+    });
+    const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      cwd: "/workspace",
+    });
+    const harness = yield* AdapterHarness.open(adapter, {
+      threadId,
+      providerSessionId: sessionId,
+      modelSelection,
+      runtimePolicy,
+    });
+    const thread = yield* harness.ensureThread({ threadId, modelSelection, runtimePolicy });
+    const result = yield* thread.turn("Synthetic test fixture.", { runId });
+    assert.equal(result.terminal.status, "failed");
+    if (result.terminal.status === "failed") assert.equal(result.terminal.failure.resetAt, resetAt);
+    if (mode === "stalled-account") {
+      // The account RPC never returns. The existing timer and terminal must not wait for it.
+      yield* Deferred.await(accountStarted);
+      assert.equal(rateReads, 1);
+      yield* TestClock.adjust("2 seconds");
+    } else if (mode !== "other-user") yield* Deferred.await(observationStarted);
+    yield* TestClock.adjust("1 millis");
+    const positive = mode === "known" || mode === "unknown";
+    assert.equal(
+      harness.session.forkObservedOrdinaryQuotaBlock?.(threadId, runId)?.resetAt,
+      positive ? resetAt : undefined,
+    );
+    const expectedReadCount =
+      mode === "known" || mode === "other-user" || mode === "stalled-account" ? 1 : 2;
+    assert.equal(rateReads, expectedReadCount);
+    assert.equal(
+      harness.session.forkOrdinaryQuotaRecoveryHint?.(threadId, runId, now + 2000),
+      undefined,
+    );
+    yield* fake.controller.emitNotification("account/login/completed", { success: true });
+    assert.equal(harness.session.forkObservedOrdinaryQuotaBlock?.(threadId, runId), undefined);
+  }).pipe(Effect.scoped, Effect.provide(layer)),
 );
