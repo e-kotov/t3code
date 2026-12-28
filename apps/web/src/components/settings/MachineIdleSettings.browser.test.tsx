@@ -156,7 +156,9 @@ it("names an older machine that cannot apply Orchestrator Off", async () => {
   await using screen = await render(element);
   await expect.element(screen.getByText("Different on Older, Upstream.")).toBeVisible();
   await expect
-    .element(screen.getByText(/On Upstream, this only covers Claude and your numbers do not apply\./))
+    .element(
+      screen.getByText(/On Upstream, this only covers Claude and your numbers do not apply\./),
+    )
     .toBeVisible();
   await expect
     .element(screen.getByText(/Antigravity Orchestrator · Update T3 Code on Older, Upstream\./))

@@ -189,23 +189,22 @@ export function makeIdleCompactionDispatch(
     const endMs = bound(records.thread.id, eligible);
     return endMs > Math.max(nowMs, eligible.startMs) ? { ...eligible, endMs } : null;
   };
-  const observe =
-    (timers: FiberMap.FiberMap<ThreadId>) => (event: OrchestrationV2DomainEvent) => {
-      if (event.type === "thread.deleted") {
-        deferred.delete(event.threadId);
-        return FiberMap.remove(timers, event.threadId);
-      }
-      if (event.type !== "run.created" && event.type !== "run.updated") return Effect.void;
-      const prior = deferred.get(event.threadId);
-      if (
-        prior !== undefined &&
-        event.payload.startedAt !== null &&
-        event.payload.ordinal > prior.ordinal
-      ) {
-        deferred.delete(event.threadId);
-      }
-      return Effect.void;
-    };
+  const observe = (timers: FiberMap.FiberMap<ThreadId>) => (event: OrchestrationV2DomainEvent) => {
+    if (event.type === "thread.deleted") {
+      deferred.delete(event.threadId);
+      return FiberMap.remove(timers, event.threadId);
+    }
+    if (event.type !== "run.created" && event.type !== "run.updated") return Effect.void;
+    const prior = deferred.get(event.threadId);
+    if (
+      prior !== undefined &&
+      event.payload.startedAt !== null &&
+      event.payload.ordinal > prior.ordinal
+    ) {
+      deferred.delete(event.threadId);
+    }
+    return Effect.void;
+  };
   const retryBefore = Effect.fnUntraced(function* (endMs: number) {
     const retryMs = Math.min(30_000, endMs - DateTime.toEpochMillis(yield* DateTime.now));
     if (retryMs <= 0) return "done" as const;
@@ -235,20 +234,22 @@ export function makeIdleCompactionDispatch(
     });
     if (!(yield* canSubmit(window))) return yield* retryBefore(deadline);
     const submission = yield* Effect.result(
-      orchestrator.dispatch({
-        type: "message.dispatch",
-        commandId,
-        messageId: MessageId.make(
-          `${machinePolicy ? MACHINE_IDLE_COMPACTION_MESSAGE_PREFIX : "idle-compact:"}${threadId}:${runId}`,
-        ),
-        threadId,
-        text: IDLE_COMPACTION_TEXT,
-        attachments: [],
-        createdBy: "agent",
-        creationSource: "server",
-        idleCompaction: "beforeCacheExpires",
-        dispatchMode: { type: "start_immediately" },
-      }).pipe(Effect.provideService(IdleCompactionAcceptance, { commandId, check: canSubmit })),
+      orchestrator
+        .dispatch({
+          type: "message.dispatch",
+          commandId,
+          messageId: MessageId.make(
+            `${machinePolicy ? MACHINE_IDLE_COMPACTION_MESSAGE_PREFIX : "idle-compact:"}${threadId}:${runId}`,
+          ),
+          threadId,
+          text: IDLE_COMPACTION_TEXT,
+          attachments: [],
+          createdBy: "agent",
+          creationSource: "server",
+          idleCompaction: "beforeCacheExpires",
+          dispatchMode: { type: "start_immediately" },
+        })
+        .pipe(Effect.provideService(IdleCompactionAcceptance, { commandId, check: canSubmit })),
     );
     if (submission._tag === "Success") return "done" as const;
     if (!retryableCachePolicyRejection(submission.failure)) return yield* submission.failure;
