@@ -407,7 +407,7 @@ it.live("answers content searches with git grep while a slow content index build
       [
         `${" ".repeat(600)}token`,
         `${" ".repeat(507)}tokenized`,
-        `é token ${"d".repeat(600)} token`,
+        `é token ${"d".repeat(600)}${" token".repeat(2_000)}`,
         `é tokenized${" ".repeat(600)}token`,
         // The cap falls inside the emoji, so the shown line drops it whole.
         `token ${"a".repeat(505)}😀`,

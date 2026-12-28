@@ -830,13 +830,28 @@ function notebookOutputText(output: Record<string, unknown>, data: Record<string
     }
     return plain;
   }
-  const raw = notebookText(
-    output.text ??
-      (plainIsBlank ? undefined : data["text/plain"]) ??
-      data["text/markdown"] ??
-      tracebackLines(output.traceback),
-  );
-  const text = terminalOutputPlainText(raw);
+  const preferred =
+    output.text ?? (plainIsBlank ? undefined : data["text/plain"]) ?? data["text/markdown"];
+  // LaTeX is optional: don't allocate oversized fragments or hide a saved traceback.
+  if (preferred == null) {
+    const latex = data["text/latex"];
+    const parts: readonly unknown[] =
+      typeof latex === "string" ? [latex] : Array.isArray(latex) ? latex : [];
+    let length = 0;
+    let fits = true;
+    for (const part of parts) {
+      if (typeof part !== "string" || part.length > NOTEBOOK_TEXT_LIMIT - length) {
+        fits = false;
+        break;
+      }
+      length += part.length;
+    }
+    if (fits) {
+      const text = terminalOutputPlainText(parts.join(""));
+      if (text.trim()) return text;
+    }
+  }
+  const text = terminalOutputPlainText(notebookText(preferred ?? tracebackLines(output.traceback)));
   if (text.trim() || output.output_type !== "error") return text;
   const summary = [output.ename, output.evalue]
     .filter((part) => typeof part === "string")

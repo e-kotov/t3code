@@ -97,6 +97,19 @@ it.live.each([
     }),
 );
 
+it.live("reports an explicitly requested missing agent without a stack trace", () =>
+  Effect.promise(async () => {
+    await using setup = await fixture(["agy"]);
+    const result = await setup.run(["--agent", "codex"]);
+    const output = result.stdout + result.stderr;
+    expect(result.code).toBe(1);
+    expect(output).toContain("`codex` is not installed or was not found on PATH.");
+    expect(output).not.toContain("TriageAgentUnavailableError");
+    expect(output).not.toMatch(/\n\s+at\s/);
+    await expect(NodeFSP.stat(setup.record)).rejects.toMatchObject({ code: "ENOENT" });
+  }),
+);
+
 it.each([
   { answer: "2", picked: "codex" },
   { answer: "CLAUDE", picked: "claude" },
