@@ -490,6 +490,11 @@ describe("document preview contents", () => {
       [String.raw`{\rtf1\ansi{\fonttbl{\f0\cpg1251 A;}{\f0\fcharset0 B;}}\f0 \'df}`, "ß"],
       [String.raw`{\rtf1\ansi\ansicpg28595 \'bf\'e0\'d8}`, "При"],
       [String.raw`{\rtf1\ansi{\fonttbl{\f0\cpg28592 I;}}\f0 \'e8}`, "č"],
+      [String.raw`{\rtf1\mac\ansicpg10001 \'93\'fa\'96\'7b}`, "日本"],
+      [String.raw`{\rtf1\mac\ansicpg10002 \'a4\'a4\'a4\'e5}`, "中文"],
+      [String.raw`{\rtf1\mac\ansicpg10003 \'c7\'d1\'b1\'db}`, "한글"],
+      [String.raw`{\rtf1\mac\ansicpg10008 \'d6\'d0\'ce\'c4}`, "中文"],
+      [String.raw`{\rtf1\mac\ansicpg10001 \'93}`, "�"],
     ] as const) {
       const result = openRtf(bytes(source));
       if (result.type !== "document") throw new Error("Expected document");
@@ -588,6 +593,10 @@ describe("document preview contents", () => {
                   },
                 },
                 { data: { "text/plain": "x**2", "text/latex": "$x^{2}$" } },
+                { output_type: "display_data", data: { "text/latex": ["$$\\frac{a}", "{b}$$"] } },
+                { data: { "text/plain": "\u001b[0m", "text/latex": "$z$" } },
+                { data: { "text/latex": ["a".repeat(128_001), "b".repeat(128_000)] } },
+                { data: { "text/markdown": "**preferred**", "text/latex": "a".repeat(256_001) } },
                 { data: { "text/plain": "", "text/markdown": "**ready**" } },
                 {
                   data: {
@@ -658,6 +667,9 @@ describe("document preview contents", () => {
             { kind: "text", text: "$\\displaystyle x^2$" },
             { kind: "text", text: "$y$" },
             { kind: "text", text: "x**2" },
+            { kind: "text", text: "$$\\frac{a}{b}$$" },
+            { kind: "text", text: "$z$" },
+            { kind: "text", text: "**preferred**" },
             { kind: "text", text: "**ready**" },
             { kind: "text", text: "ANSI fallback" },
             { kind: "text", text: "Status: Done\n" },
@@ -731,6 +743,16 @@ describe("document preview contents", () => {
                 },
                 {
                   output_type: "error",
+                  data: { "text/latex": ["  ", "\u001b[0m"] },
+                  traceback: ["blank LaTeX traceback"],
+                },
+                {
+                  output_type: "error",
+                  data: { "text/latex": ["$x$", { invalid: true }] },
+                  traceback: ["malformed LaTeX traceback"],
+                },
+                {
+                  output_type: "error",
                   ename: "ZeroDivisionError",
                   evalue: "division by zero",
                   traceback: [],
@@ -766,6 +788,8 @@ describe("document preview contents", () => {
         kind: "text",
         text: "Traceback (most recent call last):\nCell In[3], line 1\n----> 1 fail()\nValueError: preview proof\nfinal entry",
       },
+      { kind: "text", text: "blank LaTeX traceback" },
+      { kind: "text", text: "malformed LaTeX traceback" },
       { kind: "text", text: "ZeroDivisionError: division by zero" },
       { kind: "text", text: "bad input" },
       { kind: "text", text: "RuntimeError: kernel reset" },
