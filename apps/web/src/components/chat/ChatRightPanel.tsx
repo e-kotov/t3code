@@ -65,6 +65,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     <RightPanelSheet
       animationDurationMs={sheetAnimationDurationMs}
       open={tabs.open === true}
+      openScope={JSON.stringify([tabs.selectionScope ?? null, tabs.activeSurfaceId])}
       onClose={onCloseSheet}
     >
       <RightPanelTabs
