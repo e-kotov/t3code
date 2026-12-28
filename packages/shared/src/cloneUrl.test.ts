@@ -163,6 +163,27 @@ describe("cloneUrlForProtocol", () => {
 });
 
 describe("cloneUrlRepositoryPath", () => {
+  it("derives safe hosted checkout folders for .git directory URLs", () => {
+    for (const address of [
+      "https://host.example/team/app/.git",
+      "ssh://git@host.example:2222/team/app/.git/",
+      "git@host.example:team/app/.git",
+    ])
+      expect(cloneUrlRepositoryPath(address)).toBe("host.example/team/app");
+    expect(cloneUrlRepositoryPath("https://host.example/team/r%C3%A9sum%C3%A9/.git")).toBe(
+      "host.example/team/résumé",
+    );
+    for (const address of [
+      "git@host.example:~/.git",
+      "https://host.example/.git",
+      "https://host.example/team/../.git",
+      "https://host.example/team/%2e%2e/.git",
+      "https://host.example/team/CON/.git",
+      "https://host.example/team/repo%20/.git",
+    ])
+      expect(cloneUrlRepositoryPath(address)).toBeNull();
+  });
+
   it("derives portable clone folders from URI and SCP paths", () => {
     for (const segment of [
       "CON",
