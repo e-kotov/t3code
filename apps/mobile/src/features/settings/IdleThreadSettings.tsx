@@ -69,7 +69,8 @@ export function IdleThreadSettings({
     cannotCopyOrchestratorIdleSetting(machine, other),
   );
   const claudeOnly = others.filter(
-    (other) => other.capabilities?.machineIdlePolicy !== true && !withoutOrchestrator.includes(other),
+    (other) =>
+      other.capabilities?.machineIdlePolicy !== true && !withoutOrchestrator.includes(other),
   );
   const applyEverywhere = async () => {
     const outcomes = await Promise.all(

@@ -824,7 +824,8 @@ function compactionAcceptanceFixture(lookup: Effect.Effect<void, ScheduledTaskEr
       {
         dispatch: (command) =>
           Effect.gen(function* () {
-            if (command.type !== "message.dispatch") return yield* Effect.die("Expected compaction");
+            if (command.type !== "message.dispatch")
+              return yield* Effect.die("Expected compaction");
             submissions.push(command.commandId);
             accepting = true;
             yield* checkBackgroundCachePolicy(command, data).pipe(

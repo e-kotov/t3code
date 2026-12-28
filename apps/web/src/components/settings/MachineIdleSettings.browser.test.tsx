@@ -155,13 +155,13 @@ it.each(["off", { idleMinutes: 45, minContextTokens: 350_000 }] as const)(
     const unknown = { ...machine("Unknown"), capabilities: undefined };
     const { element } = view(source, [machine("Older"), machine("Upstream", {}, {}), unknown]);
     await using screen = await render(element);
-    await expect
-      .element(screen.getByText("Different on Older, Upstream, Unknown."))
-      .toBeVisible();
+    await expect.element(screen.getByText("Different on Older, Upstream, Unknown.")).toBeVisible();
     await expect
       .element(screen.getByText(/Skipped Older, Upstream, Unknown:.*Antigravity Orchestrator/))
       .toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Use on all machines" })).toBeDisabled();
+    await expect
+      .element(screen.getByRole("button", { name: "Use on all machines" }))
+      .toBeDisabled();
   },
 );
 

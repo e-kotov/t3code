@@ -242,7 +242,8 @@ function OtherMachinesRow({
   );
   // Upstream servers take the mode, for Claude only and without the numbers.
   const claudeOnly = others.filter(
-    (other) => other.capabilities?.machineIdlePolicy !== true && !withoutOrchestrator.includes(other),
+    (other) =>
+      other.capabilities?.machineIdlePolicy !== true && !withoutOrchestrator.includes(other),
   );
   const applyEverywhere = async () => {
     setSaving(true);

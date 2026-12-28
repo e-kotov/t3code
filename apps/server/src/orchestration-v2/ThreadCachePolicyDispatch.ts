@@ -159,7 +159,7 @@ export const checkBackgroundCachePolicy = Effect.fn("ThreadCachePolicyDispatch.c
       return backgroundCacheCommandAllowed(current, projection, command, nowMs, window)
         ? window
         : null;
-    });
+    }).pipe(Effect.orElseSucceed(() => null));
     if (yield* acceptance.check(readWindow)) return;
   } else {
     const current = yield* settings.getSettings;
