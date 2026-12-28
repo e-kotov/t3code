@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { rtfDropDownChoices } from "./rtfFormField.ts";
+import { rtfFormFieldChoices } from "./rtfFormField.ts";
 
 const FIELD = String.raw`{\field{\*\fldinst { FORMDROPDOWN {\*\formfield{\fftype2CHOICE{\*\ffl Red}{\*\ffl Green}}}}}{\fldrslt RESULT}}`;
 
 function shown(choice: string, result = "") {
   const source = FIELD.replace("CHOICE", choice).replace("RESULT", result);
-  const entry = rtfDropDownChoices(source)(source.indexOf("\\fldinst ") + 9);
-  return entry === undefined ? undefined : source.slice(entry, source.indexOf("}", entry));
+  const entry = rtfFormFieldChoices(source)(source.indexOf("\\fldinst ") + 9);
+  return typeof entry === "number" ? source.slice(entry, source.indexOf("}", entry)) : entry;
 }
 
 describe("RTF drop-down form fields", () => {
@@ -40,4 +40,23 @@ describe("RTF drop-down form fields", () => {
     }
     expect(shown(String.raw`\ffres1`, String.raw`\bin3 {{{`)).toBe("Green");
   });
+});
+
+it("shows only valid check box states and preserves cached results", () => {
+  const box = (choice: string, result = "") => {
+    const source = String.raw`{\field{\*\fldinst FORMCHECKBOX {\*\formfield{\fftype1${choice}}}}{\fldrslt ${result}}}`;
+    return rtfFormFieldChoices(source)(source.indexOf("\\fldinst ") + 9);
+  };
+  expect(box(String.raw`\ffres0\ffdefres1`)).toBe("☐");
+  expect(box(String.raw`\ffres1`)).toBe("☒");
+  expect(box(String.raw`\ffres25\ffdefres1`)).toBe("☒");
+  expect(box("")).toBe("☐");
+  for (const choice of [
+    String.raw`\ffres2`,
+    String.raw`\ffres-1`,
+    String.raw`\ffres25\ffdefres2`,
+    String.raw`\ffres`,
+  ])
+    expect(box(choice)).toBeUndefined();
+  expect(box(String.raw`\ffres1`, "cached")).toBeUndefined();
 });
