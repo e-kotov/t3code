@@ -4,11 +4,14 @@ import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels
 import {
   copyIdleThreadSettingsPatch,
   IDLE_THREAD_DEFAULTS,
-  IDLE_THREAD_PROVIDERS,
   idleThreadModePatch,
+  idleThreadProviderRows,
   idleThreadState,
   MAX_IDLE_MINUTES,
   machineIdlePolicy,
+  ORCHESTRATOR_IDLE_MODES,
+  orchestratorIdleMode,
+  orchestratorIdleModePatch,
   sameIdleThreadSettings,
   type IdleThreadMachine,
 } from "@t3tools/shared/threadCachePolicy";
@@ -51,6 +54,10 @@ export function IdleThreadSettings({
   // Upstream servers have one mode, for Claude only and without numbers.
   const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
   const policy = machineIdlePolicy(machine.settings);
+  const aware = machine.capabilities?.modelAwareIdlePolicy === true;
+  const providerRows = idleThreadProviderRows(machine.capabilities);
+  const orchestratorMode = orchestratorIdleMode(policy);
+  const modeLabels = { default: gt`Use Antigravity settings`, custom: gt`Custom`, off: gt`Off` };
   // Copying waits for this, so a change this machine refuses never reaches the others.
   const save = async (patch: ServerSettingsPatch) =>
     canWrite && track(onSave(machine.environmentId, patch));
@@ -70,7 +77,9 @@ export function IdleThreadSettings({
   const claudeOnlyMachine = gt`This machine covers large idle Claude threads only. “Never” is unavailable while a Claude account has another setting.`;
   const description = {
     beforeCacheExpires: hasPolicy
-      ? gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
+      ? aware
+        ? gt`Compact eligible Claude, Codex and Antigravity threads before their cache expires. Threads set to Off are left alone; other thread choices follow this machine’s setting. A scheduled run that can reuse the cache takes priority.`
+        : gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
       : claudeOnlyMachine,
     onReturn: hasPolicy
       ? gt`Offer to compact a large idle Claude thread when you come back to it.`
@@ -144,9 +153,12 @@ export function IdleThreadSettings({
             <Text className="text-foreground-muted">{gt`Advanced`}</Text>
           </Pressable>
           {advanced
-            ? IDLE_THREAD_PROVIDERS.map(({ driver, label }) => {
-                const { idleMinutes, minContextTokens } = policy[driver];
-                const defaults = IDLE_THREAD_DEFAULTS[driver];
+            ? providerRows.map(({ driver, label }) => {
+                const current = policy[driver];
+                const custom = driver === "antigravityOrchestrator";
+                const baseDriver = custom ? "antigravity" : driver;
+                const limits = typeof current === "object" ? current : null;
+                const defaults = IDLE_THREAD_DEFAULTS[baseDriver];
                 return (
                   <View key={driver} className="gap-2 border-t border-border p-4">
                     <Text className="font-medium">{label}</Text>
@@ -155,22 +167,34 @@ export function IdleThreadSettings({
                         ? gt`Compacts at the latest two minutes before its cache expires.`
                         : gt`It does not report when its cache expires, so the time is an estimate.`}
                     </Text>
+                    {custom ? ORCHESTRATOR_IDLE_MODES.map((mode) => (
+                      <ListChoiceRow
+                        key={mode}
+                        label={modeLabels[mode]}
+                        selected={orchestratorMode === mode}
+                        disabled={!canWrite}
+                        onPress={() => {
+                          if (mode !== orchestratorMode) void save(orchestratorIdleModePatch(mode));
+                        }}
+                      />
+                    )) : null}
+                    {limits === null ? null : <>
                     <IdleNumber
-                      key={`idle-${idleMinutes}`}
+                      key={`idle-${limits.idleMinutes}`}
                       label={gt`Idle time (min)`}
                       provider={label}
-                      value={idleMinutes}
-                      max={MAX_IDLE_MINUTES[driver]}
+                      value={limits.idleMinutes}
+                      max={MAX_IDLE_MINUTES[baseDriver]}
                       editable={canWrite}
                       onSave={(value) =>
                         save({ machineIdlePolicy: { [driver]: { idleMinutes: value } } })
                       }
                     />
                     <IdleNumber
-                      key={`context-${minContextTokens}`}
+                      key={`context-${limits.minContextTokens}`}
                       label={gt`Minimum context (k tokens)`}
                       provider={label}
-                      value={minContextTokens / 1_000}
+                      value={limits.minContextTokens / 1_000}
                       max={10_000}
                       editable={canWrite}
                       onSave={(value) =>
@@ -179,9 +203,10 @@ export function IdleThreadSettings({
                         })
                       }
                     />
-                    {canWrite &&
-                    (idleMinutes !== defaults.idleMinutes ||
-                      minContextTokens !== defaults.minContextTokens) ? (
+                    </>}
+                    {canWrite && !custom && limits !== null &&
+                    (limits.idleMinutes !== defaults.idleMinutes ||
+                      limits.minContextTokens !== defaults.minContextTokens) ? (
                       <Pressable
                         accessibilityRole="button"
                         className="min-h-11 justify-center"

@@ -5,11 +5,14 @@ import {
   claudeAccountPreventsNever,
   copyIdleThreadSettingsPatch,
   IDLE_THREAD_DEFAULTS,
-  IDLE_THREAD_PROVIDERS,
   idleThreadModePatch,
+  idleThreadProviderRows,
   idleThreadState,
   MAX_IDLE_MINUTES,
   machineIdlePolicy,
+  ORCHESTRATOR_IDLE_MODES,
+  orchestratorIdleMode,
+  orchestratorIdleModePatch,
   sameIdleThreadSettings,
   type IdleThreadMachine,
   type IdleThreadProvider,
@@ -140,7 +143,9 @@ export function IdleThreadSettings(props: {
   const upstream = gt`When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.`;
   const description = {
     beforeCacheExpires: hasPolicy
-      ? gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
+      ? machine.capabilities?.modelAwareIdlePolicy === true
+        ? gt`Compact eligible Claude, Codex and Antigravity threads before their cache expires. Threads set to Off are left alone; other thread choices follow this machine’s setting. A scheduled run that can reuse the cache takes priority.`
+        : gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
       : upstream,
     onReturn: hasPolicy
       ? gt`Offer to compact a large idle Claude thread when you come back to it.`
@@ -202,7 +207,7 @@ export function IdleThreadSettings(props: {
       ) : null}
       {hasPolicy && state === "beforeCacheExpires" ? (
         <AdvancedSettings targetIds={[]}>
-          {IDLE_THREAD_PROVIDERS.map(({ driver, label: provider }) => (
+          {idleThreadProviderRows(machine.capabilities).map(({ driver, label: provider }) => (
             <IdleProviderRow
               key={driver}
               serverScoped={props.serverScoped}
@@ -278,16 +283,21 @@ function IdleProviderRow({
   onSave,
 }: {
   readonly serverScoped: boolean;
-  readonly driver: IdleThreadProvider;
+  readonly driver: IdleThreadProvider | "antigravityOrchestrator";
   readonly provider: string;
   readonly machine: IdleThreadMachine;
   readonly canWrite: boolean;
   readonly onSave: (patch: ServerSettingsPatch) => void;
 }) {
   const gt = useGT();
-  const current = machineIdlePolicy(machine.settings)[driver];
-  const defaults = IDLE_THREAD_DEFAULTS[driver];
-  const save = (values: Partial<typeof current>) =>
+  const policy = machineIdlePolicy(machine.settings);
+  const custom = driver === "antigravityOrchestrator";
+  const defaults = IDLE_THREAD_DEFAULTS[custom ? "antigravity" : driver];
+  const current = policy[driver];
+  const limits = typeof current === "object" ? current : null;
+  const mode = orchestratorIdleMode(policy);
+  const modeLabels = { default: gt`Use Antigravity settings`, custom: gt`Custom`, off: gt`Off` };
+  const save = (values: Partial<typeof defaults>) =>
     onSave({ machineIdlePolicy: { [driver]: values } });
   return (
     <SettingsRow
@@ -300,8 +310,9 @@ function IdleProviderRow({
           : gt`It does not report when its cache expires, so the time is an estimate.`
       }
       resetAction={
-        current.idleMinutes !== defaults.idleMinutes ||
-        current.minContextTokens !== defaults.minContextTokens ? (
+        !custom && limits !== null &&
+        (limits.idleMinutes !== defaults.idleMinutes ||
+          limits.minContextTokens !== defaults.minContextTokens) ? (
           <SettingResetButton
             ariaLabel={gt`Reset ${{ title: provider }} to default`}
             onClick={() => save(defaults)}
@@ -309,23 +320,46 @@ function IdleProviderRow({
         ) : null
       }
       control={
-        <div className="grid gap-2 sm:grid-flow-col">
-          <IdleNumber
-            label={gt`Idle time (min)`}
-            provider={provider}
-            value={current.idleMinutes}
-            max={MAX_IDLE_MINUTES[driver]}
-            disabled={!canWrite}
-            onSave={(idleMinutes) => save({ idleMinutes })}
-          />
-          <IdleNumber
-            label={gt`Minimum context (k tokens)`}
-            provider={provider}
-            value={current.minContextTokens / 1_000}
-            max={10_000}
-            disabled={!canWrite}
-            onSave={(value) => save({ minContextTokens: value * 1_000 })}
-          />
+        <div className="grid justify-items-stretch gap-2">
+          {custom ? (
+            <Select
+              disabled={!canWrite}
+              value={mode}
+              onValueChange={(value) => {
+                const next = ORCHESTRATOR_IDLE_MODES.find((entry) => entry === value);
+                if (next !== undefined && next !== mode) onSave(orchestratorIdleModePatch(next));
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={provider}>
+                <SelectValue>{modeLabels[mode]}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {ORCHESTRATOR_IDLE_MODES.map((value) => (
+                  <SelectItem key={value} value={value}>{modeLabels[value]}</SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          ) : null}
+          {limits === null ? null : (
+            <div className="grid gap-2 sm:grid-flow-col">
+              <IdleNumber
+                label={gt`Idle time (min)`}
+                provider={provider}
+                value={limits.idleMinutes}
+                max={MAX_IDLE_MINUTES[custom ? "antigravity" : driver]}
+                disabled={!canWrite}
+                onSave={(idleMinutes) => save({ idleMinutes })}
+              />
+              <IdleNumber
+                label={gt`Minimum context (k tokens)`}
+                provider={provider}
+                value={limits.minContextTokens / 1_000}
+                max={10_000}
+                disabled={!canWrite}
+                onSave={(value) => save({ minContextTokens: value * 1_000 })}
+              />
+            </div>
+          )}
         </div>
       }
     />

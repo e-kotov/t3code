@@ -5,11 +5,14 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
-  IDLE_THREAD_PROVIDERS,
   idleThreadModePatch,
+  idleThreadProviderRows,
   idleThreadState,
   MAX_IDLE_MINUTES,
   machineIdlePolicy,
+  ORCHESTRATOR_IDLE_MODES,
+  orchestratorIdleMode,
+  orchestratorIdleModePatch,
 } from "@t3tools/shared/threadCachePolicy";
 import { msg } from "gt-i18n";
 import { View } from "nitro-ui-renderer";
@@ -45,6 +48,14 @@ export function ForkMachineIdleSettings(props: {
   const machine = { settings, capabilities: config.environment.capabilities };
   const state = idleThreadState(machine);
   const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
+  const aware = machine.capabilities?.modelAwareIdlePolicy === true;
+  const providerRows = idleThreadProviderRows(machine.capabilities);
+  const orchestratorMode = orchestratorIdleMode(policy);
+  const modeLabels = {
+    default: m(msg("Use Antigravity settings")),
+    custom: m(msg("Custom")),
+    off: m(msg("Off")),
+  };
   const save = (patch: ServerSettingsPatch) => {
     if (!canWrite) return;
     void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
@@ -74,11 +85,9 @@ export function ForkMachineIdleSettings(props: {
   );
   const description = {
     beforeCacheExpires: hasPolicy
-      ? m(
-          msg(
-            "Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.",
-          ),
-        )
+      ? aware
+        ? m(msg("Compact eligible Claude, Codex and Antigravity threads before their cache expires. Threads set to Off are left alone; other thread choices follow this machine’s setting. A scheduled run that can reuse the cache takes priority."))
+        : m(msg("Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity."))
       : claudeOnly,
     onReturn: hasPolicy
       ? m(msg("Offer to compact a large idle Claude thread when you come back to it."))
@@ -113,27 +122,41 @@ export function ForkMachineIdleSettings(props: {
         })}
       </GroupedSection>
       {hasPolicy && state === "beforeCacheExpires"
-        ? IDLE_THREAD_PROVIDERS.map(({ driver, label }) => {
+        ? providerRows.map(({ driver, label }) => {
+            const current = policy[driver];
+            const custom = driver === "antigravityOrchestrator";
+            const limits = typeof current === "object" ? current : null;
             const idleTitle = m(msg("Idle time (min)"));
             const contextTitle = m(msg("Minimum context (k tokens)"));
-            const contextThousands = policy[driver].minContextTokens / 1_000;
+            const contextThousands = (limits?.minContextTokens ?? 0) / 1_000;
             return (
               <GroupedSection key={driver} title={label}>
+                {custom ? ORCHESTRATOR_IDLE_MODES.map((mode) => (
+                  <ChoiceRow
+                    key={mode}
+                    title={modeLabels[mode]}
+                    selected={orchestratorMode === mode}
+                    disabled={!canWrite}
+                    onPress={() => {
+                      if (mode !== orchestratorMode) save(orchestratorIdleModePatch(mode));
+                    }}
+                  />
+                )) : null}
+                {limits === null ? null : <>
                 <GroupedRow
                   title={idleTitle}
-                  detail={String(policy[driver].idleMinutes)}
+                  detail={String(limits.idleMinutes)}
                   disabled={!canWrite}
                   onPress={() =>
                     void editNumber({
                       title: m(msg`${{ provider: label }} · ${{ setting: idleTitle }}`),
-                      value: policy[driver].idleMinutes,
-                      max: MAX_IDLE_MINUTES[driver],
+                      value: limits.idleMinutes,
+                      max: MAX_IDLE_MINUTES[custom ? "antigravity" : driver],
                       onSave: (idleMinutes) =>
                         save({ machineIdlePolicy: { [driver]: { idleMinutes } } }),
                     })
                   }
                 />
-                {state === "beforeCacheExpires" ? (
                   <GroupedRow
                     title={contextTitle}
                     detail={String(contextThousands)}
@@ -150,7 +173,7 @@ export function ForkMachineIdleSettings(props: {
                       })
                     }
                   />
-                ) : null}
+                </>}
               </GroupedSection>
             );
           })

@@ -19,7 +19,7 @@ import { COMPACTION_SUGGESTION_MIN_TOKENS } from "./claudeCompaction.ts";
 export type ThreadCachePolicy = ServerSettings["threadCachePolicies"][ThreadId];
 type PolicySettings = Pick<ServerSettings, "threadCachePolicies" | "cacheWarmingSessions">;
 export type MachineIdlePolicy = NonNullable<ServerSettings["machineIdlePolicy"]>;
-export type IdleThreadProvider = Exclude<keyof MachineIdlePolicy, "mode">;
+export type IdleThreadProvider = Exclude<keyof MachineIdlePolicy, "mode" | "antigravityOrchestrator">;
 export const IDLE_THREAD_PROVIDERS = [
   { driver: "claudeAgent", label: "Claude" },
   { driver: "codex", label: "Codex" },
@@ -76,6 +76,7 @@ export interface IdleThreadMachine {
     | {
         readonly machineIdlePolicy?: boolean | undefined;
         readonly machineIdlePolicyRemoval?: boolean | undefined;
+        readonly modelAwareIdlePolicy?: boolean | undefined;
       }
     | undefined;
 }
@@ -170,11 +171,14 @@ export function copyIdleThreadSettingsPatch(
   const state = idleThreadState(source);
   if (state === "legacy" || state === "warm") return null;
   const policy = source.settings.machineIdlePolicy;
-  return state === "beforeCacheExpires" &&
-    policy !== undefined &&
-    target.capabilities?.machineIdlePolicy === true
-    ? { machineIdlePolicy: policy }
-    : idleThreadModePatch(target, state);
+  if (state !== "beforeCacheExpires" || policy === undefined || target.capabilities?.machineIdlePolicy !== true)
+    return idleThreadModePatch(target, state);
+  const { antigravityOrchestrator, ...base } = policy;
+  return {
+    machineIdlePolicy: target.capabilities.modelAwareIdlePolicy === true
+      ? { ...base, antigravityOrchestrator: antigravityOrchestrator ?? null }
+      : base,
+  };
 }
 
 export function sameIdleThreadSettings(left: IdleThreadMachine, right: IdleThreadMachine): boolean {
@@ -183,10 +187,15 @@ export function sameIdleThreadSettings(left: IdleThreadMachine, right: IdleThrea
   const [a, b] = [left.settings.machineIdlePolicy, right.settings.machineIdlePolicy];
   // Only "before the cache expires" reads the numbers, and a server without them has none to match.
   if (state !== "beforeCacheExpires" || a === undefined || b === undefined) return true;
-  return IDLE_THREAD_PROVIDERS.every(
-    ({ driver }) =>
-      a[driver].idleMinutes === b[driver].idleMinutes &&
-      a[driver].minContextTokens === b[driver].minContextTokens,
+  const sameLimits = (x: MachineIdlePolicy["antigravity"], y: typeof x) =>
+    x.idleMinutes === y.idleMinutes && x.minContextTokens === y.minContextTokens;
+  const x = a.antigravityOrchestrator;
+  const y = b.antigravityOrchestrator;
+  return (
+    IDLE_THREAD_PROVIDERS.every(({ driver }) => sameLimits(a[driver], b[driver])) &&
+    // An override equal to the base still matters: subsequent base edits will not affect it.
+    (right.capabilities?.modelAwareIdlePolicy !== true ||
+      x === y || (typeof x === "object" && typeof y === "object" && sameLimits(x, y)))
   );
 }
 
@@ -211,7 +220,9 @@ export function effectiveLegacyIdleSettings(settings: ServerSettings): ServerSet
   return {
     ...withIdleCompaction(settings, "off"),
     providerInstances,
-    threadCachePolicies: {},
+    threadCachePolicies: Object.fromEntries(
+      Object.entries(settings.threadCachePolicies).filter(([, policy]) => policy === "off"),
+    ),
     cacheWarmingSessions: {},
   };
 }
@@ -258,9 +269,10 @@ export function preserveIdleCompactionInProviderMap(
 }
 
 export function cacheWarmingEnabled(settings: ServerSettings, threadId: ThreadId): boolean {
+  const threadPolicy = threadCachePolicy(settings, threadId);
   return settings.machineIdlePolicy === undefined
-    ? threadCachePolicy(settings, threadId) === "warm"
-    : settings.machineIdlePolicy.mode === "warm";
+    ? threadPolicy === "warm"
+    : threadPolicy !== "off" && settings.machineIdlePolicy.mode === "warm";
 }
 
 const THREAD_CACHE_POLICIES = [
@@ -299,12 +311,14 @@ export function resolveThreadIdleCompaction(
   threadId: ThreadId,
   instanceId: ProviderInstanceId,
 ): IdleCompactionMode {
+  const threadPolicy = threadCachePolicy(settings, threadId);
+  // Off is a veto. Older per-thread warm/compact choices cannot replace an explicit machine mode.
+  if (threadPolicy === "off") return "off";
   if (settings.machineIdlePolicy !== undefined) {
     return settings.machineIdlePolicy.mode === "compact" ? "beforeCacheExpires" : "off";
   }
-  switch (threadCachePolicy(settings, threadId)) {
+  switch (threadPolicy) {
     case "warm":
-    case "off":
       return "off";
     case "compact":
       return "beforeCacheExpires";
@@ -336,6 +350,18 @@ export function threadCachePolicySettingsPatch(
 ) {
   const idlePatch = patch.machineIdlePolicy;
   const { mode, ...cutoffs } = machineIdlePolicy(current);
+  const antigravity = { ...cutoffs.antigravity, ...idlePatch?.antigravity };
+  const orchestratorPatch = idlePatch?.antigravityOrchestrator;
+  const previousOrchestrator = cutoffs.antigravityOrchestrator;
+  const antigravityOrchestrator =
+    orchestratorPatch === undefined || orchestratorPatch === "off"
+      ? orchestratorPatch ?? previousOrchestrator
+      : orchestratorPatch === null
+        ? undefined
+        : {
+            ...(typeof previousOrchestrator === "object" ? previousOrchestrator : antigravity),
+            ...orchestratorPatch,
+          };
   const machinePatch =
     idlePatch === undefined
       ? {}
@@ -350,7 +376,8 @@ export function threadCachePolicySettingsPatch(
               mode: idlePatch.mode ?? mode,
               claudeAgent: { ...cutoffs.claudeAgent, ...idlePatch.claudeAgent },
               codex: { ...cutoffs.codex, ...idlePatch.codex },
-              antigravity: { ...cutoffs.antigravity, ...idlePatch.antigravity },
+              antigravity,
+              ...(antigravityOrchestrator === undefined ? {} : { antigravityOrchestrator }),
             },
             machineIdleCutoffs: undefined,
           };
@@ -381,7 +408,9 @@ export function supportsThreadCachePolicy(
   driver: string | null | undefined,
   model?: string,
   neonCacheWarming?: boolean,
+  machine = false,
 ): boolean {
+  if (machine) return typeof driver === "string" && isIdleThreadProvider(driver);
   return (
     driver === "codex" ||
     driver === "claudeAgent" ||
@@ -389,10 +418,45 @@ export function supportsThreadCachePolicy(
   );
 }
 
-export function cachePolicyChoices(driver: string | null | undefined) {
+export function threadCacheMenuMode(
+  settings: Pick<ServerSettings, "machineIdlePolicy"> | undefined,
+  capabilities: IdleThreadMachine["capabilities"],
+) {
+  if (settings?.machineIdlePolicy === undefined) return "legacy";
+  return capabilities?.modelAwareIdlePolicy === true ? "machine" : "hidden";
+}
+
+export function cachePolicyChoices(driver: string | null | undefined, machine = false) {
+  if (machine)
+    return [
+      { ...THREAD_CACHE_POLICIES[0], description: "Follow the machine’s idle setting." },
+      THREAD_CACHE_POLICIES[3],
+    ];
   return THREAD_CACHE_POLICIES.filter(
     (choice) => choice.value !== "compact" || driver === "claudeAgent",
   );
+}
+
+export function visibleThreadCachePolicy(policy: ThreadCachePolicy, machine: boolean) {
+  return machine && policy !== "off" ? "default" : policy;
+}
+
+export function idleThreadProviderRows(capabilities: IdleThreadMachine["capabilities"]) {
+  return capabilities?.modelAwareIdlePolicy === true
+    ? [...IDLE_THREAD_PROVIDERS, { driver: "antigravityOrchestrator", label: "Antigravity Orchestrator" } as const]
+    : IDLE_THREAD_PROVIDERS;
+}
+
+export const ORCHESTRATOR_IDLE_MODES = ["default", "custom", "off"] as const;
+export type OrchestratorIdleMode = (typeof ORCHESTRATOR_IDLE_MODES)[number];
+
+export function orchestratorIdleMode(policy: MachineIdlePolicy): OrchestratorIdleMode {
+  const entry = policy.antigravityOrchestrator;
+  return entry === undefined ? "default" : entry === "off" ? "off" : "custom";
+}
+
+export function orchestratorIdleModePatch(mode: OrchestratorIdleMode): ServerSettingsPatch {
+  return { machineIdlePolicy: { antigravityOrchestrator: mode === "default" ? null : mode === "off" ? "off" : {} } };
 }
 
 export const CACHE_CHIP_PATH =

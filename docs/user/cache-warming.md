@@ -30,17 +30,25 @@ provider:
 - **Minimum context**: smaller threads are left alone. Enter `200` for 200,000
   tokens, the default.
 
-Your numbers are kept when you choose another setting. The arrow beside a
-provider restores its defaults. Provider context limits still
-apply.
+**Antigravity Orchestrator** uses the Antigravity numbers by default. Choose
+**Custom** to give its planner-and-executor models their own thresholds, or
+**Off** to stop automatically compacting those models without changing the
+setting for other Antigravity models.
+
+Your numbers are kept when you change the machine-wide mode. The arrow beside a
+provider restores its defaults. Provider context limits still apply.
 
 ## Which threads are compacted
 
 T3 can compact a thread after any completed turn, including one started by an
 agent, a scheduled task or a finished background command. It acts at most once
 after each turn. It skips working, settled and snoozed threads, subagents, and
-Claude threads whose cache expiry is unknown. The server must be running when the
-time is up.
+Claude threads whose cache expiry is unknown. It also leaves the cache alone if an
+enabled scheduled task is due to continue that conversation before or at the
+estimated expiry time. This uses Claude's reported expiry, or an estimate of
+60 minutes from turn completion for Antigravity and 120 minutes for Codex.
+Scheduled tasks that start a fresh session do not count. The server must be running
+when the time is up.
 
 ## Older settings
 
@@ -49,9 +57,11 @@ its own idle setting. A machine shows **Older settings** until you choose again 
 single threads still warm or compact by themselves, only Claude is covered, or a
 Claude account still acts while the machine is set to **Never**:
 
-- **Before the cache expires** and **Never** apply to every thread on the machine. A
-  machine with an older T3 Code cannot override a Claude account's own setting. It
-  offers **Never** once you change that account's setting.
+- A thread set to **Off** in its **Idle cache policy** menu never warms or
+  compacts automatically. Choose **Default** to follow the machine again. A
+  machine-wide policy takes precedence over older **Keep warm** and **Compact
+  before expiry** choices. On a machine with an older T3 Code, a Claude account
+  can still override the machine setting.
 - **When you return** clears **Keep warm** and **Compact before expiry** from single
   threads, so they do not start again. A thread set to **Off** stays off, and a
   Claude account with its own idle setting follows that setting again. A machine

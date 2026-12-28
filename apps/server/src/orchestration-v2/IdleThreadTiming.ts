@@ -6,6 +6,7 @@ import {
 } from "@t3tools/contracts/orchestrationV2";
 import {
   isIdleMaintenanceMessageId,
+  type IdleThreadProvider,
   type MachineIdlePolicy,
 } from "@t3tools/shared/threadCachePolicy";
 import * as DateTime from "effect/DateTime";
@@ -29,11 +30,32 @@ const CACHE_LEAD_MS = 2 * 60_000;
 
 export function machineCompactionWindow(
   completedAt: NonNullable<OrchestrationV2Run["completedAt"]>,
+  driver: IdleThreadProvider,
   idleMinutes: number,
-  cacheExpiresAtMs = Infinity,
+  reportedExpiryMs?: number,
 ) {
-  const window = machineIdleWindow(completedAt, idleMinutes, cacheExpiresAtMs);
-  return { ...window, startMs: Math.min(window.startMs, cacheExpiresAtMs - CACHE_LEAD_MS) };
+  const window = machineIdleWindow(completedAt, idleMinutes, reportedExpiryMs);
+  // Estimates inform scheduler deferral, not the user's compaction timer. Codex uses the
+  // default 115m idle time plus 5m grace; Antigravity's observed lifetime is about 60m.
+  const assumedLifetimeMinutes = driver === "codex" ? 120 : 60;
+  return {
+    ...window,
+    startMs: Math.min(window.startMs, (reportedExpiryMs ?? Infinity) - CACHE_LEAD_MS),
+    cacheExpiryMs: reportedExpiryMs ?? DateTime.toEpochMillis(completedAt) + assumedLifetimeMinutes * 60_000,
+  };
+}
+
+export function machineCompactionLimits(
+  policy: MachineIdlePolicy,
+  driver: IdleThreadProvider,
+  run: Pick<OrchestrationV2Run, "executedModel" | "modelSelection">,
+) {
+  const prefix = "gemini-pro-orchestrator-";
+  // A native model report may name the executor, even when the selection is the Orchestrator.
+  return driver === "antigravity" &&
+    (run.modelSelection.model.startsWith(prefix) || run.executedModel?.startsWith(prefix))
+    ? policy.antigravityOrchestrator ?? policy.antigravity
+    : policy[driver];
 }
 
 /** Any real turn may be compacted, whoever started it. A compaction or a warm turn is upkeep. */

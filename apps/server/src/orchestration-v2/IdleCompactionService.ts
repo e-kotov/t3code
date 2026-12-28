@@ -204,13 +204,13 @@ export const make = Effect.gen(function* () {
           )
             return;
         }
-        const submission = yield* dispatchIdleCompaction(
-          orchestrator,
+        const submission = yield* dispatchIdleCompaction(orchestrator, scheduledTasks, {
           threadId,
-          run.id,
-          current.machineIdlePolicy !== undefined,
-          window.endMs - nowMs,
-        );
+          runId: run.id,
+          machinePolicy: current.machineIdlePolicy !== undefined,
+          remainingMs: window.endMs - nowMs,
+          cacheExpiryMs: compactNow ? undefined : window.cacheExpiryMs,
+        });
         if (submission === "retry") continue;
         return;
       }

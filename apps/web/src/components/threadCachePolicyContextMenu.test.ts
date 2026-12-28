@@ -3,7 +3,8 @@ import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts/ipc";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 
 const state = vi.hoisted(() => ({
   selected: null as string | null,
@@ -11,10 +12,17 @@ const state = vi.hoisted(() => ({
   source: undefined as ContextMenuSource | undefined,
   items: [] as readonly ContextMenuItem[],
   write: vi.fn(),
+  settings: undefined as ServerSettings | undefined,
 }));
-vi.mock("../rpc/atomRegistry", () => ({ appAtomRegistry: { get: () => DEFAULT_SERVER_SETTINGS } }));
+vi.mock("../rpc/atomRegistry", () => ({
+  appAtomRegistry: {
+    get: (atom: string) => atom === "config"
+      ? { environment: { capabilities: { modelAwareIdlePolicy: true } } }
+      : state.settings ?? DEFAULT_SERVER_SETTINGS,
+  },
+}));
 vi.mock("../state/server", () => ({
-  serverEnvironment: { settingsValueAtom: () => "settings", updateSettings: "update" },
+  serverEnvironment: { settingsValueAtom: () => "settings", configValueAtom: () => "config", updateSettings: "update" },
 }));
 vi.mock("../state/session", () => ({
   readEnvironmentScope: (_env: string, scope: string) =>
@@ -92,6 +100,31 @@ it("adds a checked per-thread menu while preserving ordinary actions and targets
     },
     expect.anything(),
   );
+});
+
+it("offers only Default and Off to an Orchestrator thread on a machine policy", async () => {
+  state.settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+    machineIdlePolicy: { mode: "compact" },
+    threadCachePolicies: { [thread.id]: "off" },
+  });
+  state.selected = "cache-policy:default";
+  state.write.mockClear();
+  try {
+    await showThreadCachePolicyMenu({ ...thread, modelSelection: {
+      instanceId: ProviderInstanceId.make("antigravity"),
+      model: "gemini-pro-orchestrator-neon",
+    } }, []);
+    expect(state.items[0]?.children?.map(({ id, checked }) => [id, checked])).toEqual([
+      ["cache-policy:default", false],
+      ["cache-policy:off", true],
+    ]);
+    expect(state.write).toHaveBeenCalledWith(expect.anything(), "update", {
+      environmentId: thread.environmentId,
+      input: { patch: { threadCachePolicies: { [thread.id]: "default" } } },
+    }, expect.anything());
+  } finally {
+    state.settings = undefined;
+  }
 });
 
 it("requires settings permission even when a menu implementation returns a disabled action", async () => {

@@ -161,6 +161,42 @@ it("reads future idle settings without accepting unknown modes in updates", () =
   expect(() => decodePatch({ machineIdlePolicy: { mode: "future" } })).toThrow();
 });
 
+it("decodes older machine policies and round-trips an optional Orchestrator override", () => {
+  const old = decodeSettings({
+    machineIdlePolicy: {
+      mode: "compact",
+      claudeAgent: { idleMinutes: 55, minContextTokens: 200_000 },
+      codex: { idleMinutes: 115, minContextTokens: 200_000 },
+      antigravity: { idleMinutes: 49, minContextTokens: 275_000 },
+    },
+  });
+  expect(old.machineIdlePolicy?.antigravity).toEqual({ idleMinutes: 49, minContextTokens: 275_000 });
+  expect(old.machineIdlePolicy?.antigravityOrchestrator).toBeUndefined();
+  const custom = applyServerSettingsPatch(old, decodePatch({
+    machineIdlePolicy: { antigravityOrchestrator: { idleMinutes: 30 } },
+  }));
+  const saved = decodeSettings(encodeSettings(custom));
+  expect(saved.machineIdlePolicy?.antigravityOrchestrator).toEqual({ idleMinutes: 30, minContextTokens: 275_000 });
+  const capabilities = { machineIdlePolicy: true, modelAwareIdlePolicy: true };
+  const source = { settings: old, capabilities };
+  const target = { settings: saved, capabilities };
+  expect(sameIdleThreadSettings(source, target)).toBe(false);
+  expect(applyServerSettingsPatch(saved, copyIdleThreadSettingsPatch(source, target)!).machineIdlePolicy)
+    .toEqual(old.machineIdlePolicy);
+});
+
+it("exposes a thread’s Off override while deferring older choices to the machine", () => {
+  const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+    machineIdlePolicy: { mode: "compact" },
+    threadCachePolicies: { [id]: "off", [other]: "warm" },
+  });
+  const effective = effectiveLegacyIdleSettings(settings);
+  expect(threadCachePolicy(effective, id)).toBe("off");
+  expect(threadCachePolicy(effective, other)).toBe("default");
+  expect(resolveThreadIdleCompaction(settings, id, instanceId)).toBe("off");
+  expect(resolveThreadIdleCompaction(settings, other, instanceId)).toBe("beforeCacheExpires");
+});
+
 it("sets every idle mode on current, older and upstream servers", () => {
   const current = { machineIdlePolicy: true, machineIdlePolicyRemoval: true };
   const older = { machineIdlePolicy: true };

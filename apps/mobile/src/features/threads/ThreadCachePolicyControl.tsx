@@ -12,6 +12,8 @@ import {
   cachePolicyDriver,
   supportsThreadCachePolicy,
   threadCachePolicy,
+  threadCacheMenuMode,
+  visibleThreadCachePolicy,
 } from "@t3tools/shared/threadCachePolicy";
 import { supportsNeonCacheWarming } from "@t3tools/shared/cacheHud";
 import { Pressable } from "react-native";
@@ -34,18 +36,23 @@ export function useThreadCachePolicyMenu(thread: CacheThread) {
   const update = useAtomCommand(serverEnvironment.updateSettings, {
     label: "thread idle cache policy",
   });
-  const policy = settings ? threadCachePolicy(settings, thread.id) : "default";
+  const mode = threadCacheMenuMode(settings, serverConfig?.environment.capabilities);
+  const machine = mode === "machine";
+  const policy = settings
+    ? visibleThreadCachePolicy(threadCachePolicy(settings, thread.id), machine)
+    : "default";
   const driver = settings
     ? cachePolicyDriver(settings, thread.modelSelection.instanceId, thread.cacheHud?.driver)
     : thread.cacheHud?.driver;
   const supported =
-    settings?.machineIdlePolicy === undefined &&
+    mode !== "hidden" &&
     supportsThreadCachePolicy(
       driver,
       thread.modelSelection.model,
       supportsNeonCacheWarming(serverConfig),
+      machine,
     );
-  const choices = cachePolicyChoices(driver);
+  const choices = cachePolicyChoices(driver, machine);
   const actions: MenuAction[] = supported
     ? choices.map((choice) => ({
         id: `cache-policy:${choice.value}`,
@@ -65,7 +72,7 @@ export function useThreadCachePolicyMenu(thread: CacheThread) {
       });
     return true;
   };
-  return { policy, driver, actions, handleAction, supported, canWrite };
+  return { policy, driver, actions, handleAction, supported, canWrite, machine };
 }
 
 export function ThreadCachePolicyControl({
@@ -85,7 +92,7 @@ export function ThreadCachePolicyControl({
       ? colors["--color-warning-foreground"]
       : colors["--color-foreground-muted"];
   const label =
-    cachePolicyChoices(menu.driver).find((choice) => choice.value === menu.policy)?.label ??
+    cachePolicyChoices(menu.driver, menu.machine).find((choice) => choice.value === menu.policy)?.label ??
     "Compact before expiry";
   return (
     <Menu
@@ -99,7 +106,9 @@ export function ThreadCachePolicyControl({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={gt`Idle cache policy: ${{ value1: label }}`}
-        accessibilityHint={gt`Choose Default, Keep warm, Compact before expiry (Claude), or Off.`}
+        accessibilityHint={menu.machine
+          ? gt`Choose Default or Off.`
+          : gt`Choose Default, Keep warm, Compact before expiry (Claude), or Off.`}
         disabled={!menu.canWrite}
         onTouchStart={(event) => event.stopPropagation()}
         className={

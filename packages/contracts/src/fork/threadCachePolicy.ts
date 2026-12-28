@@ -24,6 +24,7 @@ const idleProviders = {
   claudeAgent: IdleProviderSettings,
   codex: IdleProviderSettings,
   antigravity: IdleProviderSettings,
+  antigravityOrchestrator: Schema.optionalKey(Schema.Union([IdleProviderSettings, Schema.Literal("off")])),
 };
 const MachineIdlePolicy = Schema.Struct({ mode: IdleThreadMode, ...idleProviders });
 const MachineIdlePolicyPatch = Schema.Struct({
@@ -31,7 +32,22 @@ const MachineIdlePolicyPatch = Schema.Struct({
   claudeAgent: Schema.optionalKey(IdleProviderPatch),
   codex: Schema.optionalKey(IdleProviderPatch),
   antigravity: Schema.optionalKey(IdleProviderPatch),
+  antigravityOrchestrator: Schema.optionalKey(
+    Schema.Union([IdleProviderPatch, Schema.Literal("off"), Schema.Null]),
+  ),
 });
+
+export const idlePolicyCapabilityFields = {
+  machineIdlePolicy: Schema.optionalKey(Schema.Boolean),
+  machineIdlePolicyRemoval: Schema.optionalKey(Schema.Boolean),
+  modelAwareIdlePolicy: Schema.optionalKey(Schema.Boolean),
+};
+
+export const idlePolicyCapabilities = {
+  machineIdlePolicy: true,
+  machineIdlePolicyRemoval: true,
+  modelAwareIdlePolicy: true,
+};
 
 export const threadCachePolicySettings = {
   machineIdlePolicy: ForwardCompatibleOptional(MachineIdlePolicy),
