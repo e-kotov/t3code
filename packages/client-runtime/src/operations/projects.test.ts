@@ -289,6 +289,33 @@ describe("add project shared logic", () => {
     expect(getCloneDirectoryName("github.com:owner/repo.git?ref=main")).toBe("repo");
   });
 
+  it("suggests a checkout name for its .git directory without escaping the clone base", () => {
+    for (const address of [
+      "/srv/app/.git",
+      String.raw`C:\src\app\.git`,
+      "file:///srv/app/.git",
+      "ssh://git@host:2222/team/app/.git/",
+      "git@host:team/app/.git",
+      "https://host/team/app/.git?ref=x",
+    ])
+      expect(getCloneDirectoryName(address)).toBe("app");
+    for (const address of ["/srv/123/.git", "git@host:123/.git"])
+      expect(getCloneDirectoryName(address)).toBe("123");
+    for (const address of [
+      ".git",
+      "https://host/.git",
+      "~/.git",
+      "/srv/~ /.git",
+      "./.git",
+      "../.git",
+      "/srv/.. .git/.git",
+      "/srv/. .git/.git",
+      "/srv/.. .git",
+      "/srv/. .git",
+    ])
+      expect(getCloneDirectoryName(address)).toBe("");
+  });
+
   it("lays clone folders out like ghq only when asked, and only when the URL is safe", () => {
     expect(getCloneDirectoryPath("git@github.com:owner/repo.git", false)).toBe("repo");
     expect(getCloneDirectoryPath("git@github.com:owner/repo.git", true)).toBe(
