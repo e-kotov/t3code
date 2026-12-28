@@ -138,7 +138,8 @@ export function IdleThreadSettings({
           ) : null}
           {withoutOrchestrator.length > 0 ? (
             <Text className="text-sm text-foreground-muted">
-              {ANTIGRAVITY_ORCHESTRATOR_LABEL}{" · "}
+              {ANTIGRAVITY_ORCHESTRATOR_LABEL}
+              {" · "}
               {gt`Update T3 Code on ${{ host: withoutOrchestrator.map((other) => other.label).join(", ") }}.`}
             </Text>
           ) : null}
