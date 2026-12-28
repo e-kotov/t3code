@@ -154,7 +154,9 @@ it("names an older machine that cannot apply Orchestrator Off", async () => {
   const { element } = view(source, [older]);
   await using screen = await render(element);
   await expect.element(screen.getByText("Different on Older.")).toBeVisible();
-  await expect.element(screen.getByText("Antigravity Orchestrator · Update T3 Code on Older.")).toBeVisible();
+  await expect
+    .element(screen.getByText("Antigravity Orchestrator · Update T3 Code on Older."))
+    .toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Use on all machines" })).toBeDisabled();
 });
 

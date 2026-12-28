@@ -2,6 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
+  ANTIGRAVITY_ORCHESTRATOR_LABEL,
   cannotCopyOrchestratorIdleSetting,
   copyIdleThreadSettingsPatch,
   IDLE_THREAD_DEFAULTS,
@@ -65,7 +66,9 @@ export function IdleThreadSettings({
     canWrite && track(onSave(machine.environmentId, patch));
   const different = others.filter((other) => !sameSupportedIdleThreadSettings(machine, other));
   const mismatched = others.filter((other) => !sameIdleThreadSettings(machine, other));
-  const withoutOrchestrator = others.filter((other) => cannotCopyOrchestratorIdleSetting(machine, other));
+  const withoutOrchestrator = others.filter((other) =>
+    cannotCopyOrchestratorIdleSetting(machine, other),
+  );
   const claudeOnly = others.filter((other) => other.capabilities?.machineIdlePolicy !== true);
   const applyEverywhere = async () => {
     const outcomes = await Promise.all(
@@ -135,7 +138,8 @@ export function IdleThreadSettings({
           ) : null}
           {withoutOrchestrator.length > 0 ? (
             <Text className="text-sm text-foreground-muted">
-              {`Antigravity Orchestrator · ${gt`Update T3 Code on ${{ host: withoutOrchestrator.map((other) => other.label).join(", ") }}.`}`}
+              {ANTIGRAVITY_ORCHESTRATOR_LABEL}{" · "}
+              {gt`Update T3 Code on ${{ host: withoutOrchestrator.map((other) => other.label).join(", ") }}.`}
             </Text>
           ) : null}
           <Pressable

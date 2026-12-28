@@ -190,6 +190,8 @@ export function copyIdleThreadSettingsPatch(
   };
 }
 
+export const ANTIGRAVITY_ORCHESTRATOR_LABEL = "Antigravity Orchestrator";
+
 export function cannotCopyOrchestratorIdleSetting(
   source: IdleThreadMachine,
   target: IdleThreadMachine,
@@ -482,7 +484,7 @@ export function idleThreadProviderRows(capabilities: IdleThreadMachine["capabili
   return capabilities?.modelAwareIdlePolicy === true
     ? [
         ...IDLE_THREAD_PROVIDERS,
-        { driver: "antigravityOrchestrator", label: "Antigravity Orchestrator" } as const,
+        { driver: "antigravityOrchestrator", label: ANTIGRAVITY_ORCHESTRATOR_LABEL } as const,
       ]
     : IDLE_THREAD_PROVIDERS;
 }

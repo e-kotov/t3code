@@ -46,8 +46,9 @@ after each turn. It skips working, settled and snoozed threads, subagents, and
 Claude threads whose cache expiry is unknown. It also leaves the cache alone if an
 enabled scheduled task is due to continue that conversation before or at the
 estimated expiry time. If the task is paused or skips that run, T3 can still
-compact if the original compaction window is open. This uses Claude's reported expiry, or an estimate of
-60 minutes from turn completion for Antigravity and 120 minutes for Codex.
+compact if the original compaction window is open. This uses Claude's reported
+expiry, or an estimate of 60 minutes from turn completion for Antigravity and
+120 minutes for Codex.
 Scheduled tasks that start a fresh session do not count. The server must be running
 when the time is up.
 

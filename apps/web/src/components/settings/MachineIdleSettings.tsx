@@ -2,6 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
+  ANTIGRAVITY_ORCHESTRATOR_LABEL,
   cannotCopyOrchestratorIdleSetting,
   claudeAccountPreventsNever,
   copyIdleThreadSettingsPatch,
@@ -238,7 +239,9 @@ function OtherMachinesRow({
   const [saving, setSaving] = useState(false);
   const different = others.filter((other) => !sameSupportedIdleThreadSettings(machine, other));
   const mismatched = others.filter((other) => !sameIdleThreadSettings(machine, other));
-  const withoutOrchestrator = others.filter((other) => cannotCopyOrchestratorIdleSetting(machine, other));
+  const withoutOrchestrator = others.filter((other) =>
+    cannotCopyOrchestratorIdleSetting(machine, other),
+  );
   // Upstream servers take the mode, for Claude only and without the numbers.
   const claudeOnly = others.filter((other) => other.capabilities?.machineIdlePolicy !== true);
   const applyEverywhere = async () => {
@@ -256,9 +259,11 @@ function OtherMachinesRow({
       ? gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`
       : null,
     withoutOrchestrator.length > 0
-      ? `Antigravity Orchestrator · ${gt`Update T3 Code on ${{ host: withoutOrchestrator.map((other) => other.label).join(", ") }}.`}`
+      ? `${ANTIGRAVITY_ORCHESTRATOR_LABEL} · ${gt`Update T3 Code on ${{ host: withoutOrchestrator.map((other) => other.label).join(", ") }}.`}`
       : null,
-  ].filter(Boolean).join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <SettingsRow
       title={gt`Other connected machines`}

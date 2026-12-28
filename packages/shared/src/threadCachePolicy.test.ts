@@ -206,13 +206,18 @@ it.each(["off", { idleMinutes: 45, minContextTokens: 350_000 }] as const)(
     const settings = applyServerSettingsPatch(base, {
       machineIdlePolicy: { antigravityOrchestrator },
     });
-    const source = { settings, capabilities: { machineIdlePolicy: true, modelAwareIdlePolicy: true } };
+    const source = {
+      settings,
+      capabilities: { machineIdlePolicy: true, modelAwareIdlePolicy: true },
+    };
     const target = { settings: base, capabilities: { machineIdlePolicy: true } };
     expect(sameIdleThreadSettings(source, target)).toBe(false);
     expect(sameIdleThreadSettings(target, source)).toBe(false);
     expect(cannotCopyOrchestratorIdleSetting(source, target)).toBe(true);
     expect(sameSupportedIdleThreadSettings(source, target)).toBe(true);
-    expect(copyIdleThreadSettingsPatch(source, target)).toEqual({ machineIdlePolicy: base.machineIdlePolicy });
+    expect(copyIdleThreadSettingsPatch(source, target)).toEqual({
+      machineIdlePolicy: base.machineIdlePolicy,
+    });
   },
 );
 
