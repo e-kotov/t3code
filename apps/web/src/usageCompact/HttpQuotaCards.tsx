@@ -1,5 +1,6 @@
-import { msg, T, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
+import { blockingHttpQuotaWindow } from "@t3tools/shared/forkQuotaAvailability";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { GaugeIcon } from "lucide-react";
 import { useClientSettings } from "../hooks/useSettings";
@@ -44,7 +45,10 @@ export function HttpQuotaCards({
               <QuotaPoolCard
                 key={group.rows[0]?.window.id}
                 title={group.title}
-                rows={group.rows}
+                rows={group.rows.map((row) => ({
+                  ...row,
+                  blockedBy: blockingHttpQuotaWindow(source, account, row.window, now)?.label,
+                }))}
                 now={now}
               />
             ))
@@ -61,12 +65,19 @@ function QuotaPoolCard({
   now,
 }: {
   readonly title: string | null;
-  readonly rows: ReadonlyArray<{ readonly label: string; readonly window: QuotaWindow }>;
+  readonly rows: ReadonlyArray<{
+    readonly label: string;
+    readonly window: QuotaWindow;
+    readonly blockedBy?: string | undefined;
+  }>;
   readonly now: number;
 }) {
   const m = useMessages();
+  const gt = useGT();
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
-  const tightestLeft = Math.min(...rows.map(({ window }) => remainingPercent(window)));
+  const tightestLeft = Math.min(
+    ...rows.map(({ window, blockedBy }) => (!showUsed && blockedBy ? 0 : remainingPercent(window))),
+  );
   return (
     <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-1">
@@ -87,7 +98,7 @@ function QuotaPoolCard({
         </span>
       </div>
       <div className="flex min-w-0 flex-col gap-2">
-        {rows.map(({ label, window }) => {
+        {rows.map(({ label, window, blockedBy }) => {
           const remaining = remainingPercent(window);
           const displayed = usageLimitDisplayPercent(remaining, showUsed);
           const refill = formatResetsIn(window, now, m, "refill");
@@ -102,7 +113,7 @@ function QuotaPoolCard({
                   aria-hidden
                   className={cn(
                     "absolute inset-y-0 left-0 rounded-md opacity-35",
-                    quotaFillClass(remaining),
+                    blockedBy ? "bg-muted-foreground" : quotaFillClass(remaining),
                   )}
                   style={{ width: `${displayed}%` }}
                 />
@@ -110,6 +121,11 @@ function QuotaPoolCard({
                   <span className="shrink-0 font-semibold text-foreground tabular-nums">
                     {displayed}%
                   </span>
+                  {blockedBy ? (
+                    <span className="text-muted-foreground">
+                      {gt`Unavailable`} · {blockedBy}
+                    </span>
+                  ) : null}
                   {refill ? (
                     <span className="ms-auto min-w-0 rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs wrap-anywhere text-foreground tabular-nums">
                       {refill}

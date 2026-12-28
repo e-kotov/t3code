@@ -471,54 +471,94 @@ describe("compact usage", () => {
     ).toEqual([[null, ["Weekly Opus", "Monthly spend"]]]);
   });
 
-  it("summarizes HTTP quota sources into compact bars and grouped popover windows", () => {
-    const result = compactHttpQuotas([
-      {
-        id: UsageLimitSourceId.make("saia"),
-        key: "hub:saia",
-        kind: "http",
-        label: "SAIA Gateway",
-        checkedAt: "2026-10-26T12:00:00Z",
-        accounts: [],
-        quotaAccounts: [
-          {
-            id: "saia",
-            label: "SAIA",
-            windows: [
-              {
-                id: "day",
-                kind: "other",
-                label: "Day (1167/1600)",
-                usedPercent: 27,
-                resetsAt: "2026-10-27T00:00:00Z",
-              },
-              {
-                id: "month",
-                kind: "monthly",
-                label: "Month (5100/6000)",
-                usedPercent: 15,
-              },
-              {
-                id: "saia-gwdg-day",
-                kind: "other",
-                label: "GWDG · Day (584/800)",
-                usedPercent: 27,
-              },
-            ],
-          },
-          {
-            id: "custom",
-            label: "Custom",
-            windows: [{ id: "credits", kind: "other", label: "Credits", usedPercent: 60 }],
-          },
-          {
-            id: "empty",
-            label: "Empty",
-            windows: [],
-          },
-        ],
-      },
+  it("does not count the hourly balance when the same HTTP account's daily quota is exhausted", () => {
+    const source = {
+      id: UsageLimitSourceId.make("saia"),
+      key: "saia",
+      kind: "http" as const,
+      label: "SAIA",
+      checkedAt: "2026-10-26T11:59:00Z",
+      accounts: [],
+      quotaAccounts: [
+        {
+          id: "saia",
+          label: "SAIA",
+          windows: [
+            { id: "hour", kind: "other" as const, label: "Hour", usedPercent: 0 },
+            {
+              id: "day",
+              kind: "other" as const,
+              label: "Day",
+              usedPercent: 100,
+              resetsAt: "2026-10-27T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    };
+    const [quota] = compactHttpQuotas([source], now);
+    expect(quota?.bars).toEqual([
+      { label: "1h", remaining: 0, blocked: true },
+      { label: "d", remaining: 0 },
     ]);
+    expect(quota?.windows[0]).toMatchObject({ remainingPercent: 100, blockedBy: "Day" });
+    expect(compactHttpQuotas([source], Date.parse("2026-10-27T00:00:00Z"))[0]?.bars[0]).toEqual({
+      label: "1h",
+      remaining: 100,
+    });
+  });
+
+  it("summarizes HTTP quota sources into compact bars and grouped popover windows", () => {
+    const result = compactHttpQuotas(
+      [
+        {
+          id: UsageLimitSourceId.make("saia"),
+          key: "hub:saia",
+          kind: "http",
+          label: "SAIA Gateway",
+          checkedAt: "2026-10-26T12:00:00Z",
+          accounts: [],
+          quotaAccounts: [
+            {
+              id: "saia",
+              label: "SAIA",
+              windows: [
+                {
+                  id: "day",
+                  kind: "other",
+                  label: "Day (1167/1600)",
+                  usedPercent: 27,
+                  resetsAt: "2026-10-27T00:00:00Z",
+                },
+                {
+                  id: "month",
+                  kind: "monthly",
+                  label: "Month (5100/6000)",
+                  usedPercent: 15,
+                },
+                {
+                  id: "saia-gwdg-day",
+                  kind: "other",
+                  label: "GWDG · Day (584/800)",
+                  usedPercent: 27,
+                },
+              ],
+            },
+            {
+              id: "custom",
+              label: "Custom",
+              windows: [{ id: "credits", kind: "other", label: "Credits", usedPercent: 60 }],
+            },
+            {
+              id: "empty",
+              label: "Empty",
+              windows: [],
+            },
+          ],
+        },
+      ],
+      now,
+    );
     expect(result[0]?.bars).toEqual([
       { label: "d", remaining: 73 },
       { label: "mo", remaining: 85 },

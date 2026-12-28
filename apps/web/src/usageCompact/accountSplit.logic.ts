@@ -17,6 +17,9 @@ export interface AccountSegment {
   readonly timeLeft: number | null;
   readonly resetAt: number | null;
   readonly weight: number;
+  readonly blockedBy?: string;
+  readonly reportedRemaining?: number;
+  readonly reportedResetAt?: number | null;
 }
 
 /** How much per-account text fits under a bar in one popup column. */
@@ -31,21 +34,32 @@ export function accountSegments(window: LimitPoolWindow, now: number): AccountSe
   const weights =
     contributingWeights ??
     (contributingAccounts.length < 2 ? limitPlanWeights(allAccounts, window.kind) : null);
-  return window.columns.map(({ account, window: reported }) => {
+  return window.columns.map((member) => {
+    const { account, window: effective } = member;
     const weight =
       weights?.get(account) ??
       (weights
         ? (limitPlanWeights([...contributingAccounts, account], window.kind)?.get(account) ?? 1)
         : 1);
-    if (!reported) return { account, remaining: null, timeLeft: null, resetAt: null, weight };
-    const at = reported.resetsAt === undefined ? Number.NaN : Date.parse(reported.resetsAt);
+    if (!effective) return { account, remaining: null, timeLeft: null, resetAt: null, weight };
+    const at = effective.resetsAt === undefined ? Number.NaN : Date.parse(effective.resetsAt);
     const resetAt = Number.isFinite(at) && at > now ? at : null;
     return {
       account,
-      remaining: Math.max(0, Math.min(100, remainingPercent(reported))),
-      timeLeft: resetAt === null ? null : paceRemainingPercent(reported, now),
+      remaining: Math.max(0, Math.min(100, remainingPercent(effective))),
+      timeLeft: resetAt === null ? null : paceRemainingPercent(effective, now),
       resetAt,
       weight,
+      ...(member.blockedBy
+        ? {
+            blockedBy: member.blockedBy.label,
+            reportedRemaining: remainingPercent(member.reported),
+            reportedResetAt:
+              member.reported.resetsAt && Date.parse(member.reported.resetsAt) > now
+                ? Date.parse(member.reported.resetsAt)
+                : null,
+          }
+        : {}),
     };
   });
 }
@@ -60,6 +74,7 @@ export function accountBarGridColumns(segments: readonly Pick<AccountSegment, "w
 
 /** Up to three accounts always show their own row because pooled headers omit combined resets. */
 export function accountSplitDetail(segments: readonly AccountSegment[]): AccountSplitDetail {
+  if (segments.length === 1 && segments[0]?.blockedBy) return "full";
   if (segments.length < 2 || segments.every(({ remaining }) => remaining === null)) return "none";
   return segments.length <= 3 ? "full" : "lowest";
 }

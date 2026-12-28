@@ -1,3 +1,4 @@
+import { blockingHttpQuotaWindow } from "@t3tools/shared/forkQuotaAvailability";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { minuteTick } from "@t3tools/client-runtime/clock";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
@@ -228,7 +229,7 @@ function PoolWindowRow(props: {
           ) : null)}
         <Text fontSize={14} fontWeight="medium" color={theme.foreground}>
           {showUsed
-            ? m(msg`${{ used: usageLimitDisplayPercent(pool.remainingPercent, true) }}% used`)
+            ? m(msg`${{ used: pool.reportedUsedPercent }}% used`)
             : m(msg`${{ remaining: pool.remainingPercent }}% left`)}
         </Text>
         {single ? <Icon name="chevron.right" size={12} color={theme.tertiary} /> : null}
@@ -243,14 +244,15 @@ function PoolWindowRow(props: {
           if (!member.window) {
             return <View key={member.account.key} layout={{ flex: 1, height: 28 }} />;
           }
-          const { account, window } = member;
+          const { account, reported: window, blockedBy } = member;
           const remaining = remainingPercent(window);
           const displayed = usageLimitDisplayPercent(remaining, showUsed);
-          const color = normalizeProviderAccentColor(account.accentColor) ?? props.color;
-          const refillPercent = window.resetsAt
-            ? Math.min(100 - remaining, member.refillPercent)
-            : 0;
-          const timeLeft = paceRemainingPercent(window, now);
+          const color = blockedBy
+            ? theme.secondary
+            : (normalizeProviderAccentColor(account.accentColor) ?? props.color);
+          const refillPercent =
+            !blockedBy && window.resetsAt ? Math.min(100 - remaining, member.refillPercent) : 0;
+          const timeLeft = blockedBy ? null : paceRemainingPercent(window, now);
           const fill = (
             <>
               {displayed > 0 ? (
@@ -323,6 +325,12 @@ function PoolWindowRow(props: {
           );
         })}
       </View>
+      {single?.blockedBy ? (
+        <Text fontSize={12} color={theme.secondary}>
+          {m(msg`${{ remaining: remainingPercent(single.reported) }}% left`)} ·{" "}
+          {m(msg("Unavailable"))} · {single.blockedBy.label}
+        </Text>
+      ) : null}
       {resetDetail || pool.pace ? (
         <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           {refill === null ? null : (
@@ -353,9 +361,12 @@ function PoolWindowRow(props: {
     <View layout={{ gap: 4 }}>
       {summary}
       <View>
-        {pool.columns.map(({ account, window }, index) => {
-          if (!window) return null;
-          const color = normalizeProviderAccentColor(account.accentColor) ?? props.color;
+        {pool.columns.map((member, index) => {
+          if (!member.window) return null;
+          const { account, reported: window, blockedBy } = member;
+          const color = blockedBy
+            ? theme.secondary
+            : (normalizeProviderAccentColor(account.accentColor) ?? props.color);
           const reset = resetLabels(window, now, m);
           return (
             <Pressable
@@ -392,6 +403,11 @@ function PoolWindowRow(props: {
               <Text fontSize={14} fontWeight="medium" color={theme.foreground}>
                 {`${usageLimitDisplayPercent(remainingPercent(window), showUsed)}%`}
               </Text>
+              {blockedBy ? (
+                <Text fontSize={12} color={theme.secondary}>
+                  {m(msg("Unavailable"))}
+                </Text>
+              ) : null}
               {reset ? (
                 <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   <Icon name="arrow.clockwise" size={12} color={theme.secondary} />
@@ -495,6 +511,7 @@ const QuotaSourceCard = memo(function QuotaSourceCard(props: {
             </Text>
             {account.windows.map((window) => {
               const remaining = remainingPercent(window);
+              const blockedBy = blockingHttpQuotaWindow(source, account, window, now);
               const reset = resetLabels(window, now, m);
               return (
                 <View
@@ -509,7 +526,7 @@ const QuotaSourceCard = memo(function QuotaSourceCard(props: {
                       showUsed
                         ? m(msg`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`)
                         : m(msg`${{ remaining }}% left`)
-                    }${reset ? ` · ${reset.compact}` : ""}`}
+                    }${blockedBy ? ` · ${m(msg("Unavailable"))}` : ""}${reset ? ` · ${reset.compact}` : ""}`}
                   </Text>
                 </View>
               );
