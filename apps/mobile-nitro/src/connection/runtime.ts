@@ -182,6 +182,8 @@ const layerConnection = layerClientState.pipe(
       directWebSocketHeaders: true,
       pingInterval: "10 seconds",
       builtInTailnet,
+      // Allow another 5 s for replies on established mobile connections.
+      pingTimeout: "20 seconds",
       onInitialConfig: () => markStartupPhase("Initial server config decoded"),
     }),
   ),

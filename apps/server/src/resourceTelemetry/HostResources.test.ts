@@ -1236,6 +1236,21 @@ const layerDarwin = (monitor: Partial<NativeTelemetryClient.NativeTelemetryClien
     ),
   );
 
+it("estimates macOS available pages without counting inactive anonymous or speculative pages twice", () => {
+  const output = [
+    "Mach Virtual Memory Statistics: (page size of 16384 bytes)",
+    "Pages free: 100.",
+    "Pages inactive: 900.",
+    "Pages speculative: 40.",
+    "Pages purgeable: 20.",
+    "File-backed pages: 300.",
+  ].join("\n");
+  expect(HostResources.darwinAvailableMemory(output)).toBe((100 + 20 + 300) * 16384);
+  expect(
+    HostResources.darwinAvailableMemory(output.replace("File-backed pages: 300.", "")),
+  ).toBeNull();
+});
+
 describe("HostResources pressure on macOS", () => {
   it.effect("keeps critical pressure visible but only warns above 8 GiB across the app", () => {
     let bytes = 2 * GiB;
