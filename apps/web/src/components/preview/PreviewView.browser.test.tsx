@@ -350,7 +350,11 @@ describe("PreviewView", () => {
     setup();
     mocks.idleServerTab = true;
     mocks.recents = [
-      { url: "https://recent.example.test/", title: "Recent site", lastVisitedAt: Date.now() },
+      {
+        url: "https://recent.example.test/",
+        title: "Recent site",
+        lastVisitedAt: 1_700_000_000_000,
+      },
     ];
     mocks.servers = [
       {
@@ -369,8 +373,16 @@ describe("PreviewView", () => {
     const local = screen.getByRole("button", { name: /Local app/ });
     await expect.element(recent).toBeDisabled();
     await expect.element(local).toBeDisabled();
-    recent.element().click();
-    local.element().click();
+    const recentButton = recent.element();
+    const localButton = local.element();
+    if (
+      !(recentButton instanceof HTMLButtonElement) ||
+      !(localButton instanceof HTMLButtonElement)
+    ) {
+      throw new Error("Expected native preview buttons");
+    }
+    recentButton.click();
+    localButton.click();
     expect(mocks.serverNavigate).not.toHaveBeenCalled();
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(mocks.recordVisitForThread).not.toHaveBeenCalled();

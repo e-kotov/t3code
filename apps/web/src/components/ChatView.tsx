@@ -190,7 +190,6 @@ import {
   use,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -1866,10 +1865,7 @@ export default function ChatView(props: ChatViewProps) {
     selectPendingBackgroundTasks,
   );
   const pendingBackgroundTasks = shellBackgroundTasks ?? projectedBackgroundTasks;
-  const selectBackgroundWorkItems = useMemo(
-    () => makeBackgroundWorkTurnItemsSelector(pendingBackgroundTasks),
-    [pendingBackgroundTasks],
-  );
+  const selectBackgroundWorkItems = makeBackgroundWorkTurnItemsSelector(pendingBackgroundTasks);
   const backgroundWorkTurnItems = useThreadStructureValue(
     pendingBackgroundTasks.length > 0 ? routeThreadDetailRef : null,
     selectBackgroundWorkItems,
