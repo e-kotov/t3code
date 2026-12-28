@@ -65,6 +65,64 @@ describe("ExpandedImageDialog", () => {
     }
   });
 
+  it("retains attachment focus and pending state independently across gallery images", async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 8;
+    const first = canvas.toDataURL("image/png");
+    canvas.getContext("2d")!.fillRect(0, 0, 8, 8);
+    const second = canvas.toDataURL("image/png");
+    const pending = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    const files: File[] = [];
+    let called = 0;
+    const attach = vi.fn(async (readFile: () => Promise<File>) => {
+      const index = called++;
+      files[index] = await readFile();
+      await pending[index]!.promise;
+    });
+    await using screen = await render(
+      <ExpandedImageDialog
+        preview={{
+          images: [
+            { src: first, name: "one.png" },
+            { src: second, name: "two.png" },
+          ],
+          index: 0,
+        }}
+        onClose={vi.fn()}
+        onAttachFile={attach}
+      />,
+      { router: false },
+    );
+    const add = screen.getByRole("button", { name: "Add to chat" });
+    try {
+      await userEvent.click(add);
+      await vi.waitFor(() => expect(files[0]?.name).toBe("one.png"));
+      await expect.element(add).toHaveAttribute("aria-disabled", "true");
+      await expect.element(add).toHaveFocus();
+      await userEvent.keyboard("{ArrowRight}");
+      await expect.element(add).toHaveFocus();
+      await expect.element(add).toHaveAttribute("aria-disabled", "false");
+      await userEvent.click(add);
+      await vi.waitFor(() => expect(files[1]?.name).toBe("two.png"));
+      await expect.element(add).toHaveAttribute("aria-disabled", "true");
+      await userEvent.keyboard("{ArrowLeft}");
+      await expect.element(add).toHaveAttribute("aria-disabled", "true");
+      await act(async () => pending[1]!.resolve());
+      await expect.element(add).toHaveAttribute("aria-disabled", "true");
+      await act(async () => pending[0]!.resolve());
+      await expect.element(add).toHaveAttribute("aria-disabled", "false");
+      expect(attach).toHaveBeenCalledTimes(2);
+      expect(new Uint8Array(await files[0]!.arrayBuffer())).toEqual(
+        new Uint8Array(await (await fetch(first)).arrayBuffer()),
+      );
+      expect(new Uint8Array(await files[1]!.arrayBuffer())).toEqual(
+        new Uint8Array(await (await fetch(second)).arrayBuffer()),
+      );
+    } finally {
+      pending.forEach((value) => value.resolve());
+    }
+  });
+
   it("disables Draw on image when the image fails to load", async () => {
     const file = new File(["not an image"], "shot.png", { type: "image/png" });
     const edit = { file, name: "shot.png", mimeType: "image/png", save: vi.fn() };

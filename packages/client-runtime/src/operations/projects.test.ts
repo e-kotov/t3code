@@ -94,6 +94,10 @@ describe("add project shared logic", () => {
 
     for (const [pageUrl, repositoryUrl] of [
       [
+        "https://bitbucket.org/workspace/repo#markdown-header-installation",
+        "https://bitbucket.org/workspace/repo",
+      ],
+      [
         "https://bitbucket.org/workspace/repo/pull-requests/5",
         "https://bitbucket.org/workspace/repo",
       ],
@@ -255,6 +259,7 @@ describe("add project shared logic", () => {
 
   it("clones the repository from any page of a Bitbucket repository", () => {
     for (const page of [
+      "?at=main#usage",
       "src",
       "branches/",
       "branch/feature/login",
@@ -266,8 +271,22 @@ describe("add project shared logic", () => {
       expect.soft(cloneUrl, page).toBe("https://bitbucket.org/workspace/repo");
       expect.soft(getCloneDirectoryName(cloneUrl), page).toBe("repo");
     }
+    expect(
+      normalizePastedCloneUrl(
+        "https://alice:example@bitbucket.org:8443/workspace/repo/?at=main#usage",
+      ),
+    ).toBe("https://alice:example@bitbucket.org:8443/workspace/repo");
     for (const repositoryUrl of [
       "https://bitbucket.org/workspace/downloads",
+      "https://bitbucket.org/workspace/repo/",
+      "https://bitbucket.org/workspace/repo/?transport=custom#usage",
+      "https://bitbucket.org/workspace/repo.git#usage",
+      "https://bitbucket.org/workspace/repo%2Egit#usage",
+      "https://bitbucket.org/workspace/workspace#usage",
+      "https://bitbucket.org/account/settings#usage",
+      "https://bitbucket.org/%61ccount/settings#usage",
+      "https://bitbucket.org/workspace/repo%2Fother#usage",
+      "https://bitbucket.example.test/workspace/repo#usage",
       "https://bitbucket.org/workspace/repo/wiki",
       "https://bitbucket.org/workspace/workspace/pull-requests/",
       "https://bitbucket.example.test/scm/ops/pipelines",

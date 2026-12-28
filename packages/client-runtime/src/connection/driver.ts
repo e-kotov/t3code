@@ -14,12 +14,14 @@ import type { ConnectionCatalogEntry, ConnectionRoute } from "./catalog.ts";
 import type {
   ConnectionAttemptError,
   ConnectionAttemptStage,
+  ConnectionTarget,
   PreparedConnection,
 } from "./model.ts";
 import { ConnectionTransientError } from "./model.ts";
 import { isHostCredentialRefusal, mapRemoteEnvironmentError } from "./errors.ts";
 import * as ConnectionResolver from "./resolver.ts";
 import {
+  connectionRouteAttemptTiers,
   connectionRouteId,
   connectionRouteKind,
   connectionRoutes,
@@ -27,7 +29,6 @@ import {
   routeHttpBaseUrl,
   routeKeepsItsHost,
   sendsTokenInClear,
-  usableRoutes,
 } from "./routes.ts";
 import { issueRemoteWebSocketTicket } from "../authorization/remote.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
@@ -37,6 +38,7 @@ import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 export type ConnectionDriverProgress =
   | {
       readonly stage: "preparing";
+      readonly target?: ConnectionTarget;
     }
   | {
       readonly stage: Exclude<ConnectionAttemptStage, "preparing">;
@@ -85,6 +87,8 @@ const NEARBY_ROUTE_GRACE_MS = 100;
 export interface ConnectionConnectOptions {
   /** Cooled-down routes attempted only after every non-cooled route fails. */
   readonly cooledDownRouteIds?: ReadonlySet<string>;
+  /** SSH routes whose preparation used up the last setup go last, even after cooled-down routes. */
+  readonly stalledSshRouteIds?: ReadonlySet<string>;
   /** Zero-based retry offset rotating silent fallback attempts so no silent route starves. */
   readonly silentRouteOffset?: number;
   /** Remembered route that keeps its own head start ahead of same-kind peers. */
@@ -119,10 +123,7 @@ const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")(functi
   routeOrder: RouteOrder = "responsive",
   options?: ConnectionConnectOptions,
 ) {
-  const allRoutes = usableRoutes(entry).filter(
-    (route) =>
-      options?.onlyRouteId === undefined || connectionRouteId(route.target) === options.onlyRouteId,
-  );
+  const tiers = connectionRouteAttemptTiers(entry, options);
   const attemptScope = yield* Scope.Scope;
   let transient: ConnectionAttemptError | undefined;
   // Kept when `transient` is set aside below, so a relay refusal never ends retries.
@@ -310,20 +311,6 @@ const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")(functi
     return undefined;
   });
 
-  const cooledIds = options?.cooledDownRouteIds;
-  const tiers: ReadonlyArray<ReadonlyArray<ConnectionRoute>> =
-    cooledIds === undefined || cooledIds.size === 0 || allRoutes.length <= 1
-      ? [allRoutes]
-      : (() => {
-          const ready = allRoutes.filter(
-            (route) => !cooledIds.has(connectionRouteId(route.target)),
-          );
-          const cooled = allRoutes.filter((route) =>
-            cooledIds.has(connectionRouteId(route.target)),
-          );
-          return ready.length === 0 || cooled.length === 0 ? [allRoutes] : [ready, cooled];
-        })();
-
   for (const tier of tiers) {
     const connected = yield* tryTier(tier);
     if (connected !== undefined) return connected;
@@ -464,8 +451,11 @@ export const make = Effect.gen(function* () {
       entry,
       (route) => checkRoute(entry, route),
       Effect.fnUntraced(function* (route) {
-        yield* reportProgress({ stage: "preparing" });
-        const prepared = yield* resolver.prepare(routeEntry(entry, route));
+        yield* reportProgress({ stage: "preparing", target: route.target });
+        // A failed route must not be blamed for time the next route's check spends.
+        const prepared = yield* resolver
+          .prepare(routeEntry(entry, route))
+          .pipe(Effect.tapError(() => reportProgress({ stage: "preparing" })));
         const directBearerToken =
           prepared.socketHeaders !== undefined && prepared.httpAuthorization?._tag === "Bearer"
             ? prepared.httpAuthorization.token

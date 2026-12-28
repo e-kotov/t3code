@@ -167,6 +167,49 @@ describe("Spec: Onboarding, Pairing, SSH, and Direct Pairing", () => {
     },
   );
 
+  it.effect("tries T3 Connect when SSH preparation used the entire setup budget", () => {
+    const host = Story.Host.define("env-ssh-fallback", {
+      label: "Devbox",
+      httpBaseUrl: "https://devbox.example.test",
+      dpopEnabled: true,
+      acceptedBearerTokens: ["ssh-token"],
+    });
+
+    const expectFallback = () => [
+      Story.advance("30 seconds"),
+      Connection.expectState(host, { failure: { reason: "timeout" } }),
+      // Keep SSH stalled for the retry too.
+      Onboarding.configureSsh(host, { prepare: { firstAttemptDelay: "4 minutes" } }),
+      Connection.stepUntil(host, { step: "1 second", maxSteps: 15, connected: true }),
+      Connection.expectState(host, {
+        phase: "connected",
+        prepared: { targetTag: "RelayConnectionTarget" },
+      }),
+    ];
+
+    return Story.make({
+      name: "ssh-prepare-timeout-fallback",
+      initialCloudAccount: { accountId: "account-1" },
+      hosts: [host],
+    })(
+      Story.Relay.linkHost(host),
+      Story.Client.registerRelay(host),
+      Story.Client.awaitConnected(host),
+      Onboarding.configureSsh(host, {
+        provision: { label: "Devbox", bearerToken: "ssh-token" },
+        prepare: { firstAttemptDelay: "4 minutes" },
+      }),
+      Onboarding.registerSsh({ expectedEnvironmentId: host.environmentId }),
+      Connection.expectEntry(host, { targetTag: "SshConnectionTarget", alternateRouteCount: 1 }),
+      Story.Client.awaitPhase(host, "connecting"),
+      ...expectFallback(),
+      // Even a relay cooling down from a brief drop must get another turn.
+      Story.Host.dropSockets(host),
+      Connection.stepUntil(host, { step: "1 second", maxSteps: 5, phase: "connecting" }),
+      ...expectFallback(),
+    );
+  });
+
   it.effect(
     "rolls back mismatched SSH provision and connects after 4-minute slow prepare rotating bearer token",
     () => {
@@ -199,11 +242,52 @@ describe("Spec: Onboarding, Pairing, SSH, and Direct Pairing", () => {
         }),
         Onboarding.registerSsh(),
         Onboarding.expectSsh({ tunnelClaims: [false, true] }),
-        Story.advance("4 minutes"),
+        Story.Client.awaitPhase(sshHost, "connecting"),
+        Story.advance("30 seconds"),
+        Connection.expectState(sshHost, { phase: "connecting", failure: null }),
+        Connection.expectEntry(sshHost, {
+          targetTag: "SshConnectionTarget",
+          alternateRouteCount: 0,
+        }),
+        Connection.expectTransport(sshHost, { relayConnectCalls: 0 }),
+        Story.advance("210 seconds"),
         Story.advance("1 second"),
         Story.Client.awaitConnected(sshHost, { minGeneration: 1 }),
+        Connection.expectState(sshHost, { prepared: { targetTag: "SshConnectionTarget" } }),
+        Connection.expectTransport(sshHost, { relayConnectCalls: 0 }),
         Onboarding.expectSsh({ prepareOffer: [0, "ssh-token-1"] }),
         Onboarding.expectStorage(sshHost, { storedBearerToken: "ssh-token-2" }),
+      );
+    },
+  );
+
+  it.effect(
+    "disabling a stalled SSH-only setup prevents a late connection and resets retry",
+    () => {
+      const host = Story.Host.define("env-cancel-ssh-prepare", {
+        label: "SSH Devbox",
+        httpBaseUrl: "http://127.0.0.1:4102",
+        acceptedBearerTokens: ["ssh-token"],
+      });
+      return Story.make({ name: "cancel-ssh-only-prepare", hosts: [host] })(
+        Onboarding.configureSsh(host, {
+          provision: { label: "SSH Devbox", bearerToken: "ssh-token" },
+          prepare: { firstAttemptDelay: "4 minutes" },
+        }),
+        Onboarding.registerSsh({ expectedEnvironmentId: host.environmentId }),
+        Story.Client.awaitPhase(host, "connecting"),
+        Story.advance("30 seconds"),
+        Connection.expectState(host, { phase: "connecting", failure: null }),
+        Story.Client.setEnabled(host, false),
+        Story.Client.awaitPhase(host, "available"),
+        Story.advance("4 minutes"),
+        Connection.expectEntry(host, { enabled: false, alternateRouteCount: 0 }),
+        Connection.expectTransport(host, { socketCount: 0, relayConnectCalls: 0 }),
+        Onboarding.configureSsh(host, { prepare: {} }),
+        Story.Client.setEnabled(host, true),
+        Story.Client.awaitConnected(host, { minGeneration: 1 }),
+        Connection.expectState(host, { prepared: { targetTag: "SshConnectionTarget" } }),
+        Connection.expectTransport(host, { relayConnectCalls: 0 }),
       );
     },
   );

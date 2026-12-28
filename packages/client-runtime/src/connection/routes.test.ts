@@ -10,8 +10,9 @@ import {
   type ConnectionRoute,
 } from "./catalog.ts";
 import { pullRequestRoutingConnectionKey } from "./pullRequestRoutingPermissions.ts";
-import { BearerConnectionTarget, RelayConnectionTarget } from "./model.ts";
+import { BearerConnectionTarget, RelayConnectionTarget, SshConnectionTarget } from "./model.ts";
 import {
+  connectionRouteAttemptTiers,
   connectionRouteId,
   connectionRouteKind,
   connectionRouteLabelText,
@@ -350,5 +351,61 @@ describe("learned routes", () => {
       expect(profileOf(route)).toMatchObject({ authorization: "t3-connect" });
       expect(connectionRouteId(route.target)).not.toContain("@");
     }
+  });
+});
+
+describe("connectionRouteAttemptTiers", () => {
+  const ssh: ConnectionRoute = {
+    target: new SshConnectionTarget({
+      environmentId: ENVIRONMENT_ID,
+      label: "Desk",
+      connectionId: "ssh",
+    }),
+    profile: Option.none(),
+  };
+  const entry: ConnectionCatalogEntry = {
+    ...ssh,
+    enabled: true,
+    alternateRoutes: [PUBLIC, RELAY],
+  };
+  const stalledSshRouteIds = new Set(["ssh"]);
+  const cooledDownRouteIds = new Set(["relay"]);
+  const ids = (tiers: ReadonlyArray<ReadonlyArray<ConnectionRoute>>) =>
+    tiers.map((tier) => tier.map((route) => connectionRouteId(route.target)));
+
+  it("tries ready then cooled routes before the stalled SSH route", () => {
+    expect(
+      ids(connectionRouteAttemptTiers(entry, { stalledSshRouteIds, cooledDownRouteIds })),
+    ).toEqual([["public"], ["relay"], ["ssh"]]);
+    expect(ids(connectionRouteAttemptTiers(entry))).toEqual([["ssh", "public", "relay"]]);
+  });
+
+  it("never adds an unregistered route to an SSH-only connection", () => {
+    expect(
+      ids(connectionRouteAttemptTiers({ ...ssh, enabled: true }, { stalledSshRouteIds })),
+    ).toEqual([["ssh"]]);
+  });
+
+  it("never falls back from an explicitly selected route", () => {
+    expect(
+      ids(connectionRouteAttemptTiers(entry, { onlyRouteId: "ssh", stalledSshRouteIds })),
+    ).toEqual([["ssh"]]);
+    expect(
+      ids(connectionRouteAttemptTiers(entry, { onlyRouteId: "missing", stalledSshRouteIds })),
+    ).toEqual([]);
+  });
+
+  it("does not restore a refused cleartext learned route during reordering", () => {
+    const refused = learned(
+      `learned:${ENVIRONMENT_ID}:http://192.168.1.10:3773@public`,
+      "http://192.168.1.10:3773/",
+    );
+    const withRefused = { ...entry, alternateRoutes: [refused, PUBLIC, RELAY] };
+    expect(connectionRouteAttemptTiers(withRefused, { stalledSshRouteIds }).flat()).not.toContain(
+      refused,
+    );
+    expect(
+      connectionRouteAttemptTiers(withRefused, { onlyRouteId: connectionRouteId(refused.target) }),
+    ).toEqual([]);
   });
 });
