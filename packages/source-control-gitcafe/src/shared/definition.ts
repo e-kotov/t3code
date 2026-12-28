@@ -26,6 +26,7 @@ const COMMIT_PATH = /^\/([^/]+\/[^/]+)\/commit\/([0-9a-f]+)\/?$/iu;
 const ISSUE_PATH = /^\/([^/]+\/[^/]+)\/issues\/(\d+)(?:\/|$)/u;
 const RESERVED_TOP_LEVEL_PATH =
   /^\/(?:settings|api|docs|pricing|admin|new|orgs|users|auth|login|signup)\//iu;
+const REPOSITORY_ROOT_PATH = /^\/([^/]+\/[^/]+)\/?$/u;
 const REPOSITORY_PAGE_PATH =
   /^\/([^/]+\/[^/]+)\/(?:(?:tree|blob|pull)\/[^/]|(?:pulls|issues|commits|releases|branches|tags|ci|actions|stacks)(?:\/|$))/u;
 const CHECKOUT_COMMAND = /^cafe\s+pr\s+checkout\s+(\S.*)$/iu;
@@ -104,6 +105,13 @@ export const definition = defineSourceControl({
     if (RESERVED_TOP_LEVEL_PATH.test(url.pathname)) return null;
     // Prompt links also use this fallback, so only a full-SHA commit page names a repository.
     if (parseCommitPath(url, COMMIT_PATH)) return repositoryUrlFromPagePath(url, COMMIT_PATH);
+    const root = REPOSITORY_ROOT_PATH.exec(url.pathname);
+    if (root) {
+      // Only a README fragment identifies the repository's root as a page, not an explicit clone URL.
+      const repository = decodeGitCafePath(root[1]!);
+      if (!url.hash || !repository || /\.git$/iu.test(repository)) return null;
+      return repositoryUrlFromPagePath(url, REPOSITORY_ROOT_PATH);
+    }
     return repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH);
   },
   changeRequestUrlFromReferenceAutolink: () => null,

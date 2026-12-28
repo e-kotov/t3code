@@ -25,6 +25,7 @@ const ISSUE_PATH = /^\/(?:@|%40)?([^/@%]+\/[^/]+)\/issues\/(\d+)(?:\/|$)/u;
 const COMMIT_PATH = /^\/(?:@|%40)?([^/@%]+\/[^/]+)\/commit\/([0-9a-f]+)\/?$/iu;
 const RESERVED_TOP_LEVEL_PATH =
   /^\/(?:settings|api|docs|pricing|explore|login|signup|admin|new|notifications|marketplace|skills|orgs|users|auth)\//iu;
+const REPOSITORY_ROOT_PATH = /^\/(@?[^/@%]+\/[^/]+)\/?$/u;
 const REPOSITORY_PAGE_PATH =
   /^\/(@?[^/@%]+\/[^/]+)\/(?:(?:blob|commit|raw|blame)\/[^/]|(?:tree|pulls?|issues|commits|releases|branches|tags|ci|actions|compare)(?:\/|$))/u;
 /** `https://<host>/<owner>/<repo>/assets/<path>`; the web also spells the owner `@owner`. */
@@ -171,6 +172,23 @@ export const definition = defineSourceControl({
     const page = new URL(url);
     page.pathname = page.pathname.replace(/^\/%40/iu, "/@");
     if (RESERVED_TOP_LEVEL_PATH.test(page.pathname)) return null;
+    const root = REPOSITORY_ROOT_PATH.exec(page.pathname);
+    if (root) {
+      // Only a README fragment identifies the repository's root as a page, not an explicit clone URL.
+      if (!page.hash) return null;
+      try {
+        const segments = root[1]!.split("/").map(decodeURIComponent);
+        if (
+          segments.some((segment) => /[\s/]/u.test(segment)) ||
+          /\.git$/iu.test(segments.at(-1)!)
+        ) {
+          return null;
+        }
+      } catch {
+        return null;
+      }
+      return repositoryUrlFromPagePath(page, REPOSITORY_ROOT_PATH);
+    }
     return repositoryUrlFromPagePath(page, REPOSITORY_PAGE_PATH);
   },
   changeRequestUrlFromReferenceAutolink: () => null,
