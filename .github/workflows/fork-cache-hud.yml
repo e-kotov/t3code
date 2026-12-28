@@ -90,6 +90,20 @@ jobs:
           git checkout --detach "$CHECKOUT_REF"
       - uses: ./.github/actions/setup-ci-deps
       - uses: ./.github/actions/setup-fork-chromium
+      - name: Diagnose the nine-file non-browser batch
+        run: >-
+          timeout --kill-after=10s 120s
+          vp test run --passWithNoTests --reporter=verbose --reporter=hanging-process
+          --testTimeout=15000 --hookTimeout=15000 --bail=1
+          apps/mobile/src/features/settings/IdleThreadSettings.test.tsx
+          apps/web/src/components/threadCachePolicyContextMenu.test.ts
+          packages/shared/src/threadCachePolicy.test.ts
+          packages/contracts/src/environment.test.ts
+          apps/server/src/orchestration-v2/IdleCompaction.test.ts
+          apps/server/src/orchestration-v2/ThreadCachePolicyDispatch.test.ts
+          apps/server/src/provider/AgentContextBudget.test.ts
+          apps/server/src/environment/ServerEnvironment.test.ts
+          apps/server/src/environment/ServerEnvironment.androidLink.test.ts
       - name: Prove stale shell usage fails the regression
         run: |
           source=packages/shared/src/cacheHud.ts
