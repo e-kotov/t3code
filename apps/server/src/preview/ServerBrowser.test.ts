@@ -4146,6 +4146,68 @@ it.effect("a session's own tab stays its default while other sessions' tabs are 
   ).pipe(Effect.provide(layer)),
 );
 
+it.effect("status falls back to the remaining tab when the remembered tab closed", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { broker, tabId: remainingTab } = yield* ready;
+      const second = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "open",
+        input: { reuseExistingTab: false, show: false },
+      });
+      const closedTab = PreviewTabId.make(second.tabId!);
+      contexts[1]!.page.emit("close");
+
+      const status = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "status",
+        input: {},
+      });
+      expect(status.tabId).toBe(remainingTab);
+
+      const explicit = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        tabId: closedTab,
+        operation: "status",
+        input: {},
+      });
+      expect(explicit.tabId).toBeNull();
+
+      const otherScope = {
+        ...scope,
+        thread: { ...scope.thread, threadId: ThreadId.make("other-browser-thread") },
+      };
+      const other = yield* broker.invoke<PreviewAutomationStatus>({
+        scope: otherScope,
+        operation: "open",
+        input: { reuseExistingTab: false, show: false },
+      });
+      expect(other.tabId).not.toBeNull();
+      const own = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "status",
+        input: {},
+      });
+      expect(own.tabId).toBe(remainingTab);
+      contexts[0]!.page.emit("close");
+      const empty = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "status",
+        input: {},
+      });
+      expect(empty.tabId).toBeNull();
+      expect(empty.tabs ?? []).toEqual([]);
+      expect(
+        (yield* broker.invoke<PreviewAutomationStatus>({
+          scope: otherScope,
+          operation: "status",
+          input: {},
+        })).tabId,
+      ).toBe(other.tabId);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
 it.effect(
   "preview_open picks a reported profile by id or name and defaults to the reported one",
   () =>
