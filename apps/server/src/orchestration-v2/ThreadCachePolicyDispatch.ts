@@ -146,7 +146,13 @@ export const checkBackgroundCachePolicy = Effect.fn("ThreadCachePolicyDispatch.c
 export const dispatchIdleCompaction = Effect.fn("ThreadCachePolicyDispatch.compact")(function* (
   orchestrator: Pick<OrchestratorV2Shape, "dispatch">,
   scheduledTasks: Pick<ScheduledTaskService["Service"], "list">,
-  { threadId, runId, machinePolicy, remainingMs, cacheExpiryMs }: {
+  {
+    threadId,
+    runId,
+    machinePolicy,
+    remainingMs,
+    cacheExpiryMs,
+  }: {
     readonly threadId: ThreadId;
     readonly runId: RunId;
     readonly machinePolicy: boolean;
@@ -154,8 +160,10 @@ export const dispatchIdleCompaction = Effect.fn("ThreadCachePolicyDispatch.compa
     readonly cacheExpiryMs: number | undefined;
   },
 ) {
-  if (cacheExpiryMs !== undefined &&
-      scheduledRunCanReuseCache((yield* scheduledTasks.list()).tasks, threadId, cacheExpiryMs))
+  if (
+    cacheExpiryMs !== undefined &&
+    scheduledRunCanReuseCache((yield* scheduledTasks.list()).tasks, threadId, cacheExpiryMs)
+  )
     return "done" as const;
   const submission = yield* Effect.result(
     orchestrator.dispatch({

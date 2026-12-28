@@ -296,7 +296,7 @@ function IdleProviderRow({
   const current = policy[driver];
   const limits = typeof current === "object" ? current : null;
   const mode = orchestratorIdleMode(policy);
-  const modeLabels = { default: gt`Use Antigravity settings`, custom: gt`Custom`, off: gt`Off` };
+  const modeLabels = { default: gt`Use default`, custom: gt`Custom`, off: gt`Off` };
   const save = (values: Partial<typeof defaults>) =>
     onSave({ machineIdlePolicy: { [driver]: values } });
   return (
@@ -310,7 +310,8 @@ function IdleProviderRow({
           : gt`It does not report when its cache expires, so the time is an estimate.`
       }
       resetAction={
-        !custom && limits !== null &&
+        !custom &&
+        limits !== null &&
         (limits.idleMinutes !== defaults.idleMinutes ||
           limits.minContextTokens !== defaults.minContextTokens) ? (
           <SettingResetButton
@@ -335,7 +336,9 @@ function IdleProviderRow({
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {ORCHESTRATOR_IDLE_MODES.map((value) => (
-                  <SelectItem key={value} value={value}>{modeLabels[value]}</SelectItem>
+                  <SelectItem key={value} value={value}>
+                    {modeLabels[value]}
+                  </SelectItem>
                 ))}
               </SelectPopup>
             </Select>

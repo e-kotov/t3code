@@ -57,7 +57,7 @@ export function IdleThreadSettings({
   const aware = machine.capabilities?.modelAwareIdlePolicy === true;
   const providerRows = idleThreadProviderRows(machine.capabilities);
   const orchestratorMode = orchestratorIdleMode(policy);
-  const modeLabels = { default: gt`Use Antigravity settings`, custom: gt`Custom`, off: gt`Off` };
+  const modeLabels = { default: gt`Use default`, custom: gt`Custom`, off: gt`Off` };
   // Copying waits for this, so a change this machine refuses never reaches the others.
   const save = async (patch: ServerSettingsPatch) =>
     canWrite && track(onSave(machine.environmentId, patch));
@@ -167,44 +167,51 @@ export function IdleThreadSettings({
                         ? gt`Compacts at the latest two minutes before its cache expires.`
                         : gt`It does not report when its cache expires, so the time is an estimate.`}
                     </Text>
-                    {custom ? ORCHESTRATOR_IDLE_MODES.map((mode) => (
-                      <ListChoiceRow
-                        key={mode}
-                        label={modeLabels[mode]}
-                        selected={orchestratorMode === mode}
-                        disabled={!canWrite}
-                        onPress={() => {
-                          if (mode !== orchestratorMode) void save(orchestratorIdleModePatch(mode));
-                        }}
-                      />
-                    )) : null}
-                    {limits === null ? null : <>
-                    <IdleNumber
-                      key={`idle-${limits.idleMinutes}`}
-                      label={gt`Idle time (min)`}
-                      provider={label}
-                      value={limits.idleMinutes}
-                      max={MAX_IDLE_MINUTES[baseDriver]}
-                      editable={canWrite}
-                      onSave={(value) =>
-                        save({ machineIdlePolicy: { [driver]: { idleMinutes: value } } })
-                      }
-                    />
-                    <IdleNumber
-                      key={`context-${limits.minContextTokens}`}
-                      label={gt`Minimum context (k tokens)`}
-                      provider={label}
-                      value={limits.minContextTokens / 1_000}
-                      max={10_000}
-                      editable={canWrite}
-                      onSave={(value) =>
-                        save({
-                          machineIdlePolicy: { [driver]: { minContextTokens: value * 1_000 } },
-                        })
-                      }
-                    />
-                    </>}
-                    {canWrite && !custom && limits !== null &&
+                    {custom
+                      ? ORCHESTRATOR_IDLE_MODES.map((mode) => (
+                          <ListChoiceRow
+                            key={mode}
+                            label={modeLabels[mode]}
+                            selected={orchestratorMode === mode}
+                            disabled={!canWrite}
+                            onPress={() => {
+                              if (mode !== orchestratorMode)
+                                void save(orchestratorIdleModePatch(mode));
+                            }}
+                          />
+                        ))
+                      : null}
+                    {limits === null ? null : (
+                      <>
+                        <IdleNumber
+                          key={`idle-${limits.idleMinutes}`}
+                          label={gt`Idle time (min)`}
+                          provider={label}
+                          value={limits.idleMinutes}
+                          max={MAX_IDLE_MINUTES[baseDriver]}
+                          editable={canWrite}
+                          onSave={(value) =>
+                            save({ machineIdlePolicy: { [driver]: { idleMinutes: value } } })
+                          }
+                        />
+                        <IdleNumber
+                          key={`context-${limits.minContextTokens}`}
+                          label={gt`Minimum context (k tokens)`}
+                          provider={label}
+                          value={limits.minContextTokens / 1_000}
+                          max={10_000}
+                          editable={canWrite}
+                          onSave={(value) =>
+                            save({
+                              machineIdlePolicy: { [driver]: { minContextTokens: value * 1_000 } },
+                            })
+                          }
+                        />
+                      </>
+                    )}
+                    {canWrite &&
+                    !custom &&
+                    limits !== null &&
                     (limits.idleMinutes !== defaults.idleMinutes ||
                       limits.minContextTokens !== defaults.minContextTokens) ? (
                       <Pressable

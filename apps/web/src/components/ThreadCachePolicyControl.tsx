@@ -72,7 +72,8 @@ export function ThreadCachePolicyMenu(props: {
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
-  if (!supportsThreadCachePolicy(props.driver, props.model, props.neonCacheWarming, props.machine)) return null;
+  if (!supportsThreadCachePolicy(props.driver, props.model, props.neonCacheWarming, props.machine))
+    return null;
   const choices = cachePolicyChoices(props.driver, props.machine);
   const policy = visibleThreadCachePolicy(props.policy, props.machine === true);
   const label =

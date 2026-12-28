@@ -8,7 +8,7 @@ import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { isIdleThreadProvider, type MachineIdlePolicy } from "@t3tools/shared/threadCachePolicy";
 import * as DateTime from "effect/DateTime";
-import { blocksMachineCompaction, machineCompactionWindow, machineCompactionLimits } from "./IdleThreadTiming.ts";
+import { blocksMachineCompaction, machineCompactionWindow } from "./IdleThreadTiming.ts";
 
 import { runOutcome } from "./RestartBackgroundNote.ts";
 
@@ -138,27 +138,16 @@ export function idleCompactionWindow(
     .filter((turn) => turn.providerThreadId === providerThread.id && turn.tokenUsage !== undefined)
     .map((turn) => turn.tokenUsage!)
     .toSorted((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
-  const limits = policy === undefined ? undefined : machineCompactionLimits(policy, driver, latestRun);
-  if (limits === "off") return null;
-  if ((usages[0]?.usedTokens ?? 0) < (limits?.minContextTokens ?? MIN_CONTEXT_TOKENS)) return null;
+  const hasNativeBackgroundWork = pendingNativeBackgroundWork.length > 0;
+  if (policy !== undefined) {
+    const window = machineCompactionWindow(policy, driver, latestRun, usages[0], nowMs);
+    if (window === null) return null;
+    return { ...window, runId: latestRun.id, hasNativeBackgroundWork };
+  }
+  if ((usages[0]?.usedTokens ?? 0) < MIN_CONTEXT_TOKENS) return null;
   // A request served fully from cache creates no cache entry and reports no
   // TTL, but it still refreshes the cache. Treat it as unknown and skip.
   const expiresAt = usages[0]?.promptCacheExpiresAt;
-  if (limits !== undefined) {
-    if (driver === "claudeAgent" && expiresAt === undefined) return null;
-    const window = machineCompactionWindow(
-      latestRun.completedAt,
-      driver,
-      limits.idleMinutes,
-      expiresAt === undefined ? undefined : Date.parse(expiresAt),
-    );
-    if (!(window.endMs > Math.max(nowMs, window.startMs))) return null;
-    return {
-      runId: latestRun.id,
-      ...window,
-      hasNativeBackgroundWork: pendingNativeBackgroundWork.length > 0,
-    };
-  }
   const endMs = expiresAt === undefined ? Number.NaN : Date.parse(expiresAt);
   if (!Number.isFinite(endMs) || nowMs >= endMs) return null;
   return {
@@ -166,6 +155,6 @@ export function idleCompactionWindow(
     startMs: endMs - LEAD_MS,
     endMs,
     cacheExpiryMs: endMs,
-    hasNativeBackgroundWork: pendingNativeBackgroundWork.length > 0,
+    hasNativeBackgroundWork,
   };
 }

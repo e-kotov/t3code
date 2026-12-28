@@ -39,9 +39,10 @@ async function showCachePolicyMenu<T extends string>(
   if (!api) return null;
   const settings = appAtomRegistry.get(serverEnvironment.settingsValueAtom(thread.environmentId));
   if (!settings) return api.contextMenu.show(items, position, source, options);
-  const config = settings.machineIdlePolicy === undefined
-    ? undefined
-    : appAtomRegistry.get(serverEnvironment.configValueAtom(thread.environmentId));
+  const config =
+    settings.machineIdlePolicy === undefined
+      ? undefined
+      : appAtomRegistry.get(serverEnvironment.configValueAtom(thread.environmentId));
   const mode = threadCacheMenuMode(settings, config?.environment.capabilities);
   if (mode === "hidden") return api.contextMenu.show(items, position, source, options);
   const machine = mode === "machine";

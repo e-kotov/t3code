@@ -52,7 +52,7 @@ export function ForkMachineIdleSettings(props: {
   const providerRows = idleThreadProviderRows(machine.capabilities);
   const orchestratorMode = orchestratorIdleMode(policy);
   const modeLabels = {
-    default: m(msg("Use Antigravity settings")),
+    default: m(msg("Use default")),
     custom: m(msg("Custom")),
     off: m(msg("Off")),
   };
@@ -86,8 +86,16 @@ export function ForkMachineIdleSettings(props: {
   const description = {
     beforeCacheExpires: hasPolicy
       ? aware
-        ? m(msg("Compact eligible Claude, Codex and Antigravity threads before their cache expires. Threads set to Off are left alone; other thread choices follow this machine’s setting. A scheduled run that can reuse the cache takes priority."))
-        : m(msg("Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity."))
+        ? m(
+            msg(
+              "Compact eligible Claude, Codex and Antigravity threads before their cache expires. Threads set to Off are left alone; other thread choices follow this machine’s setting. A scheduled run that can reuse the cache takes priority.",
+            ),
+          )
+        : m(
+            msg(
+              "Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.",
+            ),
+          )
       : claudeOnly,
     onReturn: hasPolicy
       ? m(msg("Offer to compact a large idle Claude thread when you come back to it."))
@@ -131,49 +139,53 @@ export function ForkMachineIdleSettings(props: {
             const contextThousands = (limits?.minContextTokens ?? 0) / 1_000;
             return (
               <GroupedSection key={driver} title={label}>
-                {custom ? ORCHESTRATOR_IDLE_MODES.map((mode) => (
-                  <ChoiceRow
-                    key={mode}
-                    title={modeLabels[mode]}
-                    selected={orchestratorMode === mode}
-                    disabled={!canWrite}
-                    onPress={() => {
-                      if (mode !== orchestratorMode) save(orchestratorIdleModePatch(mode));
-                    }}
-                  />
-                )) : null}
-                {limits === null ? null : <>
-                <GroupedRow
-                  title={idleTitle}
-                  detail={String(limits.idleMinutes)}
-                  disabled={!canWrite}
-                  onPress={() =>
-                    void editNumber({
-                      title: m(msg`${{ provider: label }} · ${{ setting: idleTitle }}`),
-                      value: limits.idleMinutes,
-                      max: MAX_IDLE_MINUTES[custom ? "antigravity" : driver],
-                      onSave: (idleMinutes) =>
-                        save({ machineIdlePolicy: { [driver]: { idleMinutes } } }),
-                    })
-                  }
-                />
-                  <GroupedRow
-                    title={contextTitle}
-                    detail={String(contextThousands)}
-                    disabled={!canWrite}
-                    onPress={() =>
-                      void editNumber({
-                        title: m(msg`${{ provider: label }} · ${{ setting: contextTitle }}`),
-                        value: contextThousands,
-                        max: IDLE_CONTEXT_THOUSANDS_MAX,
-                        onSave: (value) =>
-                          save({
-                            machineIdlePolicy: { [driver]: { minContextTokens: value * 1_000 } },
-                          }),
-                      })
-                    }
-                  />
-                </>}
+                {custom
+                  ? ORCHESTRATOR_IDLE_MODES.map((mode) => (
+                      <ChoiceRow
+                        key={mode}
+                        title={modeLabels[mode]}
+                        selected={orchestratorMode === mode}
+                        disabled={!canWrite}
+                        onPress={() => {
+                          if (mode !== orchestratorMode) save(orchestratorIdleModePatch(mode));
+                        }}
+                      />
+                    ))
+                  : null}
+                {limits === null ? null : (
+                  <>
+                    <GroupedRow
+                      title={idleTitle}
+                      detail={String(limits.idleMinutes)}
+                      disabled={!canWrite}
+                      onPress={() =>
+                        void editNumber({
+                          title: m(msg`${{ provider: label }} · ${{ setting: idleTitle }}`),
+                          value: limits.idleMinutes,
+                          max: MAX_IDLE_MINUTES[custom ? "antigravity" : driver],
+                          onSave: (idleMinutes) =>
+                            save({ machineIdlePolicy: { [driver]: { idleMinutes } } }),
+                        })
+                      }
+                    />
+                    <GroupedRow
+                      title={contextTitle}
+                      detail={String(contextThousands)}
+                      disabled={!canWrite}
+                      onPress={() =>
+                        void editNumber({
+                          title: m(msg`${{ provider: label }} · ${{ setting: contextTitle }}`),
+                          value: contextThousands,
+                          max: IDLE_CONTEXT_THOUSANDS_MAX,
+                          onSave: (value) =>
+                            save({
+                              machineIdlePolicy: { [driver]: { minContextTokens: value * 1_000 } },
+                            }),
+                        })
+                      }
+                    />
+                  </>
+                )}
               </GroupedSection>
             );
           })

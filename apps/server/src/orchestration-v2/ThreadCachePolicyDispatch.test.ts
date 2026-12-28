@@ -288,28 +288,50 @@ it("applies the selected provider delay and context cutoff to machine compaction
 
 it("uses Orchestrator limits without changing direct Antigravity compaction", () => {
   const base = records();
-  base.providerThreads = [{ ...base.providerThreads[0]!, driver: ProviderDriverKind.make("antigravity") }];
-  const allowed = (model: string, patch: ServerSettingsPatch, after: number, executedModel?: string) => {
+  base.providerThreads = [
+    { ...base.providerThreads[0]!, driver: ProviderDriverKind.make("antigravity") },
+  ];
+  const allowed = (model: string, patch: ServerSettingsPatch, after: number) => {
     const selected = { ...modelSelection, model };
     const projection = {
       ...base,
       thread: { ...base.thread, modelSelection: selected },
-      runs: [{ ...base.runs[0]!, modelSelection: selected, ...(executedModel === undefined ? {} : { executedModel }) }],
+      runs: [{ ...base.runs[0]!, modelSelection: selected }],
     };
     const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch);
-    return backgroundCacheCommandAllowed(settings, projection, compactCommand(), NOW_MS + after * MINUTE_MS);
+    return backgroundCacheCommandAllowed(
+      settings,
+      projection,
+      compactCommand(),
+      NOW_MS + after * MINUTE_MS,
+    );
   };
   const orchestrator = "gemini-pro-orchestrator-neon";
   const direct = "gemini-4-neon";
   const inherited = { machineIdlePolicy: { mode: "compact" } } as const;
-  const custom = { machineIdlePolicy: { mode: "compact", antigravityOrchestrator: { idleMinutes: 45, minContextTokens: 300_000 } } } as const;
-  const earlier = { machineIdlePolicy: { ...custom.machineIdlePolicy, antigravityOrchestrator: { idleMinutes: 45 } } } as const;
+  const custom = {
+    machineIdlePolicy: {
+      mode: "compact",
+      antigravityOrchestrator: { idleMinutes: 45, minContextTokens: 300_000 },
+    },
+  } as const;
+  const earlier = {
+    machineIdlePolicy: {
+      ...custom.machineIdlePolicy,
+      antigravityOrchestrator: { idleMinutes: 45 },
+    },
+  } as const;
   expect(allowed(orchestrator, inherited, 55)).toBe(true);
   expect(allowed(orchestrator, custom, 45)).toBe(false);
-  expect(allowed(orchestrator, earlier, 45, direct)).toBe(true);
-  expect(allowed("auto", earlier, 45, orchestrator)).toBe(true);
+  expect(allowed(orchestrator, earlier, 45)).toBe(true);
   expect(allowed(direct, custom, 55)).toBe(true);
-  expect(allowed(orchestrator, { machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" } }, 55)).toBe(false);
+  expect(
+    allowed(
+      orchestrator,
+      { machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" } },
+      55,
+    ),
+  ).toBe(false);
 });
 
 it("compacts before a known cache expiry when the idle time would outlast it", () => {
@@ -404,160 +426,167 @@ it.effect.each([
   { driver: "codex", next: null, idle: 115, compact: true },
   { driver: "antigravity", next: 56, idle: 50, mode: "fresh_session", compact: true },
   { driver: "antigravity", next: 56, idle: 50, enabled: false, compact: true },
-] as const)("considers the next $driver scheduled slot ($next, $mode, $enabled) before compacting", (scenario) =>
-  Effect.gen(function* () {
-    yield* TestClock.setTime(NOW_MS);
-    const taskId = ScheduledTaskId.make("task-1");
-    const data = records(scenario.driver === "claudeAgent" ? { cacheExpiresInMs: 59 * MINUTE_MS } : {});
-    data.providerThreads = [
-      { ...data.providerThreads[0]!, driver: ProviderDriverKind.make(scenario.driver) },
-    ];
-    const run = data.runs[0]!;
-    const armed = yield* Deferred.make<void>();
-    const finished = yield* Deferred.make<void>();
-    const dispatchedAt: Array<number> = [];
-    const tracer = Tracer.make({
-      span(options) {
-        const span = new Tracer.NativeSpan(options);
-        const end = span.end.bind(span);
-        span.end = (...args) => {
-          end(...args);
-          if (span.name === "IdleCompactionService.compactWhenDue")
-            Deferred.doneUnsafe(finished, Effect.void);
-        };
-        return span;
-      },
-    });
-    const settings = {
-      machineIdlePolicy: {
-        ...machineIdlePolicy(DEFAULT_SERVER_SETTINGS),
-        mode: "compact" as const,
-        [scenario.driver]: {
-          ...machineIdlePolicy(DEFAULT_SERVER_SETTINGS)[scenario.driver],
-          idleMinutes: scenario.idle,
+] as const)(
+  "considers the next $driver scheduled slot ($next, $mode, $enabled) before compacting",
+  (scenario) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW_MS);
+      const taskId = ScheduledTaskId.make("task-1");
+      const data = records(
+        scenario.driver === "claudeAgent" ? { cacheExpiresInMs: 59 * MINUTE_MS } : {},
+      );
+      data.providerThreads = [
+        { ...data.providerThreads[0]!, driver: ProviderDriverKind.make(scenario.driver) },
+      ];
+      const run = data.runs[0]!;
+      const armed = yield* Deferred.make<void>();
+      const finished = yield* Deferred.make<void>();
+      const dispatchedAt: Array<number> = [];
+      const tracer = Tracer.make({
+        span(options) {
+          const span = new Tracer.NativeSpan(options);
+          const end = span.end.bind(span);
+          span.end = (...args) => {
+            end(...args);
+            if (span.name === "IdleCompactionService.compactWhenDue")
+              Deferred.doneUnsafe(finished, Effect.void);
+          };
+          return span;
         },
-      },
-    };
-    const runtime = ProviderReplayHarness.layerWithRegistry(
-      { name: "machine-idle-compaction" },
-      ProviderAdapterRegistry.layerFromAdapters([]),
-      { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false, settings },
-    );
-    const layerProjectionStore = Layer.effect(
-      ProjectionStore.ProjectionStoreV2,
-      Effect.gen(function* () {
-        const store = yield* ProjectionStore.ProjectionStoreV2;
-        return ProjectionStore.ProjectionStoreV2.of({
-          ...store,
-          getThreadRecords: (id, fields, filter) =>
-            store
-              .getThreadRecords(id, fields, filter)
-              .pipe(Effect.tap(() => Deferred.succeed(armed, undefined))),
-        });
-      }),
-    ).pipe(Layer.provide(runtime));
-    const layerOrchestrator = Layer.effect(
-      Orchestrator.OrchestratorV2,
-      Effect.gen(function* () {
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        return Orchestrator.OrchestratorV2.of({
-          ...orchestrator,
-          dispatch: () =>
-            DateTime.now.pipe(
-              Effect.tap((now) => Effect.sync(() => {
-                dispatchedAt.push(DateTime.toEpochMillis(now) - NOW_MS);
-              })),
-              Effect.as({ sequence: 1, storedEvents: [] }),
-            ),
-        });
-      }),
-    ).pipe(Layer.provide(runtime));
-    const unsupported = () => Effect.die("Unexpected ScheduledTaskService call");
-    const task = {
-      id: taskId,
-      enabled: !("enabled" in scenario) || scenario.enabled,
-      threadId,
-      threadMode: "mode" in scenario ? scenario.mode : "continue",
-      nextRunAt: scenario.next === null ? null : DateTime.formatIso(at(scenario.next * MINUTE_MS)),
-    } as ScheduledTask;
-    const layerScheduledTasks = Layer.succeed(
-      ScheduledTaskService.ScheduledTaskService,
-      ScheduledTaskService.ScheduledTaskService.of({
-        list: () => Effect.succeed({ tasks: [task] }),
-        find: () => Effect.succeed(task),
-        findSettled: () => Effect.succeed(task),
-        subscribeList: () => Stream.empty,
-        upsert: unsupported,
-        setEnabled: unsupported,
-        delete: unsupported,
-        deleteForThread: unsupported,
-        moveThreadTasks: unsupported,
-        runNow: unsupported,
-        rotateWebhookToken: unsupported,
-        listWebhookDeliveries: unsupported,
-        getWebhookDelivery: unsupported,
-        triggerWebhook: unsupported,
-      }),
-    );
-    yield* Effect.gen(function* () {
-      const sink = yield* EventSink.EventSinkV2;
-      const base = { threadId, occurredAt: at() };
-      yield* sink.write({
-        events: [
-          { ...base, id: EventId.make("thread"), type: "thread.created", payload: data.thread },
-          {
-            ...base,
-            id: EventId.make("provider-thread"),
-            type: "provider-thread.updated",
-            payload: data.providerThreads[0]!,
-          },
-          {
-            ...base,
-            id: EventId.make("message"),
-            type: "message.updated",
-            payload: data.messages[0]!,
-          },
-          // Still running, so only its completion below can arm the timer.
-          {
-            ...base,
-            id: EventId.make("run"),
-            type: "run.created",
-            runId,
-            payload: { ...run, status: "running", completedAt: null },
-          },
-          {
-            ...base,
-            id: EventId.make("provider-turn"),
-            type: "provider-turn.updated",
-            payload: data.providerTurns[0]!,
-          },
-        ],
       });
-      const service = yield* IdleCompactionService.make;
-      yield* service.start();
-      yield* Effect.yieldNow;
-      yield* sink.write({
-        events: [
-          { ...base, id: EventId.make("completed"), type: "run.updated", runId, payload: run },
-        ],
-      });
-      yield* Deferred.await(armed);
-      yield* TestClock.adjust(scenario.idle * MINUTE_MS);
-      yield* Deferred.await(finished);
-      expect(dispatchedAt).toEqual(scenario.compact ? [scenario.idle * MINUTE_MS] : []);
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          runtime,
-          ServerSettings.layerTest(settings),
-          layerScheduledTasks,
-          layerProjectionStore,
-          layerOrchestrator,
+      const settings = {
+        machineIdlePolicy: {
+          ...machineIdlePolicy(DEFAULT_SERVER_SETTINGS),
+          mode: "compact" as const,
+          [scenario.driver]: {
+            ...machineIdlePolicy(DEFAULT_SERVER_SETTINGS)[scenario.driver],
+            idleMinutes: scenario.idle,
+          },
+        },
+      };
+      const runtime = ProviderReplayHarness.layerWithRegistry(
+        { name: "machine-idle-compaction" },
+        ProviderAdapterRegistry.layerFromAdapters([]),
+        { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false, settings },
+      );
+      const layerProjectionStore = Layer.effect(
+        ProjectionStore.ProjectionStoreV2,
+        Effect.gen(function* () {
+          const store = yield* ProjectionStore.ProjectionStoreV2;
+          return ProjectionStore.ProjectionStoreV2.of({
+            ...store,
+            getThreadRecords: (id, fields, filter) =>
+              store
+                .getThreadRecords(id, fields, filter)
+                .pipe(Effect.tap(() => Deferred.succeed(armed, undefined))),
+          });
+        }),
+      ).pipe(Layer.provide(runtime));
+      const layerOrchestrator = Layer.effect(
+        Orchestrator.OrchestratorV2,
+        Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          return Orchestrator.OrchestratorV2.of({
+            ...orchestrator,
+            dispatch: () =>
+              DateTime.now.pipe(
+                Effect.tap((now) =>
+                  Effect.sync(() => {
+                    dispatchedAt.push(DateTime.toEpochMillis(now) - NOW_MS);
+                  }),
+                ),
+                Effect.as({ sequence: 1, storedEvents: [] }),
+              ),
+          });
+        }),
+      ).pipe(Layer.provide(runtime));
+      const unsupported = () => Effect.die("Unexpected ScheduledTaskService call");
+      const task = {
+        id: taskId,
+        enabled: !("enabled" in scenario) || scenario.enabled,
+        threadId,
+        threadMode: "mode" in scenario ? scenario.mode : "continue",
+        nextRunAt:
+          scenario.next === null ? null : DateTime.formatIso(at(scenario.next * MINUTE_MS)),
+      } as ScheduledTask;
+      const layerScheduledTasks = Layer.succeed(
+        ScheduledTaskService.ScheduledTaskService,
+        ScheduledTaskService.ScheduledTaskService.of({
+          list: () => Effect.succeed({ tasks: [task] }),
+          find: () => Effect.succeed(task),
+          findSettled: () => Effect.succeed(task),
+          subscribeList: () => Stream.empty,
+          upsert: unsupported,
+          setEnabled: unsupported,
+          delete: unsupported,
+          deleteForThread: unsupported,
+          moveThreadTasks: unsupported,
+          runNow: unsupported,
+          rotateWebhookToken: unsupported,
+          listWebhookDeliveries: unsupported,
+          getWebhookDelivery: unsupported,
+          triggerWebhook: unsupported,
+        }),
+      );
+      yield* Effect.gen(function* () {
+        const sink = yield* EventSink.EventSinkV2;
+        const base = { threadId, occurredAt: at() };
+        yield* sink.write({
+          events: [
+            { ...base, id: EventId.make("thread"), type: "thread.created", payload: data.thread },
+            {
+              ...base,
+              id: EventId.make("provider-thread"),
+              type: "provider-thread.updated",
+              payload: data.providerThreads[0]!,
+            },
+            {
+              ...base,
+              id: EventId.make("message"),
+              type: "message.updated",
+              payload: data.messages[0]!,
+            },
+            // Still running, so only its completion below can arm the timer.
+            {
+              ...base,
+              id: EventId.make("run"),
+              type: "run.created",
+              runId,
+              payload: { ...run, status: "running", completedAt: null },
+            },
+            {
+              ...base,
+              id: EventId.make("provider-turn"),
+              type: "provider-turn.updated",
+              payload: data.providerTurns[0]!,
+            },
+          ],
+        });
+        const service = yield* IdleCompactionService.make;
+        yield* service.start();
+        yield* Effect.yieldNow;
+        yield* sink.write({
+          events: [
+            { ...base, id: EventId.make("completed"), type: "run.updated", runId, payload: run },
+          ],
+        });
+        yield* Deferred.await(armed);
+        yield* TestClock.adjust(scenario.idle * MINUTE_MS);
+        yield* Deferred.await(finished);
+        expect(dispatchedAt).toEqual(scenario.compact ? [scenario.idle * MINUTE_MS] : []);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            runtime,
+            ServerSettings.layerTest(settings),
+            layerScheduledTasks,
+            layerProjectionStore,
+            layerOrchestrator,
+          ),
         ),
-      ),
-      Effect.withTracer(tracer),
-    );
-  }),
+        Effect.withTracer(tracer),
+      );
+    }),
 );
 
 it("blocks stale machine warm commands and compaction after a synthetic warm turn", () => {
@@ -595,10 +624,16 @@ it("blocks stale machine warm commands and compaction after a synthetic warm tur
   expect(backgroundCacheCommandAllowed(settings, afterManual, command, due)).toBe(false);
   const off = applyServerSettingsPatch(settings, { machineIdlePolicy: { mode: "off" } });
   expect(backgroundCacheCommandAllowed(off, projection, command, due)).toBe(false);
-  const threadOff = applyServerSettingsPatch(settings, { threadCachePolicies: { [threadId]: "off" } });
+  const threadOff = applyServerSettingsPatch(settings, {
+    threadCachePolicies: { [threadId]: "off" },
+  });
   expect(backgroundCacheCommandAllowed(threadOff, projection, command, due)).toBe(false);
-  const machineCompact = applyServerSettingsPatch(threadOff, { machineIdlePolicy: { mode: "compact" } });
-  expect(backgroundCacheCommandAllowed(machineCompact, projection, compactCommand(), due)).toBe(false);
+  const machineCompact = applyServerSettingsPatch(threadOff, {
+    machineIdlePolicy: { mode: "compact" },
+  });
+  expect(backgroundCacheCommandAllowed(machineCompact, projection, compactCommand(), due)).toBe(
+    false,
+  );
   const warmMessageId = MessageId.make(`message:cache-warm:machine:${threadId}`);
   const afterWarm = {
     ...projection,

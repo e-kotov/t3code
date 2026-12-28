@@ -118,14 +118,20 @@ it("changes the cutoffs under Advanced and refuses a Claude wait past its cache"
 });
 
 it("switches Antigravity Orchestrator from inherited settings to Off", async () => {
-  const { element, onSave } = view(machine("Mac", { machineIdlePolicy: { mode: "compact" } }, {
-    ...FORK,
-    modelAwareIdlePolicy: true,
-  }));
+  const { element, onSave } = view(
+    machine(
+      "Mac",
+      { machineIdlePolicy: { mode: "compact" } },
+      {
+        ...FORK,
+        modelAwareIdlePolicy: true,
+      },
+    ),
+  );
   await using screen = await render(element);
   await screen.getByRole("button", { name: "Advanced" }).click();
   const mode = screen.getByRole("combobox", { name: "Antigravity Orchestrator" });
-  await expect.element(mode).toHaveTextContent("Use Antigravity settings");
+  await expect.element(mode).toHaveTextContent("Use default");
   if (import.meta.env.VITE_MACHINE_IDLE_CAPTURE === "1") {
     await page
       .getByTestId("idle-settings-capture")
@@ -133,7 +139,9 @@ it("switches Antigravity Orchestrator from inherited settings to Off", async () 
   }
   await mode.click();
   await page.getByRole("option", { name: "Off", exact: true }).click();
-  expect(onSave).toHaveBeenCalledExactlyOnceWith({ machineIdlePolicy: { antigravityOrchestrator: "off" } });
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({
+    machineIdlePolicy: { antigravityOrchestrator: "off" },
+  });
 });
 
 it("copies the mode and numbers to every machine that differs and names the ones that fail", async () => {

@@ -6004,6 +6004,7 @@
   "ebecc712208e02ad": [["address"], " · found automatically"],
   "369d06ab8037283f": "Applies to the route marked In use. Other routes may have different permissions and have not been checked.",
   "72d2d58ca9e6df80": "This machine covers large idle Claude threads only. “Never” is unavailable while a Claude account has another setting.",
+  "316d12b9e2180de4": "Compact eligible Claude, Codex and Antigravity threads before their cache expires. Threads set to Off are left alone; other thread choices follow this machine’s setting. A scheduled run that can reuse the cache takes priority.",
   "a7d5ffa158c87f14": "Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.",
   "4469c25d6afc4480": "Offer to compact a large idle Claude thread when you come back to it.",
   "7b0f3fe715d1bf54": "Never compact an idle thread automatically.",

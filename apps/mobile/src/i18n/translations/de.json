@@ -6638,6 +6638,7 @@
   "ebecc712208e02ad": [["address"], " · automatisch gefunden"],
   "369d06ab8037283f": "Gilt für die als „In Verwendung“ markierte Route. Andere Routen können andere Berechtigungen haben und wurden nicht geprüft.",
   "72d2d58ca9e6df80": "Auf diesem Rechner gilt das nur für große inaktive Claude-Threads. „Nie“ ist nicht verfügbar, solange ein Claude-Konto eine andere Einstellung hat.",
+  "316d12b9e2180de4": "Geeignete Claude-, Codex- und Antigravity-Threads werden komprimiert, bevor ihr Cache abläuft. Für Threads mit „Aus“ geschieht nichts; alle anderen folgen der Einstellung dieses Rechners. Ein geplanter Lauf, der den Cache weiterverwenden kann, hat Vorrang.",
   "a7d5ffa158c87f14": "Komprimiert einen großen inaktiven Thread einmal, kurz bevor sein Prompt-Cache voraussichtlich abläuft. Funktioniert mit Claude, Codex und Antigravity.",
   "4469c25d6afc4480": "Bietet an, einen großen inaktiven Claude-Thread zu komprimieren, wenn du zu ihm zurückkommst.",
   "7b0f3fe715d1bf54": "Komprimiert inaktive Threads nie automatisch.",

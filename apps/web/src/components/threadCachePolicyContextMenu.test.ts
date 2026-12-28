@@ -16,13 +16,18 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../rpc/atomRegistry", () => ({
   appAtomRegistry: {
-    get: (atom: string) => atom === "config"
-      ? { environment: { capabilities: { modelAwareIdlePolicy: true } } }
-      : state.settings ?? DEFAULT_SERVER_SETTINGS,
+    get: (atom: string) =>
+      atom === "config"
+        ? { environment: { capabilities: { modelAwareIdlePolicy: true } } }
+        : (state.settings ?? DEFAULT_SERVER_SETTINGS),
   },
 }));
 vi.mock("../state/server", () => ({
-  serverEnvironment: { settingsValueAtom: () => "settings", configValueAtom: () => "config", updateSettings: "update" },
+  serverEnvironment: {
+    settingsValueAtom: () => "settings",
+    configValueAtom: () => "config",
+    updateSettings: "update",
+  },
 }));
 vi.mock("../state/session", () => ({
   readEnvironmentScope: (_env: string, scope: string) =>
@@ -110,18 +115,29 @@ it("offers only Default and Off to an Orchestrator thread on a machine policy", 
   state.selected = "cache-policy:default";
   state.write.mockClear();
   try {
-    await showThreadCachePolicyMenu({ ...thread, modelSelection: {
-      instanceId: ProviderInstanceId.make("antigravity"),
-      model: "gemini-pro-orchestrator-neon",
-    } }, []);
+    await showThreadCachePolicyMenu(
+      {
+        ...thread,
+        modelSelection: {
+          instanceId: ProviderInstanceId.make("antigravity"),
+          model: "gemini-pro-orchestrator-neon",
+        },
+      },
+      [],
+    );
     expect(state.items[0]?.children?.map(({ id, checked }) => [id, checked])).toEqual([
       ["cache-policy:default", false],
       ["cache-policy:off", true],
     ]);
-    expect(state.write).toHaveBeenCalledWith(expect.anything(), "update", {
-      environmentId: thread.environmentId,
-      input: { patch: { threadCachePolicies: { [thread.id]: "default" } } },
-    }, expect.anything());
+    expect(state.write).toHaveBeenCalledWith(
+      expect.anything(),
+      "update",
+      {
+        environmentId: thread.environmentId,
+        input: { patch: { threadCachePolicies: { [thread.id]: "default" } } },
+      },
+      expect.anything(),
+    );
   } finally {
     state.settings = undefined;
   }

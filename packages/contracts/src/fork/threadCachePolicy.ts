@@ -24,7 +24,9 @@ const idleProviders = {
   claudeAgent: IdleProviderSettings,
   codex: IdleProviderSettings,
   antigravity: IdleProviderSettings,
-  antigravityOrchestrator: Schema.optionalKey(Schema.Union([IdleProviderSettings, Schema.Literal("off")])),
+  antigravityOrchestrator: Schema.optionalKey(
+    Schema.Union([IdleProviderSettings, Schema.Literal("off")]),
+  ),
 };
 const MachineIdlePolicy = Schema.Struct({ mode: IdleThreadMode, ...idleProviders });
 const MachineIdlePolicyPatch = Schema.Struct({

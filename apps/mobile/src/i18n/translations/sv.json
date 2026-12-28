@@ -6256,6 +6256,7 @@
   "ebecc712208e02ad": [["address"], " · hittad automatiskt"],
   "369d06ab8037283f": "Gäller rutten som är markerad Används. Andra rutter kan ha andra behörigheter och har inte kontrollerats.",
   "72d2d58ca9e6df80": "På den här datorn gäller detta bara stora inaktiva Claude-trådar. ”Aldrig” är inte tillgängligt så länge ett Claude-konto har en annan inställning.",
+  "316d12b9e2180de4": "Komprimerar kvalificerade Claude-, Codex- och Antigravity-trådar innan cachen upphör att gälla. Trådar som är inställda på Av lämnas orörda; övriga följer den här maskinens inställning. En schemalagd körning som kan återanvända cachen har företräde.",
   "a7d5ffa158c87f14": "Komprimerar en stor inaktiv tråd en gång, strax innan dess promptcache väntas gå ut. Fungerar med Claude, Codex och Antigravity.",
   "4469c25d6afc4480": "Erbjuder att komprimera en stor inaktiv Claude-tråd när du kommer tillbaka till den.",
   "7b0f3fe715d1bf54": "Komprimerar aldrig en inaktiv tråd automatiskt.",

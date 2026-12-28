@@ -6514,6 +6514,7 @@
   "ebecc712208e02ad": [["address"], " · trouvée automatiquement"],
   "369d06ab8037283f": "S’applique à la route marquée Utilisée. Les autres routes peuvent avoir des autorisations différentes et n’ont pas été vérifiées.",
   "72d2d58ca9e6df80": "Sur cette machine, cela ne concerne que les grands fils Claude inactifs. « Jamais » n’est pas disponible tant qu’un compte Claude a un autre réglage.",
+  "316d12b9e2180de4": "Compacte les fils Claude, Codex et Antigravity éligibles avant l’expiration de leur cache. Les fils réglés sur Désactivé restent intacts ; les autres suivent le réglage de cette machine. Une exécution planifiée capable de réutiliser le cache est prioritaire.",
   "a7d5ffa158c87f14": "Compacte une fois un grand fil inactif, peu avant l’expiration prévue de son cache de prompt. Fonctionne avec Claude, Codex et Antigravity.",
   "4469c25d6afc4480": "Propose de compacter un grand fil Claude inactif lorsque vous y revenez.",
   "7b0f3fe715d1bf54": "Ne compacte jamais automatiquement un fil inactif.",

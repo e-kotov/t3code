@@ -6946,6 +6946,7 @@
   "ebecc712208e02ad": [["address"], " · znaleziono automatycznie"],
   "369d06ab8037283f": "Dotyczy trasy oznaczonej W użyciu. Inne trasy mogą mieć inne uprawnienia i nie zostały sprawdzone.",
   "72d2d58ca9e6df80": "Na tym komputerze dotyczy to tylko dużych bezczynnych wątków Claude. Opcja „Nigdy” jest niedostępna, dopóki konto Claude ma inne ustawienie.",
+  "316d12b9e2180de4": "Kompaktuje kwalifikujące się wątki Claude, Codex i Antigravity przed wygaśnięciem ich pamięci podręcznej. Wątki z ustawieniem Wyłączone pozostają bez zmian, a pozostałe stosują ustawienie tej maszyny. Zaplanowane uruchomienie, które może użyć tej pamięci ponownie, ma pierwszeństwo.",
   "a7d5ffa158c87f14": "Kompaktuje duży bezczynny wątek raz, tuż przed przewidywanym wygaśnięciem jego cache promptów. Działa z Claude, Codex i Antigravity.",
   "4469c25d6afc4480": "Proponuje skompaktowanie dużego bezczynnego wątku Claude, gdy do niego wrócisz.",
   "7b0f3fe715d1bf54": "Nigdy nie kompaktuje automatycznie bezczynnego wątku.",

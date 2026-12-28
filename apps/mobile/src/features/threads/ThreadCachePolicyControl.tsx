@@ -92,8 +92,8 @@ export function ThreadCachePolicyControl({
       ? colors["--color-warning-foreground"]
       : colors["--color-foreground-muted"];
   const label =
-    cachePolicyChoices(menu.driver, menu.machine).find((choice) => choice.value === menu.policy)?.label ??
-    "Compact before expiry";
+    cachePolicyChoices(menu.driver, menu.machine).find((choice) => choice.value === menu.policy)
+      ?.label ?? "Compact before expiry";
   return (
     <Menu
       key={`${thread.environmentId}:${thread.id}`}
@@ -106,9 +106,11 @@ export function ThreadCachePolicyControl({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={gt`Idle cache policy: ${{ value1: label }}`}
-        accessibilityHint={menu.machine
-          ? gt`Choose Default or Off.`
-          : gt`Choose Default, Keep warm, Compact before expiry (Claude), or Off.`}
+        accessibilityHint={
+          menu.machine
+            ? undefined
+            : gt`Choose Default, Keep warm, Compact before expiry (Claude), or Off.`
+        }
         disabled={!menu.canWrite}
         onTouchStart={(event) => event.stopPropagation()}
         className={

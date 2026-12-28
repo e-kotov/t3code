@@ -39,7 +39,8 @@ export function useThreadCachePolicy(thread: CacheThread) {
     if (mode === "hidden") return "";
     const machine = mode === "machine";
     const driver = cachePolicyDriver(settings, instanceId, fallbackDriver);
-    if (!supportsThreadCachePolicy(driver, model, supportsNeonCacheWarming(config), machine)) return "";
+    if (!supportsThreadCachePolicy(driver, model, supportsNeonCacheWarming(config), machine))
+      return "";
     return `${visibleThreadCachePolicy(threadCachePolicy(settings, thread.id), machine)}\t${driver ?? ""}\t${mode}`;
   });
   if (key === "") return null;

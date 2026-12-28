@@ -170,19 +170,29 @@ it("decodes older machine policies and round-trips an optional Orchestrator over
       antigravity: { idleMinutes: 49, minContextTokens: 275_000 },
     },
   });
-  expect(old.machineIdlePolicy?.antigravity).toEqual({ idleMinutes: 49, minContextTokens: 275_000 });
+  expect(old.machineIdlePolicy?.antigravity).toEqual({
+    idleMinutes: 49,
+    minContextTokens: 275_000,
+  });
   expect(old.machineIdlePolicy?.antigravityOrchestrator).toBeUndefined();
-  const custom = applyServerSettingsPatch(old, decodePatch({
-    machineIdlePolicy: { antigravityOrchestrator: { idleMinutes: 30 } },
-  }));
+  const custom = applyServerSettingsPatch(
+    old,
+    decodePatch({
+      machineIdlePolicy: { antigravityOrchestrator: { idleMinutes: 30 } },
+    }),
+  );
   const saved = decodeSettings(encodeSettings(custom));
-  expect(saved.machineIdlePolicy?.antigravityOrchestrator).toEqual({ idleMinutes: 30, minContextTokens: 275_000 });
+  expect(saved.machineIdlePolicy?.antigravityOrchestrator).toEqual({
+    idleMinutes: 30,
+    minContextTokens: 275_000,
+  });
   const capabilities = { machineIdlePolicy: true, modelAwareIdlePolicy: true };
   const source = { settings: old, capabilities };
   const target = { settings: saved, capabilities };
   expect(sameIdleThreadSettings(source, target)).toBe(false);
-  expect(applyServerSettingsPatch(saved, copyIdleThreadSettingsPatch(source, target)!).machineIdlePolicy)
-    .toEqual(old.machineIdlePolicy);
+  expect(
+    applyServerSettingsPatch(saved, copyIdleThreadSettingsPatch(source, target)!).machineIdlePolicy,
+  ).toEqual(old.machineIdlePolicy);
 });
 
 it("exposes a thread’s Off override while deferring older choices to the machine", () => {

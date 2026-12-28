@@ -10600,6 +10600,7 @@
   "0f2f621b14cb9594": "Ausgeklappt",
   "04f0afcb696860e0": "Proaktive Panels auf Standard zurücksetzen",
   "d0f59e3bd18a620a": "Wann ein inaktiver Claude-Thread über 200.000 Tokens komprimiert wird: nach deiner Rückkehr, kurz bevor sein Prompt-Cache abläuft, oder nie. Jeder Claude-Anbieter kann das überschreiben.",
+  "316d12b9e2180de4": "Geeignete Claude-, Codex- und Antigravity-Threads werden komprimiert, bevor ihr Cache abläuft. Für Threads mit „Aus“ geschieht nichts; alle anderen folgen der Einstellung dieses Rechners. Ein geplanter Lauf, der den Cache weiterverwenden kann, hat Vorrang.",
   "c4187917b1a58a7f": "Inaktive Threads komprimieren auf Standard zurücksetzen",
   "e4ca6af30278cfd4": "Neue Projekte",
   "684552d8719c3a60": "Leer lassen, um „~/“ zu verwenden, wenn sich der Dialog „Projekt hinzufügen“ öffnet.",
