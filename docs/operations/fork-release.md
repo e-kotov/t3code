@@ -21,7 +21,7 @@ publishing account is required.
 - Native Termux ARM64: `t3-VERSION-termux-arm64.tar.gz` and its `.sha256` file.
   Contains server/web JavaScript, locked npm dependencies and patches; the Termux
   dotfiles updater installs Android dependencies and compiles the PTY on the phone.
-- `SHA256SUMS` for downloaded assets.
+- `SHA256SUMS` for the core assets (Android, Linux, Termux); `SHA256SUMS-mac` for the two signed Mac installers when available. Older releases use one `SHA256SUMS` for all assets.
 
 Set `T3CODE_ENVIRONMENT_LABEL` in a server's environment to give it a fixed name, for
 example `GWDG` for a server whose Slurm job lands on different nodes. Without it the
@@ -74,7 +74,7 @@ be available (normally three days). Future full releases include Termux automati
 ## Nightly prereleases
 
 `nightly-fork.yml` attempts a release at 04:47 UTC each day. It skips a commit that already
-has a published EK release. For a changed candidate it runs the eight package typechecks,
+has a published EK release. If that exact commit has a new-style core release but no Mac assets, the next nightly dispatches only a Mac repair, without allocating a tag or rebuilding the core platforms. A partial Mac upload must be resumed from its original signed artifact. For a changed candidate it runs the eight package typechecks,
 selected fork/upstream regression tests and edit-budget gate, then creates an annotated tag
 and dispatches `release-fork.yml`. GitHub may delay scheduled starts.
 
@@ -88,8 +88,11 @@ Homebrew, CLI, Android APK and Termux updaters accept it without migration. Exis
 download URLs stay unchanged. The release title identifies the nightly date.
 
 Every platform builds the exact checked commit, even if main advances while the release is
-queued. Publication requires that commit to belong to main and match the existing tag. All
-platforms must pass before publication; the cask then advances through the usual job.
+queued. Publication requires that commit to belong to main and match the existing tag.
+Android, Linux and Termux must all pass their own build and verification steps before the
+core release is published. Mac runner availability does not gate it. The signed Mac DMG
+and ZIP are added to the same prerelease, with a separate checksum manifest published last.
+The cask advances only once the Mac attachment and both asset digests are verified.
 Installation remains manual.
 
 To run the nightly path now, use
@@ -119,15 +122,17 @@ that the next release reads. Without `publish` a run only uploads Actions
 artifacts (a test build; it needs no tag). Publication requires the version tag
 to point at the build commit, which avoids relying on the Actions token to
 create a release tag at a commit that changes workflow files. The optional `commit` input pins a full main commit SHA; when omitted, the dispatch commit is
-built. Missing or mismatched tags fail before compilation. Every platform must build
-successfully before publication. Use a new version for every published release.
+built. Missing or mismatched tags fail before compilation. The core release and Mac attachments
+have independent build gates. Use a new version for a new release, not to repair the missing Mac
+part of an existing release.
 
 `X.Y.Z` is the version of upstream's newest `vX.Y.Z-nightly.*` tag merged into
 `main`; allocate `N` with the date-counter planner above. Never reuse a tag, including one
 whose build failed, or return to the legacy short counter.
 
 After publication, the `homebrew_tap` job points `e-kotov/tap`'s `t3-code-ek`
-cask at the new release, taking the Apple Silicon DMG checksum from `SHA256SUMS`. It
+cask at the new release after Mac attachment, taking the Apple Silicon DMG checksum from
+the verified `SHA256SUMS-mac`. It
 only moves the cask forward, never to an older version, and never installs
 anything. It pushes with the `HOMEBREW_TAP_DEPLOY_KEY` secret, the private half
 of a write deploy key on `e-kotov/homebrew-tap`; without that secret the job
@@ -136,9 +141,28 @@ delete the old key.
 
 If publication fails after installers were collected, dispatch **Publish existing
 fork installers** with the original run ID and version. It verifies the tag's
-commit against the build, downloads `release-installers`, checks every SHA-256,
-and publishes without recompiling. Publication verifies the existing tag rather
-than asking the workflow token to create one with a target commit.
+commit against the build receipt, downloads `release-core-installers` (or the legacy
+`release-installers`), checks every SHA-256, and publishes without recompiling. Publication
+verifies the existing tag rather than asking the workflow token to create one with a target
+commit. It does not replace an existing release.
+
+If Mac capacity or signing fails after core publication, rerun only the failed Mac job
+in the original workflow while its bundle and signing artifacts are retained. The successful
+core jobs need not run again. If those artifacts have expired and no Mac asset was uploaded,
+dispatch **Fork release** on main with the original version, the full original commit SHA,
+`publish=true` and `mac_only=true`:
+
+```sh
+gh workflow run release-fork.yml --ref main -f version="$version" -f commit="$sha" -f mac_only=true -f publish=true
+```
+
+This repairs only the Mac build and signing, never creates a tag or rebuilds Android,
+Linux or Termux installers. The existing core asset inventory and digests must match first.
+If an attachment upload was interrupted, rerun the original `mac_publish` job while
+its signed artifact is retained; it skips only existing byte-identical assets and uploads
+the checksum last. If those bytes are no longer available, stop for manual review rather
+than overwrite a signed installer. Rerun only the Homebrew job if the tap update failed.
+
 
 For an older universal APK, **Slim existing Android APK to ARM64** removes the
 other three native architectures and signs with the same fork key. It checks
@@ -164,7 +188,8 @@ layout, and verifies the signed app after extracting both final installers. Its 
 regression runs two different signed builds against one test item, in a temporary keychain
 and in the runner's login keychain, with interaction disabled. This does not verify the
 real user's existing Keychain ACL or GUI.
-Missing or mismatched credentials fail the release; there is no unsigned fallback.
+Missing or mismatched credentials fail Mac signing and attachment, but do not prevent
+an already verified core release. There is no unsigned fallback.
 The cask template comes from the exact release commit so installation preserves its
 identity. GitHub releases may distribute these signatures, but they do not provide
 Apple publisher verification or notarization.

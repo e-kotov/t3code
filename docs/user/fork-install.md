@@ -17,8 +17,11 @@ the `t3-code` Homebrew cask install upstream T3 Code.
 | iOS, Windows, Intel Mac, Linux ARM64 | No fork installers                                          | Not built or tested for distribution. Android x86 and 32-bit devices are also unsupported.                                                                   |
 
 Automated tests and a successful build do not establish that every GUI or device workflow
-works. These are experimental prereleases. Download `SHA256SUMS` alongside release assets
-and verify them before installation; checksums are not a publisher signature.
+works. These are experimental prereleases. Download `SHA256SUMS` for Android, Linux
+and Termux, or `SHA256SUMS-mac` for Mac installers (older releases use one `SHA256SUMS`).
+Verify them before installation; checksums are not a publisher signature. Mac installers
+may appear later on the same release; Homebrew stays on the previous verified Mac build
+until the new one is ready.
 
 ## Mac
 

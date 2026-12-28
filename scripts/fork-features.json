@@ -518,7 +518,8 @@
         "scripts/forkDesktopUpdatePolicy.test.ts",
         "scripts/build-termux-server.test.py",
         "scripts/fork-macos-sign.test.py",
-        "scripts/fork-nightly-release.test.py"
+        "scripts/fork-nightly-release.test.py",
+        "scripts/fork-release-assets.test.py"
       ]
     },
     {

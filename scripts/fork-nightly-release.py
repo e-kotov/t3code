@@ -18,7 +18,20 @@ def plan(head, merged_tags, all_tags, releases, resolve_tag, *, today=None):
     for release in releases:
         tag = release.get("tag_name", "")
         if not release.get("draft") and EK_TAG.fullmatch(tag) and resolve_tag(tag) == head:
-            return {"changed": False, "sha": head, "reason": "This commit already has a published EK release."}
+            result = {"changed": False, "sha": head, "reason": "This commit already has a published EK release."}
+            version = tag[1:]
+            names = {asset.get("name") for asset in release.get("assets", []) if asset.get("state") == "uploaded"}
+            termux = f"t3-{version}-termux-arm64.tar.gz"
+            core = {"SHA256SUMS", f"T3-Code-EK-{version}-arm64.apk",
+                    f"t3-{version}-linux-x64.tar.gz", termux, termux + ".sha256"}
+            mac = {"SHA256SUMS-mac", f"T3-Code-{version}-arm64.dmg", f"T3-Code-{version}-arm64.zip"}
+            # A partial Mac upload must resume from the original signed artifact,
+            # not rebuild and replace bytes. The repair workflow verifies the core
+            # manifest and digests before compiling.
+            all_names = {asset.get("name") for asset in release.get("assets", [])}
+            if release.get("prerelease") is True and core <= names and not (mac & all_names):
+                result["mac_retry_version"] = version
+            return result
     base = next((match[1] for tag in merged_tags if (match := NIGHTLY_TAG.fullmatch(tag))), None)
     if base is None:
         raise ValueError("No incorporated upstream nightly tag establishes the base version.")
