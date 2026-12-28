@@ -1,7 +1,12 @@
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
 
-import { appSignInTargetForRemote, sourceControlClients } from "./sourceControlClients.ts";
+import {
+  accountRuleLabels,
+  appSignInTargetForRemote,
+  sourceControlClients,
+} from "./sourceControlClients.ts";
 
 const parse = (url: string) => {
   const parsed = sourceControlClients.parseChangeRequestUrl(url);
@@ -10,6 +15,41 @@ const parse = (url: string) => {
   return link;
 };
 const kindOf = (url: string) => sourceControlClients.parseChangeRequestUrl(url)?.definition.kind;
+
+it("keeps deterministic owner spelling isolated by provider and host", () => {
+  const github = SourceControlProviderKind.make("github");
+  const identity = (
+    host: string,
+    owner: string,
+    name: string,
+    provider = github,
+  ): RepositoryIdentity => ({
+    canonicalKey: `${host}/${owner}/${name}`,
+    provider,
+    owner,
+    name,
+    locator: {
+      source: "git-remote",
+      remoteName: "origin",
+      remoteUrl: `https://${host}/${owner}/${name}.git`,
+    },
+  });
+  const repositories = [
+    identity("github.com", "acme", "web"),
+    identity("github.com", "Acme", "Web"),
+    identity("ghe.example.test", "Other", "Repo"),
+    identity("github.com", "Wrong", "Provider", SourceControlProviderKind.make("gitlab")),
+  ];
+  const expected = {
+    owners: new Map([["acme", "Acme"]]),
+    repositories: new Map([["acme/web", "Acme/Web"]]),
+  };
+  expect(accountRuleLabels(github, "github.com", repositories)).toEqual(expected);
+  expect(accountRuleLabels(github, "github.com", repositories.toReversed())).toEqual(expected);
+  expect(accountRuleLabels(github, "ghe.example.test", repositories).owners).toEqual(
+    new Map([["other", "Other"]]),
+  );
+});
 
 describe("sourceControlClients.parseChangeRequestUrl", () => {
   it("reads a GitHub pull request, lower-casing the repository", () => {

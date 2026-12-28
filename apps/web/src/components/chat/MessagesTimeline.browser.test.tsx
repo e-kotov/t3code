@@ -1097,6 +1097,10 @@ describe("MessagesTimeline messages", () => {
         `earlier-${index}`,
       ),
     );
+    const list = message("- item\n".repeat(200), { role: "assistant" }, "list");
+    const replies = Array.from({ length: 580 }, (_, index) =>
+      message(`Done ${index}.`, { role: "assistant" }, `reply-${index}`),
+    );
     let nestedCommits = 0;
     let maxNestedCommits = 0;
     const onRender = (_id: string, phase: string) => {
@@ -1108,16 +1112,21 @@ describe("MessagesTimeline messages", () => {
         <MessagesTimeline {...props} timelineEntries={entries} />
       </Profiler>
     );
-    await using screen = await renderElement(timeline([tall]));
+    await using screen = await renderElement(timeline([list, tall]));
+    (screen.container as HTMLElement).style.height = "2560px";
     await vi.waitFor(() =>
-      expect(props.listRef.current?.getState().sizeAtIndex(0)).toBeGreaterThan(100_000),
+      expect(props.listRef.current?.getState().sizeAtIndex(1)).toBeGreaterThan(100_000),
     );
     const viewport = props.listRef.current!.getScrollableNode()!;
     await act(() => {
       viewport.scrollTop = 0;
       viewport.dispatchEvent(new Event("scroll"));
     });
-    await screen.rerender(timeline([...earlier, tall]));
+    await vi.waitFor(() =>
+      expect(props.listRef.current!.getState().sizeAtIndex(0)).toBeGreaterThan(4_000),
+    );
+    const entries = [...earlier, list, tall, ...replies];
+    await screen.rerender(timeline(entries));
     await act(() => {
       void props.listRef.current!.scrollToIndex({ index: 0, animated: false });
     });
@@ -1128,6 +1137,14 @@ describe("MessagesTimeline messages", () => {
       });
       expect(screen.text().includes("Reply 0")).toBe(true);
       expect(props.listRef.current!.getState().sizeAtIndex(0)).toBeGreaterThan(0);
+    });
+    await act(() => {
+      viewport.scrollTop = viewport.scrollHeight;
+      viewport.dispatchEvent(new Event("scroll"));
+    });
+    await vi.waitFor(() => {
+      expect(props.listRef.current!.getState().sizeAtIndex(entries.length - 1)).toBeLessThan(100);
+      expect(screen.text()).toContain("Done 579.");
     });
     expect(maxNestedCommits).toBeLessThan(20);
   });
@@ -1588,22 +1605,33 @@ describe("MessagesTimeline messages", () => {
     await screen.rerender(
       timeline({ isWorking: true, anchorMessageId: MessageId.make("sent") }, [...tail, sent]),
     );
-    const expectAtEnd = () => {
+    const expectAtEnd = (phase: string) => {
       const row = screen.container.querySelector('[data-timeline-row-id="entry-sent"]');
-      expect(row).not.toBeNull();
+      expect(row, phase).not.toBeNull();
       const spaceUnderSent =
         viewport.getBoundingClientRect().bottom - row!.getBoundingClientRect().bottom;
-      expect(spaceUnderSent + distanceFromEnd()).toBeLessThan(viewport.clientHeight / 2);
-      expect(distanceFromEnd()).toBeLessThan(2);
+      expect(spaceUnderSent + distanceFromEnd(), phase).toBeLessThan(viewport.clientHeight / 2);
+      expect(distanceFromEnd(), phase).toBeLessThan(2);
     };
-    await vi.waitFor(expectAtEnd);
+    await vi.waitFor(() => expectAtEnd("follow-up appended"));
     const loaded = {
       isWorking: true,
       anchorMessageId: MessageId.make("sent"),
       historyControls: { ...props.historyControls, hasMoreHistory: false },
     };
-    await screen.rerender(timeline(loaded, [...tail, sent]));
-    await vi.waitFor(expectAtEnd);
+    const headerSizes: number[] = [];
+    const unsubscribe = props.listRef.current!.getState().listen("headerSize", (size) => {
+      headerSizes.push(size);
+    });
+    try {
+      await screen.rerender(timeline(loaded, [...tail, sent]));
+      await vi.waitFor(() => {
+        expect(headerSizes).toContain(0);
+        expectAtEnd("history header removed");
+      });
+    } finally {
+      unsubscribe();
+    }
     expect(onAnchorReady).not.toHaveBeenCalled();
 
     const otherThreadKey = `${props.routeThreadKey}-other`;
@@ -1611,6 +1639,73 @@ describe("MessagesTimeline messages", () => {
     await vi.waitFor(() =>
       expect(onAnchorReady).toHaveBeenCalledWith(MessageId.make("sent"), expect.any(Number)),
     );
+  });
+
+  it("preserves the visible history row when the earlier-turns header shrinks", async () => {
+    setup();
+    const tail = Array.from({ length: 12 }, (_, index) =>
+      message(
+        `Finding ${index}\n\n${"detail line\n\n".repeat(4)}`,
+        { role: "assistant" },
+        `tail-${index}`,
+      ),
+    );
+    const props = baseProps();
+    const timeline = (hasMoreHistory: boolean) => (
+      <div style={{ height: 480, width: 720 }}>
+        <MessagesTimeline
+          {...props}
+          liveFollowEnabled={false}
+          timelineEntries={tail}
+          historyControls={{ hasMoreHistory, loading: false, error: null, onLoadEarlier: () => {} }}
+        />
+      </div>
+    );
+    await using screen = await renderElement(timeline(true));
+    const viewport = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+    const row = () => screen.container.querySelector('[data-timeline-row-id="entry-tail-5"]');
+    await vi.waitFor(() =>
+      expect(viewport.scrollHeight - viewport.clientHeight).toBeGreaterThan(800),
+    );
+    await act(() => {
+      void props.listRef.current!.scrollToIndex({ index: 5, animated: false });
+    });
+    await vi.waitFor(() => {
+      expect(row()).not.toBeNull();
+      const bounds = row()!.getBoundingClientRect();
+      expect(bounds.bottom).toBeGreaterThan(viewport.getBoundingClientRect().top);
+      expect(bounds.top).toBeLessThan(viewport.getBoundingClientRect().bottom);
+      expect(Math.abs(props.listRef.current!.getState().scroll - viewport.scrollTop)).toBeLessThan(
+        2,
+      );
+      expect(viewport.scrollTop).toBeGreaterThan(200);
+      expect(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeGreaterThan(
+        200,
+      );
+    });
+    const top = row()!.getBoundingClientRect().top;
+    const before = viewport.scrollHeight;
+    const headerSizes: number[] = [];
+    const unsubscribe = props.listRef.current!.getState().listen("headerSize", (size) => {
+      headerSizes.push(size);
+    });
+    try {
+      await screen.rerender(timeline(false));
+      await vi.waitFor(() => {
+        expect(headerSizes).toContain(0);
+        expect(viewport.scrollHeight).toBeLessThan(before);
+        expect(row()).not.toBeNull();
+        expect(Math.abs(row()!.getBoundingClientRect().top - top)).toBeLessThan(2);
+        expect(
+          Math.abs(props.listRef.current!.getState().scroll - viewport.scrollTop),
+        ).toBeLessThan(2);
+        expect(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeGreaterThan(
+          200,
+        );
+      });
+    } finally {
+      unsubscribe();
+    }
   });
 });
 

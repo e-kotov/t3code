@@ -136,6 +136,16 @@ describe("collectComposerInlineTokens", () => {
     },
   );
 
+  it("does not swallow code fences in multiline quoted mentions", () => {
+    const sources = (text: string) => collectWithoutMath(text).map(({ source }) => source);
+    expect(sources('```text\n@"part\n```\nrest" \n@AGENTS.md ')).toEqual(["@AGENTS.md"]);
+    expect(sources('``` @"part\n```\nrest" \n@AGENTS.md ')).toEqual(["@AGENTS.md"]);
+    expect(sources('~~~yaml\n@"part\nrest" ')).toEqual([]);
+    const chip = '@"part\n```\nrest"';
+    const next = '@"next\nline"';
+    expect(sources(`${chip} ${next} `)).toEqual([chip, next]);
+  });
+
   it("drops trailing sentence punctuation from unquoted file mentions", () => {
     expect(collectComposerInlineTokens("Read @AGENTS.md. Thanks")).toEqual([
       {
