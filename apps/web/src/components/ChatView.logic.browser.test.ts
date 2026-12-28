@@ -30,3 +30,24 @@ it("keeps keyboard focus on a sidebar row on window return, but not a clicked ro
     false,
   );
 });
+
+it("keeps the file editor's shadow-root caret on window return", () => {
+  const host = document.createElement("div");
+  const shadow = host.attachShadow({ mode: "open" });
+  const input = document.createElement("textarea");
+  const button = document.createElement("button");
+  shadow.append(input, button);
+  document.body.append(host);
+  using _host = { [Symbol.dispose]: () => host.remove() };
+  input.focus();
+  expect(document.activeElement).toBe(host);
+  expect(shadow.activeElement).toBe(input);
+  expect(shouldRefocusComposerOnWindowFocus(document.activeElement, document.getSelection())).toBe(
+    false,
+  );
+  button.focus();
+  expect(shadow.activeElement).toBe(button);
+  expect(shouldRefocusComposerOnWindowFocus(document.activeElement, document.getSelection())).toBe(
+    true,
+  );
+});

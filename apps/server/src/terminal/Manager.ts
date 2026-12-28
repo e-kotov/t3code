@@ -3762,6 +3762,21 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
               session.threadId,
               options.browserCommand,
             );
+            // On Linux only use an installed UTF-8 fallback when neither the caller nor provider
+            // set or explicitly unset a character locale. An empty value is also a user choice.
+            if (
+              platform === "linux" &&
+              ["LC_ALL", "LC_CTYPE", "LANG"].every(
+                (name) =>
+                  !Object.hasOwn(terminalEnv, name) && !session.runtimeUnsetEnv.includes(name),
+              ) &&
+              (yield* fileSystem.exists("/usr/lib/locale/C.utf8/LC_CTYPE").pipe(
+                withShellPreparationTimeout,
+                Effect.orElseSucceed(() => false),
+              ))
+            ) {
+              terminalEnv.LC_CTYPE = "C.UTF-8";
+            }
             // Append managed install directories so agent commands resolve without shadowing user/system tools.
             if (
               options.managedBinaryCacheDir !== undefined &&

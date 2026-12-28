@@ -10,7 +10,33 @@ import * as Path from "effect/Path";
 
 import * as ServerSettings from "../serverSettings.ts";
 import * as AgentMcpServers from "./AgentMcpServers.ts";
-import { parseClaudeJson, parseCodexToml } from "./AgentMcpServers.ts";
+import { agentMcpSourcePathLabel, parseClaudeJson, parseCodexToml } from "./AgentMcpServers.ts";
+
+it("shortens home source labels without shortening neighboring or escaping paths", () => {
+  const home = "C:\\Users\\Me";
+  assert.equal(agentMcpSourcePathLabel(home, home), "~");
+  assert.equal(
+    agentMcpSourcePathLabel("c:/users/me/.codex/config.toml", home),
+    "~/.codex/config.toml",
+  );
+  assert.equal(
+    agentMcpSourcePathLabel("C:\\Users\\Me-other\\config.toml", home),
+    "C:\\Users\\Me-other\\config.toml",
+  );
+  assert.equal(
+    agentMcpSourcePathLabel("D:\\Users\\Me\\config.toml", home),
+    "D:\\Users\\Me\\config.toml",
+  );
+  assert.equal(
+    agentMcpSourcePathLabel("C:\\Users\\Me\\..\\Other\\config.toml", home),
+    "C:\\Users\\Me\\..\\Other\\config.toml",
+  );
+  assert.equal(agentMcpSourcePathLabel("/home/me/.claude.json", "/home/me"), "~/.claude.json");
+  assert.equal(
+    agentMcpSourcePathLabel("/home/me-other/.claude.json", "/home/me"),
+    "/home/me-other/.claude.json",
+  );
+});
 
 it("brings references along and leaves written secrets for the user", () => {
   const [server] = parseClaudeJson(

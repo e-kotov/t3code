@@ -19,6 +19,7 @@ import {
 } from "@t3tools/contracts/settings";
 import { expandHomeVariable } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -408,14 +409,19 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(AgentMcpServers, make);
 
+/** Display only: the source config is read from its original absolute path. */
+export function agentMcpSourcePathLabel(file: string, home: string): string {
+  const relative = workspaceRelativeFilePath(file, home);
+  if (relative === null) return file;
+  return relative === "." ? "~" : `~/${relative}`;
+}
+
 const listFrom = Effect.fn("AgentMcpServers.listFrom")(function* (
   fs: FileSystem.FileSystem,
   icons: Option.Option<McpServerIcons.McpServerIcons["Service"]>,
   providerInstances: ProviderInstanceConfigMap,
 ) {
   const home = yield* HostProcess.HomeDirectory;
-  const tilde = (file: string) =>
-    file === home || file.startsWith(`${home}/`) ? `~${file.slice(home.length)}` : file;
   const merged = new Map<
     string,
     {
@@ -436,8 +442,8 @@ const listFrom = Effect.fn("AgentMcpServers.listFrom")(function* (
       const source: AgentMcpServerSource = {
         agent: config.agent,
         driver: config.driver,
-        file: tilde(config.path),
-        ...(project === undefined ? {} : { project: tilde(project) }),
+        file: agentMcpSourcePathLabel(config.path, home),
+        ...(project === undefined ? {} : { project: agentMcpSourcePathLabel(project, home) }),
         ...(disabled ? { disabled } : {}),
       };
       const key = sameServerKey(server);
