@@ -166,6 +166,29 @@ it("routes a text-plus-image paste from the timeline into the composer", async (
   expect(countPreparingComposerImages(composerTargetKey(app.draftId))).toBe(0);
 });
 
+it("pastes below a rich-text divider when the composer is unfocused", async () => {
+  await using app = await mountDraft("paste-after-divider");
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  await act(async () => {
+    useComposerDraftStore.getState().setPrompt(app.draftId, "text\n---");
+  });
+  await expect.poll(() => app.container.querySelector(".tiptap hr") !== null).toBe(true);
+  await act(async () => {
+    editorIn(app.container).view.dom.blur();
+    document.body.dispatchEvent(new Event(DESKTOP_PASTE_AS_TEXT_EVENT, { bubbles: true }));
+    window.dispatchEvent(
+      new ClipboardEvent("paste", {
+        cancelable: true,
+        clipboardData: screenshotClipboard("Copied from Word"),
+      }),
+    );
+  });
+  const editor = editorIn(app.container);
+  expect(serializeEditorDoc(editor.state.doc).value).toBe("text\n\n---\nCopied from Word");
+  expect(app.container.querySelector(".tiptap hr")).not.toBeNull();
+  expect(useComposerDraftStore.getState().getComposerDraft(app.draftId)?.images).toHaveLength(0);
+});
+
 it("preserves copied terminal context when Paste as Text starts outside the composer", async () => {
   await using app = await mountDraft("paste-unfocused-context");
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
