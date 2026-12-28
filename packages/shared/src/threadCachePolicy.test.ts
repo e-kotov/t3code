@@ -226,6 +226,30 @@ it.each(["off", { idleMinutes: 45, minContextTokens: 350_000 }] as const)(
   },
 );
 
+it("copies older machine settings without erasing a newer machine's Orchestrator Off", () => {
+  const source = {
+    settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      machineIdlePolicy: { mode: "compact", antigravity: { idleMinutes: 45 } },
+    }),
+    capabilities: { machineIdlePolicy: true },
+  };
+  const target = {
+    settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" },
+    }),
+    capabilities: { machineIdlePolicy: true, modelAwareIdlePolicy: true },
+  };
+  expect(shouldCopyIdleThreadSettings(source, target)).toBe(true);
+  const patch = copyIdleThreadSettingsPatch(source, target)!;
+  expect(patch.machineIdlePolicy).not.toHaveProperty("antigravityOrchestrator");
+  const settings = applyServerSettingsPatch(target.settings, patch);
+  expect(settings.machineIdlePolicy).toMatchObject({
+    antigravity: { idleMinutes: 45 },
+    antigravityOrchestrator: "off",
+  });
+  expect(shouldCopyIdleThreadSettings(source, { ...target, settings })).toBe(false);
+});
+
 it("exposes a thread’s Off override while deferring older choices to the machine", () => {
   const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
     machineIdlePolicy: { mode: "compact" },

@@ -14,7 +14,12 @@ import {
 import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { type ScheduledTask, ScheduledTaskError } from "@t3tools/contracts/scheduledTask";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettingsPatch } from "@t3tools/contracts/settings";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  type ServerSettings as Settings,
+  ServerSettingsError,
+  type ServerSettingsPatch,
+} from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -806,7 +811,10 @@ it.effect("rechecks a newly enabled continuation at acceptance", () =>
   }),
 );
 
-function compactionAcceptanceFixture(lookup: Effect.Effect<void, ScheduledTaskError>) {
+function compactionAcceptanceFixture(
+  lookup: Effect.Effect<ReadonlyArray<ScheduledTask>, ScheduledTaskError>,
+  failSettingsRefresh = () => false,
+) {
   return Effect.gen(function* () {
     yield* TestClock.setTime(NOW_MS + 59 * MINUTE_MS);
     const settings = yield* ServerSettings.ServerSettingsService;
@@ -818,8 +826,28 @@ function compactionAcceptanceFixture(lookup: Effect.Effect<void, ScheduledTaskEr
       { ...data.providerThreads[0]!, driver: ProviderDriverKind.make("antigravity") },
     ];
     let accepting = false;
+    let lookedUp = false;
     const submissions: Array<CommandId> = [];
     const accepted: Array<CommandId> = [];
+    const refreshed: Array<Settings> = [];
+    const settingsAtAcceptance = {
+      ...settings,
+      getSettings: Effect.suspend(() => {
+        if (!lookedUp) return settings.getSettings;
+        if (failSettingsRefresh()) {
+          return Effect.fail(
+            new ServerSettingsError({ settingsPath: "<memory>", operation: "read-file" }),
+          );
+        }
+        return settings.getSettings.pipe(
+          Effect.tap((current) =>
+            Effect.sync(() => {
+              refreshed.push(current);
+            }),
+          ),
+        );
+      }),
+    };
     const dispatcher = makeIdleCompactionDispatch(
       {
         dispatch: (command) =>
@@ -828,8 +856,9 @@ function compactionAcceptanceFixture(lookup: Effect.Effect<void, ScheduledTaskEr
               return yield* Effect.die("Expected compaction");
             submissions.push(command.commandId);
             accepting = true;
+            lookedUp = false;
             yield* checkBackgroundCachePolicy(command, data).pipe(
-              Effect.provideService(ServerSettings.ServerSettingsService, settings),
+              Effect.provideService(ServerSettings.ServerSettingsService, settingsAtAcceptance),
               Effect.ensuring(
                 Effect.sync(() => {
                   accepting = false;
@@ -850,7 +879,16 @@ function compactionAcceptanceFixture(lookup: Effect.Effect<void, ScheduledTaskEr
       },
       {
         list: () =>
-          Effect.suspend(() => (accepting ? lookup : Effect.void)).pipe(Effect.as({ tasks: [] })),
+          Effect.suspend(() =>
+            accepting
+              ? lookup.pipe(
+                  Effect.map((tasks) => {
+                    lookedUp = true;
+                    return { tasks };
+                  }),
+                )
+              : Effect.succeed({ tasks: [] }),
+          ),
       },
       at(),
     );
@@ -862,11 +900,18 @@ function compactionAcceptanceFixture(lookup: Effect.Effect<void, ScheduledTaskEr
         ? "closed"
         : yield* dispatcher.send(threadId, current.machineIdlePolicy, window);
     });
-    return { settings, send, submissions, accepted };
+    return { settings, send, submissions, accepted, refreshed };
   }).pipe(
     Effect.provide(
       ServerSettings.layerTest({
-        machineIdlePolicy: { mode: "compact", antigravity: { idleMinutes: 58 } },
+        machineIdlePolicy: {
+          ...machineIdlePolicy(DEFAULT_SERVER_SETTINGS),
+          mode: "compact",
+          antigravity: {
+            ...machineIdlePolicy(DEFAULT_SERVER_SETTINGS).antigravity,
+            idleMinutes: 58,
+          },
+        },
       }),
     ),
   );
@@ -881,30 +926,41 @@ it.effect.each([
   Effect.gen(function* () {
     const entered = yield* Deferred.make<void>();
     const release = yield* Deferred.make<void>();
-    const { send, settings, accepted } = yield* compactionAcceptanceFixture(
-      Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(release))),
+    const { send, settings, accepted, refreshed } = yield* compactionAcceptanceFixture(
+      Deferred.succeed(entered, undefined).pipe(
+        Effect.andThen(Deferred.await(release)),
+        Effect.as([]),
+      ),
     );
     const checking = yield* Effect.forkChild(send);
     yield* Deferred.await(entered);
-    yield* settings.updateSettings(patch);
+    const updated = yield* settings.updateSettings(patch);
     yield* Deferred.succeed(release, undefined);
     yield* TestClock.adjust("30 seconds");
     expect(yield* Fiber.join(checking)).toBe("retry");
+    expect(refreshed).toEqual([updated]);
     expect(accepted).toEqual([]);
   }),
 );
 
-it.effect.each([false, true])(
-  "retries a scheduled-task lookup failure without extending expiry (persistent: %s)",
-  (persistent) =>
+it.effect.each([
+  { phase: "scheduled-task lookup", persistent: false },
+  { phase: "scheduled-task lookup", persistent: true },
+  { phase: "settings re-read", persistent: false },
+  { phase: "settings re-read", persistent: true },
+])(
+  "retries a $phase failure without consuming the command or extending expiry (persistent: $persistent)",
+  ({ phase, persistent }) =>
     Effect.gen(function* () {
-      let first = true;
+      let attempts = 0;
+      const shouldFail = () => ++attempts === 1 || persistent;
       const { send, accepted, submissions } = yield* compactionAcceptanceFixture(
-        Effect.suspend(() => {
-          if (!first && !persistent) return Effect.void;
-          first = false;
-          return Effect.fail(new ScheduledTaskError({ message: "Lookup unavailable" }));
-        }),
+        Effect.suspend(() =>
+          phase === "scheduled-task lookup" && shouldFail()
+            ? Effect.fail(new ScheduledTaskError({ message: "Lookup unavailable" }))
+            : Effect.succeed([]),
+        ),
+        () => phase === "settings re-read" && shouldFail(),
       );
       const attempt = yield* Effect.forkChild(send);
       yield* TestClock.adjust("30 seconds");
@@ -919,6 +975,27 @@ it.effect.each([false, true])(
       if (!persistent) yield* TestClock.adjust("30 seconds");
       expect(yield* send).toBe("closed");
     }),
+);
+
+it.effect("retains a schedule deferral discovered before a failed settings re-read", () =>
+  Effect.gen(function* () {
+    let tasks = [scheduledSlot(59.9)];
+    let settingsUnavailable = true;
+    const { send, accepted, submissions } = yield* compactionAcceptanceFixture(
+      Effect.sync(() => tasks),
+      () => settingsUnavailable,
+    );
+    yield* TestClock.adjust("45 seconds");
+    const checking = yield* Effect.forkChild(send);
+    // The slot and estimated cache expiry both pass before another 30-second retry.
+    yield* TestClock.adjust("30 seconds");
+    expect(yield* Fiber.join(checking)).toBe("done");
+    tasks = [];
+    settingsUnavailable = false;
+    expect(yield* send).toBe("closed");
+    expect(submissions).toEqual([compactCommand().commandId]);
+    expect(accepted).toEqual([]);
+  }),
 );
 
 it("blocks stale machine warm commands and compaction after a synthetic warm turn", () => {

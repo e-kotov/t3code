@@ -185,7 +185,8 @@ export function copyIdleThreadSettingsPatch(
   const { antigravityOrchestrator, ...base } = policy;
   return {
     machineIdlePolicy:
-      target.capabilities.modelAwareIdlePolicy === true
+      target.capabilities.modelAwareIdlePolicy === true &&
+      (source.capabilities?.modelAwareIdlePolicy === true || antigravityOrchestrator !== undefined)
         ? { ...base, antigravityOrchestrator: antigravityOrchestrator ?? null }
         : base,
   };
@@ -238,7 +239,10 @@ function sameSupportedIdleThreadSettings(
   return (
     IDLE_THREAD_PROVIDERS.every(({ driver }) => sameLimits(a[driver], b[driver])) &&
     // An override equal to the base still matters: subsequent base edits will not affect it.
-    (x === y || (typeof x === "object" && typeof y === "object" && sameLimits(x, y)))
+    ((x === undefined && left.capabilities?.modelAwareIdlePolicy !== true) ||
+      (y === undefined && right.capabilities?.modelAwareIdlePolicy !== true) ||
+      x === y ||
+      (typeof x === "object" && typeof y === "object" && sameLimits(x, y)))
   );
 }
 

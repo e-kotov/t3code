@@ -4,7 +4,7 @@ import {
   type OrchestrationV2Command,
   type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts/orchestrationV2";
-import type { ServerSettings as Settings } from "@t3tools/contracts/settings";
+import type { ServerSettingsError, ServerSettings as Settings } from "@t3tools/contracts/settings";
 import {
   cacheWarmingEnabled,
   MACHINE_IDLE_COMPACTION_MESSAGE_PREFIX,
@@ -133,7 +133,7 @@ export function retryableCachePolicyRejection(cause: {
 }
 
 type CompactionWindow = NonNullable<ReturnType<typeof idleCompactionWindow>>;
-type ReadCompactionWindow = Effect.Effect<CompactionWindow | null>;
+type ReadCompactionWindow = Effect.Effect<CompactionWindow | null, ServerSettingsError>;
 
 // A server-only guard carried through the dispatch locks, not through the command schema.
 const IdleCompactionAcceptance = Context.Reference<
@@ -159,7 +159,7 @@ export const checkBackgroundCachePolicy = Effect.fn("ThreadCachePolicyDispatch.c
       return backgroundCacheCommandAllowed(current, projection, command, nowMs, window)
         ? window
         : null;
-    }).pipe(Effect.orElseSucceed(() => null));
+    });
     if (yield* acceptance.check(readWindow)) return;
   } else {
     const current = yield* settings.getSettings;
@@ -228,26 +228,31 @@ export function makeIdleCompactionDispatch(
     const { runId, ordinal } = window;
     const commandId = CommandId.make(`server:idle-compact:${threadId}:${runId}`);
     let deadline = bound(threadId, window);
-    const defer = (cacheExpiryMs: number) => {
-      deadline = Math.min(deadline, cacheExpiryMs);
+    const defer = (current: CompactionWindow) => {
+      deadline = Math.min(deadline, bound(threadId, current), current.cacheExpiryMs);
       deferred.set(threadId, { runId, ordinal, endMs: deadline });
       return false;
     };
     const canSubmit = Effect.fnUntraced(function* (readWindow: ReadCompactionWindow) {
-      const before = yield* readWindow;
+      const initial = yield* Effect.result(readWindow);
+      if (initial._tag === "Failure") return defer(window);
+      const before = initial.success;
       if (before === null) return false;
       deadline = Math.min(deadline, bound(threadId, before));
       if (DateTime.toEpochMillis(yield* DateTime.now) >= deadline) return false;
       const listed = yield* Effect.result(scheduledTasks.list());
-      // Fail closed on a lookup error, without consuming the command's receipt.
-      if (listed._tag === "Failure") return defer(before.cacheExpiryMs);
-      const latest = yield* readWindow;
+      if (listed._tag === "Failure") return defer(before);
+      const { tasks } = listed.success;
+      // Preserve a discovered deferral even if settings cannot be read again.
+      const continuing = scheduledRunCanReuseCache(tasks, threadId, before.cacheExpiryMs);
+      if (continuing) defer(before);
+      const refreshed = yield* Effect.result(readWindow);
+      if (refreshed._tag === "Failure") return defer(before);
+      const latest = refreshed.success;
       if (latest === null) return false;
       deadline = Math.min(deadline, bound(threadId, latest));
-      if (scheduledRunCanReuseCache(listed.success.tasks, threadId, latest.cacheExpiryMs)) {
-        return defer(latest.cacheExpiryMs);
-      }
-      return DateTime.toEpochMillis(yield* DateTime.now) < deadline;
+      if (scheduledRunCanReuseCache(tasks, threadId, latest.cacheExpiryMs)) return defer(latest);
+      return !continuing && DateTime.toEpochMillis(yield* DateTime.now) < deadline;
     });
     if (!(yield* canSubmit(Effect.succeed(window)))) return yield* retryBefore(deadline);
     const submission = yield* Effect.result(
