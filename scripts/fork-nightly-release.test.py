@@ -75,6 +75,9 @@ class NightlyReleaseTest(unittest.TestCase):
 
         self.assertFalse(plan()["changed"])
         self.assertEqual(plan()["mac_retry_version"], version)
+        release["immutable"] = True
+        self.assertNotIn("mac_retry_version", plan())
+        release["immutable"] = False
         for name in (f"T3-Code-{version}-arm64.dmg", f"T3-Code-{version}-arm64.zip", "SHA256SUMS-mac"):
             release["assets"].append({"name": name, "state": "starter"})
             self.assertNotIn("mac_retry_version", plan())

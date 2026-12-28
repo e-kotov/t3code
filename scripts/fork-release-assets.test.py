@@ -84,6 +84,12 @@ class ReleaseAssetsTest(unittest.TestCase):
             self.assertEqual(assets.mac_missing(VERSION, published, mac, BUILD_SHA), [dmg, zip_file, manifest])
             published["assets"].append(next(a for a in release(mac)["assets"] if a["name"] == dmg))
             self.assertEqual(assets.mac_missing(VERSION, published, mac, BUILD_SHA), [zip_file, manifest])
+            # A failed GitHub upload can reserve a zero-byte starter. Do not
+            # upload over it or clean it up automatically.
+            published["assets"].append({"name": zip_file, "state": "starter", "size": 0, "digest": None})
+            with self.assertRaisesRegex(ValueError, "Empty starter asset needs operator review"):
+                assets.mac_missing(VERSION, published, mac, BUILD_SHA)
+            published["assets"].pop()
             published["assets"][-1]["digest"] = "sha256:" + "0" * 64
             with self.assertRaisesRegex(ValueError, "Refusing to replace"):
                 assets.mac_missing(VERSION, published, mac, BUILD_SHA)
@@ -105,6 +111,7 @@ class ReleaseAssetsTest(unittest.TestCase):
                 lambda r: r.update(tag_name="v0.0.0-ek.1"),
                 lambda r: r.update(draft=True),
                 lambda r: r.update(prerelease=False),
+                lambda r: r.update(immutable=True),
                 lambda r: r.update(body="No build commit"),
                 lambda r: r.update(body="Build commit: " + "2" * 40 + "."),
                 lambda r: r.update(body=r["body"] + "\nBuild commit: " + BUILD_SHA + "."),

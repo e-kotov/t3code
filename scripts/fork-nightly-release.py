@@ -29,7 +29,8 @@ def plan(head, merged_tags, all_tags, releases, resolve_tag, *, today=None):
             # not rebuild and replace bytes. The repair workflow verifies the core
             # manifest and digests before compiling.
             all_names = {asset.get("name") for asset in release.get("assets", [])}
-            if release.get("prerelease") is True and core <= names and not (mac & all_names):
+            if (release.get("prerelease") is True and release.get("immutable") is not True
+                    and core <= names and not (mac & all_names)):
                 result["mac_retry_version"] = version
             return result
     base = next((match[1] for tag in merged_tags if (match := NIGHTLY_TAG.fullmatch(tag))), None)

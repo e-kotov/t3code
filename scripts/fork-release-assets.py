@@ -86,6 +86,8 @@ def release_assets(release, version, build_sha):
     if (release.get("tag_name") != "v" + version or release.get("draft") is not False
             or release.get("prerelease") is not True):
         raise ValueError("Expected the matching published fork prerelease")
+    if release.get("immutable") is True:
+        raise ValueError("Immutable release: review the split-publication design before adding assets")
     if not re.fullmatch(r"[0-9a-f]{40}", build_sha):
         raise ValueError("Expected the full build commit SHA")
     receipts = re.findall(r"^Build commit: ([0-9a-f]{40})\.$", release.get("body") or "", re.MULTILINE)
@@ -130,6 +132,8 @@ def mac_missing(version, release, root, build_sha):
     for name, sha in entries.items():
         if name not in assets:
             missing.append(name)
+        elif assets[name].get("state") == "starter" and assets[name].get("size") == 0:
+            raise ValueError("Empty starter asset needs operator review before retry: " + name)
         elif published_digest(assets, name) != sha:
             raise ValueError("Refusing to replace existing Mac asset: " + name)
     if manifest in assets and missing:

@@ -161,8 +161,15 @@ Linux or Termux installers. The existing core asset inventory and digests must m
 If an attachment upload was interrupted, rerun the original `mac_publish` job while
 its signed artifact is retained; it skips only existing byte-identical assets and uploads
 the checksum last. If those bytes are no longer available, stop for manual review rather
-than overwrite a signed installer. Rerun only the Homebrew job if the tap update failed.
+than overwrite a signed installer. GitHub may reserve an empty asset in the `starter` state after
+an upload returns HTTP 502; the workflow stops rather than replacing or deleting it. An operator
+must confirm the exact asset is still `starter` with size zero before removing only that empty
+placeholder, then rerun the original attachment job with its retained signed artifact.
+Never remove a nonempty or uploaded installer. Rerun only the Homebrew job if the tap update failed.
 
+This split design requires mutable GitHub releases: an immutable published release cannot accept
+later attachments. If that repository policy changes, reassess the release design; do not disable
+the setting automatically.
 
 For an older universal APK, **Slim existing Android APK to ARM64** removes the
 other three native architectures and signs with the same fork key. It checks
