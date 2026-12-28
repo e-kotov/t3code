@@ -34,7 +34,21 @@ interface SavedPosition {
 // Session-only, like the panel's folds.
 const positionByScopeKey = new Map<string, SavedPosition>();
 
-// The first line under the sticky file header, by one hit test in the file's shadow root.
+// Looks under whatever covers the diff: the menu that switches it is still open when it detaches.
+function hitRow(root: ShadowRoot, bounds: DOMRect, y: number, selector: string) {
+  // A split diff's midpoint is the gap between its panes; try the new pane, then the old.
+  for (const fraction of [0.5, 0.75, 0.25]) {
+    const x = bounds.left + bounds.width * fraction;
+    const hits = root.elementsFromPoint?.(x, y) ?? [root.elementFromPoint?.(x, y)];
+    for (const hit of hits) {
+      const row = hit?.closest(selector);
+      if (row?.getRootNode() === root) return row;
+    }
+  }
+  return null;
+}
+
+// The first line under the sticky file header, by hit tests in the file's shadow root.
 function topLine(viewer: Viewer): TopLine | null {
   const container = viewer.getContainerElement();
   if (!container) return null;
@@ -42,14 +56,15 @@ function topLine(viewer: Viewer): TopLine | null {
   for (const { id, element } of viewer.getRenderedItems()) {
     const bounds = element?.getBoundingClientRect();
     if (!bounds || bounds.top > y || bounds.bottom <= y) continue;
-    const shadowRoot = element?.shadowRoot;
-    let row: Element | null | undefined;
-    // A split diff's midpoint is the gap between its panes; try the new pane, then the old.
-    for (const fraction of [0.5, 0.75, 0.25]) {
-      row = shadowRoot
-        ?.elementFromPoint(bounds.left + bounds.width * fraction, y)
-        ?.closest("[data-line]");
-      if (row) break;
+    const root = element?.shadowRoot;
+    if (!root) return null;
+    let row = hitRow(root, bounds, y, "[data-line]");
+    if (!row) {
+      const separator = hitRow(root, bounds, y, "[data-separator]");
+      if (separator) {
+        const below = separator.getBoundingClientRect().bottom + 1;
+        if (below < bounds.bottom) row = hitRow(root, bounds, below, "[data-line]");
+      }
     }
     // A row cut by the header is not the first one the user could read.
     const next = row?.nextElementSibling;
