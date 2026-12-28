@@ -172,7 +172,9 @@ export function copyIdleThreadSettingsPatch(
   target: IdleThreadMachine,
 ): ServerSettingsPatch | null {
   const state = idleThreadState(source);
-  if (state === "legacy" || state === "warm") return null;
+  if (state === "legacy" || state === "warm" || cannotCopyOrchestratorIdleSetting(source, target)) {
+    return null;
+  }
   const policy = source.settings.machineIdlePolicy;
   if (
     state !== "beforeCacheExpires" ||
@@ -183,7 +185,6 @@ export function copyIdleThreadSettingsPatch(
   const { antigravityOrchestrator, ...base } = policy;
   return {
     machineIdlePolicy:
-      source.capabilities?.modelAwareIdlePolicy === true &&
       target.capabilities.modelAwareIdlePolicy === true
         ? { ...base, antigravityOrchestrator: antigravityOrchestrator ?? null }
         : base,
@@ -200,7 +201,6 @@ export function cannotCopyOrchestratorIdleSetting(
   return (
     policy?.mode === "compact" &&
     policy.antigravityOrchestrator !== undefined &&
-    source.capabilities?.modelAwareIdlePolicy === true &&
     (target.capabilities?.machineIdlePolicy !== true ||
       target.capabilities.modelAwareIdlePolicy !== true)
   );
@@ -214,8 +214,15 @@ export function sameIdleThreadSettings(left: IdleThreadMachine, right: IdleThrea
   );
 }
 
-/** Compare only what can be copied, so an unsupported setting does not enable a no-op copy. */
-export function sameSupportedIdleThreadSettings(
+export function shouldCopyIdleThreadSettings(source: IdleThreadMachine, target: IdleThreadMachine) {
+  return (
+    !cannotCopyOrchestratorIdleSetting(source, target) &&
+    !sameSupportedIdleThreadSettings(source, target)
+  );
+}
+
+/** Compare only what both machines support. */
+function sameSupportedIdleThreadSettings(
   left: IdleThreadMachine,
   right: IdleThreadMachine,
 ): boolean {
@@ -231,10 +238,7 @@ export function sameSupportedIdleThreadSettings(
   return (
     IDLE_THREAD_PROVIDERS.every(({ driver }) => sameLimits(a[driver], b[driver])) &&
     // An override equal to the base still matters: subsequent base edits will not affect it.
-    (left.capabilities?.modelAwareIdlePolicy !== true ||
-      right.capabilities?.modelAwareIdlePolicy !== true ||
-      x === y ||
-      (typeof x === "object" && typeof y === "object" && sameLimits(x, y)))
+    (x === y || (typeof x === "object" && typeof y === "object" && sameLimits(x, y)))
   );
 }
 

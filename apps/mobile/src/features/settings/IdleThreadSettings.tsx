@@ -15,7 +15,7 @@ import {
   orchestratorIdleMode,
   orchestratorIdleModePatch,
   sameIdleThreadSettings,
-  sameSupportedIdleThreadSettings,
+  shouldCopyIdleThreadSettings,
   type IdleThreadMachine,
 } from "@t3tools/shared/threadCachePolicy";
 import { useGT, useMessages } from "gt-react-native";
@@ -64,15 +64,17 @@ export function IdleThreadSettings({
   // Copying waits for this, so a change this machine refuses never reaches the others.
   const save = async (patch: ServerSettingsPatch) =>
     canWrite && track(onSave(machine.environmentId, patch));
-  const different = others.filter((other) => !sameSupportedIdleThreadSettings(machine, other));
+  const copyTargets = others.filter((other) => shouldCopyIdleThreadSettings(machine, other));
   const mismatched = others.filter((other) => !sameIdleThreadSettings(machine, other));
   const withoutOrchestrator = others.filter((other) =>
     cannotCopyOrchestratorIdleSetting(machine, other),
   );
-  const claudeOnly = others.filter((other) => other.capabilities?.machineIdlePolicy !== true);
+  const claudeOnly = others.filter(
+    (other) => other.capabilities?.machineIdlePolicy !== true && !withoutOrchestrator.includes(other),
+  );
   const applyEverywhere = async () => {
     const outcomes = await Promise.all(
-      different.map(async (other) => {
+      copyTargets.map(async (other) => {
         const patch = copyIdleThreadSettingsPatch(machine, other);
         return patch !== null && (await track(onSave(other.environmentId, patch)))
           ? []
@@ -138,15 +140,13 @@ export function IdleThreadSettings({
           ) : null}
           {withoutOrchestrator.length > 0 ? (
             <Text className="text-sm text-foreground-muted">
-              {ANTIGRAVITY_ORCHESTRATOR_LABEL}
-              {" · "}
-              {gt`Update T3 Code on ${{ host: withoutOrchestrator.map((other) => other.label).join(", ") }}.`}
+              {gt`Skipped ${{ machines: withoutOrchestrator.map((other) => other.label).join(", ") }}: update T3 Code to copy the ${{ provider: ANTIGRAVITY_ORCHESTRATOR_LABEL }} setting.`}
             </Text>
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ disabled: saving || different.length === 0 }}
-            disabled={saving || different.length === 0}
+            accessibilityState={{ disabled: saving || copyTargets.length === 0 }}
+            disabled={saving || copyTargets.length === 0}
             className="min-h-11 justify-center rounded-lg border border-border disabled:opacity-50"
             onPress={() => {
               void applyEverywhere();

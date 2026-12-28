@@ -21,7 +21,7 @@ import {
   idleThreadState,
   resolveThreadIdleCompaction,
   sameIdleThreadSettings,
-  sameSupportedIdleThreadSettings,
+  shouldCopyIdleThreadSettings,
   showIdleCompactionPlaceholder,
   threadCachePolicy,
 } from "./threadCachePolicy.ts";
@@ -198,7 +198,7 @@ it("decodes older machine policies and round-trips an optional Orchestrator over
 });
 
 it.each(["off", { idleMinutes: 45, minContextTokens: 350_000 }] as const)(
-  "distinguishes an unsupported Orchestrator %s from matching settings",
+  "never partially copies an unsupported Orchestrator %s setting",
   (antigravityOrchestrator) => {
     const base = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       machineIdlePolicy: { mode: "compact" },
@@ -210,26 +210,19 @@ it.each(["off", { idleMinutes: 45, minContextTokens: 350_000 }] as const)(
       settings,
       capabilities: { machineIdlePolicy: true, modelAwareIdlePolicy: true },
     };
-    const target = { settings: base, capabilities: { machineIdlePolicy: true } };
-    expect(sameIdleThreadSettings(source, target)).toBe(false);
-    expect(sameIdleThreadSettings(target, source)).toBe(false);
-    expect(cannotCopyOrchestratorIdleSetting(source, target)).toBe(true);
-    expect(sameSupportedIdleThreadSettings(source, target)).toBe(true);
-    expect(copyIdleThreadSettingsPatch(source, target)).toEqual({
-      machineIdlePolicy: base.machineIdlePolicy,
-    });
-    const claudeOnly = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      idleCompaction: "beforeCacheExpires",
-    });
-    for (const capabilities of [{}, undefined]) {
-      const upstream = { settings: claudeOnly, capabilities };
-      expect(cannotCopyOrchestratorIdleSetting(source, upstream)).toBe(true);
-      expect(sameIdleThreadSettings(source, upstream)).toBe(false);
-      expect(sameSupportedIdleThreadSettings(source, upstream)).toBe(true);
-      expect(copyIdleThreadSettingsPatch(source, upstream)).toEqual({
-        idleCompaction: "beforeCacheExpires",
-      });
+    for (const capabilities of [{}, undefined, { machineIdlePolicy: true }]) {
+      const target = { settings: DEFAULT_SERVER_SETTINGS, capabilities };
+      expect(cannotCopyOrchestratorIdleSetting(source, target)).toBe(true);
+      expect(sameIdleThreadSettings(source, target)).toBe(false);
+      expect(sameIdleThreadSettings(target, source)).toBe(false);
+      expect(shouldCopyIdleThreadSettings(source, target)).toBe(false);
+      expect(copyIdleThreadSettingsPatch(source, target)).toBeNull();
     }
+    const compatible = { settings: base, capabilities: source.capabilities };
+    expect(shouldCopyIdleThreadSettings(source, compatible)).toBe(true);
+    expect(copyIdleThreadSettingsPatch(source, compatible)?.machineIdlePolicy).toMatchObject({
+      antigravityOrchestrator,
+    });
   },
 );
 

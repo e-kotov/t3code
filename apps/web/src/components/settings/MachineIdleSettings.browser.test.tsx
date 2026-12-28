@@ -144,27 +144,26 @@ it("switches Antigravity Orchestrator from inherited settings to Off", async () 
   });
 });
 
-it("names an older machine that cannot apply Orchestrator Off", async () => {
-  const source = machine(
-    "Current",
-    { machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" } },
-    { ...FORK, modelAwareIdlePolicy: true },
-  );
-  const older = machine("Older", { machineIdlePolicy: { mode: "compact" } });
-  const upstream = machine("Upstream", { idleCompaction: "beforeCacheExpires" }, {});
-  const { element } = view(source, [older, upstream]);
-  await using screen = await render(element);
-  await expect.element(screen.getByText("Different on Older, Upstream.")).toBeVisible();
-  await expect
-    .element(
-      screen.getByText(/On Upstream, this only covers Claude and your numbers do not apply\./),
-    )
-    .toBeVisible();
-  await expect
-    .element(screen.getByText(/Antigravity Orchestrator · Update T3 Code on Older, Upstream\./))
-    .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Use on all machines" })).toBeDisabled();
-});
+it.each(["off", { idleMinutes: 45, minContextTokens: 350_000 }] as const)(
+  "skips older machines that cannot copy Orchestrator %s",
+  async (antigravityOrchestrator) => {
+    const source = machine(
+      "Current",
+      { machineIdlePolicy: { mode: "compact", antigravityOrchestrator } },
+      { ...FORK, modelAwareIdlePolicy: true },
+    );
+    const unknown = { ...machine("Unknown"), capabilities: undefined };
+    const { element } = view(source, [machine("Older"), machine("Upstream", {}, {}), unknown]);
+    await using screen = await render(element);
+    await expect
+      .element(screen.getByText("Different on Older, Upstream, Unknown."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByText(/Skipped Older, Upstream, Unknown:.*Antigravity Orchestrator/))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Use on all machines" })).toBeDisabled();
+  },
+);
 
 it("copies the mode and numbers to every machine that differs and names the ones that fail", async () => {
   const mac = machine("Mac", {

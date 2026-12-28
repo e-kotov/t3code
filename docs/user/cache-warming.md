@@ -52,6 +52,10 @@ expiry, or an estimate of 60 minutes from turn completion for Antigravity and
 After a server restart, recovered timers stop at cache expiry, even if a longer
 idle time was configured.
 
+When you use **Use on all machines**, T3 skips machines that cannot apply a
+separate Antigravity Orchestrator setting. This keeps those machines from
+compacting Orchestrator threads with the regular Antigravity settings instead.
+
 ## Older settings
 
 Older versions had **Keep warm**, and let a single thread or Claude account choose

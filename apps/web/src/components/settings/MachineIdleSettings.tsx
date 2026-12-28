@@ -16,7 +16,7 @@ import {
   orchestratorIdleMode,
   orchestratorIdleModePatch,
   sameIdleThreadSettings,
-  sameSupportedIdleThreadSettings,
+  shouldCopyIdleThreadSettings,
   type IdleThreadMachine,
   type IdleThreadProvider,
 } from "@t3tools/shared/threadCachePolicy";
@@ -237,17 +237,19 @@ function OtherMachinesRow({
 }: Parameters<typeof IdleThreadSettings>[0]) {
   const gt = useGT();
   const [saving, setSaving] = useState(false);
-  const different = others.filter((other) => !sameSupportedIdleThreadSettings(machine, other));
+  const copyTargets = others.filter((other) => shouldCopyIdleThreadSettings(machine, other));
   const mismatched = others.filter((other) => !sameIdleThreadSettings(machine, other));
   const withoutOrchestrator = others.filter((other) =>
     cannotCopyOrchestratorIdleSetting(machine, other),
   );
   // Upstream servers take the mode, for Claude only and without the numbers.
-  const claudeOnly = others.filter((other) => other.capabilities?.machineIdlePolicy !== true);
+  const claudeOnly = others.filter(
+    (other) => other.capabilities?.machineIdlePolicy !== true && !withoutOrchestrator.includes(other),
+  );
   const applyEverywhere = async () => {
     setSaving(true);
     const failed = await Promise.all(
-      different.map(async (other) => {
+      copyTargets.map(async (other) => {
         const patch = copyIdleThreadSettingsPatch(machine, other);
         return patch !== null && (await onSaveElsewhere(other, patch)) ? [] : [other.label];
       }),
@@ -259,7 +261,7 @@ function OtherMachinesRow({
       ? gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`
       : null,
     withoutOrchestrator.length > 0
-      ? `${ANTIGRAVITY_ORCHESTRATOR_LABEL} · ${gt`Update T3 Code on ${{ host: withoutOrchestrator.map((other) => other.label).join(", ") }}.`}`
+      ? gt`Skipped ${{ machines: withoutOrchestrator.map((other) => other.label).join(", ") }}: update T3 Code to copy the ${{ provider: ANTIGRAVITY_ORCHESTRATOR_LABEL }} setting.`
       : null,
   ]
     .filter(Boolean)
@@ -277,7 +279,7 @@ function OtherMachinesRow({
         <Button
           size="sm"
           variant="outline"
-          disabled={saving || unsaved || different.length === 0}
+          disabled={saving || unsaved || copyTargets.length === 0}
           onClick={() => void applyEverywhere()}
         >
           {gt`Use on all machines`}

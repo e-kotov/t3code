@@ -150,30 +150,30 @@ it.each([
   },
 );
 
-it("warns about unsupported Orchestrator thresholds and copies only supported settings", async () => {
-  const source = machine(
-    "Phone",
-    {
-      machineIdlePolicy: {
-        mode: "compact",
-        antigravity: { idleMinutes: 45, minContextTokens: 200_000 },
-        antigravityOrchestrator: { idleMinutes: 50, minContextTokens: 300_000 },
-      },
-    },
-    { machineIdlePolicy: true, modelAwareIdlePolicy: true },
-  );
-  using screen = setup(source, [machine("Older", { machineIdlePolicy: { mode: "compact" } })]);
-  expect(screen.host.textContent).toContain("Antigravity Orchestrator · Update T3 Code on Older.");
-  await screen.press("Use on all machines");
-  expect(screen.onSave).toHaveBeenCalledOnce();
-  const [environment, patch] = screen.onSave.mock.calls[0]!;
-  expect(environment).toBe("Older");
-  expect(patch.machineIdlePolicy).toMatchObject({
-    mode: "compact",
-    antigravity: { idleMinutes: 45, minContextTokens: 200_000 },
-  });
-  expect(patch.machineIdlePolicy).not.toHaveProperty("antigravityOrchestrator");
-});
+it.each(["off", { idleMinutes: 50, minContextTokens: 300_000 }] as const)(
+  "copies Orchestrator %s only to compatible machines",
+  async (antigravityOrchestrator) => {
+    const capabilities = { machineIdlePolicy: true, modelAwareIdlePolicy: true };
+    const source = machine(
+      "Phone",
+      { machineIdlePolicy: { mode: "compact", antigravityOrchestrator } },
+      capabilities,
+    );
+    using screen = setup(source, [
+      machine("Older"),
+      machine("Upstream", {}, {}),
+      { ...machine("Unknown"), capabilities: undefined },
+      machine("Current", {}, capabilities),
+    ]);
+    expect(screen.host.textContent).toContain(
+      "Skipped Older, Upstream, Unknown: update T3 Code to copy the Antigravity Orchestrator setting.",
+    );
+    await screen.press("Use on all machines");
+    expect(screen.onSave).toHaveBeenCalledExactlyOnceWith("Current", {
+      machineIdlePolicy: source.settings.machineIdlePolicy,
+    });
+  },
+);
 
 it("reports a machine that cannot take Never instead of skipping it", async () => {
   using screen = setup(machine("Phone", { machineIdlePolicy: { mode: "off" } }), [
