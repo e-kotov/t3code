@@ -138,6 +138,23 @@ describe("add project shared logic", () => {
       ["https://codeberg.org/user/settings#x", "https://codeberg.org/user/settings#x"],
       ["https://codeberg.org/user/settings/actions", "https://codeberg.org/user/settings/actions"],
       ["https://gitea.com/owner/repo/releases", "https://gitea.com/owner/repo"],
+      ["https://gitea.com/gitea/tea/projects/1", "https://gitea.com/gitea/tea"],
+      ["https://gitea.com/owner/repo.git", "https://gitea.com/owner/repo.git"],
+      ["https://gitea.com/gitea/-/projects/1", "https://gitea.com/gitea/-/projects/1"],
+      ["https://gitea.com/gitea/%2D/projects/1", "https://gitea.com/gitea/%2D/projects/1"],
+      ["https://codeberg.org/owner/%2d/projects/2", "https://codeberg.org/owner/%2d/projects/2"],
+      [
+        "https://codeberg.org/owner/repo/projects/2?view=board#top",
+        "https://codeberg.org/owner/repo",
+      ],
+      [
+        "https://alice:example@gitea.com:8443/owner/repo/projects/3",
+        "https://alice:example@gitea.com:8443/owner/repo",
+      ],
+      [
+        "https://forgejo.example.test/git/owner/repo/projects/1",
+        "https://forgejo.example.test/git/owner/repo/projects/1",
+      ],
       // Below a mount path this is a repository named `wiki`.
       [
         "https://forgejo.example.test/git/owner/wiki",
