@@ -60,6 +60,7 @@ describe("workspace file previews", () => {
     ["STATION.M3U", "Audio/MPEGURL; charset=utf-8", "text"],
     ["stream.m3u8", "audio/x-mpegurl", "audio"],
     ["song.mp3", "audio/mpeg", "audio"],
+    ["recording.WAVE", "audio/wav", "audio"],
   ])("classifies playlist and audio preview %s", (name, mimeType, kind) => {
     expect(filePreviewKind({ name, mimeType })).toBe(kind);
   });
@@ -150,6 +151,7 @@ describe("workspace file previews", () => {
 
   it("serves audio in place from the host like video and browser documents", () => {
     expect(hostPreviewMimeTypeFromExtension(".m4a")).toBe("audio/mp4");
+    expect(hostPreviewMimeTypeFromExtension(".WAVE")).toBe("audio/wav");
     expect(hostPreviewMimeTypeFromExtension(".weba")).toBe("audio/webm");
     expect(hostPreviewMimeTypeFromExtension(".mp4")).toBe("video/mp4");
     expect(hostPreviewMimeTypeFromExtension(".txt")).toBeNull();
@@ -167,6 +169,8 @@ describe("media path parsing", () => {
     ["https://example.com/download?name=recording.mp4", null],
     ["/tmp/tone.MP3", "audio"],
     ["tone.webm", "video"],
+    ["https://cdn.example/recording.WAVE?download=1", "audio"],
+    ["recording.wave.exe", null],
   ])("classifies the decoded pathname of %s", (source, kind) => {
     expect(mediaKindFromPath(source)).toBe(kind);
   });
