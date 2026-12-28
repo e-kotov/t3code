@@ -1626,7 +1626,8 @@ describe("MessagesTimeline messages", () => {
     try {
       await screen.rerender(timeline(loaded, [...tail, sent]));
       await vi.waitFor(() => {
-        expect(headerSizes).toContain(0);
+        // The list keeps its h-3 sm:h-4 leading spacer after the control is removed.
+        expect(headerSizes.at(-1) ?? Infinity).toBeLessThanOrEqual(16);
         expectAtEnd("history header removed");
       });
     } finally {
@@ -1692,7 +1693,8 @@ describe("MessagesTimeline messages", () => {
     try {
       await screen.rerender(timeline(false));
       await vi.waitFor(() => {
-        expect(headerSizes).toContain(0);
+        // The list keeps its h-3 sm:h-4 leading spacer after the control is removed.
+        expect(headerSizes.at(-1) ?? Infinity).toBeLessThanOrEqual(16);
         expect(viewport.scrollHeight).toBeLessThan(before);
         expect(row()).not.toBeNull();
         expect(Math.abs(row()!.getBoundingClientRect().top - top)).toBeLessThan(2);
