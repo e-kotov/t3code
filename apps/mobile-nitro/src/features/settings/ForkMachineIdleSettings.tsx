@@ -48,7 +48,6 @@ export function ForkMachineIdleSettings(props: {
   const machine = { settings, capabilities: config.environment.capabilities };
   const state = idleThreadState(machine);
   const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
-  const aware = machine.capabilities?.modelAwareIdlePolicy === true;
   const providerRows = idleThreadProviderRows(machine.capabilities);
   const orchestratorMode = orchestratorIdleMode(policy);
   const modeLabels = {
@@ -85,17 +84,11 @@ export function ForkMachineIdleSettings(props: {
   );
   const description = {
     beforeCacheExpires: hasPolicy
-      ? aware
-        ? m(
-            msg(
-              "Compact eligible Claude, Codex and Antigravity threads before their cache expires. Threads set to Off are left alone; other thread choices follow this machine’s setting. A scheduled run that can reuse the cache takes priority.",
-            ),
-          )
-        : m(
-            msg(
-              "Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.",
-            ),
-          )
+      ? m(
+          msg(
+            "Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.",
+          ),
+        )
       : claudeOnly,
     onReturn: hasPolicy
       ? m(msg("Offer to compact a large idle Claude thread when you come back to it."))

@@ -57,7 +57,6 @@ export function IdleThreadSettings({
   // Upstream servers have one mode, for Claude only and without numbers.
   const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
   const policy = machineIdlePolicy(machine.settings);
-  const aware = machine.capabilities?.modelAwareIdlePolicy === true;
   const providerRows = idleThreadProviderRows(machine.capabilities);
   const orchestratorMode = orchestratorIdleMode(policy);
   const modeLabels = { default: gt`Use default`, custom: gt`Custom`, off: gt`Off` };
@@ -86,9 +85,7 @@ export function IdleThreadSettings({
   const claudeOnlyMachine = gt`This machine covers large idle Claude threads only. “Never” is unavailable while a Claude account has another setting.`;
   const description = {
     beforeCacheExpires: hasPolicy
-      ? aware
-        ? gt`Compact eligible Claude, Codex and Antigravity threads before their cache expires. Threads set to Off are left alone; other thread choices follow this machine’s setting. A scheduled run that can reuse the cache takes priority.`
-        : gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
+      ? gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
       : claudeOnlyMachine,
     onReturn: hasPolicy
       ? gt`Offer to compact a large idle Claude thread when you come back to it.`

@@ -146,9 +146,7 @@ export function IdleThreadSettings(props: {
   const upstream = gt`When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.`;
   const description = {
     beforeCacheExpires: hasPolicy
-      ? machine.capabilities?.modelAwareIdlePolicy === true
-        ? gt`Compact eligible Claude, Codex and Antigravity threads before their cache expires. Threads set to Off are left alone; other thread choices follow this machine’s setting. A scheduled run that can reuse the cache takes priority.`
-        : gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
+      ? gt`Compact a large idle thread once, shortly before its prompt cache should expire. Works with Claude, Codex and Antigravity.`
       : upstream,
     onReturn: hasPolicy
       ? gt`Offer to compact a large idle Claude thread when you come back to it.`
