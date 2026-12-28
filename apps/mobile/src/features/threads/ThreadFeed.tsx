@@ -539,6 +539,9 @@ export interface ThreadFeedProps {
   readonly anchorMessageId: MessageId | null;
   /** A message to scroll to once it is in the feed; see `onJumpedToMessage`. */
   readonly jumpToMessageId?: MessageId | null;
+  readonly jumpRequest?:
+    | import("@t3tools/client-runtime/thread-message-jump").ThreadMessageJumpRequest
+    | null;
   readonly onJumpedToMessage?: () => void;
   /** Open at the last user message instead of the end. */
   readonly openAtLastUserMessage?: boolean;
@@ -4912,7 +4915,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   useEffect(() => {
     if (jumpIndex !== null) return landJump(jumpIndex);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Jumping to a different message whose row index is unchanged must still land the jump.
-  }, [jumpToMessageId, jumpIndex]);
+  }, [jumpToMessageId, jumpIndex, props.jumpRequest]);
 
   const viewportRef = useRef<ViewInstance>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this feed so read aloud can scroll the word it reads into view

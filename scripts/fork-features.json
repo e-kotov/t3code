@@ -331,8 +331,12 @@
     {
       "id": "mobile-thread-actions",
       "group": "Devices and Android",
-      "summary": "settle, snooze and retitle from an open thread on mobile",
-      "tests": ["apps/mobile/src/features/threads/thread-header-actions-menu.test.ts"]
+      "summary": "settle, snooze, retitle, view scheduled tasks and find text from an open thread on React Native and Nitro",
+      "tests": [
+        "apps/mobile/src/features/threads/thread-header-actions-menu.test.ts",
+        "packages/client-runtime/src/forkMobileThreadFind.test.ts",
+        "packages/client-runtime/src/scheduledTaskSearch.test.ts"
+      ]
     },
     {
       "id": "citations",

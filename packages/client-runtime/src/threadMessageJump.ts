@@ -14,31 +14,43 @@ import {
 // the feed is there or the message cannot be found. A request whose thread
 // never showed lapses, so a later plain open does not jump, as on web.
 const PENDING_JUMP_MS = 30_000;
-let pending: {
+export interface ThreadMessageJumpRequest {
   readonly threadKey: string;
   readonly messageId: MessageId;
   readonly at: number;
-} | null = null;
+}
+let pending: ThreadMessageJumpRequest | null = null;
 const listeners = new Set<() => void>();
 
 function notify() {
   for (const listener of listeners) listener();
 }
 
-export function requestThreadMessageJump(threadKey: string, messageId: MessageId): void {
-  pending = { threadKey, messageId, at: Date.now() };
+export function requestThreadMessageJump(threadKey: string, messageId: MessageId): () => void {
+  const request = { threadKey, messageId, at: Date.now() };
+  pending = request;
   notify();
+  return () => finishThreadMessageJump(threadKey, request);
 }
 
-/** The message this thread should open at, if a palette pick asked for one. */
-export function pendingThreadMessageJump(threadKey: string): MessageId | null {
+/** The request this thread should open at, including its unique object identity. */
+export function pendingThreadMessageJumpRequest(
+  threadKey: string,
+): ThreadMessageJumpRequest | null {
   return pending?.threadKey === threadKey && Date.now() - pending.at < PENDING_JUMP_MS
-    ? pending.messageId
+    ? pending
     : null;
 }
 
-export function finishThreadMessageJump(threadKey: string): void {
-  if (pending?.threadKey !== threadKey) return;
+export function pendingThreadMessageJump(threadKey: string): MessageId | null {
+  return pendingThreadMessageJumpRequest(threadKey)?.messageId ?? null;
+}
+
+export function finishThreadMessageJump(
+  threadKey: string,
+  request?: ThreadMessageJumpRequest | null,
+): void {
+  if (pending?.threadKey !== threadKey || (request !== undefined && pending !== request)) return;
   pending = null;
   notify();
 }
