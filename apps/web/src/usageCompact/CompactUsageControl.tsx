@@ -503,11 +503,8 @@ export function CompactUsageControl({
                                 />
                               </div>
                               {window.blockedBy ? (
-                                <div
-                                  className="mt-1 text-right text-3xs text-muted-foreground"
-                                  title={window.blockedBy}
-                                >
-                                  <T>Unavailable</T>
+                                <div className="mt-1 text-right text-3xs text-muted-foreground">
+                                  {gt`Unavailable`}
                                 </div>
                               ) : resetAt !== null ? (
                                 <div className="mt-1 flex items-baseline justify-between gap-2 font-mono text-3xs tabular-nums text-muted-foreground">

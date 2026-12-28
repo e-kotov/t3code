@@ -1,4 +1,4 @@
-import { msg, T, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { blockingHttpQuotaWindow } from "@t3tools/shared/forkQuotaAvailability";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
@@ -73,6 +73,7 @@ function QuotaPoolCard({
   readonly now: number;
 }) {
   const m = useMessages();
+  const gt = useGT();
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const tightestLeft = Math.min(
     ...rows.map(({ window, blockedBy }) => (!showUsed && blockedBy ? 0 : remainingPercent(window))),
@@ -121,8 +122,8 @@ function QuotaPoolCard({
                     {displayed}%
                   </span>
                   {blockedBy ? (
-                    <span className="text-muted-foreground" title={blockedBy}>
-                      <T>Unavailable</T>
+                    <span className="text-muted-foreground">
+                      {gt`Unavailable`} · {blockedBy}
                     </span>
                   ) : null}
                   {refill ? (

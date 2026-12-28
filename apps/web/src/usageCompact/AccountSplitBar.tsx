@@ -145,15 +145,17 @@ function AccountRow({
             {`${rawRemaining}%`}
           </span>
           {blocked ? (
-            <span
-              className="col-span-2 text-right text-muted-foreground"
-              title={`${segment.blockedBy}${segment.reportedResetAt ? ` · ↻ ${formatResetWeekdayTime(segment.reportedResetAt, { hour12 })}` : ""}`}
-            >
-              {gt`Unavailable`}
-              {segment.reportedResetAt
-                ? ` · ↻ ${formatResetWeekdayTime(segment.reportedResetAt, { hour12 })}`
-                : ""}
-            </span>
+            <Tooltip>
+              <TooltipTrigger
+                render={<span className="col-span-2 text-right text-muted-foreground" />}
+              >
+                {gt`Unavailable`}
+                {segment.reportedResetAt
+                  ? ` · ↻ ${formatResetWeekdayTime(segment.reportedResetAt, { hour12 })}`
+                  : ""}
+              </TooltipTrigger>
+              <TooltipPopup>{segment.blockedBy}</TooltipPopup>
+            </Tooltip>
           ) : segment.resetAt !== null ? (
             <>
               <span
@@ -219,7 +221,6 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
                   : gt`${{ name }}: ${{ remaining: segment.remaining }}% left`
               }
               data-quota-blocked={segment.blockedBy !== undefined || undefined}
-              title={segment.blockedBy ? `${unavailable} · ${segment.blockedBy}` : undefined}
               className="relative h-1.5 rounded-full bg-muted"
             >
               <span
