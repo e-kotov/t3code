@@ -108,7 +108,7 @@ describe("DesktopPreReadyPlatform", () => {
               Layer.provide(DesktopConfig.layerTest({ XDG_DATA_HOME: "/xdg" })),
             ),
           );
-          assert.equal(process.env.NO_AT_BRIDGE, launchValue);
+          assert.equal((yield* HostProcess.Environment).NO_AT_BRIDGE, launchValue);
           const ready = onceMock.mock.calls.find(([event]) => event === "ready")?.[1];
           if (platform !== "linux") {
             assert.isUndefined(ready);
@@ -117,7 +117,7 @@ describe("DesktopPreReadyPlatform", () => {
           assert.isFunction(ready);
           vi.stubEnv("NO_AT_BRIDGE", "1");
           ready?.();
-          assert.equal(process.env.NO_AT_BRIDGE, launchValue);
+          assert.equal((yield* HostProcess.Environment).NO_AT_BRIDGE, launchValue);
         }),
       ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
     },
