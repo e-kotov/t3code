@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import { applyServerSettingsPatch } from "./serverSettings.ts";
 import {
   cacheWarmingEnabled,
+  cannotCopyOrchestratorIdleSetting,
   effectiveLegacyIdleSettings,
   legacyCacheWarmingMigration,
   cachePolicyChoices,
@@ -20,6 +21,7 @@ import {
   idleThreadState,
   resolveThreadIdleCompaction,
   sameIdleThreadSettings,
+  sameSupportedIdleThreadSettings,
   showIdleCompactionPlaceholder,
   threadCachePolicy,
 } from "./threadCachePolicy.ts";
@@ -194,6 +196,25 @@ it("decodes older machine policies and round-trips an optional Orchestrator over
     applyServerSettingsPatch(saved, copyIdleThreadSettingsPatch(source, target)!).machineIdlePolicy,
   ).toEqual(old.machineIdlePolicy);
 });
+
+it.each(["off", { idleMinutes: 45, minContextTokens: 350_000 }] as const)(
+  "distinguishes an unsupported Orchestrator %s from matching settings",
+  (antigravityOrchestrator) => {
+    const base = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      machineIdlePolicy: { mode: "compact" },
+    });
+    const settings = applyServerSettingsPatch(base, {
+      machineIdlePolicy: { antigravityOrchestrator },
+    });
+    const source = { settings, capabilities: { machineIdlePolicy: true, modelAwareIdlePolicy: true } };
+    const target = { settings: base, capabilities: { machineIdlePolicy: true } };
+    expect(sameIdleThreadSettings(source, target)).toBe(false);
+    expect(sameIdleThreadSettings(target, source)).toBe(false);
+    expect(cannotCopyOrchestratorIdleSetting(source, target)).toBe(true);
+    expect(sameSupportedIdleThreadSettings(source, target)).toBe(true);
+    expect(copyIdleThreadSettingsPatch(source, target)).toEqual({ machineIdlePolicy: base.machineIdlePolicy });
+  },
+);
 
 it("exposes a thread’s Off override while deferring older choices to the machine", () => {
   const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {

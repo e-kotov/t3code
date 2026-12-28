@@ -2,6 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
+  cannotCopyOrchestratorIdleSetting,
   claudeAccountPreventsNever,
   copyIdleThreadSettingsPatch,
   IDLE_THREAD_DEFAULTS,
@@ -14,6 +15,7 @@ import {
   orchestratorIdleMode,
   orchestratorIdleModePatch,
   sameIdleThreadSettings,
+  sameSupportedIdleThreadSettings,
   type IdleThreadMachine,
   type IdleThreadProvider,
 } from "@t3tools/shared/threadCachePolicy";
@@ -234,7 +236,9 @@ function OtherMachinesRow({
 }: Parameters<typeof IdleThreadSettings>[0]) {
   const gt = useGT();
   const [saving, setSaving] = useState(false);
-  const different = others.filter((other) => !sameIdleThreadSettings(machine, other));
+  const different = others.filter((other) => !sameSupportedIdleThreadSettings(machine, other));
+  const mismatched = others.filter((other) => !sameIdleThreadSettings(machine, other));
+  const withoutOrchestrator = others.filter((other) => cannotCopyOrchestratorIdleSetting(machine, other));
   // Upstream servers take the mode, for Claude only and without the numbers.
   const claudeOnly = others.filter((other) => other.capabilities?.machineIdlePolicy !== true);
   const applyEverywhere = async () => {
@@ -247,19 +251,23 @@ function OtherMachinesRow({
     ).finally(() => setSaving(false));
     if (failed.flat().length > 0) onFailed(failed.flat());
   };
+  const status = [
+    claudeOnly.length > 0 && idleThreadState(machine) === "beforeCacheExpires"
+      ? gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`
+      : null,
+    withoutOrchestrator.length > 0
+      ? `Antigravity Orchestrator · ${gt`Update T3 Code on ${{ host: withoutOrchestrator.map((other) => other.label).join(", ") }}.`}`
+      : null,
+  ].filter(Boolean).join(" ");
   return (
     <SettingsRow
       title={gt`Other connected machines`}
       description={
-        different.length === 0
+        mismatched.length === 0
           ? gt`All of them use these settings.`
-          : gt`Different on ${{ machines: different.map((other) => other.label).join(", ") }}.`
+          : gt`Different on ${{ machines: mismatched.map((other) => other.label).join(", ") }}.`
       }
-      status={
-        claudeOnly.length > 0 && idleThreadState(machine) === "beforeCacheExpires"
-          ? gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`
-          : undefined
-      }
+      status={status || undefined}
       control={
         <Button
           size="sm"

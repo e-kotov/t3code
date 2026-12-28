@@ -287,11 +287,11 @@ it("applies the selected provider delay and context cutoff to machine compaction
 });
 
 it("uses Orchestrator limits without changing direct Antigravity compaction", () => {
-  const base = records();
-  base.providerThreads = [
-    { ...base.providerThreads[0]!, driver: ProviderDriverKind.make("antigravity") },
-  ];
-  const allowed = (model: string, patch: ServerSettingsPatch, after: number) => {
+  const allowed = (model: string, patch: ServerSettingsPatch, after: number, usedTokens = 250_000) => {
+    const base = records({ usedTokens });
+    base.providerThreads = [
+      { ...base.providerThreads[0]!, driver: ProviderDriverKind.make("antigravity") },
+    ];
     const selected = { ...modelSelection, model };
     const projection = {
       ...base,
@@ -308,10 +308,15 @@ it("uses Orchestrator limits without changing direct Antigravity compaction", ()
   };
   const orchestrator = "gemini-pro-orchestrator-neon";
   const direct = "gemini-4-neon";
-  const inherited = { machineIdlePolicy: { mode: "compact" } } as const;
-  const custom = {
+  const inherited = {
     machineIdlePolicy: {
       mode: "compact",
+      antigravity: { idleMinutes: 49, minContextTokens: 230_000 },
+    },
+  } as const;
+  const custom = {
+    machineIdlePolicy: {
+      ...inherited.machineIdlePolicy,
       antigravityOrchestrator: { idleMinutes: 45, minContextTokens: 300_000 },
     },
   } as const;
@@ -321,10 +326,13 @@ it("uses Orchestrator limits without changing direct Antigravity compaction", ()
       antigravityOrchestrator: { idleMinutes: 45 },
     },
   } as const;
-  expect(allowed(orchestrator, inherited, 55)).toBe(true);
+  expect(allowed(orchestrator, inherited, 48, 230_000)).toBe(false);
+  expect(allowed(orchestrator, inherited, 49, 229_999)).toBe(false);
+  expect(allowed(orchestrator, inherited, 49, 230_000)).toBe(true);
   expect(allowed(orchestrator, custom, 45)).toBe(false);
+  expect(allowed(orchestrator, custom, 45, 300_000)).toBe(true);
   expect(allowed(orchestrator, earlier, 45)).toBe(true);
-  expect(allowed(direct, custom, 55)).toBe(true);
+  expect(allowed(direct, custom, 49)).toBe(true);
   expect(
     allowed(
       orchestrator,
@@ -417,21 +425,29 @@ it("compacts on the machine timer whoever started the last turn, while warming n
   );
 });
 
-it.effect.each([
-  { driver: "claudeAgent", next: 58, idle: 55, compact: false },
-  { driver: "claudeAgent", next: 60, idle: 55, compact: true },
-  { driver: "antigravity", next: 56, idle: 50, compact: false },
-  { driver: "antigravity", next: 61, idle: 50, compact: true },
-  { driver: "codex", next: 120, idle: 115, compact: false },
-  { driver: "codex", next: null, idle: 115, compact: true },
-  { driver: "antigravity", next: 56, idle: 50, mode: "fresh_session", compact: true },
-  { driver: "antigravity", next: 56, idle: 50, enabled: false, compact: true },
-] as const)(
-  "considers the next $driver scheduled slot ($next, $mode, $enabled) before compacting",
-  (scenario) =>
+const scheduledTaskId = ScheduledTaskId.make("task-1");
+const scheduledSlot = (next: number | null, patch: Partial<ScheduledTask> = {}) =>
+  ({
+    id: scheduledTaskId,
+    enabled: true,
+    threadId,
+    threadMode: "continue",
+    nextRunAt: next === null ? null : DateTime.formatIso(at(next * MINUTE_MS)),
+    ...patch,
+  }) as ScheduledTask;
+
+function checkMachineIdleTimer(scenario: {
+  readonly driver: "claudeAgent" | "antigravity" | "codex";
+  readonly idle: number;
+  readonly tasks: ReadonlyArray<ScheduledTask>;
+  readonly scheduledOrigin?: boolean;
+  readonly afterDeferral?: ReadonlyArray<ScheduledTask>;
+  readonly changeAfterMs?: number;
+  readonly compactAt: number | null;
+}) {
+  return (
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW_MS);
-      const taskId = ScheduledTaskId.make("task-1");
       const data = records(
         scenario.driver === "claudeAgent" ? { cacheExpiresInMs: 59 * MINUTE_MS } : {},
       );
@@ -440,6 +456,7 @@ it.effect.each([
       ];
       const run = data.runs[0]!;
       const armed = yield* Deferred.make<void>();
+      const listed = yield* Deferred.make<void>();
       const finished = yield* Deferred.make<void>();
       const dispatchedAt: Array<number> = [];
       const tracer = Tracer.make({
@@ -501,20 +518,14 @@ it.effect.each([
         }),
       ).pipe(Layer.provide(runtime));
       const unsupported = () => Effect.die("Unexpected ScheduledTaskService call");
-      const task = {
-        id: taskId,
-        enabled: !("enabled" in scenario) || scenario.enabled,
-        threadId,
-        threadMode: "mode" in scenario ? scenario.mode : "continue",
-        nextRunAt:
-          scenario.next === null ? null : DateTime.formatIso(at(scenario.next * MINUTE_MS)),
-      } as ScheduledTask;
+      let tasks = scenario.tasks;
       const layerScheduledTasks = Layer.succeed(
         ScheduledTaskService.ScheduledTaskService,
         ScheduledTaskService.ScheduledTaskService.of({
-          list: () => Effect.succeed({ tasks: [task] }),
-          find: () => Effect.succeed(task),
-          findSettled: () => Effect.succeed(task),
+          list: () =>
+            Effect.sync(() => ({ tasks })).pipe(Effect.tap(() => Deferred.succeed(listed, undefined))),
+          find: (id) => Effect.sync(() => tasks.find((task) => task.id === id) ?? null),
+          findSettled: (id) => Effect.sync(() => tasks.find((task) => task.id === id) ?? null),
           subscribeList: () => Stream.empty,
           upsert: unsupported,
           setEnabled: unsupported,
@@ -544,7 +555,10 @@ it.effect.each([
               ...base,
               id: EventId.make("message"),
               type: "message.updated",
-              payload: data.messages[0]!,
+              payload: {
+                ...data.messages[0]!,
+                ...(scenario.scheduledOrigin ? { scheduledTaskId } : {}),
+              },
             },
             // Still running, so only its completion below can arm the timer.
             {
@@ -571,9 +585,19 @@ it.effect.each([
           ],
         });
         yield* Deferred.await(armed);
-        yield* TestClock.adjust(scenario.idle * MINUTE_MS);
+        yield* TestClock.adjust(scenario.idle * MINUTE_MS - 1);
+        expect(dispatchedAt).toEqual([]);
+        yield* TestClock.adjust(1);
+        if (scenario.afterDeferral !== undefined) {
+          expect(dispatchedAt).toEqual([]);
+          yield* Deferred.await(listed);
+          if (scenario.changeAfterMs !== undefined) yield* TestClock.adjust(scenario.changeAfterMs);
+          tasks = scenario.afterDeferral;
+        }
+        if (scenario.compactAt !== scenario.idle * MINUTE_MS)
+          yield* TestClock.adjust(6 * MINUTE_MS);
         yield* Deferred.await(finished);
-        expect(dispatchedAt).toEqual(scenario.compact ? [scenario.idle * MINUTE_MS] : []);
+        expect(dispatchedAt).toEqual(scenario.compactAt === null ? [] : [scenario.compactAt]);
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -585,8 +609,60 @@ it.effect.each([
           ),
         ),
         Effect.withTracer(tracer),
+        Effect.scoped,
       );
-    }),
+    })
+  );
+}
+
+it.effect.each([
+  { driver: "claudeAgent", idle: 55, warm: 58, control: [scheduledSlot(60)] },
+  { driver: "antigravity", idle: 50, warm: 56, control: [scheduledSlot(61)] },
+  { driver: "codex", idle: 115, warm: 120, control: [scheduledSlot(null)] },
+  { driver: "antigravity", idle: 50, warm: 56, control: [scheduledSlot(56, { threadMode: "fresh_session" })] },
+  { driver: "antigravity", idle: 50, warm: 56, control: [scheduledSlot(56, { enabled: false })] },
+  { driver: "antigravity", idle: 50, warm: 56, control: [scheduledSlot(56, { threadId: ThreadId.make("other-thread") })] },
+  { driver: "antigravity", idle: 50, warm: 56, control: [] },
+] as const)("defers for a warm $driver continuation but not for $control", (scenario) =>
+  Effect.gen(function* () {
+    const scheduledOrigin = scenario.driver === "claudeAgent";
+    yield* checkMachineIdleTimer({
+      ...scenario,
+      scheduledOrigin,
+      tasks: scenario.control,
+      compactAt: scenario.idle * MINUTE_MS,
+    });
+    yield* checkMachineIdleTimer({
+      ...scenario,
+      scheduledOrigin,
+      tasks: [scheduledSlot(scenario.warm)],
+      compactAt: null,
+    });
+  }),
+);
+
+it.effect.each([
+  { change: "is paused", afterDeferral: [scheduledSlot(56, { enabled: false })] },
+  { change: "skips its slot", afterDeferral: [scheduledSlot(61)] },
+])("compacts within the same idle window when the scheduled task $change", ({ afterDeferral }) =>
+  checkMachineIdleTimer({
+    driver: "antigravity",
+    idle: 50,
+    tasks: [scheduledSlot(56)],
+    afterDeferral,
+    compactAt: 50 * MINUTE_MS + 30_000,
+  }),
+);
+
+it.effect("never resumes a deferred compaction after estimated expiry", () =>
+  checkMachineIdleTimer({
+    driver: "antigravity",
+    idle: 58,
+    tasks: [scheduledSlot(59)],
+    afterDeferral: [],
+    changeAfterMs: 2 * MINUTE_MS,
+    compactAt: null,
+  }),
 );
 
 it("blocks stale machine warm commands and compaction after a synthetic warm turn", () => {

@@ -144,6 +144,20 @@ it("switches Antigravity Orchestrator from inherited settings to Off", async () 
   });
 });
 
+it("names an older machine that cannot apply Orchestrator Off", async () => {
+  const source = machine(
+    "Current",
+    { machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" } },
+    { ...FORK, modelAwareIdlePolicy: true },
+  );
+  const older = machine("Older", { machineIdlePolicy: { mode: "compact" } });
+  const { element } = view(source, [older]);
+  await using screen = await render(element);
+  await expect.element(screen.getByText("Different on Older.")).toBeVisible();
+  await expect.element(screen.getByText("Antigravity Orchestrator · Update T3 Code on Older.")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Use on all machines" })).toBeDisabled();
+});
+
 it("copies the mode and numbers to every machine that differs and names the ones that fail", async () => {
   const mac = machine("Mac", {
     machineIdlePolicy: { mode: "compact", codex: { idleMinutes: 25 } },

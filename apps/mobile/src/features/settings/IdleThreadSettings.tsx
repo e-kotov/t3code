@@ -2,6 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
+  cannotCopyOrchestratorIdleSetting,
   copyIdleThreadSettingsPatch,
   IDLE_THREAD_DEFAULTS,
   idleThreadModePatch,
@@ -13,6 +14,7 @@ import {
   orchestratorIdleMode,
   orchestratorIdleModePatch,
   sameIdleThreadSettings,
+  sameSupportedIdleThreadSettings,
   type IdleThreadMachine,
 } from "@t3tools/shared/threadCachePolicy";
 import { useGT, useMessages } from "gt-react-native";
@@ -61,7 +63,9 @@ export function IdleThreadSettings({
   // Copying waits for this, so a change this machine refuses never reaches the others.
   const save = async (patch: ServerSettingsPatch) =>
     canWrite && track(onSave(machine.environmentId, patch));
-  const different = others.filter((other) => !sameIdleThreadSettings(machine, other));
+  const different = others.filter((other) => !sameSupportedIdleThreadSettings(machine, other));
+  const mismatched = others.filter((other) => !sameIdleThreadSettings(machine, other));
+  const withoutOrchestrator = others.filter((other) => cannotCopyOrchestratorIdleSetting(machine, other));
   const claudeOnly = others.filter((other) => other.capabilities?.machineIdlePolicy !== true);
   const applyEverywhere = async () => {
     const outcomes = await Promise.all(
@@ -120,13 +124,18 @@ export function IdleThreadSettings({
           <Text className="text-sm text-foreground-muted">
             {failed.length > 0
               ? gt`Could not save on ${{ machines: failed.join(", ") }}.`
-              : different.length === 0
+              : mismatched.length === 0
                 ? gt`Your other connected machines use these settings too.`
-                : gt`Different on ${{ machines: different.map((other) => other.label).join(", ") }}.`}
+                : gt`Different on ${{ machines: mismatched.map((other) => other.label).join(", ") }}.`}
           </Text>
           {state === "beforeCacheExpires" && claudeOnly.length > 0 ? (
             <Text className="text-sm text-foreground-muted">
               {gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`}
+            </Text>
+          ) : null}
+          {withoutOrchestrator.length > 0 ? (
+            <Text className="text-sm text-foreground-muted">
+              {`Antigravity Orchestrator · ${gt`Update T3 Code on ${{ host: withoutOrchestrator.map((other) => other.label).join(", ") }}.`}`}
             </Text>
           ) : null}
           <Pressable

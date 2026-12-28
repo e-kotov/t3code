@@ -190,7 +190,33 @@ export function copyIdleThreadSettingsPatch(
   };
 }
 
+export function cannotCopyOrchestratorIdleSetting(
+  source: IdleThreadMachine,
+  target: IdleThreadMachine,
+): boolean {
+  const policy = source.settings.machineIdlePolicy;
+  return (
+    policy?.mode === "compact" &&
+    policy.antigravityOrchestrator !== undefined &&
+    source.capabilities?.modelAwareIdlePolicy === true &&
+    target.capabilities?.machineIdlePolicy === true &&
+    target.capabilities.modelAwareIdlePolicy !== true
+  );
+}
+
 export function sameIdleThreadSettings(left: IdleThreadMachine, right: IdleThreadMachine): boolean {
+  return (
+    !cannotCopyOrchestratorIdleSetting(left, right) &&
+    !cannotCopyOrchestratorIdleSetting(right, left) &&
+    sameSupportedIdleThreadSettings(left, right)
+  );
+}
+
+/** Compare only what can be copied, so an unsupported setting does not enable a no-op copy. */
+export function sameSupportedIdleThreadSettings(
+  left: IdleThreadMachine,
+  right: IdleThreadMachine,
+): boolean {
   const state = idleThreadState(left);
   if (state !== idleThreadState(right)) return false;
   const [a, b] = [left.settings.machineIdlePolicy, right.settings.machineIdlePolicy];

@@ -18,7 +18,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import { resolveThreadIdleCompaction } from "@t3tools/shared/threadCachePolicy";
 import { watchThreadCachePolicies } from "./ThreadCachePolicyService.ts";
-import { dispatchIdleCompaction } from "./ThreadCachePolicyDispatch.ts";
+import { makeIdleCompactionDispatch } from "./ThreadCachePolicyDispatch.ts";
 
 function continuesThread(task: ScheduledTask, threadId: ThreadId): boolean {
   return task.enabled && task.threadId === threadId && scheduledTaskThreadMode(task) === "continue";
@@ -67,6 +67,7 @@ export const make = Effect.gen(function* () {
         readonly freshContext?: boolean | undefined;
       },
     ) {
+      const dispatch = makeIdleCompactionDispatch(orchestrator, scheduledTasks);
       let run = completedRun;
       // Loops after the wait or a retarget: the thread may have moved on.
       while (true) {
@@ -204,11 +205,11 @@ export const make = Effect.gen(function* () {
           )
             return;
         }
-        const submission = yield* dispatchIdleCompaction(orchestrator, scheduledTasks, {
+        const submission = yield* dispatch({
           threadId,
           runId: run.id,
           machinePolicy: current.machineIdlePolicy !== undefined,
-          remainingMs: window.endMs - nowMs,
+          endMs: window.endMs,
           cacheExpiryMs: compactNow ? undefined : window.cacheExpiryMs,
         });
         if (submission === "retry") continue;
