@@ -9331,6 +9331,7 @@
   "176ce8620de31eda": "Alla använder de här inställningarna.",
   "5735167603d45c88": ["Annorlunda på ", ["machines"], "."],
   "7a18df31c4a9b294": ["På ", ["machines"], " gäller detta bara Claude och dina värden används inte."],
+  "1541fc5e6eea84ca": ["Överhoppade maskiner: ", ["machines"], ". Uppdatera T3 Code för att kopiera inställningen för ", ["provider"], "."],
   "cf63fa281bd01eac": "Använd på alla datorer",
   "4a086cfde236d77b": "Komprimerar senast två minuter innan cachen går ut.",
   "f64fb7d060dcc850": "Rapporterar inte när cachen går ut, så tiden är en uppskattning.",

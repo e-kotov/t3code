@@ -13,6 +13,8 @@ import {
   cachePolicyDriver,
   supportsThreadCachePolicy,
   threadCachePolicy,
+  threadCacheMenuMode,
+  visibleThreadCachePolicy,
 } from "@t3tools/shared/threadCachePolicy";
 import { supportsNeonCacheWarming } from "@t3tools/shared/cacheHud";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -36,8 +38,14 @@ async function showCachePolicyMenu<T extends string>(
   const api = readLocalApi();
   if (!api) return null;
   const settings = appAtomRegistry.get(serverEnvironment.settingsValueAtom(thread.environmentId));
-  if (!settings || settings.machineIdlePolicy !== undefined)
-    return api.contextMenu.show(items, position, source, options);
+  if (!settings) return api.contextMenu.show(items, position, source, options);
+  const config =
+    settings.machineIdlePolicy === undefined
+      ? undefined
+      : appAtomRegistry.get(serverEnvironment.configValueAtom(thread.environmentId));
+  const mode = threadCacheMenuMode(settings, config?.environment.capabilities);
+  if (mode === "hidden") return api.contextMenu.show(items, position, source, options);
+  const machine = mode === "machine";
   const driver = cachePolicyDriver(
     settings,
     thread.modelSelection.instanceId,
@@ -48,11 +56,11 @@ async function showCachePolicyMenu<T extends string>(
     supportsNeonCacheWarming(
       appAtomRegistry.get(serverEnvironment.configValueAtom(thread.environmentId)),
     );
-  if (!supportsThreadCachePolicy(driver, thread.modelSelection.model, neonCacheWarming))
+  if (!supportsThreadCachePolicy(driver, thread.modelSelection.model, neonCacheWarming, machine))
     return api.contextMenu.show(items, position, source, options);
-  const policy = threadCachePolicy(settings, thread.id);
+  const policy = visibleThreadCachePolicy(threadCachePolicy(settings, thread.id), machine);
   const canWrite = readEnvironmentScope(thread.environmentId, AuthSettingsWriteScope);
-  const choices = cachePolicyChoices(driver);
+  const choices = cachePolicyChoices(driver, machine);
   const selected = await api.contextMenu.show<string>(
     [
       ...items,

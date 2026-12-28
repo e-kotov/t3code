@@ -55,7 +55,7 @@ function view(
   others: ReadonlyArray<IdleThreadMachineTarget> = [],
   unsaved = false,
 ) {
-  const onSave = vi.fn<(patch: ServerSettingsPatch) => void>();
+  const onSave = vi.fn<(patch: ServerSettingsPatch, onFailed?: () => void) => void>();
   const onSaveElsewhere = vi.fn(async (other: IdleThreadMachineTarget) => other.label !== "Phone");
   const onFailed = vi.fn<(machines: ReadonlyArray<string>) => void>();
   return {
@@ -106,9 +106,10 @@ it("changes the cutoffs under Advanced and refuses a Claude wait past its cache"
   await userEvent.clear(cutoff);
   await userEvent.type(cutoff, "150");
   await userEvent.keyboard("{Enter}");
-  expect(onSave).toHaveBeenCalledExactlyOnceWith({
-    machineIdlePolicy: { claudeAgent: { minContextTokens: 150_000 } },
-  });
+  expect(onSave).toHaveBeenCalledExactlyOnceWith(
+    { machineIdlePolicy: { claudeAgent: { minContextTokens: 150_000 } } },
+    expect.any(Function),
+  );
   const wait = screen.getByRole("spinbutton", { name: "Claude · Idle time (min)" });
   await userEvent.clear(wait);
   await userEvent.type(wait, "70");
@@ -116,6 +117,97 @@ it("changes the cutoffs under Advanced and refuses a Claude wait past its cache"
   await expect.element(wait).toHaveValue(55);
   expect(onSave).toHaveBeenCalledTimes(1);
 });
+
+it("switches Antigravity Orchestrator from inherited settings to Off", async () => {
+  const { element, onSave } = view(
+    machine(
+      "Mac",
+      { machineIdlePolicy: { mode: "compact" } },
+      {
+        ...FORK,
+        modelAwareIdlePolicy: true,
+      },
+    ),
+  );
+  await using screen = await render(element);
+  await screen.getByRole("button", { name: "Advanced" }).click();
+  const mode = screen.getByRole("combobox", { name: "Antigravity Orchestrator" });
+  await expect.element(mode).toHaveTextContent("Use default");
+  if (import.meta.env.VITE_MACHINE_IDLE_CAPTURE === "1") {
+    await page
+      .getByTestId("idle-settings-capture")
+      .screenshot({ path: "../../../../../.t3/idle-policy-evidence/orchestrator.png" });
+  }
+  await mode.click();
+  await page.getByRole("option", { name: "Off", exact: true }).click();
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({
+    machineIdlePolicy: { antigravityOrchestrator: "off" },
+  });
+});
+
+it("restores a rejected Orchestrator number edit and follows the refreshed mode", async () => {
+  const capabilities = { ...FORK, modelAwareIdlePolicy: true };
+  const custom = view(
+    machine(
+      "Mac",
+      {
+        machineIdlePolicy: { mode: "compact", antigravityOrchestrator: {} },
+      },
+      capabilities,
+    ),
+  );
+  await using screen = await render(custom.element);
+  await screen.getByRole("button", { name: "Advanced" }).click();
+  const wait = screen.getByRole("spinbutton", {
+    name: "Antigravity Orchestrator · Idle time (min)",
+  });
+  await userEvent.clear(wait);
+  await userEvent.type(wait, "42");
+  await userEvent.keyboard("{Enter}");
+  expect(custom.onSave).toHaveBeenCalledExactlyOnceWith(
+    { machineIdlePolicy: { antigravityOrchestrator: { idleMinutes: 42 } } },
+    expect.any(Function),
+  );
+  const [, reject] = custom.onSave.mock.calls[0]!;
+  reject!();
+  await expect.element(wait).toHaveValue(55);
+  const off = view(
+    machine(
+      "Mac",
+      {
+        machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" },
+      },
+      capabilities,
+    ),
+  );
+  await screen.rerender(off.element);
+  await expect.element(wait).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("combobox", { name: "Antigravity Orchestrator" }))
+    .toHaveTextContent("Off");
+  expect(off.onSave).not.toHaveBeenCalled();
+});
+
+it.each(["off", { idleMinutes: 45, minContextTokens: 350_000 }] as const)(
+  "skips older machines that cannot copy Orchestrator %s",
+  async (antigravityOrchestrator) => {
+    const source = machine(
+      "Current",
+      { machineIdlePolicy: { mode: "compact", antigravityOrchestrator } },
+      { ...FORK, modelAwareIdlePolicy: true },
+    );
+    const unknown = { ...machine("Unknown"), capabilities: undefined };
+    const { element } = view(source, [machine("Older"), machine("Upstream", {}, {}), unknown]);
+    await using screen = await render(element);
+    await expect.element(screen.getByText("Different on Older, Upstream, Unknown.")).toBeVisible();
+    await expect
+      .element(screen.getByText(/Skipped Older, Upstream, Unknown:.*Antigravity Orchestrator/))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Use on all machines" }))
+      .toBeDisabled();
+  },
+);
 
 it("copies the mode and numbers to every machine that differs and names the ones that fail", async () => {
   const mac = machine("Mac", {

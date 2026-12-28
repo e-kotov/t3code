@@ -1,15 +1,22 @@
 import { useAtomValue } from "@effect/atom-react";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  atomCommandFailureMessage,
+  isAtomCommandInterrupted,
+  runAtomCommand,
+} from "@t3tools/client-runtime/state/runtime";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
-  IDLE_THREAD_PROVIDERS,
   idleThreadModePatch,
+  idleThreadProviderRows,
   idleThreadState,
   MAX_IDLE_MINUTES,
   machineIdlePolicy,
+  ORCHESTRATOR_IDLE_MODES,
+  orchestratorIdleMode,
+  orchestratorIdleModePatch,
 } from "@t3tools/shared/threadCachePolicy";
 import { msg } from "gt-i18n";
 import { View } from "nitro-ui-renderer";
@@ -18,7 +25,7 @@ import { useMessages } from "../../i18n/messages.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
-import { prompt } from "../../ui/uikit.ts";
+import { alert, prompt } from "../../ui/uikit.ts";
 import { ChoiceRow } from "./controls.tsx";
 import { settingsTargetsAtom } from "./EnvironmentPicker.tsx";
 import {
@@ -45,11 +52,21 @@ export function ForkMachineIdleSettings(props: {
   const machine = { settings, capabilities: config.environment.capabilities };
   const state = idleThreadState(machine);
   const hasPolicy = machine.capabilities?.machineIdlePolicy === true;
+  const providerRows = idleThreadProviderRows(machine.capabilities);
+  const orchestratorMode = orchestratorIdleMode(policy);
+  const modeLabels = {
+    default: m(msg("Use default")),
+    custom: m(msg("Custom")),
+    off: m(msg("Off")),
+  };
   const save = (patch: ServerSettingsPatch) => {
     if (!canWrite) return;
     void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
       environmentId,
       input: { patch },
+    }).then((result) => {
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result))
+        alert(m(msg("Could not save settings")), atomCommandFailureMessage(result, m));
     });
   };
   const editNumber = async (input: {
@@ -113,44 +130,62 @@ export function ForkMachineIdleSettings(props: {
         })}
       </GroupedSection>
       {hasPolicy && state === "beforeCacheExpires"
-        ? IDLE_THREAD_PROVIDERS.map(({ driver, label }) => {
+        ? providerRows.map(({ driver, label }) => {
+            const current = policy[driver];
+            const custom = driver === "antigravityOrchestrator";
+            const limits = typeof current === "object" ? current : null;
             const idleTitle = m(msg("Idle time (min)"));
             const contextTitle = m(msg("Minimum context (k tokens)"));
-            const contextThousands = policy[driver].minContextTokens / 1_000;
+            const contextThousands = (limits?.minContextTokens ?? 0) / 1_000;
             return (
               <GroupedSection key={driver} title={label}>
-                <GroupedRow
-                  title={idleTitle}
-                  detail={String(policy[driver].idleMinutes)}
-                  disabled={!canWrite}
-                  onPress={() =>
-                    void editNumber({
-                      title: m(msg`${{ provider: label }} · ${{ setting: idleTitle }}`),
-                      value: policy[driver].idleMinutes,
-                      max: MAX_IDLE_MINUTES[driver],
-                      onSave: (idleMinutes) =>
-                        save({ machineIdlePolicy: { [driver]: { idleMinutes } } }),
-                    })
-                  }
-                />
-                {state === "beforeCacheExpires" ? (
-                  <GroupedRow
-                    title={contextTitle}
-                    detail={String(contextThousands)}
-                    disabled={!canWrite}
-                    onPress={() =>
-                      void editNumber({
-                        title: m(msg`${{ provider: label }} · ${{ setting: contextTitle }}`),
-                        value: contextThousands,
-                        max: IDLE_CONTEXT_THOUSANDS_MAX,
-                        onSave: (value) =>
-                          save({
-                            machineIdlePolicy: { [driver]: { minContextTokens: value * 1_000 } },
-                          }),
-                      })
-                    }
-                  />
-                ) : null}
+                {custom
+                  ? ORCHESTRATOR_IDLE_MODES.map((mode) => (
+                      <ChoiceRow
+                        key={mode}
+                        title={modeLabels[mode]}
+                        selected={orchestratorMode === mode}
+                        disabled={!canWrite}
+                        onPress={() => {
+                          if (mode !== orchestratorMode) save(orchestratorIdleModePatch(mode));
+                        }}
+                      />
+                    ))
+                  : null}
+                {limits === null ? null : (
+                  <>
+                    <GroupedRow
+                      title={idleTitle}
+                      detail={String(limits.idleMinutes)}
+                      disabled={!canWrite}
+                      onPress={() =>
+                        void editNumber({
+                          title: m(msg`${{ provider: label }} · ${{ setting: idleTitle }}`),
+                          value: limits.idleMinutes,
+                          max: MAX_IDLE_MINUTES[custom ? "antigravity" : driver],
+                          onSave: (idleMinutes) =>
+                            save({ machineIdlePolicy: { [driver]: { idleMinutes } } }),
+                        })
+                      }
+                    />
+                    <GroupedRow
+                      title={contextTitle}
+                      detail={String(contextThousands)}
+                      disabled={!canWrite}
+                      onPress={() =>
+                        void editNumber({
+                          title: m(msg`${{ provider: label }} · ${{ setting: contextTitle }}`),
+                          value: contextThousands,
+                          max: IDLE_CONTEXT_THOUSANDS_MAX,
+                          onSave: (value) =>
+                            save({
+                              machineIdlePolicy: { [driver]: { minContextTokens: value * 1_000 } },
+                            }),
+                        })
+                      }
+                    />
+                  </>
+                )}
               </GroupedSection>
             );
           })

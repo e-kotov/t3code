@@ -11,6 +11,7 @@ import {
   TrimmedString,
 } from "./baseSchemas.ts";
 import { SourceControlProviderKind } from "./sourceControl.ts";
+import { idlePolicyCapabilityFields } from "./fork/threadCachePolicy.ts";
 
 export const ORCHESTRATION_PROTOCOL_VERSION = 2;
 export const ORCHESTRATION_PROTOCOL_VERSION_TEXT = "2";
@@ -276,8 +277,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Honors `codexCacheWarmAfterMinutes`; older servers warm Codex after 55 minutes. */
   codexCacheWarmAfter: Schema.optionalKey(Schema.Boolean),
   neonCacheWarming: Schema.optionalKey(Schema.Boolean),
-  machineIdlePolicy: Schema.optionalKey(Schema.Boolean),
-  machineIdlePolicyRemoval: Schema.optionalKey(Schema.Boolean),
+  ...idlePolicyCapabilityFields,
   /** Keeps a provider instance's `defaultRuntimeMode`; older servers drop it. */
   providerPermissions: Schema.optionalKey(Schema.Boolean),
   /** Honors the `agentFeedback` setting; older servers drop it, so hide its switch where absent. */

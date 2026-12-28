@@ -50,6 +50,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import {
   effectiveLegacyIdleSettings,
+  isStaleIdleCutoffEdit,
   preserveEchoedIdleCompaction,
 } from "@t3tools/shared/threadCachePolicy";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
@@ -1789,6 +1790,15 @@ const make = Effect.gen(function* () {
           // Stored settings contain redaction markers in place of the credentials being compared.
           const snapshot = yield* getMaterializedSettings;
           if (!guard(snapshot)) return snapshot;
+        }
+        if (isStaleIdleCutoffEdit(managed.applyLocks(current), patch)) {
+          // Refresh clients through their existing settings subscription, without writing anything.
+          yield* getMaterializedSettings.pipe(Effect.flatMap(emitChange));
+          return yield* new ServerSettingsError({
+            settingsPath,
+            operation: "normalize",
+            staleIdleCutoffs: true,
+          });
         }
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.

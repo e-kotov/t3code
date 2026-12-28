@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { ForwardCompatibleOptional, ThreadId } from "../baseSchemas.ts";
+import { ForwardCompatibleOptional, ThreadId, TrimmedNonEmptyString } from "../baseSchemas.ts";
 
 const ThreadCachePolicy = Schema.Literals(["default", "warm", "compact", "off"]);
 
@@ -24,6 +24,9 @@ const idleProviders = {
   claudeAgent: IdleProviderSettings,
   codex: IdleProviderSettings,
   antigravity: IdleProviderSettings,
+  antigravityOrchestrator: Schema.optionalKey(
+    Schema.Union([IdleProviderSettings, Schema.Literal("off")]),
+  ),
 };
 const MachineIdlePolicy = Schema.Struct({ mode: IdleThreadMode, ...idleProviders });
 const MachineIdlePolicyPatch = Schema.Struct({
@@ -31,7 +34,22 @@ const MachineIdlePolicyPatch = Schema.Struct({
   claudeAgent: Schema.optionalKey(IdleProviderPatch),
   codex: Schema.optionalKey(IdleProviderPatch),
   antigravity: Schema.optionalKey(IdleProviderPatch),
+  antigravityOrchestrator: Schema.optionalKey(
+    Schema.Union([IdleProviderPatch, Schema.Literal("off"), Schema.Null]),
+  ),
 });
+
+export const idlePolicyCapabilityFields = {
+  machineIdlePolicy: Schema.optionalKey(Schema.Boolean),
+  machineIdlePolicyRemoval: Schema.optionalKey(Schema.Boolean),
+  modelAwareIdlePolicy: Schema.optionalKey(Schema.Boolean),
+};
+
+export const idlePolicyCapabilities = {
+  machineIdlePolicy: true,
+  machineIdlePolicyRemoval: true,
+  modelAwareIdlePolicy: true,
+};
 
 export const threadCachePolicySettings = {
   machineIdlePolicy: ForwardCompatibleOptional(MachineIdlePolicy),
@@ -46,6 +64,18 @@ export const threadCachePolicySettings = {
   codexCacheWarmAfterMinutes: CodexCacheWarmAfterMinutes.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_CODEX_CACHE_WARM_AFTER_MINUTES)),
   ),
+  /** Legacy master switch read only while migrating previous warming preferences. */
+  cacheWarmingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** One-time conversion of the former environment master switch to per-thread choices. */
+  cacheWarmingInitialized: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Per-thread cache warmer opt-ins. */
+  cacheWarmingSessions: Schema.Record(ThreadId, Schema.Boolean).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  /** Last cache window warmed per thread, retained so restarts cannot repeat it. */
+  cacheWarmingLastWindows: Schema.Record(ThreadId, TrimmedNonEmptyString).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
 };
 
 export const threadCachePolicyPatch = {
@@ -56,4 +86,12 @@ export const threadCachePolicyPatch = {
   ),
   codexCacheWarmAfterMinutes: Schema.optionalKey(CodexCacheWarmAfterMinutes),
   neonCacheWarmAfterMinutes: Schema.optionalKey(NeonCacheWarmAfterMinutes),
+  cacheWarmingEnabled: Schema.optionalKey(Schema.Boolean),
+  cacheWarmingInitialized: Schema.optionalKey(Schema.Boolean),
+  /** Per-entry updates; `null` removes one thread's saved choice. */
+  cacheWarmingSessions: Schema.optionalKey(Schema.Record(ThreadId, Schema.NullOr(Schema.Boolean))),
+  /** Internal per-entry updates used to persist warm-window idempotency. */
+  cacheWarmingLastWindows: Schema.optionalKey(
+    Schema.Record(ThreadId, Schema.NullOr(TrimmedNonEmptyString)),
+  ),
 };

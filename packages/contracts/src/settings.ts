@@ -1848,18 +1848,6 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   ...threadCachePolicySettings,
-  /** Legacy master switch read only while migrating previous warming preferences. */
-  cacheWarmingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** One-time conversion of the former environment master switch to per-thread choices. */
-  cacheWarmingInitialized: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** Per-thread cache warmer opt-ins. */
-  cacheWarmingSessions: Schema.Record(ThreadId, Schema.Boolean).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
-  /** Last cache window warmed per thread, retained so restarts cannot repeat it. */
-  cacheWarmingLastWindows: Schema.Record(ThreadId, TrimmedNonEmptyString).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
 
   usageHistoryRetentionDays: UsageHistoryRetentionDays.pipe(
     Schema.withDecodingDefault(Effect.succeed(92)),
@@ -2347,10 +2335,14 @@ export class ServerSettingsError extends Schema.TaggedError<ServerSettingsError>
     managedBy: Schema.optional(Schema.String),
     /** For `use-disallowed-provider`: the provider's name as users know it. */
     providerLabel: Schema.optional(Schema.String),
+    staleIdleCutoffs: Schema.optional(Schema.Boolean),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
+    if (this.staleIdleCutoffs) {
+      return "The idle compaction mode changed before the numbers were saved. Review the current setting before editing again.";
+    }
     if (this.operation === "write-managed-setting") {
       return `${this.managedSetting ?? "This setting"} is managed by ${this.managedBy ?? "your organization"} and cannot be changed.`;
     }
@@ -2593,14 +2585,6 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Record(SecretProviderId, Schema.NullOr(SecretProviderConfigWrite)),
   ),
   ...threadCachePolicyPatch,
-  cacheWarmingEnabled: Schema.optionalKey(Schema.Boolean),
-  cacheWarmingInitialized: Schema.optionalKey(Schema.Boolean),
-  /** Per-entry updates; `null` removes one thread's saved choice. */
-  cacheWarmingSessions: Schema.optionalKey(Schema.Record(ThreadId, Schema.NullOr(Schema.Boolean))),
-  /** Internal per-entry updates used to persist warm-window idempotency. */
-  cacheWarmingLastWindows: Schema.optionalKey(
-    Schema.Record(ThreadId, Schema.NullOr(TrimmedNonEmptyString)),
-  ),
 
   usageHistoryRetentionDays: Schema.optionalKey(UsageHistoryRetentionDays),
 

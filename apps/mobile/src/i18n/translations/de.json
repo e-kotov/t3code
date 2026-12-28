@@ -8379,6 +8379,7 @@
   "cdcbda0353b19a4b": "Deine anderen verbundenen Rechner verwenden diese Einstellungen auch.",
   "5735167603d45c88": ["Abweichend auf ", ["machines"], "."],
   "7a18df31c4a9b294": ["Auf ", ["machines"], " gilt das nur für Claude, und deine Werte werden nicht verwendet."],
+  "1541fc5e6eea84ca": ["Übersprungen: ", ["machines"], ". Aktualisiere T3 Code, um die Einstellung für ", ["provider"], " zu kopieren."],
   "cf63fa281bd01eac": "Auf allen Rechnern verwenden",
   "4a086cfde236d77b": "Komprimiert spätestens zwei Minuten, bevor der Cache abläuft.",
   "f64fb7d060dcc850": "Meldet nicht, wann der Cache abläuft, daher ist die Zeit eine Schätzung.",

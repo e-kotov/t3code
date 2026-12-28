@@ -34,6 +34,7 @@ import { isSpeechPlatformSupported } from "../speech/platform.ts";
 import { opensWindowsDrivePaths } from "../workspace/hostDrivePath.ts";
 import { resolveServerEnvironmentLabel } from "./ServerEnvironmentLabel.ts";
 import { detectServerEnvironmentMachineKind } from "./ServerEnvironmentMachine.ts";
+import { idlePolicyCapabilities } from "@t3tools/contracts/fork/threadCachePolicy";
 
 export class ServerEnvironmentIdPersistenceError extends Schema.TaggedError<ServerEnvironmentIdPersistenceError>()(
   "ServerEnvironmentIdPersistenceError",
@@ -240,8 +241,7 @@ export const make = Effect.gen(function* () {
       linkedThreadRefreshes: true,
       codexCacheWarmAfter: true,
       neonCacheWarming: true,
-      machineIdlePolicy: true,
-      machineIdlePolicyRemoval: true,
+      ...idlePolicyCapabilities,
       providerPermissions: true,
       issueLinkedThreads: true,
       guestShareList: true,

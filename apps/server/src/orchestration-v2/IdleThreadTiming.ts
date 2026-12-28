@@ -6,6 +6,7 @@ import {
 } from "@t3tools/contracts/orchestrationV2";
 import {
   isIdleMaintenanceMessageId,
+  type IdleThreadProvider,
   type MachineIdlePolicy,
 } from "@t3tools/shared/threadCachePolicy";
 import * as DateTime from "effect/DateTime";
@@ -28,12 +29,33 @@ function machineIdleWindow(
 const CACHE_LEAD_MS = 2 * 60_000;
 
 export function machineCompactionWindow(
-  completedAt: NonNullable<OrchestrationV2Run["completedAt"]>,
-  idleMinutes: number,
-  cacheExpiresAtMs = Infinity,
+  policy: MachineIdlePolicy,
+  driver: IdleThreadProvider,
+  run: Pick<OrchestrationV2Run, "completedAt" | "modelSelection">,
+  usage: Pick<OrchestrationV2CacheHud["usage"], "usedTokens" | "promptCacheExpiresAt"> | undefined,
 ) {
-  const window = machineIdleWindow(completedAt, idleMinutes, cacheExpiresAtMs);
-  return { ...window, startMs: Math.min(window.startMs, cacheExpiresAtMs - CACHE_LEAD_MS) };
+  // The selected model identifies the Orchestrator even when native usage names its executor.
+  const limits =
+    driver === "antigravity" && run.modelSelection.model.startsWith("gemini-pro-orchestrator-")
+      ? (policy.antigravityOrchestrator ?? policy.antigravity)
+      : policy[driver];
+  if (run.completedAt === null || limits === "off" || usage === undefined) return null;
+  if (usage.usedTokens < limits.minContextTokens) return null;
+  const expiresAt = usage.promptCacheExpiresAt;
+  if (driver === "claudeAgent" && expiresAt === undefined) return null;
+  const reportedExpiryMs = expiresAt === undefined ? undefined : Date.parse(expiresAt);
+  const window = machineIdleWindow(run.completedAt, limits.idleMinutes, reportedExpiryMs);
+  const startMs = Math.min(window.startMs, (reportedExpiryMs ?? Infinity) - CACHE_LEAD_MS);
+  if (!(window.endMs > startMs)) return null;
+  // Estimates inform scheduler deferral, not the user's compaction timer. Codex uses the
+  // default 115m idle time plus 5m grace; Antigravity's observed lifetime is about 60m.
+  const assumedLifetimeMinutes = driver === "codex" ? 120 : 60;
+  return {
+    startMs,
+    endMs: window.endMs,
+    cacheExpiryMs:
+      reportedExpiryMs ?? DateTime.toEpochMillis(run.completedAt) + assumedLifetimeMinutes * 60_000,
+  };
 }
 
 /** Any real turn may be compacted, whoever started it. A compaction or a warm turn is upkeep. */

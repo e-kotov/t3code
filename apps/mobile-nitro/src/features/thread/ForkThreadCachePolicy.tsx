@@ -8,6 +8,8 @@ import {
   cachePolicyDriver,
   supportsThreadCachePolicy,
   threadCachePolicy,
+  threadCacheMenuMode,
+  visibleThreadCachePolicy,
 } from "@t3tools/shared/threadCachePolicy";
 import { msg } from "gt-i18n";
 import { View } from "nitro-ui-renderer";
@@ -31,15 +33,19 @@ export function useThreadCachePolicy(thread: CacheThread) {
   const canWrite = useEnvironmentScope(thread.environmentId, AuthSettingsWriteScope);
   // A string, so provider status pushes that leave the policy alone do not redraw every row.
   const key = useAtomValue(serverEnvironment.configValueAtom(thread.environmentId), (config) => {
-    const settings = config?.settings;
-    if (settings === undefined || settings.machineIdlePolicy !== undefined) return "";
+    if (config?.settings === undefined) return "";
+    const { settings } = config;
+    const mode = threadCacheMenuMode(settings, config.environment.capabilities);
+    if (mode === "hidden") return "";
+    const machine = mode === "machine";
     const driver = cachePolicyDriver(settings, instanceId, fallbackDriver);
-    if (!supportsThreadCachePolicy(driver, model, supportsNeonCacheWarming(config))) return "";
-    return `${threadCachePolicy(settings, thread.id)}\t${driver ?? ""}`;
+    if (!supportsThreadCachePolicy(driver, model, supportsNeonCacheWarming(config), machine))
+      return "";
+    return `${visibleThreadCachePolicy(threadCachePolicy(settings, thread.id), machine)}\t${driver ?? ""}\t${mode}`;
   });
   if (key === "") return null;
-  const [policyKey, driver] = key.split("\t");
-  const choices = cachePolicyChoices(driver);
+  const [policyKey, driver, mode] = key.split("\t");
+  const choices = cachePolicyChoices(driver, mode === "machine");
   const policy = choices.find((choice) => choice.value === policyKey)?.value ?? "default";
   return { policy, choices, canWrite };
 }

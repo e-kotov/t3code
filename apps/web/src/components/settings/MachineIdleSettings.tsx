@@ -2,15 +2,21 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { IdleCompactionMode, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
+  ANTIGRAVITY_ORCHESTRATOR_LABEL,
+  cannotCopyOrchestratorIdleSetting,
   claudeAccountPreventsNever,
   copyIdleThreadSettingsPatch,
   IDLE_THREAD_DEFAULTS,
-  IDLE_THREAD_PROVIDERS,
   idleThreadModePatch,
+  idleThreadProviderRows,
   idleThreadState,
   MAX_IDLE_MINUTES,
   machineIdlePolicy,
+  ORCHESTRATOR_IDLE_MODES,
+  orchestratorIdleMode,
+  orchestratorIdleModePatch,
   sameIdleThreadSettings,
+  shouldCopyIdleThreadSettings,
   type IdleThreadMachine,
   type IdleThreadProvider,
 } from "@t3tools/shared/threadCachePolicy";
@@ -96,7 +102,7 @@ function ScopedMachineIdleSettings() {
       }
       others={others}
       canWrite={canWrite}
-      onSave={update}
+      onSave={(patch, onFailed) => update(patch, onFailed === undefined ? undefined : { onFailed })}
       onSaveElsewhere={async (target, patch) => {
         const result = await persist({
           environmentId: target.environmentId,
@@ -122,7 +128,7 @@ export function IdleThreadSettings(props: {
   readonly unsaved: boolean;
   readonly others: ReadonlyArray<IdleThreadMachineTarget>;
   readonly canWrite: boolean;
-  readonly onSave: (patch: ServerSettingsPatch) => void;
+  readonly onSave: (patch: ServerSettingsPatch, onFailed?: () => void) => void;
   readonly onSaveElsewhere: (
     target: IdleThreadMachineTarget,
     patch: ServerSettingsPatch,
@@ -202,7 +208,7 @@ export function IdleThreadSettings(props: {
       ) : null}
       {hasPolicy && state === "beforeCacheExpires" ? (
         <AdvancedSettings targetIds={[]}>
-          {IDLE_THREAD_PROVIDERS.map(({ driver, label: provider }) => (
+          {idleThreadProviderRows(machine.capabilities).map(({ driver, label: provider }) => (
             <IdleProviderRow
               key={driver}
               serverScoped={props.serverScoped}
@@ -229,37 +235,50 @@ function OtherMachinesRow({
 }: Parameters<typeof IdleThreadSettings>[0]) {
   const gt = useGT();
   const [saving, setSaving] = useState(false);
-  const different = others.filter((other) => !sameIdleThreadSettings(machine, other));
+  const copyTargets = others.filter((other) => shouldCopyIdleThreadSettings(machine, other));
+  const mismatched = others.filter((other) => !sameIdleThreadSettings(machine, other));
+  const withoutOrchestrator = others.filter((other) =>
+    cannotCopyOrchestratorIdleSetting(machine, other),
+  );
   // Upstream servers take the mode, for Claude only and without the numbers.
-  const claudeOnly = others.filter((other) => other.capabilities?.machineIdlePolicy !== true);
+  const claudeOnly = others.filter(
+    (other) =>
+      other.capabilities?.machineIdlePolicy !== true && !withoutOrchestrator.includes(other),
+  );
   const applyEverywhere = async () => {
     setSaving(true);
     const failed = await Promise.all(
-      different.map(async (other) => {
+      copyTargets.map(async (other) => {
         const patch = copyIdleThreadSettingsPatch(machine, other);
         return patch !== null && (await onSaveElsewhere(other, patch)) ? [] : [other.label];
       }),
     ).finally(() => setSaving(false));
     if (failed.flat().length > 0) onFailed(failed.flat());
   };
+  const status = [
+    claudeOnly.length > 0 && idleThreadState(machine) === "beforeCacheExpires"
+      ? gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`
+      : null,
+    withoutOrchestrator.length > 0
+      ? gt`Skipped ${{ machines: withoutOrchestrator.map((other) => other.label).join(", ") }}: update T3 Code to copy the ${{ provider: ANTIGRAVITY_ORCHESTRATOR_LABEL }} setting.`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <SettingsRow
       title={gt`Other connected machines`}
       description={
-        different.length === 0
+        mismatched.length === 0
           ? gt`All of them use these settings.`
-          : gt`Different on ${{ machines: different.map((other) => other.label).join(", ") }}.`
+          : gt`Different on ${{ machines: mismatched.map((other) => other.label).join(", ") }}.`
       }
-      status={
-        claudeOnly.length > 0 && idleThreadState(machine) === "beforeCacheExpires"
-          ? gt`On ${{ machines: claudeOnly.map((other) => other.label).join(", ") }}, this only covers Claude and your numbers do not apply.`
-          : undefined
-      }
+      status={status || undefined}
       control={
         <Button
           size="sm"
           variant="outline"
-          disabled={saving || unsaved || different.length === 0}
+          disabled={saving || unsaved || copyTargets.length === 0}
           onClick={() => void applyEverywhere()}
         >
           {gt`Use on all machines`}
@@ -278,17 +297,25 @@ function IdleProviderRow({
   onSave,
 }: {
   readonly serverScoped: boolean;
-  readonly driver: IdleThreadProvider;
+  readonly driver: IdleThreadProvider | "antigravityOrchestrator";
   readonly provider: string;
   readonly machine: IdleThreadMachine;
   readonly canWrite: boolean;
-  readonly onSave: (patch: ServerSettingsPatch) => void;
+  readonly onSave: (patch: ServerSettingsPatch, onFailed?: () => void) => void;
 }) {
   const gt = useGT();
-  const current = machineIdlePolicy(machine.settings)[driver];
-  const defaults = IDLE_THREAD_DEFAULTS[driver];
-  const save = (values: Partial<typeof current>) =>
-    onSave({ machineIdlePolicy: { [driver]: values } });
+  const policy = machineIdlePolicy(machine.settings);
+  const custom = driver === "antigravityOrchestrator";
+  const defaults = IDLE_THREAD_DEFAULTS[custom ? "antigravity" : driver];
+  const current = policy[driver];
+  const limits = typeof current === "object" ? current : null;
+  const mode = orchestratorIdleMode(policy);
+  const modeLabels = { default: gt`Use default`, custom: gt`Custom`, off: gt`Off` };
+  const save = (values: Partial<typeof defaults>, onFailed?: () => void) => {
+    const patch = { machineIdlePolicy: { [driver]: values } };
+    if (onFailed === undefined) onSave(patch);
+    else onSave(patch, onFailed);
+  };
   return (
     <SettingsRow
       serverScoped={serverScoped}
@@ -300,8 +327,10 @@ function IdleProviderRow({
           : gt`It does not report when its cache expires, so the time is an estimate.`
       }
       resetAction={
-        current.idleMinutes !== defaults.idleMinutes ||
-        current.minContextTokens !== defaults.minContextTokens ? (
+        !custom &&
+        limits !== null &&
+        (limits.idleMinutes !== defaults.idleMinutes ||
+          limits.minContextTokens !== defaults.minContextTokens) ? (
           <SettingResetButton
             ariaLabel={gt`Reset ${{ title: provider }} to default`}
             onClick={() => save(defaults)}
@@ -309,23 +338,48 @@ function IdleProviderRow({
         ) : null
       }
       control={
-        <div className="grid gap-2 sm:grid-flow-col">
-          <IdleNumber
-            label={gt`Idle time (min)`}
-            provider={provider}
-            value={current.idleMinutes}
-            max={MAX_IDLE_MINUTES[driver]}
-            disabled={!canWrite}
-            onSave={(idleMinutes) => save({ idleMinutes })}
-          />
-          <IdleNumber
-            label={gt`Minimum context (k tokens)`}
-            provider={provider}
-            value={current.minContextTokens / 1_000}
-            max={10_000}
-            disabled={!canWrite}
-            onSave={(value) => save({ minContextTokens: value * 1_000 })}
-          />
+        <div className="grid justify-items-stretch gap-2">
+          {custom ? (
+            <Select
+              disabled={!canWrite}
+              value={mode}
+              onValueChange={(value) => {
+                const next = ORCHESTRATOR_IDLE_MODES.find((entry) => entry === value);
+                if (next !== undefined && next !== mode) onSave(orchestratorIdleModePatch(next));
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={provider}>
+                <SelectValue>{modeLabels[mode]}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {ORCHESTRATOR_IDLE_MODES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {modeLabels[value]}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          ) : null}
+          {limits === null ? null : (
+            <div className="grid gap-2 sm:grid-flow-col">
+              <IdleNumber
+                label={gt`Idle time (min)`}
+                provider={provider}
+                value={limits.idleMinutes}
+                max={MAX_IDLE_MINUTES[custom ? "antigravity" : driver]}
+                disabled={!canWrite}
+                onSave={(idleMinutes, onFailed) => save({ idleMinutes }, onFailed)}
+              />
+              <IdleNumber
+                label={gt`Minimum context (k tokens)`}
+                provider={provider}
+                value={limits.minContextTokens / 1_000}
+                max={10_000}
+                disabled={!canWrite}
+                onSave={(value, onFailed) => save({ minContextTokens: value * 1_000 }, onFailed)}
+              />
+            </div>
+          )}
         </div>
       }
     />
@@ -338,7 +392,7 @@ function IdleNumber(props: {
   readonly value: number;
   readonly max: number;
   readonly disabled: boolean;
-  readonly onSave: (value: number) => void;
+  readonly onSave: (value: number, onFailed: () => void) => void;
 }) {
   const gt = useGT();
   return (
@@ -362,7 +416,10 @@ function IdleNumber(props: {
             input.value = String(props.value);
             return;
           }
-          if (value !== props.value) props.onSave(value);
+          if (value !== props.value)
+            props.onSave(value, () => {
+              if (input.valueAsNumber === value) input.value = String(props.value);
+            });
         }}
       />
     </label>
