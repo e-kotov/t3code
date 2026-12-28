@@ -16,6 +16,14 @@ const shownText = (markdown: string, windowsDrivePaths?: boolean) =>
 const count = (markdown: string, query: string) =>
   countThreadSearchOccurrences(shownText(markdown), query);
 
+it("reuses the rendered tree for Find only when a piece has no math", () => {
+  const plain = markdownPieces("A paragraph without math.", true)[0]!;
+  expect(plain.findTree).toBe(plain.tree);
+  const formula = markdownPieces("The formula is $x^2$.", true)[0]!;
+  expect(formula.findTree).not.toBe(formula.tree);
+  expect(formula.findTree).toBe(formula.findTree);
+});
+
 it("counts a phrase across repeated spaces in a block, but not across two blocks", () => {
   expect(count("Please deploy  Café today", "deploy Café")).toBe(1);
   expect(count("deploy\n\nCafé", "deploy Café")).toBe(0);
