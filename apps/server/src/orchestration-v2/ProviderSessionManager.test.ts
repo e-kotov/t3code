@@ -1277,6 +1277,144 @@ it.effect("ProviderSessionManagerV2 closes every live session for a provider ins
   }),
 );
 
+it.effect.each([
+  { name: "right after it leaves the live map", pauseWrite: false },
+  { name: "while its records are written", pauseWrite: true },
+])("a release completes when its caller is interrupted $name", ({ pauseWrite }) =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    const paused = yield* Deferred.make<void>();
+    const resume = yield* Deferred.make<void>();
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("thread-provider-session-manager-interrupted-release");
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      yield* eventSink.write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+
+      const releasing = yield* manager
+        .release({
+          providerSessionId,
+          reason: "manual_shutdown",
+          ...(pauseWrite
+            ? {}
+            : {
+                // Evaluated as the entry is removed, so the interrupt is pending once it is gone.
+                keepIf: Deferred.succeed(paused, undefined).pipe(
+                  Effect.andThen(Deferred.await(resume)),
+                  Effect.as(false),
+                ),
+              }),
+        })
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Deferred.await(paused);
+      // The RPC server interrupts an open request when its client disconnects.
+      const interrupting = yield* Fiber.interrupt(releasing).pipe(
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* Deferred.succeed(resume, undefined);
+      yield* Fiber.join(interrupting);
+
+      const { providerSessions } = yield* projectionStore.getThreadRecords(threadId, [
+        "providerSessions",
+      ]);
+      assert.deepEqual(
+        {
+          live: yield* manager.isLive(providerSessionId),
+          closeCount: (yield* Ref.get(state)).closeCount,
+          statuses: providerSessions.map((session) => session.status),
+        },
+        { live: false, closeCount: 1, statuses: ["stopped"] },
+      );
+    }).pipe(
+      Effect.provide(
+        layerTest({
+          state,
+          idleTimeoutMs: 60_000,
+          ...(pauseWrite ? { pauseReleaseStatusWrite: { paused, resume } } : {}),
+        }),
+      ),
+    );
+  }),
+);
+
+it.effect("an interrupted release bounds a wedged close and preserves its replacement", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    const scopeCloseReached = yield* Deferred.make<void>();
+    const scopeCloseGate = yield* Deferred.make<void>();
+    const closeEvents = yield* Queue.unbounded<string>();
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("thread-provider-session-manager-wedged-release");
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      yield* eventSink.write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      const input = { threadId, providerSessionId, modelSelection, runtimePolicy };
+      const original = yield* manager.open(input);
+      const releasing = yield* manager
+        .release({ providerSessionId, reason: "manual_shutdown" })
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Deferred.await(scopeCloseReached);
+      const interrupted = yield* Deferred.make<void>();
+      const interrupting = yield* Fiber.interrupt(releasing).pipe(
+        Effect.andThen(Deferred.succeed(interrupted, undefined)),
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* TestClock.adjust("29 seconds");
+      assert.isFalse(yield* Deferred.isDone(interrupted));
+      yield* TestClock.adjust("1 second");
+      yield* Fiber.join(interrupting);
+      assert.equal((yield* Ref.get(state)).closeCount, 0);
+      assert.isFalse(yield* manager.isLive(providerSessionId));
+      const { providerSessions } = yield* projectionStore.getThreadRecords(threadId, [
+        "providerSessions",
+      ]);
+      assert.deepEqual(
+        providerSessions.map((session) => session.status),
+        ["stopped"],
+      );
+
+      const replacement = yield* manager.open(input);
+      assert.notStrictEqual(replacement, original);
+      yield* Deferred.succeed(scopeCloseGate, undefined);
+      assert.equal(yield* Queue.take(closeEvents), "close");
+      assert.equal((yield* Ref.get(state)).closeCount, 1);
+      assert.isTrue(yield* manager.isLive(providerSessionId));
+      assert.strictEqual(yield* manager.open(input), replacement);
+    }).pipe(
+      Effect.ensuring(Deferred.succeed(scopeCloseGate, undefined)),
+      Effect.provide(
+        layerTest({
+          state,
+          idleTimeoutMs: 60_000,
+          hangSessionScopeClose: true,
+          scopeCloseReached,
+          scopeCloseGate,
+          unloads: closeEvents,
+        }),
+      ),
+    );
+  }),
+);
+
 it.effect("an update waits for a busy shared runtime to close before replacing its tools", () =>
   Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);

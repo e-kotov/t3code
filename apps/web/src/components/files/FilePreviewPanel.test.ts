@@ -2063,6 +2063,43 @@ describe("document preview contents", () => {
     expect(page.styles).toEqual([{ css, media: "" }]);
   });
 
+  it("opens an EPUB with a long unterminated CSS comment and preserves URL boundaries", async () => {
+    const png =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==";
+    const comment = '/* url("https://example.test/ignored.png") */';
+    const quoted = 'p::before{content:"url(https://example.test/text.png)"}';
+    const broken = "/* x ".repeat(20_000);
+    const css = `${comment}${quoted}p{background:url(cover.png);mask:url(#local);border-image:url(https://example.test/remote.png)}${broken}`;
+    const archive = new JSZip()
+      .file(
+        "META-INF/container.xml",
+        '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
+      )
+      .file(
+        "book.opf",
+        '<package><manifest><item id="a" href="one.xhtml" media-type="application/xhtml+xml"/><item id="cover" href="cover.png" media-type="image/png"/></manifest><spine><itemref idref="a"/></spine></package>',
+      )
+      .file(
+        "one.xhtml",
+        '<html><head><link rel="stylesheet" href="book.css"/></head><body><p>Chapter text</p></body></html>',
+      )
+      .file("cover.png", png, { base64: true })
+      .file("book.css", css);
+    const page = await (await openEpub(archive)).page(0);
+    try {
+      expect(page.html).toContain("Chapter text");
+      expect(page.assets).toHaveLength(1);
+      expect(page.styles).toEqual([
+        {
+          css: `${comment}${quoted}p{background:url("${page.assets[0]}");mask:url(#local);border-image:url(about:blank)}${broken}`,
+          media: "",
+        },
+      ]);
+    } finally {
+      for (const url of page.assets) URL.revokeObjectURL(url);
+    }
+  });
+
   it("keeps EPUB data URL images and fonts that declare MIME parameters", async () => {
     const png =
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==";
