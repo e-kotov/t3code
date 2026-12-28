@@ -1,4 +1,7 @@
 {
+  "4764ea56fa675e1b": "Find in thread",
+  "de15a761c845d969": "Previous match",
+  "0a64b8e3c2f85eed": "Next match",
   "50b334d6f70f8d11": "Raw audio",
   "e5b62c3f63ffccc9": "Attach a recording instead of transcribing it when the model supports audio.",
   "a412efdadf33bfca": "This model accepts audio. You can turn on raw audio in Voice settings.",

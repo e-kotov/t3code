@@ -1,4 +1,5 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import * as Atom from "effect/reactivity/Atom";
@@ -60,4 +61,29 @@ export function createScheduledTaskSearch(
       return needle ? tasks.filter((task) => matchesTask(task, environmentId)) : tasks;
     },
   };
+}
+
+type ThreadTask = Pick<ScheduledTask, "threadId" | "threadMode">;
+export function threadScheduledTaskView<T extends ThreadTask>(input: {
+  readonly target: ScopedThreadRef;
+  readonly sourceEnvironmentId: EnvironmentId;
+  readonly connected: boolean;
+  readonly canRead: boolean;
+  readonly denied: boolean;
+  readonly failed: boolean;
+  readonly tasks: readonly T[] | null;
+}): {
+  readonly status: "offline" | "denied" | "loading" | "error" | "empty" | "ready";
+  readonly tasks: readonly T[];
+} {
+  if (!input.connected) return { status: "offline", tasks: [] };
+  if (input.denied) return { status: "denied", tasks: [] };
+  if (!input.canRead || input.sourceEnvironmentId !== input.target.environmentId)
+    return { status: "loading", tasks: [] };
+  if (input.failed) return { status: "error", tasks: [] };
+  if (input.tasks === null) return { status: "loading", tasks: [] };
+  const tasks = input.tasks.filter(
+    (task) => task.threadId === input.target.threadId && task.threadMode !== "new_thread",
+  );
+  return { status: tasks.length === 0 ? "empty" : "ready", tasks };
 }
