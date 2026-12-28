@@ -44,6 +44,7 @@ import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import {
   backgroundCacheCommandAllowed,
+  checkBackgroundCachePolicy,
   isBackgroundCacheCommand,
 } from "./ThreadCachePolicyDispatch.ts";
 
@@ -448,6 +449,11 @@ function checkMachineIdleTimer(scenario: {
   readonly scheduledOrigin?: boolean;
   readonly afterDeferral?: ReadonlyArray<ScheduledTask>;
   readonly changeAfterMs?: number;
+  readonly newIdle?: number;
+  readonly beforeAcceptance?: {
+    readonly delayMs: number;
+    readonly tasks?: ReadonlyArray<ScheduledTask>;
+  };
   readonly compactAt: number | null;
 }) {
   return Effect.gen(function* () {
@@ -462,7 +468,12 @@ function checkMachineIdleTimer(scenario: {
     const armed = yield* Deferred.make<void>();
     const listed = yield* Deferred.make<void>();
     const finished = yield* Deferred.make<void>();
+    const initialRefresh = yield* Deferred.make<void>();
+    const refreshedAgain = yield* Deferred.make<void>();
+    const submitted = yield* Deferred.make<void>();
+    const accept = yield* Deferred.make<void>();
     const dispatchedAt: Array<number> = [];
+    let refreshes = 0;
     const tracer = Tracer.make({
       span(options) {
         const span = new Tracer.NativeSpan(options);
@@ -471,6 +482,9 @@ function checkMachineIdleTimer(scenario: {
           end(...args);
           if (span.name === "IdleCompactionService.compactWhenDue")
             Deferred.doneUnsafe(finished, Effect.void);
+          if (span.name === "ThreadCachePolicyService.refresh") {
+            Deferred.doneUnsafe(refreshes++ === 0 ? initialRefresh : refreshedAgain, Effect.void);
+          }
         };
         return span;
       },
@@ -503,24 +517,37 @@ function checkMachineIdleTimer(scenario: {
         });
       }),
     ).pipe(Layer.provide(runtime));
+    const layerSettings = ServerSettings.layerTest(settings);
     const layerOrchestrator = Layer.effect(
       Orchestrator.OrchestratorV2,
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const settingsService = yield* ServerSettings.ServerSettingsService;
         return Orchestrator.OrchestratorV2.of({
           ...orchestrator,
-          dispatch: () =>
-            DateTime.now.pipe(
-              Effect.tap((now) =>
-                Effect.sync(() => {
-                  dispatchedAt.push(DateTime.toEpochMillis(now) - NOW_MS);
-                }),
-              ),
-              Effect.as({ sequence: 1, storedEvents: [] }),
-            ),
+          dispatch: (command) =>
+            Effect.gen(function* () {
+              if (scenario.beforeAcceptance !== undefined && command.type === "message.dispatch") {
+                yield* Deferred.succeed(submitted, undefined);
+                yield* Deferred.await(accept);
+                yield* checkBackgroundCachePolicy(command, data).pipe(
+                  Effect.provideService(ServerSettings.ServerSettingsService, settingsService),
+                  Effect.mapError(
+                    (cause) =>
+                      new Orchestrator.OrchestratorDispatchError({
+                        commandId: command.commandId,
+                        commandType: command.type,
+                        cause,
+                      }),
+                  ),
+                );
+              }
+              dispatchedAt.push(DateTime.toEpochMillis(yield* DateTime.now) - NOW_MS);
+              return { sequence: 1, storedEvents: [] };
+            }),
         });
       }),
-    ).pipe(Layer.provide(runtime));
+    ).pipe(Layer.provide(Layer.mergeAll(runtime, layerSettings)));
     const unsupported = () => Effect.die("Unexpected ScheduledTaskService call");
     let tasks = scenario.tasks;
     const layerScheduledTasks = Layer.succeed(
@@ -584,7 +611,7 @@ function checkMachineIdleTimer(scenario: {
       });
       const service = yield* IdleCompactionService.make;
       yield* service.start();
-      yield* Effect.yieldNow;
+      yield* Deferred.await(initialRefresh);
       yield* sink.write({
         events: [
           { ...base, id: EventId.make("completed"), type: "run.updated", runId, payload: run },
@@ -597,8 +624,24 @@ function checkMachineIdleTimer(scenario: {
       if (scenario.afterDeferral !== undefined) {
         expect(dispatchedAt).toEqual([]);
         yield* Deferred.await(listed);
+        if (scenario.newIdle !== undefined) {
+          // Let the first deferral park, then make the actual settings watcher replace its timer.
+          yield* TestClock.adjust(1);
+          const service = yield* ServerSettings.ServerSettingsService;
+          yield* service.updateSettings({
+            machineIdlePolicy: { [scenario.driver]: { idleMinutes: scenario.newIdle } },
+          });
+          yield* Deferred.await(refreshedAgain);
+        }
         if (scenario.changeAfterMs !== undefined) yield* TestClock.adjust(scenario.changeAfterMs);
         tasks = scenario.afterDeferral;
+      }
+      if (scenario.beforeAcceptance !== undefined) {
+        if (scenario.afterDeferral !== undefined) yield* TestClock.adjust(30_000);
+        yield* Deferred.await(submitted);
+        yield* TestClock.adjust(scenario.beforeAcceptance.delayMs);
+        tasks = scenario.beforeAcceptance.tasks ?? tasks;
+        yield* Deferred.succeed(accept, undefined);
       }
       if (scenario.compactAt !== scenario.idle * MINUTE_MS) yield* TestClock.adjust(6 * MINUTE_MS);
       yield* Deferred.await(finished);
@@ -607,7 +650,7 @@ function checkMachineIdleTimer(scenario: {
       Effect.provide(
         Layer.mergeAll(
           runtime,
-          ServerSettings.layerTest(settings),
+          layerSettings,
           layerScheduledTasks,
           layerProjectionStore,
           layerOrchestrator,
@@ -679,6 +722,50 @@ it.effect("never resumes a deferred compaction after estimated expiry", () =>
     afterDeferral: [],
     changeAfterMs: 2 * MINUTE_MS,
     compactAt: null,
+  }),
+);
+
+it.effect("a settings refresh cannot rearm a deferred run past its original deadline", () =>
+  checkMachineIdleTimer({
+    driver: "antigravity",
+    idle: 58,
+    tasks: [scheduledSlot(59)],
+    newIdle: 61,
+    afterDeferral: [scheduledSlot(90)],
+    changeAfterMs: MINUTE_MS + 1,
+    compactAt: null,
+  }),
+);
+
+it.effect("rechecks the original cache deadline when a deferred command reaches acceptance", () =>
+  checkMachineIdleTimer({
+    driver: "antigravity",
+    idle: 58,
+    tasks: [scheduledSlot(59)],
+    afterDeferral: [],
+    changeAfterMs: MINUTE_MS + 1,
+    beforeAcceptance: { delayMs: MINUTE_MS },
+    compactAt: null,
+  }),
+);
+
+it.effect("rechecks a newly enabled continuation at acceptance", () =>
+  Effect.gen(function* () {
+    const control = {
+      driver: "antigravity",
+      idle: 58,
+      tasks: [scheduledSlot(59, { enabled: false })],
+    } as const;
+    yield* checkMachineIdleTimer({
+      ...control,
+      beforeAcceptance: { delayMs: 30_000 },
+      compactAt: 58 * MINUTE_MS + 30_000,
+    });
+    yield* checkMachineIdleTimer({
+      ...control,
+      beforeAcceptance: { delayMs: 30_000, tasks: [scheduledSlot(59)] },
+      compactAt: null,
+    });
   }),
 );
 

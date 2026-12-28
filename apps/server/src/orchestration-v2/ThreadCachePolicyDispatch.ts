@@ -2,11 +2,14 @@ import { CommandId, MessageId, type RunId, type ThreadId } from "@t3tools/contra
 import {
   IDLE_COMPACTION_TEXT,
   type OrchestrationV2Command,
+  type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTaskError } from "@t3tools/contracts/scheduledTask";
 import type { ServerSettings as Settings } from "@t3tools/contracts/settings";
 import {
   cacheWarmingEnabled,
   MACHINE_IDLE_COMPACTION_MESSAGE_PREFIX,
+  type MachineIdlePolicy,
   isIdleThreadProvider,
   isNeonCacheModel,
   resolveThreadIdleCompaction,
@@ -19,9 +22,11 @@ import { isActiveRun } from "./CommandPolicy.ts";
 import { idleCompactionWindow, type IdleCompactionRecords } from "./IdleCompaction.ts";
 
 import type { OrchestratorV2Shape } from "./Orchestrator.ts";
+import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FiberMap from "effect/FiberMap";
 import * as Schema from "effect/Schema";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ScheduledTaskService } from "../scheduledTasks/ScheduledTaskService.ts";
@@ -42,6 +47,7 @@ export function backgroundCacheCommandAllowed(
   projection: IdleCompactionRecords,
   command: MessageDispatch,
   nowMs: number,
+  compactionWindow?: ReturnType<typeof idleCompactionWindow>,
 ) {
   if (command.commandId.startsWith("command:cache-warm:")) {
     if (!cacheWarmingEnabled(settings, command.threadId)) return false;
@@ -85,7 +91,10 @@ export function backgroundCacheCommandAllowed(
     const window = machineWarmWindow(latest.completedAt, policy[driver].idleMinutes, hud);
     return window !== null && nowMs >= window.startMs && nowMs < window.endMs;
   }
-  const window = idleCompactionWindow(projection, nowMs, settings.machineIdlePolicy);
+  const window =
+    compactionWindow === undefined
+      ? idleCompactionWindow(projection, nowMs, settings.machineIdlePolicy)
+      : compactionWindow;
   const mode = resolveThreadIdleCompaction(
     settings,
     command.threadId,
@@ -124,6 +133,17 @@ export function retryableCachePolicyRejection(cause: {
   return cause._tag === "OrchestratorDispatchError" && isThreadCachePolicyChanged(cause.cause);
 }
 
+type CompactionWindow = NonNullable<ReturnType<typeof idleCompactionWindow>>;
+
+// A server-only guard carried through the dispatch locks, not through the command schema.
+const IdleCompactionAcceptance = Context.Reference<
+  | {
+      readonly commandId: CommandId;
+      readonly check: (window: CompactionWindow) => Effect.Effect<boolean, ScheduledTaskError>;
+    }
+  | undefined
+>("t3/orchestration-v2/IdleCompactionAcceptance", { defaultValue: () => undefined });
+
 export const checkBackgroundCachePolicy = Effect.fn("ThreadCachePolicyDispatch.check")(function* (
   command: MessageDispatch,
   projection: IdleCompactionRecords,
@@ -131,13 +151,16 @@ export const checkBackgroundCachePolicy = Effect.fn("ThreadCachePolicyDispatch.c
   if (!isBackgroundCacheCommand(command)) return;
   const settings = yield* ServerSettings.ServerSettingsService;
   const current = yield* settings.getSettings;
+  const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+  const acceptance = yield* IdleCompactionAcceptance;
+  const check = acceptance?.commandId === command.commandId ? acceptance.check : undefined;
+  const window =
+    check === undefined
+      ? undefined
+      : idleCompactionWindow(projection, nowMs, current.machineIdlePolicy);
   if (
-    !backgroundCacheCommandAllowed(
-      current,
-      projection,
-      command,
-      DateTime.toEpochMillis(yield* DateTime.now),
-    )
+    !backgroundCacheCommandAllowed(current, projection, command, nowMs, window) ||
+    (check !== undefined && (window == null || !(yield* check(window))))
   ) {
     return yield* new ThreadCachePolicyChanged();
   }
@@ -147,7 +170,42 @@ export function makeIdleCompactionDispatch(
   orchestrator: Pick<OrchestratorV2Shape, "dispatch">,
   scheduledTasks: Pick<ScheduledTaskService["Service"], "list">,
 ) {
-  let deferred: { readonly runId: RunId; readonly endMs: number } | undefined;
+  // Keep the bound even after it passes, until a newer run or deletion retires it.
+  const deferred = new Map<
+    ThreadId,
+    { readonly runId: RunId; readonly ordinal: number; readonly endMs: number }
+  >();
+  const bound = (threadId: ThreadId, window: CompactionWindow) => {
+    const prior = deferred.get(threadId);
+    if (prior?.runId !== window.runId) return window.endMs;
+    const endMs = Math.min(window.endMs, window.cacheExpiryMs, prior.endMs);
+    if (endMs < prior.endMs) deferred.set(threadId, { ...prior, endMs });
+    return endMs;
+  };
+  const window = (records: IdleCompactionRecords, nowMs: number, policy?: MachineIdlePolicy) => {
+    // Record a narrowed deadline even if the new window is already over.
+    const eligible = idleCompactionWindow(records, nowMs, policy, { includeExpired: true });
+    if (eligible === null) return null;
+    const endMs = bound(records.thread.id, eligible);
+    return endMs > Math.max(nowMs, eligible.startMs) ? { ...eligible, endMs } : null;
+  };
+  const observe =
+    (timers: FiberMap.FiberMap<ThreadId>) => (event: OrchestrationV2DomainEvent) => {
+      if (event.type === "thread.deleted") {
+        deferred.delete(event.threadId);
+        return FiberMap.remove(timers, event.threadId);
+      }
+      if (event.type !== "run.created" && event.type !== "run.updated") return Effect.void;
+      const prior = deferred.get(event.threadId);
+      if (
+        prior !== undefined &&
+        event.payload.startedAt !== null &&
+        event.payload.ordinal > prior.ordinal
+      ) {
+        deferred.delete(event.threadId);
+      }
+      return Effect.void;
+    };
   const retryBefore = Effect.fnUntraced(function* (endMs: number) {
     const retryMs = Math.min(30_000, endMs - DateTime.toEpochMillis(yield* DateTime.now));
     if (retryMs <= 0) return "done" as const;
@@ -155,35 +213,31 @@ export function makeIdleCompactionDispatch(
     return DateTime.toEpochMillis(yield* DateTime.now) < endMs ? "retry" : "done";
   });
 
-  return Effect.fn("ThreadCachePolicyDispatch.compact")(function* ({
-    threadId,
-    runId,
-    machinePolicy,
-    endMs,
-    cacheExpiryMs,
-  }: {
-    readonly threadId: ThreadId;
-    readonly runId: RunId;
-    readonly machinePolicy: boolean;
-    readonly endMs: number;
-    readonly cacheExpiryMs: number | undefined;
-  }) {
-    const deadline = Math.min(endMs, deferred?.runId === runId ? deferred.endMs : Infinity);
-    if (DateTime.toEpochMillis(yield* DateTime.now) >= deadline) return "done" as const;
-    if (
-      cacheExpiryMs !== undefined &&
-      scheduledRunCanReuseCache((yield* scheduledTasks.list()).tasks, threadId, cacheExpiryMs)
-    ) {
-      // A schedule can be paused or skip a slot without starting a new turn. Let the timer
-      // reconsider, but never move its original deadline or spend a cold read after waiting.
-      deferred = { runId, endMs: Math.min(deadline, cacheExpiryMs) };
-      return yield* retryBefore(deferred.endMs);
-    }
-    if (DateTime.toEpochMillis(yield* DateTime.now) >= deadline) return "done" as const;
+  const send = Effect.fn("ThreadCachePolicyDispatch.compact")(function* (
+    threadId: ThreadId,
+    machinePolicy: MachineIdlePolicy | undefined,
+    window: CompactionWindow,
+  ) {
+    const { runId, ordinal } = window;
+    const commandId = CommandId.make(`server:idle-compact:${threadId}:${runId}`);
+    let deadline = bound(threadId, window);
+    const canSubmit = Effect.fnUntraced(function* (latest: CompactionWindow) {
+      deadline = Math.min(deadline, bound(threadId, latest));
+      if (DateTime.toEpochMillis(yield* DateTime.now) >= deadline) return false;
+      const { tasks } = yield* scheduledTasks.list();
+      deadline = Math.min(deadline, bound(threadId, latest));
+      if (scheduledRunCanReuseCache(tasks, threadId, latest.cacheExpiryMs)) {
+        deadline = Math.min(deadline, latest.cacheExpiryMs);
+        deferred.set(threadId, { runId, ordinal, endMs: deadline });
+        return false;
+      }
+      return DateTime.toEpochMillis(yield* DateTime.now) < deadline;
+    });
+    if (!(yield* canSubmit(window))) return yield* retryBefore(deadline);
     const submission = yield* Effect.result(
       orchestrator.dispatch({
         type: "message.dispatch",
-        commandId: CommandId.make(`server:idle-compact:${threadId}:${runId}`),
+        commandId,
         messageId: MessageId.make(
           `${machinePolicy ? MACHINE_IDLE_COMPACTION_MESSAGE_PREFIX : "idle-compact:"}${threadId}:${runId}`,
         ),
@@ -194,10 +248,11 @@ export function makeIdleCompactionDispatch(
         creationSource: "server",
         idleCompaction: "beforeCacheExpires",
         dispatchMode: { type: "start_immediately" },
-      }),
+      }).pipe(Effect.provideService(IdleCompactionAcceptance, { commandId, check: canSubmit })),
     );
     if (submission._tag === "Success") return "done" as const;
     if (!retryableCachePolicyRejection(submission.failure)) return yield* submission.failure;
     return yield* retryBefore(deadline);
   });
+  return { window, send, observe };
 }

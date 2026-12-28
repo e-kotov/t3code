@@ -33,7 +33,6 @@ export function machineCompactionWindow(
   driver: IdleThreadProvider,
   run: Pick<OrchestrationV2Run, "completedAt" | "modelSelection">,
   usage: Pick<OrchestrationV2CacheHud["usage"], "usedTokens" | "promptCacheExpiresAt"> | undefined,
-  nowMs: number,
 ) {
   // The selected model identifies the Orchestrator even when native usage names its executor.
   const limits =
@@ -47,7 +46,7 @@ export function machineCompactionWindow(
   const reportedExpiryMs = expiresAt === undefined ? undefined : Date.parse(expiresAt);
   const window = machineIdleWindow(run.completedAt, limits.idleMinutes, reportedExpiryMs);
   const startMs = Math.min(window.startMs, (reportedExpiryMs ?? Infinity) - CACHE_LEAD_MS);
-  if (!(window.endMs > Math.max(nowMs, startMs))) return null;
+  if (!(window.endMs > startMs)) return null;
   // Estimates inform scheduler deferral, not the user's compaction timer. Codex uses the
   // default 115m idle time plus 5m grace; Antigravity's observed lifetime is about 60m.
   const assumedLifetimeMinutes = driver === "codex" ? 120 : 60;

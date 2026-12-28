@@ -201,8 +201,8 @@ export function cannotCopyOrchestratorIdleSetting(
     policy?.mode === "compact" &&
     policy.antigravityOrchestrator !== undefined &&
     source.capabilities?.modelAwareIdlePolicy === true &&
-    target.capabilities?.machineIdlePolicy === true &&
-    target.capabilities.modelAwareIdlePolicy !== true
+    (target.capabilities?.machineIdlePolicy !== true ||
+      target.capabilities.modelAwareIdlePolicy !== true)
   );
 }
 

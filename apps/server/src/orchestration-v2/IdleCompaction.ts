@@ -64,8 +64,10 @@ export function idleCompactionWindow(
   }: IdleCompactionRecords,
   nowMs: number,
   policy?: MachineIdlePolicy,
+  options?: { readonly includeExpired?: boolean },
 ): {
   readonly runId: (typeof runs)[number]["id"];
+  readonly ordinal: number;
   readonly startMs: number;
   readonly endMs: number;
   readonly cacheExpiryMs: number;
@@ -138,20 +140,21 @@ export function idleCompactionWindow(
     .filter((turn) => turn.providerThreadId === providerThread.id && turn.tokenUsage !== undefined)
     .map((turn) => turn.tokenUsage!)
     .toSorted((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
+  const source = { runId: latestRun.id, ordinal: latestRun.ordinal };
   const hasNativeBackgroundWork = pendingNativeBackgroundWork.length > 0;
   if (policy !== undefined) {
-    const window = machineCompactionWindow(policy, driver, latestRun, usages[0], nowMs);
-    if (window === null) return null;
-    return { ...window, runId: latestRun.id, hasNativeBackgroundWork };
+    const window = machineCompactionWindow(policy, driver, latestRun, usages[0]);
+    if (window === null || (!options?.includeExpired && nowMs >= window.endMs)) return null;
+    return { ...window, ...source, hasNativeBackgroundWork };
   }
   if ((usages[0]?.usedTokens ?? 0) < MIN_CONTEXT_TOKENS) return null;
   // A request served fully from cache creates no cache entry and reports no
   // TTL, but it still refreshes the cache. Treat it as unknown and skip.
   const expiresAt = usages[0]?.promptCacheExpiresAt;
   const endMs = expiresAt === undefined ? Number.NaN : Date.parse(expiresAt);
-  if (!Number.isFinite(endMs) || nowMs >= endMs) return null;
+  if (!Number.isFinite(endMs) || (!options?.includeExpired && nowMs >= endMs)) return null;
   return {
-    runId: latestRun.id,
+    ...source,
     startMs: endMs - LEAD_MS,
     endMs,
     cacheExpiryMs: endMs,

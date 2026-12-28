@@ -151,11 +151,15 @@ it("names an older machine that cannot apply Orchestrator Off", async () => {
     { ...FORK, modelAwareIdlePolicy: true },
   );
   const older = machine("Older", { machineIdlePolicy: { mode: "compact" } });
-  const { element } = view(source, [older]);
+  const upstream = machine("Upstream", { idleCompaction: "beforeCacheExpires" }, {});
+  const { element } = view(source, [older, upstream]);
   await using screen = await render(element);
-  await expect.element(screen.getByText("Different on Older.")).toBeVisible();
+  await expect.element(screen.getByText("Different on Older, Upstream.")).toBeVisible();
   await expect
-    .element(screen.getByText("Antigravity Orchestrator · Update T3 Code on Older."))
+    .element(screen.getByText(/On Upstream, this only covers Claude and your numbers do not apply\./))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText(/Antigravity Orchestrator · Update T3 Code on Older, Upstream\./))
     .toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Use on all machines" })).toBeDisabled();
 });

@@ -12,7 +12,6 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { BackgroundCompactions } from "./BackgroundCompactionService.ts";
-import { idleCompactionWindow } from "./IdleCompaction.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
@@ -39,6 +38,7 @@ export const make = Effect.gen(function* () {
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const backgroundCompactions = yield* BackgroundCompactions;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+  const idleDispatch = makeIdleCompactionDispatch(orchestrator, scheduledTasks);
 
   /** When the task behind this message next continues the thread, or null to not compact for it. */
   const scheduledContinuation = Effect.fn("IdleCompactionService.scheduledContinuation")(function* (
@@ -67,7 +67,6 @@ export const make = Effect.gen(function* () {
         readonly freshContext?: boolean | undefined;
       },
     ) {
-      const dispatch = makeIdleCompactionDispatch(orchestrator, scheduledTasks);
       let run = completedRun;
       // Loops after the wait or a retarget: the thread may have moved on.
       while (true) {
@@ -150,11 +149,10 @@ export const make = Effect.gen(function* () {
           continue;
         }
         const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
-        const window = idleCompactionWindow(records, nowMs, current.machineIdlePolicy);
+        const window = idleDispatch.window(records, nowMs, current.machineIdlePolicy);
         if (window?.runId !== run.id) return;
-        // The next task would miss the cache, unless this run's own native background work is
-        // still running. An unfinished checkpoint still owns the thread; retain the normal
-        // before-expiry timer when that policy is enabled.
+        // The next scheduled run would miss the cache, so compact while it is warm, unless
+        // this run's own native background work is still running.
         let compactNow =
           scheduled !== null &&
           (scheduled.nextRunMs === null || scheduled.nextRunMs > window.endMs) &&
@@ -205,13 +203,7 @@ export const make = Effect.gen(function* () {
           )
             return;
         }
-        const submission = yield* dispatch({
-          threadId,
-          runId: run.id,
-          machinePolicy: current.machineIdlePolicy !== undefined,
-          endMs: window.endMs,
-          cacheExpiryMs: compactNow ? undefined : window.cacheExpiryMs,
-        });
+        const submission = yield* idleDispatch.send(threadId, current.machineIdlePolicy, window);
         if (submission === "retry") continue;
         return;
       }
@@ -226,8 +218,9 @@ export const make = Effect.gen(function* () {
     // Keyed by thread: a newer completed run replaces the waiting timer.
     const timers = yield* FiberMap.make<ThreadId>();
     yield* watchThreadCachePolicies(timers, (threadId, id) => compactWhenDue(threadId, { id }));
+    const events = orchestrator.streamReactorEvents("lifecycle");
     yield* forkParked(
-      Stream.runForEach(orchestrator.streamReactorEvents("lifecycle"), (event) =>
+      Stream.runForEach(Stream.tap(events, idleDispatch.observe(timers)), (event) =>
         event.type === "run.updated" && event.payload.status === "completed"
           ? FiberMap.run(timers, event.threadId, compactWhenDue(event.threadId, event.payload))
           : Effect.void,
