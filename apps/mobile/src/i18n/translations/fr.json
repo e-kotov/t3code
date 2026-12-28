@@ -8239,6 +8239,7 @@
   "cdcbda0353b19a4b": "Vos autres machines connectées utilisent aussi ces réglages.",
   "5735167603d45c88": ["Différent sur ", ["machines"], "."],
   "7a18df31c4a9b294": ["Sur ", ["machines"], ", cela ne concerne que Claude et vos valeurs ne s’appliquent pas."],
+  "1541fc5e6eea84ca": ["Machines ignorées : ", ["machines"], ". Mettez T3 Code à jour pour copier le réglage de ", ["provider"], "."],
   "cf63fa281bd01eac": "Utiliser sur toutes les machines",
   "4a086cfde236d77b": "Compacte au plus tard deux minutes avant l’expiration de son cache.",
   "f64fb7d060dcc850": "N’indique pas quand son cache expire ; la durée est donc une estimation.",

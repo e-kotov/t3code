@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import { applyServerSettingsPatch } from "./serverSettings.ts";
 import {
   cacheWarmingEnabled,
+  cannotCopyOrchestratorIdleSetting,
   effectiveLegacyIdleSettings,
   legacyCacheWarmingMigration,
   cachePolicyChoices,
@@ -18,8 +19,11 @@ import {
   copyIdleThreadSettingsPatch,
   idleThreadModePatch,
   idleThreadState,
+  isStaleIdleCutoffEdit,
+  orchestratorIdleModePatch,
   resolveThreadIdleCompaction,
   sameIdleThreadSettings,
+  shouldCopyIdleThreadSettings,
   showIdleCompactionPlaceholder,
   threadCachePolicy,
 } from "./threadCachePolicy.ts";
@@ -159,6 +163,143 @@ it("reads future idle settings without accepting unknown modes in updates", () =
     decodeSettings({ machineIdlePolicy: { mode: "future" } }).machineIdlePolicy,
   ).toBeUndefined();
   expect(() => decodePatch({ machineIdlePolicy: { mode: "future" } })).toThrow();
+});
+
+it("decodes older machine policies and round-trips an optional Orchestrator override", () => {
+  const old = decodeSettings({
+    machineIdlePolicy: {
+      mode: "compact",
+      claudeAgent: { idleMinutes: 55, minContextTokens: 200_000 },
+      codex: { idleMinutes: 115, minContextTokens: 200_000 },
+      antigravity: { idleMinutes: 49, minContextTokens: 275_000 },
+    },
+  });
+  expect(old.machineIdlePolicy?.antigravity).toEqual({
+    idleMinutes: 49,
+    minContextTokens: 275_000,
+  });
+  expect(old.machineIdlePolicy?.antigravityOrchestrator).toBeUndefined();
+  const custom = applyServerSettingsPatch(
+    old,
+    decodePatch({
+      machineIdlePolicy: { antigravityOrchestrator: { idleMinutes: 30 } },
+    }),
+  );
+  const saved = decodeSettings(encodeSettings(custom));
+  expect(saved.machineIdlePolicy?.antigravityOrchestrator).toEqual({
+    idleMinutes: 30,
+    minContextTokens: 275_000,
+  });
+  const capabilities = { machineIdlePolicy: true, modelAwareIdlePolicy: true };
+  const source = { settings: old, capabilities };
+  const target = { settings: saved, capabilities };
+  expect(sameIdleThreadSettings(source, target)).toBe(false);
+  expect(
+    applyServerSettingsPatch(saved, copyIdleThreadSettingsPatch(source, target)!).machineIdlePolicy,
+  ).toEqual(old.machineIdlePolicy);
+});
+
+it("distinguishes stale number edits from explicit Custom mode and bulk copy", () => {
+  const base = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+    machineIdlePolicy: { mode: "compact" },
+  });
+  const off = applyServerSettingsPatch(base, orchestratorIdleModePatch("off"));
+  const custom = applyServerSettingsPatch(off, orchestratorIdleModePatch("custom"));
+  const idleMinutes = 45;
+  const minContextTokens = 300_000;
+  for (const edit of [{ idleMinutes }, { minContextTokens }, { idleMinutes, minContextTokens }]) {
+    const patch = decodePatch({ machineIdlePolicy: { antigravityOrchestrator: edit } });
+    expect(isStaleIdleCutoffEdit(off, patch)).toBe(true);
+    expect(isStaleIdleCutoffEdit(base, patch)).toBe(true);
+    expect(isStaleIdleCutoffEdit(custom, patch)).toBe(false);
+  }
+  expect(isStaleIdleCutoffEdit(off, decodePatch(orchestratorIdleModePatch("custom")))).toBe(false);
+  const capabilities = { machineIdlePolicy: true, modelAwareIdlePolicy: true };
+  const patch = copyIdleThreadSettingsPatch(
+    { settings: custom, capabilities },
+    { settings: off, capabilities },
+  );
+  expect(isStaleIdleCutoffEdit(off, decodePatch(patch))).toBe(false);
+});
+
+it.each(["claudeAgent", "codex", "antigravity"] as const)(
+  "rejects a stale %s cutoff after disabling or removing the machine policy",
+  (driver) => {
+    const active = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      machineIdlePolicy: { mode: "compact" },
+    });
+    const edit = { machineIdlePolicy: { [driver]: { idleMinutes: 40 } } };
+    for (const machineIdlePolicy of [{ mode: "off" } as const, null]) {
+      const stopped = applyServerSettingsPatch(active, { machineIdlePolicy });
+      expect(isStaleIdleCutoffEdit(stopped, edit)).toBe(true);
+    }
+    expect(isStaleIdleCutoffEdit(active, edit)).toBe(false);
+  },
+);
+
+it.each(["off", { idleMinutes: 45, minContextTokens: 350_000 }] as const)(
+  "never partially copies an unsupported Orchestrator %s setting",
+  (antigravityOrchestrator) => {
+    const base = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      machineIdlePolicy: { mode: "compact" },
+    });
+    const settings = applyServerSettingsPatch(base, {
+      machineIdlePolicy: { antigravityOrchestrator },
+    });
+    const source = {
+      settings,
+      capabilities: { machineIdlePolicy: true, modelAwareIdlePolicy: true },
+    };
+    for (const capabilities of [{}, undefined, { machineIdlePolicy: true }]) {
+      const target = { settings: DEFAULT_SERVER_SETTINGS, capabilities };
+      expect(cannotCopyOrchestratorIdleSetting(source, target)).toBe(true);
+      expect(sameIdleThreadSettings(source, target)).toBe(false);
+      expect(sameIdleThreadSettings(target, source)).toBe(false);
+      expect(shouldCopyIdleThreadSettings(source, target)).toBe(false);
+      expect(copyIdleThreadSettingsPatch(source, target)).toBeNull();
+    }
+    const compatible = { settings: base, capabilities: source.capabilities };
+    expect(shouldCopyIdleThreadSettings(source, compatible)).toBe(true);
+    expect(copyIdleThreadSettingsPatch(source, compatible)?.machineIdlePolicy).toMatchObject({
+      antigravityOrchestrator,
+    });
+  },
+);
+
+it("copies older machine settings without erasing a newer machine's Orchestrator Off", () => {
+  const source = {
+    settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      machineIdlePolicy: { mode: "compact", antigravity: { idleMinutes: 45 } },
+    }),
+    capabilities: { machineIdlePolicy: true },
+  };
+  const target = {
+    settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      machineIdlePolicy: { mode: "compact", antigravityOrchestrator: "off" },
+    }),
+    capabilities: { machineIdlePolicy: true, modelAwareIdlePolicy: true },
+  };
+  expect(shouldCopyIdleThreadSettings(source, target)).toBe(true);
+  const patch = copyIdleThreadSettingsPatch(source, target)!;
+  expect(patch.machineIdlePolicy).not.toHaveProperty("antigravityOrchestrator");
+  const settings = applyServerSettingsPatch(target.settings, patch);
+  expect(settings.machineIdlePolicy).toMatchObject({
+    antigravity: { idleMinutes: 45 },
+    antigravityOrchestrator: "off",
+  });
+  expect(shouldCopyIdleThreadSettings(source, { ...target, settings })).toBe(false);
+});
+
+it("exposes a thread’s Off override while deferring older choices to the machine", () => {
+  const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+    machineIdlePolicy: { mode: "compact" },
+    threadCachePolicies: { [id]: "off", [other]: "warm" },
+  });
+  const effective = effectiveLegacyIdleSettings(settings);
+  expect(threadCachePolicy(effective, id)).toBe("off");
+  expect(threadCachePolicy(effective, other)).toBe("default");
+  expect(resolveThreadIdleCompaction(settings, id, instanceId)).toBe("off");
+  expect(resolveThreadIdleCompaction(settings, other, instanceId)).toBe("beforeCacheExpires");
 });
 
 it("sets every idle mode on current, older and upstream servers", () => {

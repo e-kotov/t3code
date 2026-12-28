@@ -9059,6 +9059,7 @@
   "176ce8620de31eda": "All of them use these settings.",
   "5735167603d45c88": ["Different on ", ["machines"], "."],
   "7a18df31c4a9b294": ["On ", ["machines"], ", this only covers Claude and your numbers do not apply."],
+  "1541fc5e6eea84ca": ["Skipped ", ["machines"], ": update T3 Code to copy the ", ["provider"], " setting."],
   "cf63fa281bd01eac": "Use on all machines",
   "4a086cfde236d77b": "Compacts at the latest two minutes before its cache expires.",
   "f64fb7d060dcc850": "It does not report when its cache expires, so the time is an estimate.",

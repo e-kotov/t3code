@@ -12,6 +12,8 @@ import {
   cachePolicyDriver,
   supportsThreadCachePolicy,
   threadCachePolicy,
+  threadCacheMenuMode,
+  visibleThreadCachePolicy,
   type ThreadCachePolicy,
 } from "@t3tools/shared/threadCachePolicy";
 import { supportsNeonCacheWarming } from "@t3tools/shared/cacheHud";
@@ -63,15 +65,19 @@ export function ThreadCachePolicyMenu(props: {
   readonly driver: string | null | undefined;
   readonly model?: string | undefined;
   readonly neonCacheWarming?: boolean;
+  readonly machine?: boolean;
   readonly canWrite: boolean;
   readonly onChange: (policy: ThreadCachePolicy) => void;
   readonly reveal?: boolean | undefined;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
-  if (!supportsThreadCachePolicy(props.driver, props.model, props.neonCacheWarming)) return null;
+  if (!supportsThreadCachePolicy(props.driver, props.model, props.neonCacheWarming, props.machine))
+    return null;
+  const choices = cachePolicyChoices(props.driver, props.machine);
+  const policy = visibleThreadCachePolicy(props.policy, props.machine === true);
   const label =
-    cachePolicyChoices(props.driver).find((choice) => choice.value === props.policy)?.label ??
+    choices.find((choice) => choice.value === policy)?.label ??
     "Compact before expiry (Claude only)";
   return (
     <Menu open={open} onOpenChange={setOpen}>
@@ -84,7 +90,7 @@ export function ThreadCachePolicyMenu(props: {
                   type="button"
                   disabled={!props.canWrite}
                   aria-label={gt`Idle cache policy: ${{ label }}`}
-                  className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md ${props.reveal ? "p-0 [&_svg]:size-4" : "p-1"} hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-40 ${props.policy === "warm" ? "text-warning-foreground" : "text-muted-foreground"} ${props.reveal && props.policy === "default" && !open ? "opacity-0 group-any-hover/sidebar-row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" : ""}`}
+                  className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md ${props.reveal ? "p-0 [&_svg]:size-4" : "p-1"} hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-40 ${policy === "warm" ? "text-warning-foreground" : "text-muted-foreground"} ${props.reveal && policy === "default" && !open ? "opacity-0 group-any-hover/sidebar-row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" : ""}`}
                   onPointerDown={(event) => event.stopPropagation()}
                   onKeyDown={(event) => event.stopPropagation()}
                   onDoubleClick={(event) => event.stopPropagation()}
@@ -99,7 +105,7 @@ export function ThreadCachePolicyMenu(props: {
             />
           }
         >
-          <CacheChip policy={props.policy} />
+          <CacheChip policy={policy} />
         </TooltipTrigger>
         <TooltipPopup>
           <T>
@@ -109,7 +115,7 @@ export function ThreadCachePolicyMenu(props: {
       </Tooltip>
       <MenuPopup align="end" onClick={(event) => event.stopPropagation()}>
         <MenuRadioGroup
-          value={props.policy}
+          value={policy}
           onValueChange={(value) => {
             props.onChange(value as ThreadCachePolicy);
             setOpen(false);
@@ -118,7 +124,7 @@ export function ThreadCachePolicyMenu(props: {
           <MenuGroupLabel>
             <T>Idle cache policy</T>
           </MenuGroupLabel>
-          {cachePolicyChoices(props.driver).map((choice) => (
+          {choices.map((choice) => (
             <MenuRadioItem key={choice.value} value={choice.value} onClick={() => setOpen(false)}>
               <span className="flex max-w-72 flex-col">
                 <span>{choice.label}</span>
@@ -149,7 +155,8 @@ export function ThreadCachePolicyControl(props: {
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
   const update = useUpdateEnvironmentSettings(props.environmentId);
   const canWrite = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
-  if (serverConfig?.settings?.machineIdlePolicy !== undefined) return null;
+  const mode = threadCacheMenuMode(serverConfig?.settings, serverConfig?.environment.capabilities);
+  if (mode === "hidden") return null;
   return (
     <ThreadCachePolicyMenu
       key={`${props.environmentId}:${props.threadId}`}
@@ -157,6 +164,7 @@ export function ThreadCachePolicyControl(props: {
       driver={driver}
       model={props.model}
       neonCacheWarming={supportsNeonCacheWarming(serverConfig)}
+      machine={mode === "machine"}
       canWrite={canWrite}
       reveal={props.reveal}
       onChange={(value) => {
