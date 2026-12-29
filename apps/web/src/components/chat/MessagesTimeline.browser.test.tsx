@@ -874,6 +874,8 @@ describe("MessagesTimeline work rows", () => {
     );
     expect(output.scrollWidth).toBe(output.clientWidth);
     expect(output.scrollHeight).toBeGreaterThan(output.clientHeight);
+    await vi.waitFor(() => expect(first?.querySelector("span")?.style.color).toBeTruthy());
+    expect(last.querySelector("span")).toBeNull();
     expectSpaceKeysClaimed(output);
     output.focus();
     expect(document.activeElement).toBe(output);
@@ -893,8 +895,6 @@ describe("MessagesTimeline work rows", () => {
       );
     });
 
-    await vi.waitFor(() => expect(first?.querySelector("span")?.style.color).toBeTruthy());
-    expect(last.querySelector("span")).toBeNull();
     await act(async () => {
       output.scrollTop = output.scrollHeight;
     });
