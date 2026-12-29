@@ -123,7 +123,7 @@ describe("findStoppingQuota", () => {
     ],
   ] as const)("%s on %s finds %s", (driver, model, _case, windows, expected) => {
     const stopping = stoppedBy(providerWith(driver, windows), model);
-    assert.deepEqual(stopping && [...stopping.windowIds], expected);
+    assert.deepEqual(stopping && [...stopping.windowIds], expected && [...expected]);
   });
 });
 
