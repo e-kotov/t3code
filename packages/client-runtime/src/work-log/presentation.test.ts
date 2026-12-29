@@ -349,6 +349,50 @@ describe("summarizeToolGroup follow-on clauses", () => {
     entry("find", "file_search", "Searched files"),
   ];
 
+  const edit = {
+    ...entries[0]!,
+    id: "edit",
+    itemType: "file_change",
+    label: "Edit",
+    changedFiles: ["a.ts"],
+  } satisfies WorkLogPresentationEntry;
+  const read = {
+    ...entries[0]!,
+    id: "read",
+    itemType: "dynamic_tool",
+    label: "Read",
+    toolTitle: "Read",
+    toolData: { input: { file_path: "/repo/a.ts" } },
+  } satisfies WorkLogPresentationEntry;
+
+  it("names all three groups in encounter order but keeps the two priorities and count for four", () => {
+    expect(summarizeToolGroup([entries[0]!]).summary).toBe("Ran 1 command");
+    expect(summarizeToolGroup(entries).summary).toBe("Ran 1 command and searched code 1 time");
+    expect(summarizeToolGroup([...entries, edit]).summary).toBe(
+      "Ran 1 command, searched code 1 time, and changed 1 file",
+    );
+    expect(summarizeToolGroup([...entries, edit, read]).summary).toBe(
+      "Ran 1 command, changed 1 file, and performed 2 other actions",
+    );
+  });
+
+  it("preserves source and failure reporting when all three action groups are shown", () => {
+    const source = {
+      ...entries[0]!,
+      id: "source",
+      toolSource: { key: "integration-a", name: "Example", kind: "integration" },
+    } satisfies WorkLogPresentationEntry;
+    const failedEdit = { ...edit, toolLifecycleStatus: "failed" } as const;
+    expect(summarizeToolGroup([...entries, failedEdit, source])).toEqual({
+      summary:
+        "Used Example integration, ran 1 command, searched code 1 time, and tried to change 1 file",
+      hasFailure: true,
+    });
+    expect(summarizeToolGroup([...entries, edit], resolve, "de-DE").summary).toContain(
+      "1 Befehl ausgeführt, Code 1-mal durchsucht und Changed 1 file",
+    );
+  });
+
   it("keeps German nouns capitalized after the first clause", () => {
     expect(summarizeToolGroup(entries, resolve, "de-DE").summary).toBe(
       "1 Befehl ausgeführt and Code 1-mal durchsucht",
