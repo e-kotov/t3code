@@ -837,6 +837,7 @@
     "apps/web/src/components/onboarding/WelcomePage.agents.browser.test.tsx": 8,
     "apps/web/src/components/onboarding/WelcomePage.tsx": 35,
     "apps/web/src/components/preview/PreviewAnnotationSpeech.tsx": 1,
+    "apps/web/src/components/preview/PreviewChromeRow.tsx": 7,
     "apps/web/src/components/preview/PreviewView.browser.test.tsx": 142,
     "apps/web/src/components/preview/PreviewView.tsx": 19,
     "apps/web/src/components/preview/openDiscoveredPort.ts": 1,
