@@ -732,6 +732,13 @@
       "summary": "delegate_task, create_threads, schedule_task, and t3_thread_launch advertise target/modelSelection after scalar options so strict key-order tool grammars do not drop them",
       "readme": false,
       "tests": ["apps/server/src/mcp/forkDelegateTaskSchemaOrder.test.ts"]
+    },
+    {
+      "id": "legacy-source-control-account-settings",
+      "group": "Source control",
+      "summary": "retained account and repository rules",
+      "readme": false,
+      "tests": ["apps/web/src/components/settings/SourceControlAccountSettings.logic.test.ts"]
     }
   ]
 }
