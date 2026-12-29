@@ -26,3 +26,10 @@ describe("usage environment selection", () => {
     expect(toggleUsageEnvironment(new Set([a, b, c]), expanded, a)).toEqual(new Set([b, c]));
   });
 });
+
+it("preserves explicit empty and disconnected selections while toggling current environments", () => {
+  const empty = toggleUsageEnvironment(new Set([a]), environments, a);
+  expect(empty).toEqual(new Set());
+  expect(toggleUsageEnvironment(empty, environments, b)).toEqual(new Set([b]));
+  expect(toggleUsageEnvironment(new Set([a, removed]), environments, b)).toEqual(new Set([a, b]));
+});

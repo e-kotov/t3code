@@ -1,3 +1,6 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Node system error names validate native errno values.
+import * as NodeUtil from "node:util";
+
 import * as NetService from "@t3tools/shared/Net";
 import { isWildcardHost, normalizeHostname } from "@t3tools/shared/hostClassification";
 import {
@@ -16,6 +19,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as LogLevel from "effect/LogLevel";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import type * as PlatformError from "effect/PlatformError";
 import * as Redacted from "effect/Redacted";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
@@ -217,6 +221,59 @@ export const normalizeServerCwdArgument = Effect.fn("config.normalizeServerCwdAr
   return path.parse(yield* expandHomePath(trimmed)).root === "" ? cwd : trimmed;
 });
 
+const DIRECTORY_CREATION_CODES = new Set([
+  "EACCES",
+  "EPERM",
+  "ENOENT",
+  "ENOTDIR",
+  "EEXIST",
+  "EROFS",
+  "ENOSPC",
+  "EDQUOT",
+  "ENAMETOOLONG",
+  "ELOOP",
+]);
+
+/** Use only the requested mkdir path, never an arbitrary path or message from the native cause. */
+export function directoryCreationUserError(
+  error: PlatformError.PlatformError,
+  isAbsolute: (value: string) => boolean,
+): PlatformError.PlatformError | CliError.UserError {
+  const reason = error.reason;
+  if (
+    reason._tag === "BadArgument" ||
+    reason.module !== "FileSystem" ||
+    reason.method !== "makeDirectory" ||
+    reason.syscall !== "mkdir" ||
+    typeof reason.pathOrDescriptor !== "string" ||
+    !isAbsolute(reason.pathOrDescriptor) ||
+    /[\p{Cc}]/u.test(reason.pathOrDescriptor) ||
+    typeof reason.cause !== "object" ||
+    reason.cause === null
+  ) {
+    return error;
+  }
+  const { code, errno } = reason.cause as NodeJS.ErrnoException;
+  if (
+    typeof code !== "string" ||
+    !DIRECTORY_CREATION_CODES.has(code) ||
+    typeof errno !== "number" ||
+    !Number.isSafeInteger(errno) ||
+    errno >= 0
+  ) {
+    return error;
+  }
+  try {
+    if (NodeUtil.getSystemErrorName(errno) !== code) return error;
+    return new CliError.UserError({
+      cause: error,
+      userMessage: `Could not create the folder ${JSON.stringify(reason.pathOrDescriptor)}: ${NodeUtil.getSystemErrorMessage(errno)} (${code}). Check the path and its permissions, or choose another folder.`,
+    });
+  } catch {
+    return error;
+  }
+}
+
 export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(function* (
   flags: CliServerFlags,
   cliLogLevel: Option.Option<LogLevel.LogLevel>,
@@ -315,9 +372,13 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   }
   const serverTracePath = env.traceFile ?? derivedPaths.serverTracePath;
   if (options?.prepareDirectories !== false) {
-    yield* fs.makeDirectory(cwd, { recursive: true });
-    yield* ServerConfig.ensureServerDirectories(derivedPaths);
-    yield* fs.makeDirectory(path.dirname(serverTracePath), { recursive: true });
+    yield* fs.makeDirectory(cwd, { recursive: true }).pipe(
+      Effect.andThen(ServerConfig.ensureServerDirectories(derivedPaths)),
+      Effect.andThen(fs.makeDirectory(path.dirname(serverTracePath), { recursive: true })),
+      Effect.catchTags({
+        PlatformError: (error) => directoryCreationUserError(error, path.isAbsolute),
+      }),
+    );
   }
   const persistedObservabilitySettings = yield* loadPersistedObservabilitySettings(
     derivedPaths.settingsPath,

@@ -94,3 +94,24 @@ it("requires login for local installs and updates until the new version is loade
   expect((await setup.state()).status).toBe("disabled");
   setup.close();
 });
+
+it("offers the newer bundle before a pending login without installing anything", async () => {
+  const bundled = JSON.parse(
+    await NodeFSP.readFile(NodePath.join(bundle, "metadata.json"), "utf8"),
+  );
+  await NodeFSP.mkdir(installedPath(), { recursive: true });
+  const metadataPath = NodePath.join(installedPath(), "metadata.json");
+  const metadata = JSON.stringify({ ...bundled, version: bundled.version - 1 });
+  await NodeFSP.writeFile(metadataPath, metadata);
+  for (const options of [{}, { state: 1, version: bundled.version - 2 }]) {
+    const { setup, call } = fixture(options);
+    expect((await setup.state()).status).toBe("update-required");
+    expect(call.mock.calls.map(([message]) => message.member).sort()).toEqual([
+      "GetAll",
+      "GetExtensionInfo",
+    ]);
+    setup.close();
+  }
+  expect(await NodeFSP.readFile(metadataPath, "utf8")).toBe(metadata);
+  expect(await NodeFSP.readdir(installedPath())).toEqual(["metadata.json"]);
+});

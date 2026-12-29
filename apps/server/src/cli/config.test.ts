@@ -4,6 +4,7 @@ import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeUtil from "node:util";
 
 import { assert, expect, it, vi } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -13,6 +14,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
+import * as CliError from "effect/cli/CliError";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
@@ -36,7 +39,44 @@ import { deriveServerPaths } from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServerOwnership } from "../serverOwnership.ts";
 import { resolveLocalOrigin } from "../startupAccess.ts";
-import { resolveServerConfig, TtlFromString } from "./config.ts";
+import { directoryCreationUserError, resolveServerConfig, TtlFromString } from "./config.ts";
+
+it("reports only known mkdir errors with a validated native errno and requested folder", () => {
+  const errno = [...NodeUtil.getSystemErrorMap()].find(([, [code]]) => code === "EACCES")?.[0];
+  assert.isDefined(errno);
+  const folder = NodePath.resolve("synthetic-folder");
+  const cause = { code: "EACCES", errno, path: "/unrelated/private/path" };
+  const makeError = (overrides = {}) =>
+    PlatformError.systemError({
+      _tag: "PermissionDenied",
+      module: "FileSystem",
+      method: "makeDirectory",
+      syscall: "mkdir",
+      pathOrDescriptor: folder,
+      cause,
+      ...overrides,
+    });
+  const result = directoryCreationUserError(makeError(), NodePath.isAbsolute);
+  const message = CliError.getUserMessage(result);
+  assert.include(message ?? "", JSON.stringify(folder));
+  assert.include(message ?? "", "(EACCES)");
+  assert.notInclude(message ?? "", cause.path);
+  for (const error of [
+    makeError({ method: "readFile" }),
+    makeError({ syscall: "chmod" }),
+    makeError({ pathOrDescriptor: 3 }),
+    makeError({ pathOrDescriptor: "relative" }),
+    makeError({ pathOrDescriptor: folder + "\nforged" }),
+    makeError({ cause: { code: "EACCES", errno: Number.NaN } }),
+    makeError({ cause: { code: "EACCES", errno: 1 } }),
+    makeError({ cause: { code: "EPERM", errno } }),
+    makeError({ cause: { code: "EUNKNOWN", errno } }),
+    PlatformError.badArgument({ module: "FileSystem", method: "makeDirectory" }),
+  ]) {
+    assert.strictEqual(directoryCreationUserError(error, NodePath.isAbsolute), error);
+    assert.isUndefined(CliError.getUserMessage(error));
+  }
+});
 
 it.effect("rejects unrepresentable auth and pairing lifetimes without changing ordinary TTLs", () =>
   Effect.gen(function* () {

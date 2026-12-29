@@ -181,3 +181,23 @@ it("adds a condition row that changes nothing until a variable is picked", async
 
   await expect.element(expression).toHaveValue("!terminalFocus && terminalOpen");
 });
+
+it("shows translated logical operators while preserving the persisted expression", async () => {
+  await using screen = await render(
+    <RegistryProvider>
+      <KeybindingsSettingsPanel />
+    </RegistryProvider>,
+    { locale: "de" },
+  );
+  await screen
+    .getByRole("button", { name: "When-Klausel für Terminal: Umschalten bearbeiten" })
+    .click();
+  const expression = screen.getByRole("textbox", { name: "When-Ausdruck" });
+  await userEvent.type(expression, "terminalFocus && terminalOpen");
+  const operator = screen.getByRole("combobox").first();
+  await expect.element(operator).toHaveTextContent("und");
+  await operator.click();
+  await screen.getByRole("option", { name: "oder" }).click();
+  await expect.element(operator).toHaveTextContent("oder");
+  await expect.element(expression).toHaveValue("terminalFocus || terminalOpen");
+});
