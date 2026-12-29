@@ -85,9 +85,10 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
             includePendingResumes: true,
           });
     const waiting = candidates.flatMap((thread) => EarlyQuota.waitingThread(thread, nowMs) ?? []);
-    const waitingRuns = new Set(waiting.map(({ runId }) => runId));
+    // A thread the user snoozed can wait again later, so it keeps what was seen of its limit.
+    const stoppedRuns = new Set(candidates.map(({ latestRunId }) => latestRunId));
     for (const seen of [stops, stoppingWindows, attempted]) {
-      for (const runId of seen.keys()) if (!waitingRuns.has(runId)) seen.delete(runId);
+      for (const runId of seen.keys()) if (!stoppedRuns.has(runId)) seen.delete(runId);
     }
     if (waiting.length === 0) {
       polls.clear();
