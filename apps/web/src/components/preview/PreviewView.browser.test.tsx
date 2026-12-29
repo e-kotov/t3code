@@ -8,7 +8,7 @@ import {
   DEFAULT_PREVIEW_ZOOM_FACTOR,
   FILL_PREVIEW_VIEWPORT,
 } from "@t3tools/contracts/preview";
-import { type ComponentProps, type Ref, useEffect, useImperativeHandle } from "react";
+import { type ComponentProps, type Ref, useEffect, useImperativeHandle, createRef } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -241,6 +241,8 @@ import { useBrowserPointerStore } from "~/browser/browserPointerStore";
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
 import { usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
 import { PreviewView } from "./PreviewView";
+import { PreviewChromeRow } from "./PreviewChromeRow";
+import { RightPanelSheet } from "../RightPanelSheet";
 import { ToastProvider } from "~/components/ui/toast";
 import { ComposerHandleContext } from "~/composerHandleContext";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
@@ -433,4 +435,55 @@ describe("PreviewView", () => {
 
     await expect.element(page.getByRole("button", { name: "Stop recording" })).toBeEnabled();
   });
+});
+
+it("cancels the URL edit without dismissing the right panel sheet", async () => {
+  setup();
+  const close = vi.fn();
+  const submit = vi.fn();
+  const stop = vi.fn();
+  const url = "https://example.test/loaded";
+  await using _screen = await render(
+    <RightPanelSheet open animationDurationMs={0} onClose={close}>
+      <PreviewChromeRow
+        url={url}
+        loading
+        canGoBack={false}
+        canGoForward={false}
+        refreshDisabled={false}
+        urlInputRef={createRef<HTMLInputElement>()}
+        onBack={() => {}}
+        onForward={() => {}}
+        onRefresh={() => {}}
+        onStopLoading={stop}
+        onSubmit={submit}
+      />
+    </RightPanelSheet>,
+  );
+  const input = page.getByRole("textbox", { name: "Search or enter URL" });
+  await userEvent.fill(input, "unsubmitted.example");
+  for (const composition of [
+    { isComposing: true, keyCode: 27 },
+    { isComposing: false, keyCode: 229 },
+  ]) {
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      ...composition,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(() => void input.element().dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(false);
+    await expect.element(input).toHaveValue("unsubmitted.example");
+    await expect.element(input).toHaveFocus();
+    expect(close).not.toHaveBeenCalled();
+  }
+  await userEvent.keyboard("{Escape}");
+  expect(close).not.toHaveBeenCalled();
+  expect(stop).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+  await expect.element(input).toHaveValue(url);
+  expect(document.activeElement).not.toBe(input.element());
+  await userEvent.keyboard("{Escape}");
+  expect(close).toHaveBeenCalledOnce();
 });

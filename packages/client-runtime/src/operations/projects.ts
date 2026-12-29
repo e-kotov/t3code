@@ -221,9 +221,18 @@ function knownProviderKind(
 
 export function normalizePastedCloneUrl(input: string, known?: KnownSourceControlHosts): string {
   // Commands with options, a target folder or a local path stay as typed.
-  const trimmed = input
-    .trim()
-    .replace(/^git[ \t]+clone[ \t]+(?=(?:https?:\/\/|ssh:\/\/|git@)[^\s"'&;|<>`$()\\]+$)/, "");
+  const command = input.trim();
+  const remote =
+    /^(git|gh[ \t]+repo)[ \t]+clone[ \t]+((?:https?:\/\/|ssh:\/\/|git@)[^\s"'&;|<>`$()\\]+)$/.exec(
+      command,
+    );
+  // A gh clone URL names GitHub (or a known GitHub Enterprise host), not an arbitrary Git remote.
+  const host = remote?.[1] !== "git" && remote?.[2] ? parseGitRemoteHost(remote[2]) : null;
+  const githubHost =
+    host !== null &&
+    (host.hostname === "github.com" ||
+      (known && knownProviderKind(`https://${host.host}`, known) === "github"));
+  const trimmed = remote && (remote[1] === "git" || githubHost) ? remote[2]! : command;
   const ghClone = /^gh[ \t]+repo[ \t]+clone[ \t]+([^\s]+)$/.exec(trimmed)?.[1];
   const shorthand = ghClone ?? trimmed;
   if (

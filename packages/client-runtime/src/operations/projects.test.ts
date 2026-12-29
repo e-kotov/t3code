@@ -77,9 +77,43 @@ describe("add project shared logic", () => {
       "gh repo clone _org/repo",
       "gh repo clone org_/repo",
       "gh repo clone enterprise.example/octocat/Hello-World",
-      "gh repo clone https://github.com/octocat/Hello-World",
     ]) {
       expect(normalizePastedCloneUrl(command)).toBe(command);
+    }
+  });
+
+  it("normalizes explicit GitHub URL and SSH gh clone commands without relaxing the grammar", () => {
+    const url = "https://github.com/octocat/Hello-World.git";
+    for (const remote of [
+      url,
+      "git@github.com:octocat/Hello-World.git",
+      "ssh://git@github.com/octocat/Hello-World.git",
+    ]) {
+      expect(normalizePastedCloneUrl(`gh repo clone ${remote}`)).toBe(remote);
+    }
+    const enterprise = "https://code.example.com/acme/web.git";
+    const known: KnownSourceControlHosts = {
+      discovery: null,
+      settings: { sourceControlHosts: { github: { tokens: { "code.example.com": "••••••" } } } },
+      projects: [],
+    };
+    expect(normalizePastedCloneUrl(`gh repo clone ${enterprise}`, known)).toBe(enterprise);
+    expect(normalizePastedCloneUrl(`gh repo clone ${enterprise}`)).toBe(
+      `gh repo clone ${enterprise}`,
+    );
+    for (const unchanged of [
+      "gh repo clone https://gitlab.com/group/project.git",
+      "gh repo clone https://github.com.example.com/acme/web.git",
+      `gh repo clone ${url} destination`,
+      `gh repo clone --depth 1 ${url}`,
+      `gh repo clone "${url}"`,
+      `gh repo clone\n${url}`,
+      `gh repo clone ${url}>file`,
+      `gh repo clone ${url}\`echo\``,
+      `gh repo clone ${url}$(whoami)`,
+      `gh repo clone ${url}\\suffix`,
+    ]) {
+      expect(normalizePastedCloneUrl(unchanged, known)).toBe(unchanged);
     }
   });
 
