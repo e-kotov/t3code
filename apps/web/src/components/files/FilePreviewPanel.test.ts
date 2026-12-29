@@ -974,13 +974,13 @@ describe("document preview contents", () => {
       .file("Pictures/photo.png", png, { base64: true })
       .file(
         "content.xml",
-        `<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:body><office:presentation><draw:page draw:name="page1">${picture("<text:p>North entrance</text:p><text:p>Opens in May</text:p>")}${picture("<text:p/>")}</draw:page></office:presentation></office:body></office:document-content>`,
+        `<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles><style:style style:name="Caps" style:family="paragraph"><style:text-properties fo:text-transform="uppercase"/></style:style></office:automatic-styles><office:body><office:presentation><draw:page draw:name="page1">${picture('<text:p>North entrance</text:p><text:p text:style-name="Caps">Opens in May</text:p>')}${picture("<text:p/>")}</draw:page></office:presentation></office:body></office:document-content>`,
       );
     const result = await openDocument(archive, "odp");
     if (result.type !== "document") throw new Error("Expected document");
     const image = `<img src="data:image/png;base64,${png}" alt="">`;
     expect(result.pages.map((page) => page.html)).toEqual([
-      `${image}<p>North entrance</p><p>Opens in May</p>${image}`,
+      `${image}<p>North entrance</p><p><span data-odf-caps>Opens in May</span></p>${image}`,
     ]);
   });
 
@@ -1152,6 +1152,24 @@ describe("document preview contents", () => {
     expect(result.pages[0]!.html).toBe(
       "<p>Angle <span>\u03b1</span> = 5<span>\u00b1</span>2 <span><span>\uf061</span>\u2192</span> \uf061</p>",
     );
+  });
+
+  it("renders ODT uppercase as scoped styling, preserving text and nested resets", async () => {
+    const archive = new JSZip().file(
+      "content.xml",
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles><style:style style:name="Caps" style:family="paragraph"><style:text-properties fo:text-transform="uppercase"/></style:style><style:style style:name="Normal" style:family="text"><style:text-properties fo:text-transform="none"/></style:style><style:style style:name="Symbol" style:family="text"><style:text-properties fo:font-family="Symbol"/></style:style></office:automatic-styles><office:body><office:text><text:p text:style-name="Caps">alpha &amp; beta<text:span text:style-name="Normal">lower</text:span><text:span text:style-name="Symbol">\uf061</text:span>after</text:p><text:p>normal</text:p></office:text></office:body></office:document-content>',
+    );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    const html = result.pages[0]!.html;
+    const capitals = Array.from(
+      html.matchAll(/<span data-odf-caps>(.*?)<\/span>/g),
+      (match) => match[1],
+    );
+    expect(capitals).toEqual(["alpha &amp; beta", "after"]);
+    expect(html).toContain("<span>lower</span>");
+    expect(html).toContain("<span>α</span>");
+    expect(html).toContain("<p>normal</p>");
   });
 
   it("keeps the blank lines of empty ODT paragraphs", async () => {
@@ -1879,10 +1897,11 @@ describe("document preview contents", () => {
     expect((await book.page(1)).title).toBe("Leaf Plants");
   });
 
-  it("keeps the SVG attributes Inkscape, Cairo and Observable Plot text needs in EPUB pages", async () => {
+  it("keeps the SVG attributes Inkscape, Cairo, Observable Plot and Graphviz text needs in EPUB pages", async () => {
     // Inkscape marks each text element, not the drawing, with xml:space="preserve".
     // Cairo puts each letter above its symbol's origin, so only overflow="visible" shows it.
     // Plot outlines its labels, and without paint-order="stroke" the outline covers the letters.
+    // Graphviz raises and lowers <SUP> and <SUB> labels only with baseline-shift.
     const archive = new JSZip()
       .file(
         "META-INF/container.xml",
@@ -1894,7 +1913,7 @@ describe("document preview contents", () => {
       )
       .file(
         "a.xhtml",
-        `<html xmlns="http://www.w3.org/1999/xhtml"><body><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><text xml:space="preserve" x="0" y="15"><tspan x="0" y="15">Total:    42</tspan></text><symbol overflow="visible" id="glyph0-1"><path d="M 1 -6 L 7 0 Z"/></symbol><g stroke="white" paint-order="stroke" font-variant="tabular-nums"><text>Tokyo</text></g></svg></body></html>`,
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><text xml:space="preserve" x="0" y="15"><tspan x="0" y="15">Total:    42</tspan></text><symbol overflow="visible" id="glyph0-1"><path d="M 1 -6 L 7 0 Z"/></symbol><g stroke="white" paint-order="stroke" font-variant="tabular-nums"><text>Tokyo</text></g><text baseline-shift="super">6</text><text baseline-shift="sub">2</text></svg></body></html>`,
       );
     const book = await openEpub(archive);
     const { html } = await book.page(0);
@@ -1904,6 +1923,8 @@ describe("document preview contents", () => {
     expect(html).toContain('<symbol id="glyph0-1" overflow="visible">');
     expect(html).toMatch(/<g [^>]*paint-order="stroke"/);
     expect(html).toMatch(/<g [^>]*font-variant="tabular-nums"/);
+    expect(html).toContain('<text baseline-shift="super">6</text>');
+    expect(html).toContain('<text baseline-shift="sub">2</text>');
   });
 
   it("names an EPUB chapter from the alt text of an image heading", async () => {
