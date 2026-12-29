@@ -24,6 +24,11 @@ jobs:
   publish:
     if: github.repository == 'e-kotov/t3code' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    outputs:
+      kind: ${{ steps.verify.outputs.kind }}
+      sha: ${{ steps.verify.outputs.sha }}
+      core_manifest_sha256: ${{ steps.publish.outputs.core_manifest_sha256 }}
+      mac_needed: ${{ steps.publish.outputs.mac_needed }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -71,6 +76,7 @@ jobs:
           echo "sha=$tag_sha" >> "$GITHUB_OUTPUT"
 
       - name: Publish verified installers
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -86,6 +92,54 @@ jobs:
           else
             exit 1
           fi
-          gh release create "v$VERSION" assets/* --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "T3 Code EK $VERSION" --prerelease --latest=false \
-            --notes "$(printf '%s\n\nBuild commit: %s.\n' "$notes" "$RELEASE_SHA")"
+          # A previous creation may have succeeded before a network or verification failure.
+          # Only an exact, verified core inventory can resume without creating another release.
+          if [[ "$KIND" == core ]] && gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" > "$RUNNER_TEMP/release.json"; then
+            python3 scripts/fork-release-assets.py verify-remote core "$VERSION" assets/SHA256SUMS --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
+          else
+            gh release create "v$VERSION" assets/* --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "T3 Code EK $VERSION" --prerelease --latest=false \
+              --notes "$(printf '%s\n\nBuild commit: %s.\n' "$notes" "$RELEASE_SHA")"
+          fi
+          if [[ "$KIND" == core ]]; then
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" == "$RELEASE_SHA" ]]
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" > "$RUNNER_TEMP/release.json"
+            python3 scripts/fork-release-assets.py verify-remote core "$VERSION" assets/SHA256SUMS --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
+            printf 'core_manifest_sha256=%s\n' "$(sha256sum assets/SHA256SUMS | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+            count="$(jq -r --arg version "$VERSION" '
+              [.assets[].name | select(. == "SHA256SUMS-mac" or
+                . == ("T3-Code-" + $version + "-arm64.dmg") or
+                . == ("T3-Code-" + $version + "-arm64.zip"))] | length
+            ' "$RUNNER_TEMP/release.json")"
+            if [[ "$count" == 0 ]]; then
+              echo 'mac_needed=true' >> "$GITHUB_OUTPUT"
+            else
+              echo 'mac_needed=false' >> "$GITHUB_OUTPUT"
+              echo 'Mac assets already exist. For a partial attachment, rerun its original attachment job.' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
+  mac_handoff:
+    name: Dispatch independent Mac release (not a core build)
+    needs: publish
+    if: needs.publish.outputs.kind == 'core' && needs.publish.outputs.mac_needed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Dispatch Mac release for the exact published tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ needs.publish.outputs.sha }}
+          CORE_MANIFEST_SHA256: ${{ needs.publish.outputs.core_manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-ek\.[0-9]+$ ]]
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CORE_MANIFEST_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          gh workflow run release-fork-mac.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f version="$RELEASE_VERSION" -f commit="$RELEASE_SHA" -f core_manifest_sha256="$CORE_MANIFEST_SHA256"
+          printf 'Dispatched independent Mac release for v%s (%s).\n' "$RELEASE_VERSION" "$RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
