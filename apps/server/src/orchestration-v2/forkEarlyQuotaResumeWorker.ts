@@ -115,9 +115,7 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
     const wake = EarlyQuota.earlyWakeCommand(waiting);
     if (wake) yield* threads.dispatch(wake);
     const command = EarlyQuota.earlyResumeCommand(
-      wake
-        ? { ...waiting, recovery: { ...waiting.recovery, requestId: wake.commandId } }
-        : waiting,
+      wake ? { ...waiting, recovery: { ...waiting.recovery, requestId: wake.commandId } } : waiting,
     );
     yield* threads
       .dispatch(command)
@@ -125,19 +123,22 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
   });
 
   // A stop allows one early attempt. A refused attempt is a new stop, which allows none.
-  const allowsAttempt = Effect.fnUntraced(function* (waiting: EarlyQuota.WaitingThread) {
-    const { thread, runId, recovery } = waiting;
-    if (!checked.has(runId)) {
-      const { runs } = yield* projections.getThreadRecords(thread.id, ["runs"], {
-        runIds: [runId],
-      });
-      checked.add(runId);
-      if (!runs[0] || EarlyQuota.isRefusedEarlyAttempt(runs[0], recovery.resetAt)) {
-        attempted.add(runId);
+  const allowsAttempt = Effect.fnUntraced(
+    function* (waiting: EarlyQuota.WaitingThread) {
+      const { thread, runId, recovery } = waiting;
+      if (!checked.has(runId)) {
+        const { runs } = yield* projections.getThreadRecords(thread.id, ["runs"], {
+          runIds: [runId],
+        });
+        checked.add(runId);
+        if (!runs[0] || EarlyQuota.isRefusedEarlyAttempt(runs[0], recovery.resetAt)) {
+          attempted.add(runId);
+        }
       }
-    }
-    return !attempted.has(runId);
-  }, Effect.orElseSucceed(() => false));
+      return !attempted.has(runId);
+    },
+    Effect.orElseSucceed(() => false),
+  );
 
   const pass = Effect.fn("EarlyQuotaResume.pass", { attributes: routineSpan })(function* () {
     const now = yield* DateTime.now;
@@ -252,12 +253,14 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
       });
       if (next === null || next.dueMs > nowMs) continue;
       polls.set(key, { atMs: nowMs, failures: next.failures });
-      yield* providers.refreshUsageLimits(group.provider.instanceId, { fresh: true }).pipe(
-        Effect.provideService(ForkBackgroundUsageRead, true),
-        Effect.ignoreCause({ log: true }),
-        Effect.andThen(markChanged),
-        Effect.forkIn(scope),
-      );
+      yield* providers
+        .refreshUsageLimits(group.provider.instanceId, { fresh: true })
+        .pipe(
+          Effect.provideService(ForkBackgroundUsageRead, true),
+          Effect.ignoreCause({ log: true }),
+          Effect.andThen(markChanged),
+          Effect.forkIn(scope),
+        );
     }
   });
 

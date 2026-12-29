@@ -156,8 +156,7 @@ const isBlocked = (
 const isSpent = (window: ServerProviderUsageWindow) => window.usedPercent > 95;
 
 const endsAtReset = (window: ServerProviderUsageWindow, resetMs: number) =>
-  window.resetsAt !== undefined &&
-  Math.abs(Date.parse(window.resetsAt) - resetMs) <= SAME_RESET_MS;
+  window.resetsAt !== undefined && Math.abs(Date.parse(window.resetsAt) - resetMs) <= SAME_RESET_MS;
 
 export interface StoppingQuota {
   readonly account: QuotaAccount;

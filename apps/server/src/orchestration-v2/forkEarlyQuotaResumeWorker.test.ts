@@ -17,6 +17,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
+import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
 import { ForkBackgroundUsageRead } from "../provider/forkBackgroundUsageRead.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
@@ -83,36 +84,38 @@ it.effect.each([
       let provider = read(startedAt);
       const changes = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
       const backgroundReads: Array<boolean> = [];
-      const layerRegistry = Layer.mock(ProviderRegistry.ProviderRegistry)({
-        getProviders: Effect.sync(() => [provider]),
-        streamChanges: Stream.fromQueue(changes),
-        refreshUsageLimits: () =>
-          Effect.gen(function* () {
-            backgroundReads.push(yield* ForkBackgroundUsageRead);
-            provider = read(yield* DateTime.now);
-          }),
-      });
-      const layerBackground = Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-        snapshot: Effect.succeed({
-          hostPower: {
-            source: "unknown",
-            idle: "true",
-            idleSeconds: null,
-            locked: "true",
-            suspended: false,
-            onBattery: "false",
-            lowPowerMode: "false",
-            thermalState: "nominal",
-            stale: false,
-            updatedAt: startedAt,
-          },
-          leases: [],
-          activeForegroundLeaseCount: 0,
-          activeScopeKeys: [],
-          shouldRunOpportunisticWork: false,
-          updatedAt: startedAt,
-        }),
-      });
+      const layerRegistry = Layer.effect(
+        ProviderRegistry.ProviderRegistry,
+        Effect.map(ProviderRegistry.ProviderRegistry, (registry) => ({
+          ...registry,
+          getProviders: Effect.sync(() => [provider]),
+          streamChanges: Stream.fromQueue(changes),
+          refreshUsageLimits: () =>
+            Effect.gen(function* () {
+              backgroundReads.push(yield* ForkBackgroundUsageRead);
+              provider = read(yield* DateTime.now);
+            }),
+        })),
+      ).pipe(Layer.provide(ProviderRegistry.layerEmpty));
+      const layerBackground = BackgroundPolicy.layer.pipe(
+        Layer.provide(
+          Layer.effect(
+            HostPowerMonitor.HostPowerMonitor,
+            HostPowerMonitor.make({
+              source: "unknown",
+              idle: "true",
+              idleSeconds: null,
+              locked: "true",
+              suspended: false,
+              onBattery: "false",
+              lowPowerMode: "false",
+              thermalState: "nominal",
+              stale: false,
+              updatedAt: startedAt,
+            }),
+          ),
+        ),
+      );
       const sweeps = new Map<string, Effect.Effect<void>>();
       const startWorker = Effect.gen(function* () {
         const scope = yield* Scope.make();
@@ -169,9 +172,9 @@ it.effect.each([
           Effect.andThen(sweep),
           Effect.andThen(worker.drain()),
         );
-        const stepUntil = Effect.fnUntraced(function* (
+        const stepUntil = Effect.fnUntraced(function* <E>(
           label: string,
-          done: Effect.Effect<boolean, unknown>,
+          done: Effect.Effect<boolean, E>,
         ) {
           for (let minute = 0; minute < 90; minute += 1) {
             if (yield* done) return;
@@ -367,5 +370,4 @@ it.effect.each([
         yield* stopWorker;
       }).pipe(Effect.provide(layerTest));
     }),
-  30_000,
 );
