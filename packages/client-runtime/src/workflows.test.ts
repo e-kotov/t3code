@@ -470,6 +470,21 @@ describe("workflowOneLine", () => {
       "Ran vp test run a.ts b.ts and echo hi! done once.",
     );
     expect(workflowOneLine("> ## Summary\n\nAll good.")).toBe("All good.");
+    for (const divider of ["---", "- - -", "  *\t* *", "___", "> ---", "> > _ _ _"]) {
+      expect(workflowOneLine(`## Report\n\n${divider}\n\nThe build failed. Check the log.`)).toBe(
+        "The build failed.",
+      );
+    }
+    expect(workflowOneLine("---- mixed content.\nLater.")).toBe("---- mixed content.");
+    expect(workflowOneLine("-*_ mixed markers.\nLater.")).toBe("-*_ mixed markers.");
+    expect(workflowOneLine("    ---")).toBe("---");
+    expect(workflowOneLine("    ---\nPreserve prose.")).toBe("Preserve prose.");
+    expect(workflowOneLine("```md\n---\n```\nFinished.")).toBe("Finished.");
+    expect(workflowOneLine("---\n我修复了这个错误。测试全部通过。")).toBe("我修复了这个错误。");
+    expect(workflowOneLine("---\nCheck /repo/src/**/*.ts. Then test.")).toBe(
+      "Check /repo/src/**/*.ts.",
+    );
+
     expect(workflowOneLine("####### Seven hashes.\nok.")).toBe("####### Seven hashes.");
     expect(workflowOneLine("我修复了这个错误。测试全部通过。")).toBe("我修复了这个错误。");
     expect(workflowOneLine("「修正しました。」テストも通ります。")).toBe("「修正しました。」");

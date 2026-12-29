@@ -310,15 +310,25 @@ export function parseElicitationForm(
     }
   }
   const folded = new Set(companions.values());
+  const severalQuestions = fields.size - folded.size > 1;
   const questions: OrchestrationV2UserInputQuestion[] = [];
   for (const { id, property, options } of parsedFields) {
     if (folded.has(id)) continue;
     const field = fields.get(id);
     const kind = field?.kind;
+    const title = text(property.title);
+    const description = text(property.description);
+    const titleAsks = severalQuestions && title !== undefined && description === undefined;
+    const question = titleAsks ? title : (description ?? message);
+    // Keep the form's context visible on the first rendered field, even when it has a description.
+    const intro = severalQuestions && questions.length === 0 ? text(message) : undefined;
     questions.push({
       id,
-      header: text(property.title) ?? `Question ${questions.length + 1}`,
-      question: text(property.description) ?? message,
+      header: titleAsks || title === undefined ? `Question ${questions.length + 1}` : title,
+      question:
+        intro !== undefined && intro !== title && intro !== text(question)
+          ? `${question}\n\n${intro}`
+          : question,
       options,
       ...(kind === "text" ||
       kind === "number" ||

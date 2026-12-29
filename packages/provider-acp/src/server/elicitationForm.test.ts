@@ -100,6 +100,108 @@ describe("parseElicitationForm", () => {
     });
   });
 
+  it("keeps the form introduction on the first rendered field even if every field is described", () => {
+    const message = "A draft has two settings. Review before changing.";
+    const form = parseElicitationForm(
+      {
+        type: "object",
+        properties: {
+          mode: {
+            type: "string",
+            title: "Which mode?",
+            description: "Choose an option.",
+            enum: ["fast", "slow"],
+          },
+          count: { type: "integer", title: "How many?", description: "Enter a count." },
+        },
+        required: ["mode", "count"],
+      },
+      message,
+    );
+    assert(form !== undefined);
+    assert.deepStrictEqual(
+      form.questions.map(({ id, header, question }) => [id, header, question]),
+      [
+        ["mode", "Which mode?", `Choose an option.\n\n${message}`],
+        ["count", "How many?", "Enter a count."],
+      ],
+    );
+    assert.deepStrictEqual(form.content({ mode: "fast", count: "3" }), { mode: "fast", count: 3 });
+    assert.isUndefined(form.content({ mode: "custom", count: "3" }));
+    assert.isUndefined(form.content({ mode: "fast", count: "" }));
+  });
+
+  it("uses each titled field as its own question, adds the intro once, and preserves folded companions", () => {
+    const message = "Review these settings.";
+    const form = parseElicitationForm(
+      {
+        type: "object",
+        properties: {
+          choice_other: { type: "string" },
+          choice: { type: "string", title: "Which option?", enum: ["yes", "no"] },
+          detail: { type: "string", title: "Details", description: "Add details." },
+          confirm: { type: "boolean", title: "Confirm?" },
+        },
+        required: ["confirm"],
+      },
+      message,
+      { allowOther: true },
+    );
+    assert(form !== undefined);
+    assert.deepStrictEqual(
+      form.questions.map(({ id, header, question }) => [id, header, question]),
+      [
+        ["choice", "Question 1", `Which option?\n\n${message}`],
+        ["detail", "Details", "Add details."],
+        ["confirm", "Question 3", "Confirm?"],
+      ],
+    );
+    assert.deepStrictEqual(form.content({ choice: "custom", detail: "notes", confirm: "false" }), {
+      choice_other: "custom",
+      detail: "notes",
+      confirm: false,
+    });
+  });
+
+  it("deduplicates an introduction already shown as title or description and keeps a single field unchanged", () => {
+    const message = "Review this choice.";
+    const schema = (title: string, description?: string) => ({
+      type: "object",
+      properties: {
+        first: { type: "string", title, ...(description === undefined ? {} : { description }) },
+        second: { type: "string", title: "Second" },
+      },
+    });
+    const titleMatches = parseElicitationForm(schema(message), message);
+    const descriptionMatches = parseElicitationForm(schema("First", message), message);
+    assert(titleMatches !== undefined);
+    assert(descriptionMatches !== undefined);
+    assert.strictEqual(titleMatches.questions[0]?.question, message);
+    assert.strictEqual(descriptionMatches.questions[0]?.question, message);
+    const single = parseElicitationForm(
+      {
+        type: "object",
+        properties: { first: { type: "string", title: "First", description: "Description" } },
+      },
+      message,
+    );
+    const singleTitle = parseElicitationForm(
+      { type: "object", properties: { first: { type: "string", title: "First" } } },
+      message,
+    );
+    assert(single !== undefined);
+    assert(singleTitle !== undefined);
+    assert.deepStrictEqual(
+      [
+        single.questions[0]?.header,
+        single.questions[0]?.question,
+        singleTitle.questions[0]?.header,
+        singleTitle.questions[0]?.question,
+      ],
+      ["First", "Description", "First", message],
+    );
+  });
+
   it("requires a multi-select only for a required minimum and accepts none otherwise", () => {
     const items = { type: "string", enum: ["web", "mobile"] };
     const form = parseElicitationForm(
