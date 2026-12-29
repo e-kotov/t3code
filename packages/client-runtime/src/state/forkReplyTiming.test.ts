@@ -1,5 +1,6 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -30,12 +31,14 @@ const attempt = {
   attemptOrdinal: 1,
   runId: "run",
   rootNodeId: "root",
+  providerThreadId: "provider-thread",
   providerTurnId: "turn",
   status: "completed",
 } as Records["attempts"][number];
 const turn = {
   id: "turn",
   runAttemptId: "attempt",
+  providerThreadId: "provider-thread",
   nodeId: "root",
   startedAt: time(0),
   completedAt: time(42),
@@ -73,6 +76,78 @@ describe("fork reply timing", () => {
     expect(timing).toEqual({ durationMs: 42_000, basis: "estimated", rate: 86 });
     expect(formatForkReplyTiming(timing, mSource)).toBe(" · 42s · ≈86 tok/s");
     expect(forkReplyTimingDescription(timing, mSource)).toContain("excluding recorded tool");
+  });
+
+  // ProviderTurnStartService starts a run attempt with a null forward pointer;
+  // RunExecutionService finalizes that same attempt. Each adapter emits the reverse link.
+  it.each(["pi", "codex", "claudeAgent", "antigravity"] as const)(
+    "counts complete %s usage through the attempt's reverse link",
+    (driver) => {
+      const completed = {
+        ...turn,
+        nativeTurnRef: {
+          driver: ProviderDriverKind.make(driver),
+          nativeId: "native-turn",
+          strength: "strong",
+        },
+      } satisfies Records["turns"][number];
+      const timing = deriveForkReplyTiming(
+        {
+          ...records,
+          attempts: [{ ...attempt, providerTurnId: null }],
+          turns: [completed],
+        },
+        noHistory,
+      );
+      expect(timing).toEqual({ durationMs: 42_000, basis: "estimated", rate: 86 });
+      expect(formatForkReplyTiming(timing, mSource)).toBe(" · 42s · ≈86 tok/s");
+    },
+  );
+
+  it("does not count missing, duplicate, partial, unrelated or ambiguous root-turn records", () => {
+    const nullPointer = { ...attempt, providerTurnId: null };
+    const { turnTokenUsage: _usage, ...noUsage } = turn;
+    const fixtures = [
+      { attempts: [nullPointer], turns: [] },
+      { attempts: [nullPointer], turns: [turn, turn] },
+      {
+        attempts: [nullPointer],
+        turns: [{ ...turn, runAttemptId: null }],
+      },
+      {
+        attempts: [nullPointer],
+        turns: [{ ...turn, nodeId: "child" as typeof turn.nodeId }],
+      },
+      {
+        attempts: [nullPointer],
+        turns: [{ ...turn, providerThreadId: "other" as typeof turn.providerThreadId }],
+      },
+      {
+        attempts: [nullPointer],
+        turns: [
+          { ...turn, turnTokenUsage: { ...turn.turnTokenUsage!, usageStatus: "partial" as const } },
+        ],
+      },
+      {
+        attempts: [nullPointer],
+        turns: [noUsage],
+      },
+      {
+        attempts: [{ ...attempt, providerTurnId: "missing" as typeof turn.id }],
+        turns: [turn],
+      },
+      {
+        attempts: [nullPointer],
+        turns: [{ ...turn }, { ...turn, id: "overlap" as typeof turn.id }],
+      },
+    ];
+    for (const fixture of fixtures) {
+      expect(deriveForkReplyTiming({ ...records, ...fixture }, noHistory)).toEqual({
+        durationMs: 42_000,
+        basis: null,
+        rate: null,
+      });
+    }
   });
 
   it("shows elapsed time only for a partial or unavailable usage ledger", () => {
@@ -118,6 +193,16 @@ describe("fork reply timing", () => {
     const child = { ...turn, nodeId: "subagent" as typeof turn.nodeId };
     expect(
       deriveForkReplyTiming({ ...records, turns: [first, second, child] }, noHistory)?.rate,
+    ).toBe(172);
+    expect(
+      deriveForkReplyTiming(
+        {
+          ...records,
+          attempts: [{ ...attempt, providerTurnId: null }],
+          turns: [first, second, child],
+        },
+        noHistory,
+      )?.rate,
     ).toBe(172);
     expect(
       deriveForkReplyTiming(
