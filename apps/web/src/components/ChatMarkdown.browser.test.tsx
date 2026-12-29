@@ -1,3 +1,5 @@
+import { RegistryContext } from "@effect/atom-react";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_READ_ALOUD_SETTINGS } from "@t3tools/contracts/readAloud";
 import { readAloudText } from "@t3tools/shared/read-aloud";
@@ -7,7 +9,9 @@ import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { act, render } from "../../test/render";
+import { act, render, stubGlobal } from "../../test/render";
+import { useNativeFileDrag } from "../useNativeFileDrag";
+import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import "../index.css";
 
 import { filesystemEnvironment } from "../state/filesystem";
@@ -2183,3 +2187,50 @@ it("follows a link to a heading in a separate reply in the same pop-out", async 
   expect(popoutScroll).toHaveBeenCalledOnce();
   expect(mainScroll).not.toHaveBeenCalled();
 });
+
+it.each(["pointerup", "pointercancel", "pagehide", "unmount", "none"] as const)(
+  "handles native file drag in another document before path resolution: %s",
+  async (cancellation) => {
+    setup();
+    const environmentId = EnvironmentId.make("local-drag");
+    const registry = AtomRegistry.make();
+    registry.set(hostEnvironmentIdAtom, environmentId);
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    const startFileDrag = vi.fn(async () => true);
+    using _bridge = stubGlobal("desktopBridge", { startFileDrag });
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    using scope = new DisposableStack();
+    scope.defer(() => frame.remove());
+    const doc = frame.contentDocument!;
+    const view = frame.contentWindow!;
+    const delayed = Promise.withResolvers<string>();
+    const resolvePath = vi.fn(() => delayed.promise);
+    function Probe() {
+      const drag = useNativeFileDrag(environmentId, resolvePath);
+      return createPortal(<a {...drag}>File</a>, doc.body);
+    }
+    await using screen = await render(
+      <RegistryContext.Provider value={registry}>
+        <Probe />
+      </RegistryContext.Provider>,
+      { router: false },
+    );
+    const source = doc.querySelector("a")!;
+    expect(source.draggable).toBe(true);
+    await act(
+      () =>
+        void source.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true })),
+    );
+    expect(resolvePath).toHaveBeenCalledOnce();
+    if (cancellation === "unmount") await screen.rerender(null);
+    else if (cancellation !== "none")
+      await act(() => void view.dispatchEvent(new Event(cancellation)));
+    await act(() => delayed.resolve("/tmp/test.txt"));
+    if (cancellation === "none") {
+      expect(startFileDrag).toHaveBeenCalledExactlyOnceWith({
+        environmentId,
+        path: "/tmp/test.txt",
+      });
+    } else expect(startFileDrag).not.toHaveBeenCalled();
+  },
+);

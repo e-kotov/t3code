@@ -2611,6 +2611,35 @@ it.effect.each([
     attempts: 2,
   },
   {
+    name: "dropped HTTPS connection",
+    stderr:
+      "fatal: unable to access 'https://example.com/private/': Recv failure: Connection reset by peer",
+    expected: "git fetch origin failed",
+    attempts: 2,
+  },
+  {
+    name: "DNS failure for a transport-like host name",
+    stderr: "fatal: unable to access 'https://reset/': Could not resolve host: reset",
+    expected: "could not reach the remote",
+  },
+  {
+    name: "refused connection for a transport-like host name",
+    stderr:
+      "fatal: unable to access 'https://reset/': Failed to connect to reset port 443: Connection refused",
+    expected: "could not reach the remote",
+  },
+  {
+    name: "HTTPS certificate failure",
+    stderr:
+      "fatal: unable to access 'https://closed/': SSL certificate problem: unable to get local issuer certificate",
+    expected: "git fetch origin failed",
+  },
+  {
+    name: "HTTPS HTTP authorization failure",
+    stderr: "fatal: unable to access 'https://closed/': The requested URL returned error: 403",
+    expected: "git fetch origin failed",
+  },
+  {
     name: "broken local ref",
     stderr: "fatal: bad object refs/remotes/origin/dev 2",
     expected: "broken local ref",
