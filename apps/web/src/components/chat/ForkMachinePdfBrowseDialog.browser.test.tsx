@@ -15,7 +15,7 @@ import type { AssetCreateUrlInput } from "@t3tools/contracts/assets";
 import { AuthFilesystemReadScope, type AuthSessionState } from "@t3tools/contracts/auth";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
-import type { ProjectSearchEntriesInput } from "@t3tools/contracts/project";
+import type { ProjectReadFileInput, ProjectSearchEntriesInput } from "@t3tools/contracts/project";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { formatMachineFileReference } from "@t3tools/shared/forkMachineFileReference";
 import * as Effect from "effect/Effect";
@@ -30,13 +30,14 @@ import workerSource from "pdfjs-dist/build/pdf.worker.min.mjs?raw";
 import "../files/pdfDocument";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 import "~/index.css";
 import { connectionAtomRuntime } from "../../connection/runtime";
+import { environmentSession } from "../../state/session";
 import ChatMarkdown from "../ChatMarkdown";
-import { ForkMachinePdfBrowseDialog } from "./ForkMachinePdfBrowseDialog";
+import { ForkMachineFileBrowseDialog } from "./ForkMachinePdfBrowseDialog";
 
 const sourceId = EnvironmentId.make("source");
 const destinationId = EnvironmentId.make("destination");
@@ -55,6 +56,7 @@ const searchableFixture = new URL(
   "../../../test/fixtures/file-passwords/unlocked-machine-search.pdf",
   import.meta.url,
 );
+const imageFixture = new URL("../mcp/logos/chatgpt.png", import.meta.url);
 const sourceFixture = new URL(
   "../../../test/fixtures/file-passwords/standard.docx",
   import.meta.url,
@@ -76,8 +78,15 @@ function registryFor(options: {
   readonly truncated?: boolean;
   readonly query?: string;
   readonly searchable?: boolean;
+  readonly selectedFile?: string;
+  readonly fileMissing?: boolean;
+  readonly assetUrl?: string;
+  readonly contents?: string;
+  readonly searchGate?: Promise<void>;
+  readonly readGate?: Promise<void>;
 }) {
   const searches: Array<{ environmentId: EnvironmentId; input: ProjectSearchEntriesInput }> = [];
+  const reads: Array<{ environmentId: EnvironmentId; input: ProjectReadFileInput }> = [];
   const grants: Array<{ environmentId: EnvironmentId; input: AssetCreateUrlInput }> = [];
   const registryLayer = Layer.effect(
     EnvironmentRegistry.EnvironmentRegistry,
@@ -116,8 +125,9 @@ function registryFor(options: {
         const session = {
           client: {
             [WS_METHODS.projectsSearchEntries]: (input: ProjectSearchEntriesInput) =>
-              Effect.sync(() => {
+              Effect.gen(function* () {
                 searches.push({ environmentId, input });
+                if (options.searchGate) yield* Effect.promise(() => options.searchGate!);
                 if (environmentId === destinationId && !options.allowed)
                   throw new Error("Destination fixture denies file reads");
                 if (
@@ -134,9 +144,32 @@ function registryFor(options: {
                     ? [{ path: "draft.txt", kind: "file" as const }]
                     : [
                         { path: alternatePath, kind: "file" as const },
-                        { path, kind: "file" as const },
+                        { path: options.selectedFile ?? path, kind: "file" as const },
+                        { path: "/etc/private.txt", kind: "file" as const },
+                        { path: "folder.csv", kind: "directory" as const },
                       ],
                   truncated: options.truncated ?? false,
+                };
+              }),
+            [WS_METHODS.projectsReadFile]: (input: ProjectReadFileInput) =>
+              Effect.gen(function* () {
+                reads.push({ environmentId, input });
+                const allowedAtRequest = options.allowed;
+                if (options.readGate) yield* Effect.promise(() => options.readGate!);
+                if (
+                  environmentId !== destinationId ||
+                  !allowedAtRequest ||
+                  input.cwd !== cwd ||
+                  input.relativePath !== options.selectedFile ||
+                  options.fileMissing
+                )
+                  throw new Error("Selected fixture file is unavailable");
+                const contents = options.contents ?? "Destination-only text\n";
+                return {
+                  relativePath: input.relativePath,
+                  contents,
+                  byteLength: new TextEncoder().encode(contents).length,
+                  truncated: false,
                 };
               }),
             [WS_METHODS.assetsCreateUrl]: (input: AssetCreateUrlInput) =>
@@ -148,7 +181,9 @@ function registryFor(options: {
                 if (resource._tag !== "draft-workspace-file")
                   throw new Error("Unexpected fixture resource");
                 const selected =
-                  environmentId === destinationId && resource.cwd === cwd && resource.path === path;
+                  environmentId === destinationId &&
+                  resource.cwd === cwd &&
+                  resource.path === (options.selectedFile ?? path);
                 const other =
                   (environmentId === sourceId &&
                     resource.cwd === sourceCwd &&
@@ -159,7 +194,13 @@ function registryFor(options: {
                 if (!selected && !other) throw new Error("Unexpected fixture file");
                 return {
                   relativeUrl: selected
-                    ? (options.searchable ? searchableFixture : fixture).href
+                    ? (options.assetUrl ??
+                      (options.selectedFile?.endsWith(".png")
+                        ? imageFixture
+                        : options.searchable
+                          ? searchableFixture
+                          : fixture
+                      ).href)
                     : sourceFixture.href,
                   expiresAt: 4_102_444_800_000,
                 };
@@ -284,13 +325,13 @@ function registryFor(options: {
   });
   registry.mount(connectionAtomRuntime);
   expect(registry.get(connectionAtomRuntime.layer)).toBe(layer);
-  return { registry, searches, grants };
+  return { registry, searches, grants, reads };
 }
 
-function sourceChat() {
+function sourceChat(href = referenceHref) {
   return (
     <ChatMarkdown
-      text={`[Report](${referenceHref})`}
+      text={`[Report](${href})`}
       cwd={sourceCwd}
       threadRef={{ environmentId: sourceId, threadId: ThreadId.make("source-thread") }}
       streamingId="reply"
@@ -409,7 +450,7 @@ it.each([
   stack.defer(() => registry.dispose());
   await using _screen = await render(
     <RegistryContext value={registry}>
-      <ForkMachinePdfBrowseDialog
+      <ForkMachineFileBrowseDialog
         environmentId={destinationId}
         machineLabel="Destination"
         referencePath={referencePath}
@@ -423,13 +464,13 @@ it.each([
     .not.toBeInTheDocument();
 });
 
-it("asks to refine a truncated search rather than reporting no PDFs", async () => {
+it("asks to refine a truncated search rather than reporting no files", async () => {
   using stack = new DisposableStack();
   const { registry } = registryFor({ connected: true, allowed: true, truncated: true });
   stack.defer(() => registry.dispose());
   await using _screen = await render(
     <RegistryContext value={registry}>
-      <ForkMachinePdfBrowseDialog
+      <ForkMachineFileBrowseDialog
         environmentId={destinationId}
         machineLabel="Destination"
         referencePath={referencePath}
@@ -459,5 +500,367 @@ it("a destination without file-read scope still cannot start a search from the c
     .element(page.getByRole("button", { name: /Search files… · draft.pdf/ }))
     .not.toBeInTheDocument();
   expect(searches).toEqual([]);
+  expect(grants).toEqual([]);
+});
+
+it.each([false, true])(
+  "opens only the explicitly selected destination source file (missing: %s)",
+  async (fileMissing) => {
+    const relativePath = "outputs/analysis.txt";
+    const href = formatMachineFileReference({
+      environmentId: destinationId,
+      path: "/not/the/project/analysis.txt",
+    })!;
+    using stack = new DisposableStack();
+    const { registry, searches, grants, reads } = registryFor({
+      connected: true,
+      allowed: true,
+      query: "analysis.txt",
+      selectedFile: relativePath,
+      fileMissing,
+    });
+    stack.defer(() => registry.dispose());
+    await using screen = await render(
+      <RegistryContext value={registry}>{sourceChat(href)}</RegistryContext>,
+      { router: "/source/source-thread" },
+    );
+    await expect
+      .element(page.getByText("Destination · analysis.txt", { exact: true }))
+      .toBeVisible();
+    await page.getByRole("button", { name: "File picker" }).hover();
+    expect(searches).toEqual([]);
+    expect(reads).toEqual([]);
+    expect(grants).toEqual([]);
+    await page.getByRole("button", { name: "File picker" }).click();
+    await page.getByRole("button", { name: /Destination project/ }).click();
+    expect(searches).toEqual([]);
+    await page.getByRole("button", { name: /Search files… · analysis.txt/ }).click();
+    await expect.element(page.getByRole("button", { name: relativePath })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "/etc/private.txt" }))
+      .not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "folder.csv" })).not.toBeInTheDocument();
+    expect(reads).toEqual([]);
+    expect(grants).toEqual([]);
+    await page.getByRole("button", { name: relativePath }).click();
+    if (fileMissing) {
+      await expect.element(page.getByRole("alert")).toBeVisible();
+    } else {
+      await vi.waitFor(
+        () =>
+          expect(
+            document.querySelector("[role=dialog] diffs-container")?.shadowRoot?.textContent,
+          ).toContain("Destination-only text"),
+        { timeout: 15_000 },
+      );
+    }
+    expect(reads).toContainEqual({ environmentId: destinationId, input: { cwd, relativePath } });
+    expect(
+      reads.every(
+        (read) =>
+          read.environmentId === destinationId &&
+          read.input.cwd === cwd &&
+          read.input.relativePath === relativePath,
+      ),
+    ).toBe(true);
+    expect(
+      searches.every(
+        (search) =>
+          search.environmentId === destinationId &&
+          search.input.cwd === cwd &&
+          search.input.limit === 80 &&
+          search.input.query === "analysis.txt",
+      ),
+    ).toBe(true);
+    expect(grants).toEqual([]);
+    expect(screen.router?.state.location.pathname).toBe("/source/source-thread");
+  },
+);
+
+it("opens a selected destination image without granting any other file and closes it on revocation", async () => {
+  const relativePath = "outputs/plot.png";
+  const href = formatMachineFileReference({
+    environmentId: destinationId,
+    path: "/quoted/elsewhere/plot.png",
+  })!;
+  const options = { connected: true, allowed: true, query: "plot.png", selectedFile: relativePath };
+  using stack = new DisposableStack();
+  const { registry, searches, grants, reads } = registryFor(options);
+  stack.defer(() => registry.dispose());
+  await using screen = await render(
+    <RegistryContext value={registry}>{sourceChat(href)}</RegistryContext>,
+    { router: "/source/source-thread" },
+  );
+  await page.getByRole("button", { name: "File picker" }).click();
+  await page.getByRole("button", { name: /Destination project/ }).click();
+  expect(searches).toEqual([]);
+  await page.getByRole("button", { name: /Search files… · plot.png/ }).click();
+  await expect.element(page.getByRole("button", { name: relativePath })).toBeVisible();
+  expect(grants).toEqual([]);
+  expect(reads).toEqual([]);
+  await page.getByRole("button", { name: relativePath }).click();
+  const image = page.getByRole("img", { name: "plot.png" });
+  await expect.element(image).toBeVisible();
+  await vi.waitFor(() =>
+    expect((image.element() as HTMLImageElement).naturalWidth).toBeGreaterThan(0),
+  );
+  await expect.element(image).toHaveAttribute("draggable", "false");
+  expect(grants).toContainEqual({
+    environmentId: destinationId,
+    input: { resource: { _tag: "draft-workspace-file", cwd, path: relativePath } },
+  });
+  expect(
+    grants.every(
+      (grant) =>
+        grant.environmentId === destinationId &&
+        grant.input.resource._tag === "draft-workspace-file" &&
+        grant.input.resource.cwd === cwd &&
+        grant.input.resource.path === relativePath,
+    ),
+  ).toBe(true);
+  expect(reads).toEqual([]);
+  await expect.element(page.getByRole("button", { name: "Add to chat" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Save file" })).not.toBeInTheDocument();
+  options.allowed = false;
+  registry.refresh(environmentSession.sessionStateAtom(destinationId));
+  await expect.element(page.getByText("This connection cannot read host files.")).toBeVisible();
+  await expect.element(image).not.toBeInTheDocument();
+  expect(screen.router?.state.location.pathname).toBe("/source/source-thread");
+});
+
+it("removes previously returned results when destination file access is revoked before selection", async () => {
+  const options = { connected: true, allowed: true, query: "draft.pdf" };
+  using stack = new DisposableStack();
+  const { registry, grants, reads } = registryFor(options);
+  stack.defer(() => registry.dispose());
+  await using _screen = await render(
+    <RegistryContext value={registry}>{sourceChat()}</RegistryContext>,
+  );
+  await page.getByRole("button", { name: "File picker" }).click();
+  await page.getByRole("button", { name: /Destination project/ }).click();
+  await page.getByRole("button", { name: /Search files… · draft.pdf/ }).click();
+  const file = page.getByRole("button", { name: path });
+  await expect.element(file).toBeVisible();
+  options.allowed = false;
+  registry.refresh(environmentSession.sessionStateAtom(destinationId));
+  await expect.element(page.getByText("This connection cannot read host files.")).toBeVisible();
+  await expect.element(file).not.toBeInTheDocument();
+  expect(grants).toEqual([]);
+  expect(reads).toEqual([]);
+});
+
+it("does not carry a browse gesture across streaming changes to the machine reference", async () => {
+  const nextHref = formatMachineFileReference({
+    environmentId: sourceId,
+    path: "/source/next.pdf",
+  })!;
+  using stack = new DisposableStack();
+  const { registry, searches, grants, reads } = registryFor({ connected: true, allowed: true });
+  stack.defer(() => registry.dispose());
+  await using screen = await render(
+    <RegistryContext value={registry}>{sourceChat()}</RegistryContext>,
+  );
+  await page.getByRole("button", { name: "File picker" }).click();
+  await expect.element(page.getByRole("button", { name: /Destination project/ })).toBeVisible();
+  await screen.rerender(<RegistryContext value={registry}>{sourceChat(nextHref)}</RegistryContext>);
+  await expect.element(page.getByText("Source · next.pdf", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await screen.rerender(<RegistryContext value={registry}>{sourceChat()}</RegistryContext>);
+  await expect.element(page.getByText("Destination · draft.pdf", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  expect(searches).toEqual([]);
+  expect(grants).toEqual([]);
+  expect(reads).toEqual([]);
+});
+
+function silentAudioBlob() {
+  const bytes = new Uint8Array(44 + 8000 * 8);
+  const view = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode("RIFF"), 0);
+  view.setUint32(4, bytes.length - 8, true);
+  bytes.set(new TextEncoder().encode("WAVEfmt "), 8);
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 8000, true);
+  view.setUint32(28, 8000, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  bytes.set(new TextEncoder().encode("data"), 36);
+  view.setUint32(40, bytes.length - 44, true);
+  bytes.fill(128, 44);
+  return new Blob([bytes], { type: "audio/wav" });
+}
+
+// Eight silent black frames, generated solely for this regression.
+const BLACK_VIDEO_BASE64 =
+  "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwH/////////EU2bdKtNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHLTbuMU6uEElTDZ1OsggEY7AEAAAAAAABoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmpSrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDMWVK5ryK4BAAAAAAAAP9eBAXPFiKs0I/6VDhXRnIEAIrWcg3VuZIiBAIaFVl9WUDmDgQEj44OEO5rKAOCQsIEQuoEQmoECVbCEVbmBARJUw2fbc3OfY8CAZ8iZRaOHRU5DT0RFUkSHjExhdmY2MS43LjEwM3NztmPAi2PFiKs0I/6VDhXRZ8ilRaOHRU5DT0RFUkSHmExhdmM2MS4xOS4xMDEgbGlidnB4LXZwOR9DtnW754EAo6GBAACAgkmDQgAA8AD2ADgkHBhCAAAwYAAAEL///YsqAACjk4ED6ACGAECSnABJQAADYAAAQkAfQ7Z1rueCB9Cjk4EAAACGAECSnABKwAADYAAAQkCjk4ED6ACGAECSnABJwAADYAAAQkAfQ7Z1rueCD6Cjk4EAAACGAECSnABIoAADYAAAQkCjk4ED6ACGAECSnABHgAADYAAAQkAfQ7Z1rueCF3Cjk4EAAACGAECSnABG4AADYAAAQkCjk4ED6ACGAECSnABGQAADYAAAQkA=";
+
+it.each(["audio", "video"] as const)(
+  "allows only local preview playback and stops it on permission revocation (%s)",
+  async (kind) => {
+    const filename = kind === "audio" ? "sample.wav" : "sample.webm";
+    const relativePath = `outputs/${filename}`;
+    const href = formatMachineFileReference({
+      environmentId: destinationId,
+      path: `/quoted/${filename}`,
+    })!;
+    using stack = new DisposableStack();
+    const blob =
+      kind === "audio"
+        ? silentAudioBlob()
+        : new Blob([Uint8Array.from(atob(BLACK_VIDEO_BASE64), (char) => char.charCodeAt(0))], {
+            type: "video/webm",
+          });
+    const assetUrl = URL.createObjectURL(blob);
+    stack.defer(() => URL.revokeObjectURL(assetUrl));
+    const options = {
+      connected: true,
+      allowed: true,
+      query: filename,
+      selectedFile: relativePath,
+      assetUrl,
+    };
+    const { registry, grants, reads } = registryFor(options);
+    stack.defer(() => registry.dispose());
+    await using _screen = await render(
+      <RegistryContext value={registry}>{sourceChat(href)}</RegistryContext>,
+    );
+    await page.getByRole("button", { name: "File picker" }).click();
+    await page.getByRole("button", { name: /Destination project/ }).click();
+    await page.getByRole("button", { name: `Search files… · ${filename}` }).click();
+    await page.getByRole("button", { name: relativePath }).click();
+    const play = page.getByRole("button", { name: "Play", exact: true });
+    await expect.element(play).toBeVisible();
+    const media = document.querySelector<HTMLMediaElement>(`[role=dialog] ${kind}`)!;
+    expect(media.controls).toBe(false);
+    expect(media.getAttribute("controlslist")).toContain("nodownload");
+    expect(media.getAttribute("controlslist")).toContain("noremoteplayback");
+    expect(media.disableRemotePlayback).toBe(true);
+    if (media instanceof HTMLVideoElement) expect(media.disablePictureInPicture).toBe(true);
+    expect(media.draggable).toBe(false);
+    await expect.element(page.getByRole("button", { name: "Add to chat" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Save file" })).not.toBeInTheDocument();
+    await play.click();
+    await expect.element(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+    expect(media.paused).toBe(false);
+    expect(grants).toContainEqual({
+      environmentId: destinationId,
+      input: { resource: { _tag: "draft-workspace-file", cwd, path: relativePath } },
+    });
+    expect(reads).toEqual([]);
+    options.allowed = false;
+    registry.refresh(environmentSession.sessionStateAtom(destinationId));
+    await expect.element(page.getByText("This connection cannot read host files.")).toBeVisible();
+    await vi.waitFor(() => {
+      expect(media.isConnected).toBe(false);
+      expect(media.paused).toBe(true);
+      expect(media.hasAttribute("src")).toBe(false);
+    });
+  },
+);
+
+it("displays selected HTML literally without creating active content or granting an asset", async () => {
+  const relativePath = "outputs/report.html";
+  const href = formatMachineFileReference({
+    environmentId: destinationId,
+    path: "/quoted/report.html",
+  })!;
+  const probe = new URL("/machine-picker-must-not-fetch.png", window.location.origin).href;
+  const contents = `<script>document.body.dataset.machinePickerScript='run'</script><iframe src="${probe}"></iframe><img src="${probe}">`;
+  using stack = new DisposableStack();
+  const { registry, grants, reads } = registryFor({
+    connected: true,
+    allowed: true,
+    query: "report.html",
+    selectedFile: relativePath,
+    contents,
+  });
+  stack.defer(() => registry.dispose());
+  await using _screen = await render(
+    <RegistryContext value={registry}>{sourceChat(href)}</RegistryContext>,
+  );
+  await page.getByRole("button", { name: "File picker" }).click();
+  await page.getByRole("button", { name: /Destination project/ }).click();
+  await page.getByRole("button", { name: /Search files… · report.html/ }).click();
+  await page.getByRole("button", { name: relativePath }).click();
+  await vi.waitFor(
+    () =>
+      expect(
+        document.querySelector("[role=dialog] diffs-container")?.shadowRoot?.textContent,
+      ).toContain("machinePickerScript"),
+    { timeout: 15_000 },
+  );
+  const dialog = page.getByRole("dialog").element();
+  expect(dialog.querySelector("iframe, img, script")).toBeNull();
+  expect(
+    dialog.querySelector("diffs-container")?.shadowRoot?.querySelector("iframe, img, script"),
+  ).toBeNull();
+  expect(document.body.dataset.machinePickerScript).toBeUndefined();
+  expect(performance.getEntriesByName(probe)).toEqual([]);
+  expect(grants).toEqual([]);
+  expect(reads).toContainEqual({ environmentId: destinationId, input: { cwd, relativePath } });
+});
+
+it("ignores a delayed search result after closing the picker", async () => {
+  using stack = new DisposableStack();
+  const gate = Promise.withResolvers<void>();
+  stack.defer(() => gate.resolve());
+  const { registry, searches, grants, reads } = registryFor({
+    connected: true,
+    allowed: true,
+    query: "draft.pdf",
+    searchGate: gate.promise,
+  });
+  stack.defer(() => registry.dispose());
+  await using _screen = await render(
+    <RegistryContext value={registry}>{sourceChat()}</RegistryContext>,
+  );
+  await page.getByRole("button", { name: "File picker" }).click();
+  await page.getByRole("button", { name: /Destination project/ }).click();
+  await page.getByRole("button", { name: /Search files… · draft.pdf/ }).click();
+  await vi.waitFor(() => expect(searches.length).toBeGreaterThan(0));
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  gate.resolve();
+  await gate.promise;
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  expect(grants).toEqual([]);
+  expect(reads).toEqual([]);
+});
+
+it("does not render a pending read when its scope is revoked", async () => {
+  const relativePath = "outputs/analysis.txt";
+  const href = formatMachineFileReference({
+    environmentId: destinationId,
+    path: "/quoted/analysis.txt",
+  })!;
+  using stack = new DisposableStack();
+  const gate = Promise.withResolvers<void>();
+  stack.defer(() => gate.resolve());
+  const options = {
+    connected: true,
+    allowed: true,
+    query: "analysis.txt",
+    selectedFile: relativePath,
+    readGate: gate.promise,
+  };
+  const { registry, reads, grants } = registryFor(options);
+  stack.defer(() => registry.dispose());
+  await using _screen = await render(
+    <RegistryContext value={registry}>{sourceChat(href)}</RegistryContext>,
+  );
+  await page.getByRole("button", { name: "File picker" }).click();
+  await page.getByRole("button", { name: /Destination project/ }).click();
+  await page.getByRole("button", { name: /Search files… · analysis.txt/ }).click();
+  await page.getByRole("button", { name: relativePath }).click();
+  await vi.waitFor(() => expect(reads.length).toBeGreaterThan(0));
+  options.allowed = false;
+  registry.refresh(environmentSession.sessionStateAtom(destinationId));
+  await expect.element(page.getByText("This connection cannot read host files.")).toBeVisible();
+  gate.resolve();
+  await gate.promise;
+  await expect.element(page.getByText("This connection cannot read host files.")).toBeVisible();
+  expect(document.querySelector("[role=dialog] diffs-container")).toBeNull();
   expect(grants).toEqual([]);
 });
