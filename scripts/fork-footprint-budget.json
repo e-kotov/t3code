@@ -1002,7 +1002,6 @@
     "packages/client-runtime/src/state/threadRequests.test.ts": 25,
     "packages/client-runtime/src/state/threadSearch.test.ts": 16,
     "packages/client-runtime/src/state/threadSearch.ts": 38,
-    "packages/client-runtime/src/state/threadSettled.ts": 2,
     "packages/client-runtime/src/state/threadShell.test.ts": 11,
     "packages/client-runtime/src/state/threadShell.ts": 11,
     "packages/client-runtime/src/state/threadSnoozed.test.ts": 24,
