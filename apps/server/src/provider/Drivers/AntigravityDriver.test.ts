@@ -1596,6 +1596,7 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         signedIn: true,
         usageVersion: "1.5.22",
       });
+      yield* h.refresh();
       const provider = yield* usageLimitsMatching(h);
       expect(provider).toMatchObject({
         enabled: true,

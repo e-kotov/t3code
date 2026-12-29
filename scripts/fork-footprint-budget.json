@@ -513,7 +513,7 @@
     "apps/server/src/provider/CodexManagedRuntime.test.ts": 33,
     "apps/server/src/provider/CodexManagedRuntime.ts": 82,
     "apps/server/src/provider/CodexProvider.ts": 5,
-    "apps/server/src/provider/Drivers/AntigravityDriver.test.ts": 31,
+    "apps/server/src/provider/Drivers/AntigravityDriver.test.ts": 32,
     "apps/server/src/provider/Drivers/AntigravityDriver.ts": 10,
     "apps/server/src/provider/Drivers/CodexDriver.test.ts": 27,
     "apps/server/src/provider/Drivers/CodexDriver.ts": 17,
