@@ -414,7 +414,10 @@ export function parseOriginUrlFromGitConfig(configText: string): string | null {
 
 // Lowercasing a query that ends in Σ yields final ς, while the longer ref name keeps σ.
 function foldRefSearchText(value: string): string {
-  return value.toLowerCase().replace(/ς/g, "σ");
+  return value
+    .toLowerCase()
+    .replace(/ς/g, "σ")
+    .replace(/[\u2018\u2019]/g, "'");
 }
 
 export function refSearchMatches(name: string, query: string): boolean {
@@ -429,14 +432,16 @@ const ASCII_TEXT = /^[\x00-\x7f]*$/;
 export function refSearchMatcher(query: string): (name: string) => boolean {
   const literal = foldRefSearchText(query);
   const decomposed = foldRefSearchText(query.normalize("NFD"));
-  const unaccented = foldSearchText(query);
+  const unaccented = foldSearchText(query).replace(/[\u2018\u2019]/g, "'");
   return (name) => {
     // `literal` and `decomposed` can match an ASCII name only when they equal `unaccented`.
     if (ASCII_TEXT.test(name)) return name.toLowerCase().includes(unaccented);
     return (
       foldRefSearchText(name).includes(literal) ||
       foldRefSearchText(name.normalize("NFD")).includes(decomposed) ||
-      foldSearchText(name).includes(unaccented)
+      foldSearchText(name)
+        .replace(/[\u2018\u2019]/g, "'")
+        .includes(unaccented)
     );
   };
 }

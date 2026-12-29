@@ -262,6 +262,19 @@ describe("refSearchMatches", () => {
     expect(refSearchMatches("fix/caf\u00e9\u0327", "caf\u00e9")).toBe(true);
     expect(refSearchMatches("feat/caf\u00e9-bar", "cafe-bar")).toBe(true);
   });
+
+  it("matches apostrophe variants in ASCII and accented refs without replacing their names", () => {
+    const names = ["fix/doctor's", "fix/doctor’s", "fix/dóc‘tor", "fix/other"];
+    for (const query of ["doctor's", "doctor’s", "doctor‘s"]) {
+      expect(names.filter((name) => refSearchMatches(name, query))).toEqual(names.slice(0, 2));
+    }
+    expect(refSearchMatches("feat/café’s", "cafe's")).toBe(true);
+    expect(refSearchMatches("feat/cafe's", "café’s")).toBe(true);
+    expect(refSearchMatches("feat/Σigma’s", "Σ")).toBe(true);
+    expect(refSearchMatches("feat/Σigma’s", "ςIGMA'S")).toBe(true);
+    expect(names[0]).toBe("fix/doctor's");
+    expect(names[1]).toBe("fix/doctor’s");
+  });
 });
 
 describe("isTemporaryWorktreeBranch", () => {
