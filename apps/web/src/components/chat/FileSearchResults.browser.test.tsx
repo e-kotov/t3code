@@ -8,6 +8,29 @@ function marks(container: Element) {
 }
 
 describe("FileSearchResults", () => {
+  it("marks filename-only and line-match result containers as Space scroll regions", async () => {
+    await using paths = await render(
+      <FileSearchResults
+        pattern={undefined}
+        workspaceRoot={undefined}
+        results={[{ fileName: "notes.txt" }]}
+      />,
+      { router: false },
+    );
+    expect(paths.container.querySelector("ul")?.getAttribute("aria-keyshortcuts")).toBe(
+      "Space Shift+Space",
+    );
+    await using matches = await render(
+      <FileSearchResults
+        pattern="TODO"
+        workspaceRoot={undefined}
+        results={[{ fileName: "notes.txt", line: 1, preview: "TODO" }]}
+      />,
+      { router: false },
+    );
+    const section = matches.container.querySelector("section");
+    expect(section?.parentElement?.getAttribute("aria-keyshortcuts")).toBe("Space Shift+Space");
+  });
   it("highlights a match anchored to the original indentation", async () => {
     await using screen = await render(
       <FileSearchResults
