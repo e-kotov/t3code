@@ -9,7 +9,7 @@ import * as NodeProcess from "node:process";
 
 import { assert, describe, expect, it } from "@effect/vitest";
 
-import { make } from "./DesktopBackendRecovery.ts";
+import { make, verifyBackendOwnership } from "./DesktopBackendRecovery.ts";
 import { recoveryDirectory } from "./DesktopBackendRecoveryDirectory.ts";
 import { linuxProcessIdentity } from "./LinuxProcessIdentity.ts";
 import { loadMacProcessAuditToken } from "./MacProcessAuditToken.ts";
@@ -18,6 +18,70 @@ const loadNative = () =>
   NodeProcess.platform === "darwin"
     ? loadMacProcessAuditToken()
     : Promise.resolve(linuxProcessIdentity);
+
+describe("desktop backend ownership diagnostics", () => {
+  const launcherPid = 7654321;
+  const backendPid = 7654322;
+  const executable = "/private/expected-secret";
+  const launcherIdentity = "launcher-secret";
+  const backendIdentity = "backend-secret";
+  const unexpectedIdentity = "unexpected-secret";
+  const calls = ["launcher", "backend", "parent", "executable", "reread"];
+  const nativeFor = (failure?: string) => {
+    const actual: string[] = [];
+    let backendReads = 0;
+    return {
+      actual,
+      read(pid: number) {
+        const name = pid === launcherPid ? "launcher" : backendReads++ === 0 ? "backend" : "reread";
+        actual.push(name);
+        if (failure === name + "-unreadable") return undefined;
+        if (failure === "reread-changed" && name === "reread") return unexpectedIdentity;
+        return name === "launcher" ? launcherIdentity : backendIdentity;
+      },
+      parent() {
+        actual.push("parent");
+        return failure === "parent-unreadable"
+          ? undefined
+          : failure === "parent-mismatch"
+            ? 9876543
+            : launcherPid;
+      },
+      executable() {
+        actual.push("executable");
+        return failure === "executable-unreadable"
+          ? undefined
+          : failure === "executable-mismatch"
+            ? "/private/other-secret"
+            : executable;
+      },
+    };
+  };
+  it.each([
+    ["launcher-unreadable", "the launcher's identity is unreadable", 2],
+    ["backend-unreadable", "the backend's identity is unreadable", 2],
+    ["parent-unreadable", "the parent is unreadable", 3],
+    ["parent-mismatch", "the parent does not match the launcher", 3],
+    ["executable-unreadable", "the executable is unreadable", 4],
+    ["executable-mismatch", "the executable does not match", 4],
+    ["reread-unreadable", "the identity became unreadable while checked", 5],
+    ["reread-changed", "the identity changed while checked", 5],
+  ] as const)("returns only a fixed reason for %s", (failure, reason, reads) => {
+    const native = nativeFor(failure);
+    expect(() => verifyBackendOwnership(native, launcherPid, backendPid, executable)).toThrow(
+      new Error(`Could not verify desktop ownership of the backend: ${reason}`),
+    );
+    expect(native.actual).toEqual(calls.slice(0, reads));
+  });
+  it("returns both verified identities without additional reads", () => {
+    const native = nativeFor();
+    expect(verifyBackendOwnership(native, launcherPid, backendPid, executable)).toEqual({
+      launcher: launcherIdentity,
+      backend: backendIdentity,
+    });
+    expect(native.actual).toEqual(calls);
+  });
+});
 
 const childCode = `
   import { createServer } from "node:net";

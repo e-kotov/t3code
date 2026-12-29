@@ -1192,8 +1192,11 @@
   "cba52a6b34d8905d": "Indefinidamente",
   "2f6c81d757321d23": "ahora",
   "8d962e28492f3fd6": [["minutes"], " min"],
+  "e48dba0e71d104c4": [["minutes", "plural", { "one": ["Pospuesto, queda ", ["remaining"]], "other": ["Pospuesto, quedan ", ["remaining"]] }]],
   "410d2dafa1c24692": [["hours"], " h"],
+  "1b43172eb12c288d": [["hours", "plural", { "one": ["Pospuesto, queda ", ["remaining"]], "other": ["Pospuesto, quedan ", ["remaining"]] }]],
   "82e06f1c9780e8ed": [["days"], " d"],
+  "fcc134741bd4606a": [["days", "plural", { "one": ["Pospuesto, queda ", ["remaining"]], "other": ["Pospuesto, quedan ", ["remaining"]] }]],
   "758efd84eae21704": [
     [
       "kind",
@@ -3668,7 +3671,7 @@
   "4155b76a259950e4": ["Resolver (", ["count"], ")"],
   "09c559484f1464e3": ["Posponer (", ["count"], ")"],
   "bc5ec5a92e253965": "Personalizado…",
-  "0dd9c50df357f591": ["Marcar como no leídos (", ["count"], ")"],
+  "0dd9c50df357f591": [["count", "plural", { "=1": "Marcar como no leído", "other": "Marcar como no leídos" }], " (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Eliminar (", ["count"], ")"],
   "0deb66c028bd202e": [["count", "plural", { "one": ["No se pudo posponer ", ["count"], " hilo"], "other": ["No se pudieron posponer ", ["count"], " hilos"] }]],
   "a775ec2c21165f4b": "No se pudieron posponer los hilos",
@@ -5829,7 +5832,6 @@
   "47858a23ae75e538": "Se cambió el checkout, pero no se pudo actualizar el hilo",
   "61538f025c25d18f": "No se pudo detener el trabajo en segundo plano.",
   "7675677d0e0f3d4d": "Este hilo ya no está disponible",
-  "28b9ab2fb372233a": ["Pospuesto, quedan ", ["remaining"]],
   "5d941e754e3b1b2f": "Pospuesto",
   "4a837115df4980bb": "Reactivando...",
   "623ede11df14bf5a": ["Resuelto ", ["time"]],

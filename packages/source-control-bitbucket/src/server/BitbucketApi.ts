@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -627,6 +628,22 @@ const resolveCredential = Effect.fn("BitbucketApi.resolveCredential")(function* 
   );
 });
 
+// Compare only in memory. An auth probe can finish after the user edits or removes its token.
+function sameCredential(
+  used: BitbucketCredential | null,
+  current: BitbucketCredential | null,
+): boolean {
+  if (used?.kind === "access-token") {
+    return current?.kind === "access-token" && current.accessToken === used.accessToken;
+  }
+  return (
+    used?.kind === "api-token" &&
+    current?.kind === "api-token" &&
+    current.email === used.email &&
+    current.apiToken === used.apiToken
+  );
+}
+
 function authFromCredential(credential: BitbucketCredential | null): SourceControlProviderAuth {
   if (credential?.kind === "access-token") {
     return {
@@ -839,16 +856,24 @@ export const make = Effect.gen(function* () {
       orElse: (failed) => responseError(operation, failed),
     })(response);
 
+  const executeJsonWithCredential = <S extends Schema.Top>(
+    operation: BitbucketApiOperation,
+    request: HttpClientRequest.HttpClientRequest,
+    schema: S,
+    credential: BitbucketCredential | null,
+  ): Effect.Effect<S["Type"], BitbucketApiError, S["DecodingServices"]> =>
+    httpClient.execute(withAuth(request.pipe(HttpClientRequest.acceptJson), credential)).pipe(
+      Effect.mapError((cause) => new BitbucketRequestError({ operation, cause })),
+      Effect.flatMap((response) => decodeResponse(operation, schema, response)),
+    );
+
   const executeJson = <S extends Schema.Top>(
     operation: BitbucketApiOperation,
     request: HttpClientRequest.HttpClientRequest,
     schema: S,
   ): Effect.Effect<S["Type"], BitbucketApiError, S["DecodingServices"]> =>
     throttled(operation, request.method, (credential) =>
-      httpClient.execute(withAuth(request.pipe(HttpClientRequest.acceptJson), credential)).pipe(
-        Effect.mapError((cause) => new BitbucketRequestError({ operation, cause })),
-        Effect.flatMap((response) => decodeResponse(operation, schema, response)),
-      ),
+      executeJsonWithCredential(operation, request, schema, credential),
     );
 
   const resolveRepository = Effect.fn("BitbucketApi.resolveRepository")(function* (input: {
@@ -1110,24 +1135,43 @@ export const make = Effect.gen(function* () {
   return BitbucketApi.of({
     request,
     // Bitbucket answers anonymous /user with 401, so without a credential there is nothing to ask.
-    probeAuth: currentCredential.pipe(
-      Effect.flatMap((credential) =>
-        credential === null
-          ? Effect.succeed(authFromCredential(null))
-          : executeJson(
-              "probeAuth",
-              HttpClientRequest.get(apiUrl("/user")),
-              BitbucketUserSchema,
-            ).pipe(
-              Effect.map((user) => ({
-                status: "authenticated" as const,
-                account: nonEmpty(user.username ?? user.display_name ?? user.account_id),
-                host: Option.some("bitbucket.org"),
-                detail: Option.none<string>(),
-              })),
-              Effect.catch(() => currentCredential.pipe(Effect.map(authFromCredential))),
-            ),
-      ),
+    probeAuth: Effect.gen(function* () {
+      if ((yield* currentCredential) === null) return authFromCredential(null);
+      let used: BitbucketCredential | null = null;
+      const request = HttpClientRequest.get(apiUrl("/user"));
+      const outcome = yield* throttled("probeAuth", request.method, (credential) => {
+        // The credential can disappear while waiting for a request slot. Do not query anonymously.
+        if (credential === null) {
+          return Effect.fail(
+            new BitbucketAuthenticationError({
+              operation: "probeAuth",
+              status: 401,
+              credentialed: false,
+            }),
+          );
+        }
+        used = credential;
+        return executeJsonWithCredential("probeAuth", request, BitbucketUserSchema, credential);
+      }).pipe(Effect.result);
+      const current = yield* currentCredential;
+      if (!sameCredential(used, current)) return authFromCredential(current);
+      if (Result.isSuccess(outcome)) {
+        const user = outcome.success;
+        return {
+          status: "authenticated" as const,
+          account: nonEmpty(user.username ?? user.display_name ?? user.account_id),
+          host: Option.some("bitbucket.org"),
+          detail: Option.none<string>(),
+        };
+      }
+      const error = outcome.failure;
+      // Only a 401 for the still-current credential means rejection: repository tokens get 403.
+      return error._tag === "BitbucketAuthenticationError" &&
+        error.status === 401 &&
+        error.credentialed
+        ? { ...authFromCredential(current), detail: Option.some(error.detail) }
+        : authFromCredential(current);
+    }).pipe(
       Effect.catchTags({
         SettingsSecretUnresolvedError: (error) =>
           Effect.succeed<SourceControlProviderAuth>({

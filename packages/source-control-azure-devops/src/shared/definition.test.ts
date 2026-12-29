@@ -58,6 +58,7 @@ describe("Azure DevOps change request URLs", () => {
   it.each([
     ["ssh.dev.azure.com/v3/org-a/project/web", "git@ssh.dev.azure.com:v3/org-a/project/web"],
     ["dev.azure.com/org-a/project/_git/web", "https://org-a@dev.azure.com/org-a/Project/_git/Web"],
+    ["org-a.visualstudio.com/project/_git/web", "https://org-a.visualstudio.com/Project/_git/Web"],
   ])("matches browser references against the checkout %s", (canonicalKey, remoteUrl) => {
     const identity: ChangeRequestProjectIdentity = {
       canonicalKey,
@@ -66,6 +67,29 @@ describe("Azure DevOps change request URLs", () => {
     };
     const link = parse("https://dev.azure.com/org-a/project/_git/web/pullrequest/42")!;
     expect(definition.isChangeRequestInRepository(identity, link)).toBe(true);
+    const repeatedOrg = parse(
+      "https://org-a.visualstudio.com/Org-A/Project/_git/Web/pullrequest/42",
+    )!;
+    expect(definition.isChangeRequestInRepository(identity, repeatedOrg)).toBe(true);
+    for (const url of [
+      "https://org-a.visualstudio.com/org-b/project/_git/web/pullrequest/42",
+      "https://org-b.visualstudio.com/org-b/project/_git/web/pullrequest/42",
+      "https://org-a.visualstudio.com/org-a/other-project/_git/web/pullrequest/42",
+      "https://org-a.visualstudio.com/org-a/project/_git/other/pullrequest/42",
+      "https://org-a.visualstudio.com@evil.example/org-a/project/_git/web/pullrequest/42",
+      "https://org-a.visualstudio.com.evil.example/org-a/project/_git/web/pullrequest/42",
+      "https://org-a.visualstudio.com/org-a%2Fproject/_git/web/pullrequest/42",
+      "https://org-a.visualstudio.com/org-a/project%2e/_git/web/pullrequest/42",
+    ]) {
+      const other = parse(url)!;
+      expect(definition.isChangeRequestInRepository(identity, other), url).toBe(false);
+    }
+    if (remoteUrl.startsWith("https://")) {
+      const port = parse(
+        "https://org-a.visualstudio.com:8443/org-a/project/_git/web/pullrequest/42",
+      )!;
+      expect(definition.isChangeRequestInRepository(identity, port)).toBe(false);
+    }
     for (const repository of ["org-b/project/_git/web", "org-a/other-project/_git/web"]) {
       expect(definition.isChangeRequestInRepository(identity, { ...link, repository })).toBe(false);
     }
@@ -121,6 +145,7 @@ describe("Azure DevOps repository keys", () => {
       "vs-ssh.visualstudio.com/v3/org/project/repo",
       "org.visualstudio.com/project/_git/repo",
       "org.visualstudio.com/defaultcollection/project/_git/repo",
+      "org.visualstudio.com/org/project/_git/repo",
       "dev.azure.com/org/project/_git/repo",
     ]) {
       expect(registry.canonicalRepositoryKey(key), key).toBe("dev.azure.com/org/project/_git/repo");
@@ -135,6 +160,13 @@ describe("Azure DevOps repository keys", () => {
     ]) {
       expect(registry.canonicalRepositoryKey(key), key).toBe("dev.azure.com/org/repo/_git/repo");
     }
+    // A project may share its organization's name, and another organization is another repository.
+    expect(registry.canonicalRepositoryKey("org.visualstudio.com/org/_git/repo")).toBe(
+      "dev.azure.com/org/org/_git/repo",
+    );
+    expect(
+      registry.findByRepositoryKey("org.visualstudio.com/other/project/_git/repo"),
+    ).toBeUndefined();
     expect(registry.findByRepositoryKey("tfs/foo.visualstudio.com/_git/repo")).toBeUndefined();
     expect(registry.canonicalRepositoryKey("tfs.example/c/p/_git/r")).toBe(
       "tfs.example/c/p/_git/r",

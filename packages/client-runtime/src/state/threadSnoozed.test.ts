@@ -1,11 +1,13 @@
 // oxlint-disable effecttsgo/global-date -- Tests exercise local calendar snooze boundaries.
 import * as DateTime from "effect/DateTime";
 import { RunId, RuntimeRequestId, ThreadId, TurnId } from "@t3tools/contracts/baseSchemas";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+import { INDEFINITE_SNOOZE_UNTIL, type SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   canSnooze,
+  snoozeRemainingLabel,
+  snoozeWakeLabel,
   effectiveSnoozed,
   hasUnseenRunFailure,
   resolveSnoozePresets,
@@ -383,4 +385,24 @@ describe("planThreadUndo snooze restoration", () => {
     expect(await restoreSnooze([{ action: "pin" }, step], step, send)).toBe("skip");
     expect(send).not.toHaveBeenCalled();
   });
+});
+
+it("labels only future finite snoozes, retaining clock-minute rounding", () => {
+  for (const [minutes, label] of [
+    [1, "1m"],
+    [59, "59m"],
+    [60, "1h"],
+    [61, "2h"],
+    [1440, "1d"],
+    [1500, "2d"],
+  ] as const) {
+    const wake = new Date(Date.parse(NOW) + minutes * 60_000).toISOString();
+    expect(snoozeWakeLabel(wake, { now: NOW })).toBe(label);
+    expect(snoozeRemainingLabel(wake, { now: NOW })).toBe("Snoozed, " + label + " left");
+  }
+  for (const wake of [null, PAST_WAKE, NOW, "invalid", INDEFINITE_SNOOZE_UNTIL]) {
+    expect(snoozeRemainingLabel(wake, { now: NOW })).toBeNull();
+  }
+  expect(snoozeRemainingLabel(FUTURE_WAKE, { now: "invalid" })).toBeNull();
+  expect(snoozeWakeLabel(PAST_WAKE, { now: NOW })).toBe("now");
 });

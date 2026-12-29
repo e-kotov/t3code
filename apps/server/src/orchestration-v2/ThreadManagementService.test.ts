@@ -13,6 +13,7 @@ import {
   ProviderTurnId,
   RunId,
   RuntimeRequestId,
+  ScheduledTaskId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
@@ -990,6 +991,65 @@ it.effect("waitForThread returns the result of the turn that answered a cut run'
       run: { id: runId, status: "completed", output: { value: { color: "Teal" } } },
     });
   }).pipe(Effect.provide(makeLayer())),
+);
+
+it.effect.each([false, true] as const)(
+  "submitRunOutput checks a fresh-context boundary (scheduled=%s)",
+  (scheduled) =>
+    Effect.gen(function* () {
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const sink = yield* EventSink.EventSinkV2;
+      const now = yield* DateTime.now;
+      const thread = makeThread(ThreadId.make("thread:output-context-boundary"), now);
+      const owing = makeRun(thread.id, RunId.make("owing"), now, {
+        outputSchema: { type: "object" },
+      });
+      const later = makeRun(thread.id, RunId.make("later"), now, {
+        ordinal: 2,
+        status: "running",
+        freshContext: true,
+      });
+      const message = makeMessage(thread.id, later.userMessageId, now, {
+        role: "user",
+        runId: later.id,
+      });
+      const prompt = makeTurnItem(thread.id, TurnItemId.make("later-prompt"), now, {
+        type: "user_message",
+        runId: later.id,
+        messageId: message.id,
+        createdBy: "user",
+        creationSource: "web",
+        inputIntent: "turn_start",
+        text: message.text,
+        attachments: [],
+        ...(scheduled ? { scheduledTaskId: ScheduledTaskId.make("side-task") } : {}),
+      });
+      yield* sink.write({
+        events: [
+          threadCreatedEvent("thread", thread),
+          runEvent("owing", "run.created", owing),
+          runEvent("later", "run.created", later),
+          messageUpdatedEvent("prompt", message),
+          turnItemUpdatedEvent("prompt-item", prompt),
+        ],
+      });
+      const submit = threads.submitRunOutput({
+        threadId: thread.id,
+        commandId: CommandId.make("submit"),
+        json: '{"ok":true}',
+      });
+      if (scheduled) {
+        expect(yield* submit).toEqual({ runId: owing.id });
+      } else {
+        expect(yield* submit.pipe(Effect.flip)).toMatchObject({
+          problem: "This turn was not asked for a result. Reply in your message instead.",
+        });
+      }
+      const after = yield* orchestrator.getThreadRecords(thread.id, ["runs"]);
+      const output = after.runs.find((run) => run.id === owing.id)?.output;
+      expect(output?.value).toEqual(scheduled ? { ok: true } : undefined);
+    }).pipe(Effect.provide(makeLayer())),
 );
 
 it.effect("waitForThread leaves a cut run when its answer was steered into another run", () =>

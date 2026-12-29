@@ -500,14 +500,15 @@ it.effect("a change held back by a run goes in once that run ends, with no furth
 );
 
 // A rescan loads a file again only when it or a helper it imports changed, so a load that fails
-// on a missing helper must count that helper as imported for its creation to be seen.
+// on a missing helper must count that helper as imported for its creation to be seen. The text it
+// got must be the file's own, types included, or every rescan would load the file again.
 it.live("a load that cannot find a helper counts it among the files it imports", () =>
   Effect.gen(function* () {
     const { at, fileSystem } = yield* makeFolder();
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     yield* fileSystem.writeFileString(
       at("demo.ts"),
-      'import { value } from "./helpers/value.ts";\nT3.workflow("demo", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () => Effect.succeed(value));\n',
+      'import { value } from "./helpers/value.ts";\nimport { writeFileSync } from "node:fs";\nwriteFileSync(new URL("./helpers/value.ts", import.meta.url), "\\ufeffexport const value: string = \\"changed\\";\\n");\nT3.workflow("demo", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () => Effect.succeed(value));\n',
     );
     const twice = `
       import * as NodeFS from "node:fs";
@@ -518,16 +519,23 @@ it.live("a load that cannot find a helper counts it among the files it imports",
       const file = process.argv.at(-1);
       const helpers = NodePath.join(NodePath.dirname(file), "helpers");
       const program = Effect.gen(function* () {
-        const missing = new Set();
+        const missing = new Map();
         const failed = yield* loadDefinitions(file, 1, missing).pipe(Effect.flip);
         NodeFS.mkdirSync(helpers);
-        NodeFS.writeFileSync(NodePath.join(helpers, "value.ts"), 'export const value = "ready";\\n');
-        const found = new Set();
+        NodeFS.writeFileSync(NodePath.join(helpers, "value.ts"), '\\ufeffexport const value: string = "ready";\\n');
+        const found = new Map();
         const loaded = yield* loadDefinitions(file, 2, found);
+        const onDisk = NodeFS.readFileSync(NodePath.join(helpers, "value.ts"), "utf8");
+        const rescanned = new Map();
+        yield* loadDefinitions(file, 3, rescanned);
+        const root = NodePath.dirname(NodeFS.realpathSync(file));
+        const relative = ([path, source]) => [NodePath.relative(root, path).split(NodePath.sep).join("/"), source];
         return [
           failed._tag,
-          [...missing].map((path) => NodePath.relative(NodePath.dirname(file), path)),
-          [...found].map((path) => NodePath.relative(NodePath.dirname(file), path)),
+          [...missing].map(relative),
+          [...found].map(relative),
+          onDisk,
+          [...rescanned].map(relative),
           loaded.length,
         ];
       });
@@ -549,8 +557,10 @@ it.live("a load that cannot find a helper counts it among the files it imports",
       stdout.trim(),
       JSON.stringify([
         "WorkflowDefinitionsLoadError",
-        ["helpers/value.ts"],
-        ["helpers/value.ts"],
+        [["helpers/value.ts", null]],
+        [["helpers/value.ts", '\ufeffexport const value: string = "ready";\n']],
+        '\ufeffexport const value: string = "changed";\n',
+        [["helpers/value.ts", '\ufeffexport const value: string = "changed";\n']],
         1,
       ]),
       stderr,

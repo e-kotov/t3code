@@ -88,6 +88,10 @@ const POWERSHELL_ARGUMENTS_PREFIX = [
 // Detached Windows PowerShell exits 0 without executing; only WSL interop keeps detached launches.
 const WINDOWS_POWERSHELL_DETACHED = false;
 
+// A throwaway form absorbs SW_HIDE without preventing the folder open if Forms is unavailable.
+const ABSORB_HIDDEN_LAUNCH_SOURCE =
+  "try { Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop; $form = New-Object System.Windows.Forms.Form -ErrorAction Stop; try { $form.Show() } finally { $form.Dispose() } } catch { }; ";
+
 const DETACHED_IGNORE_STDIO_OPTIONS = {
   detached: true,
   stdin: "ignore",
@@ -640,7 +644,7 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
     return {
       ...powerShellFileManagerLaunch(
         fileManagerTarget,
-        `Invoke-Item -LiteralPath ${escapePowerShellStringLiteral(normalizeWindowsFileManagerPath(fileManagerTarget))}`,
+        `${ABSORB_HIDDEN_LAUNCH_SOURCE}Invoke-Item -LiteralPath ${escapePowerShellStringLiteral(normalizeWindowsFileManagerPath(fileManagerTarget))}`,
         resolvePowerShellPath(env),
       ),
       detached: WINDOWS_POWERSHELL_DETACHED,
