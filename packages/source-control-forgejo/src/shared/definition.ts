@@ -33,6 +33,49 @@ const ROOT_MOUNTED_HOSTS = new Set(["codeberg.org", "gitea.com"]);
 // An owner's own boards are at `/owner/-/projects`, which names no repository.
 const ROOT_MOUNTED_PAGE_PATH =
   /^\/(?!(?:org|user|-)\/)([^/]+\/(?!(?:-|%2[dD])\/)[^/]+)\/(?:src|raw|blame|commits?|issues|pulls|compare|releases|tags|branches|labels|milestones|activity|actions|projects|packages|settings|wiki)(?:\/|$)/u;
+// These additional pages belong only to the public root-mounted servers.
+const ROOT_MOUNTED_EXTRA_PAGE_PATH = /^\/([\w.-]+\/[\w.-]+)\/(?:forks|stars|watchers)\/?$/u;
+const RESERVED_PAGE_OWNERS = new Set([
+  "org",
+  "user",
+  "repo",
+  "explore",
+  "notifications",
+  "admin",
+  "api",
+  "assets",
+  "login",
+  "signup",
+  "settings",
+  "dashboard",
+  "issues",
+  "pulls",
+  "stars",
+  "forks",
+  "watchers",
+]);
+
+function rootMountedExtraPageRepository(url: URL): string | null {
+  if (
+    !ROOT_MOUNTED_HOSTS.has(url.hostname) ||
+    url.protocol !== "https:" ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== ""
+  )
+    return null;
+  const repository = ROOT_MOUNTED_EXTRA_PAGE_PATH.exec(url.pathname)?.[1];
+  if (!repository) return null;
+  const [owner, repo] = repository.split("/");
+  if (
+    !owner ||
+    !repo ||
+    [owner, repo].some((segment) => segment === "." || segment === ".." || segment === "-") ||
+    RESERVED_PAGE_OWNERS.has(owner.toLowerCase())
+  )
+    return null;
+  return repositoryUrlFromPagePath(url, ROOT_MOUNTED_EXTRA_PAGE_PATH);
+}
 // The repository's own page, which a README heading's link opens with a fragment.
 const REPOSITORY_HOME_PATH =
   /^\/(?!(?:explore|notifications|org|repo|user|-)\/)([^/]+\/[^/]+)\/?$/u;
@@ -124,6 +167,7 @@ export const definition = defineSourceControl({
       : REPOSITORY_PAGE_PATH;
     const repositoryUrl =
       repositoryUrlFromPagePath(url, route) ??
+      rootMountedExtraPageRepository(url) ??
       (known && url.hash !== "" ? repositoryUrlFromPagePath(url, REPOSITORY_HOME_PATH) : null);
     // Elsewhere the same path is a GitLab project nested under groups named `src` and `branch`.
     return repositoryUrl === null || known ? repositoryUrl : url.href;
