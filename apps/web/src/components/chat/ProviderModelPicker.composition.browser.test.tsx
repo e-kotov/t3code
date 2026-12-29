@@ -46,6 +46,11 @@ function Picker({ keybindings = [] }: { keybindings?: ResolvedKeybindingsConfig 
               [
                 { slug: "original", name: "Original model" },
                 { slug: "target", name: "Target model" },
+                {
+                  slug: "extended",
+                  name: "Extended model with a long descriptive name",
+                  subProvider: "A particularly long backend provider name",
+                },
               ],
             ],
           ])
@@ -90,6 +95,24 @@ it("keeps composition keys out of model selection and dismissal", async () => {
   await expect.element(search).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(search).not.toBeInTheDocument();
+});
+
+it("keeps a model name and its long sub-provider on separate lines in search", async () => {
+  await using screen = await render(<Picker />);
+  await page.getByRole("button", { name: "Fallback model: Original model" }).click();
+  await page.getByPlaceholder("Search models...").fill("Extended model");
+  const option = page.getByRole("option", { name: /Extended model with a long descriptive name/ });
+  await expect.element(option).toBeVisible();
+  expect(option.element().querySelector(".line-clamp-2")?.textContent).toContain(
+    "Extended model with a long descriptive name",
+  );
+  expect(option.element().querySelector("div[dir=auto]")?.textContent).toBe(
+    "A particularly long backend provider name",
+  );
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(screen.getByRole("status", { name: "Selected model" }))
+    .toHaveTextContent("extended");
 });
 
 it("locks background scroll on the owning pop-out window instead of the main window", async () => {

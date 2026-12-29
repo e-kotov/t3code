@@ -6,6 +6,7 @@ import {
   epubPreviewRequest,
   epubPreviewUrl,
   hostPreviewMimeTypeFromExtension,
+  isWorkspaceAudioPreviewPath,
   isWorkspaceFontPreviewPath,
   isWorkspaceImagePreviewPath,
   isWorkspacePreviewEntryPath,
@@ -151,6 +152,13 @@ describe("workspace file previews", () => {
 
   it("serves audio in place from the host like video and browser documents", () => {
     expect(hostPreviewMimeTypeFromExtension(".m4a")).toBe("audio/mp4");
+    expect(hostPreviewMimeTypeFromExtension(".M4B")).toBe("audio/mp4");
+    expect(hostPreviewMimeTypeFromExtension(".M4R")).toBe("audio/mp4");
+    expect(isWorkspaceAudioPreviewPath("/tmp/Audio.M4B")).toBe(true);
+    expect(isWorkspaceAudioPreviewPath("/tmp/Audio.M4R")).toBe(true);
+    expect(isWorkspaceAudioPreviewPath("/tmp/Audio.m4b.exe")).toBe(false);
+    expect(isWorkspaceAudioPreviewPath("/tmp/Audio.m4r?x")).toBe(false);
+    expect(isWorkspaceAudioPreviewPath("/tmp/Audio%2Em4b")).toBe(false);
     expect(hostPreviewMimeTypeFromExtension(".WAVE")).toBe("audio/wav");
     expect(hostPreviewMimeTypeFromExtension(".weba")).toBe("audio/webm");
     expect(hostPreviewMimeTypeFromExtension(".mp4")).toBe("video/mp4");
@@ -171,6 +179,9 @@ describe("media path parsing", () => {
     ["tone.webm", "video"],
     ["https://cdn.example/recording.WAVE?download=1", "audio"],
     ["recording.wave.exe", null],
+    ["https://cdn.example/book%2Em4b?download=1", "audio"],
+    ["https://cdn.example/ring.M4R#t=1", "audio"],
+    ["file:///tmp/voice.m4b.exe", null],
   ])("classifies the decoded pathname of %s", (source, kind) => {
     expect(mediaKindFromPath(source)).toBe(kind);
   });

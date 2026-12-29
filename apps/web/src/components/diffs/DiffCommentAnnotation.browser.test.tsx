@@ -75,3 +75,20 @@ it("lays a right-to-left diff comment with inline code out right to left", async
   );
   await expect.element(page.getByText(RTL_COMMENT_WITH_CODE)).toHaveAttribute("dir", "rtl");
 });
+
+it.each(["draft", "review"] as const)(
+  "names the %s destination of the shortcut",
+  async (submitTarget) => {
+    await using _screen = await render(
+      <DiffCommentAnnotation
+        kind="draft"
+        rangeLabel="3"
+        text="A comment"
+        submitTarget={submitTarget}
+        onCancel={() => {}}
+        onComment={() => {}}
+      />,
+    );
+    await expect.element(page.getByText(new RegExp(`to add to ${submitTarget}$`))).toBeVisible();
+  },
+);
