@@ -43,7 +43,6 @@ import {
   RuntimeMode,
 } from "@t3tools/contracts/providerPolicy";
 import type { ServerProviderAuth } from "@t3tools/contracts/server";
-import type { ForkCodexOrdinaryQuotaObservation } from "@t3tools/contracts/fork/codexOrdinaryQuotaObservation";
 import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import * as Redacted from "effect/Redacted";
@@ -316,6 +315,8 @@ export const ProviderAdapterEvent = Schema.Union([
     status: Schema.Literal("failed"),
     failure: OrchestrationV2ProviderFailure,
     rateLimited: Schema.optional(Schema.Boolean),
+    /** A hash of the session's account, once it proves that this account's plan quota ran out. */
+    planQuotaAccount: Schema.optional(Schema.String),
     modelCooldown: Schema.optional(
       Schema.Struct({
         resetAt: Schema.NullOr(Schema.String),
@@ -928,16 +929,6 @@ export interface ProviderAdapterSessionRuntime {
   readonly idleTimeoutMs?: number;
   /** A running session may outlive the login whose allowance it reports. */
   readonly isUsageLoginCurrent?: (retryLogin?: ServerProviderAuth) => boolean;
-  readonly forkObservedOrdinaryQuotaBlock?: (
-    threadId: ThreadId,
-    runId: RunId,
-  ) => ForkCodexOrdinaryQuotaObservation | undefined;
-  /** A separate display probe is only a hint, never permission to start a turn. */
-  readonly forkOrdinaryQuotaRecoveryHint?: (
-    threadId: ThreadId,
-    runId: RunId,
-    nowMs: number,
-  ) => number | undefined;
   readonly events: Stream.Stream<ProviderAdapterEvent, ProviderAdapterError>;
   /** Called with the original item after the event pump has persisted or forwarded its update. */
   readonly onTurnItemDelivered?: (item: OrchestrationV2TurnItem) => void;

@@ -819,6 +819,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ForkStartupWorkers.layerCacheWarmingWorker,
   layerIdleCompactionWorker,
   ForkStartupWorkers.layerThreadReferenceIndexWorker,
+  ForkStartupWorkers.layerEarlyQuotaResumeWorker,
   StorageCleanup.layer.pipe(
     Layer.provide(
       Layer.mergeAll(

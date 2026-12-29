@@ -11,10 +11,13 @@ interface AccountReport {
 // The fork's Antigravity quota fingerprint is this hash of the address of the reading's own sign-in.
 const EMAIL_FINGERPRINT_PREFIX = "antigravity-google-email:";
 
+const sha256Hex = (text: string) =>
+  Array.from(sha256(new TextEncoder().encode(text)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
 export function forkEmailFingerprint(email: string): string {
-  const digest = sha256(new TextEncoder().encode(email.trim().toLowerCase()));
-  const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${EMAIL_FINGERPRINT_PREFIX}${hex}`;
+  return `${EMAIL_FINGERPRINT_PREFIX}${sha256Hex(email.trim().toLowerCase())}`;
 }
 
 const readingFingerprint = (limits: ServerProviderUsageLimits | undefined) => {
@@ -49,3 +52,20 @@ export const forkVerifiedEmailField = (report: AccountReport) => {
   const email = forkVerifiedEmail(report);
   return email ? { email } : {};
 };
+
+/**
+ * A stable hash of the account and workspace a reading belongs to, safe to store with a thread.
+ * Undefined when nothing identifies the account, or its address and reading name different ones.
+ */
+export function forkQuotaAccountId(
+  report: AccountReport & { readonly workspaceId?: string | undefined },
+): string | undefined {
+  const { driver, usageLimits, workspaceId } = report;
+  const email = report.email?.trim().toLowerCase();
+  if (email && !forkVerifiedEmail(report)) return undefined;
+  const account =
+    forkAccountKey(driver, email, usageLimits) ?? (email || usageLimits?.credentialFingerprint);
+  return account || workspaceId
+    ? sha256Hex(JSON.stringify([driver, account ?? null, workspaceId ?? null]))
+    : undefined;
+}
