@@ -91,7 +91,8 @@
         "apps/mobile/src/features/usage/forkUsageLimitsOrder.test.tsx",
         "apps/server/src/wrapped/ForkWrappedHistoryRetention.test.ts",
         "packages/client-runtime/src/state/forkWrappedPrivacy.test.ts",
-        "apps/mobile/src/features/wrapped/forkWrappedTemporaryFile.test.ts"
+        "apps/mobile/src/features/wrapped/forkWrappedTemporaryFile.test.ts",
+        "apps/web/src/components/wrapped/forkWrappedKeyboard.browser.test.ts"
       ]
     },
     {
