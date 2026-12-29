@@ -205,12 +205,22 @@ function rateLimitAttributes(
   return attributes;
 }
 
-function retryAtFrom(
-  headers: Readonly<Record<string, string | undefined>>,
-  now: number,
-): number | undefined {
+function retryAtFrom(answer: GitHubAnswer<unknown>, now: number): number | undefined {
+  const { headers } = answer;
   const fromRetryAfter = SourceControlRateLimit.retryAtFromHeader(headers["retry-after"], now);
   if (fromRetryAfter !== undefined) return fromRetryAfter;
+  // Ignore a primary reset for a secondary limit only with confirmed positive quota.
+  // Missing, malformed, unsafe or zero remaining values cannot prove primary quota remains.
+  const remaining = headers["x-ratelimit-remaining"];
+  if (
+    answer._tag === "SecondaryRateLimited" &&
+    remaining !== undefined &&
+    /^\d+$/u.test(remaining) &&
+    Number.isSafeInteger(Number(remaining)) &&
+    Number(remaining) > 0
+  ) {
+    return undefined;
+  }
   const reset = Number(headers["x-ratelimit-reset"]) * 1_000;
   return Number.isFinite(reset) && reset > now ? reset : undefined;
 }
@@ -537,10 +547,18 @@ export const make = Effect.gen(function* () {
           return answer.value;
         case "SecondaryRateLimited":
         case "RateLimited": {
-          const retryAt = retryAtFrom(answer.headers, yield* Clock.currentTimeMillis);
+          const deadline = retryAtFrom(answer, yield* Clock.currentTimeMillis);
           // Only a confirmed primary limit is fully enforced by quota.admit.
           const primary = answer._tag === "RateLimited" && exhausted === input.resource;
-          if (!primary) yield* limits.recordRateLimit({ ...key, lease, retryAt });
+          const retryAt = primary
+            ? deadline
+            : yield* limits.recordRateLimit({
+                ...key,
+                lease,
+                retryAt: deadline,
+                initialCooldown:
+                  answer._tag === "SecondaryRateLimited" ? Duration.minutes(1) : undefined,
+              });
           yield* Effect.annotateCurrentSpan({
             "github.rate_limited": true,
             ...(retryAt === undefined ? {} : { "github.retry_at": retryAt }),

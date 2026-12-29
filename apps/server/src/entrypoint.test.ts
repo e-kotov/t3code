@@ -153,7 +153,7 @@ describe("t3 CLI", () => {
     }
   });
 
-  it("reports an unexpected failure on stderr, so --json stdout stays empty", () => {
+  it("reports an invalid folder on stderr, so --json stdout stays empty", () => {
     const dir = makeTempDir();
     try {
       const baseDir = NodePath.join(dir, "not-a-directory");
@@ -167,7 +167,25 @@ describe("t3 CLI", () => {
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(result.stdout).toBe("");
-      expect(result.stderr).toContain("ERROR");
+      expect(result.stderr).toContain("Could not create the folder");
+      expect(result.stderr).toContain("not-a-directory");
+      expect(result.stderr).not.toContain("at resolveServerConfig");
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("reports an unexpected config failure on stderr, so --json stdout stays empty", () => {
+    const dir = makeTempDir();
+    try {
+      const result = NodeChildProcess.spawnSync(
+        process.execPath,
+        [binPath, "thread", "list", "--json", "--base-dir", dir],
+        { encoding: "utf8", env: { ...process.env, T3CODE_PORT: "not-a-port" } },
+      );
+      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("ConfigError");
+      expect(result.stderr).not.toContain("Could not create the folder");
     } finally {
       NodeFS.rmSync(dir, { recursive: true, force: true });
     }

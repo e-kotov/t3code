@@ -1,5 +1,6 @@
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { assert, it } from "@effect/vitest";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -50,5 +51,49 @@ it.effect("does not let an older success clear a concurrent pause", () =>
     yield* limits.recordSuccess({ ...github, lease: concurrentLease });
 
     assert.equal((yield* Effect.flip(limits.check(github))).retryAt, 30_000);
+  }).pipe(Effect.provide(SourceControlRateLimit.layer)),
+);
+
+it.effect("starts a fresh cooldown when a concurrent refusal arrives after the pause expires", () =>
+  Effect.gen(function* () {
+    const limits = yield* SourceControlRateLimit.SourceControlRateLimit;
+    const lease = yield* limits.check(github);
+    yield* limits.recordRateLimit({ ...github, lease, retryAt: 10_000 });
+    yield* TestClock.setTime(11_000);
+
+    const retryAt = yield* limits.recordRateLimit({
+      ...github,
+      lease,
+      initialCooldown: Duration.minutes(1),
+    });
+    assert.equal(retryAt, 71_000);
+    assert.equal((yield* Effect.flip(limits.check(github))).retryAt, retryAt);
+  }).pipe(Effect.provide(SourceControlRateLimit.layer)),
+);
+
+it.effect("keeps cooldown leases scoped to the exact credential and host", () =>
+  Effect.gen(function* () {
+    const limits = yield* SourceControlRateLimit.SourceControlRateLimit;
+    const scope = SourceControlRateLimit.CredentialScope;
+    const lease = yield* limits.check(github).pipe(Effect.provideService(scope, "a"));
+    const retryAt = yield* limits
+      .recordRateLimit({
+        ...github,
+        lease,
+        initialCooldown: Duration.minutes(1),
+      })
+      .pipe(Effect.provideService(scope, "a"));
+    assert.equal(retryAt, 60_000);
+    assert.equal(yield* limits.check(github).pipe(Effect.provideService(scope, "b")), 0);
+    assert.equal(
+      yield* limits
+        .check({ ...github, host: "github.other.test" })
+        .pipe(Effect.provideService(scope, "a")),
+      0,
+    );
+    assert.equal(
+      (yield* Effect.flip(limits.check(github).pipe(Effect.provideService(scope, "a")))).retryAt,
+      retryAt,
+    );
   }).pipe(Effect.provide(SourceControlRateLimit.layer)),
 );

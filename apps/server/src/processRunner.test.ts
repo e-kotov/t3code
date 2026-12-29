@@ -362,6 +362,15 @@ const spawnLauncherServer = (commands: string) =>
 
 const layerLaunched = ProcessRunner.layer.pipe(Layer.provide(ProcessLauncher.layerServer));
 
+// Bound each wait and name a stuck fixture step without inspecting unrelated processes.
+const step = <A, E, R>(name: string, effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.timeoutOrElse({
+      duration: "30 seconds",
+      orElse: () => Effect.die(new Error(`${name} did not happen in 30 s.`)),
+    }),
+  );
+
 // A command's $PPID, required to be the helper: signalling a fallback's parent would hit the test runner.
 const expectHelperPid = (stdout: string) => {
   expect(stdout.trim()).toMatch(/^[1-9]\d*$/);
@@ -480,10 +489,10 @@ describe("ProcessRunner.layer", () => {
             }
           }),
         );
-        command = yield* Deferred.await(started);
+        command = yield* step("the command started", Deferred.await(started));
         process.kill(-serverPid, "SIGKILL");
 
-        yield* Deferred.await(died);
+        yield* step("the command died with the server", Deferred.await(died));
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -536,15 +545,15 @@ describe("ProcessRunner.layer", () => {
             for (const child of children) child.kill("SIGKILL");
           }),
         );
-        yield* editor.started;
-        yield* agent.started;
+        yield* step("the editor started", editor.started);
+        yield* step("the agent started", agent.started);
         process.kill(-serverPid, "SIGKILL");
-        yield* agent.ended;
+        yield* step("the agent died with the server", agent.ended);
         children.push(
           NodeChildProcess.spawn("sh", ["-c", 'echo > "$0"', resume], { stdio: "ignore" }),
         );
 
-        expect(yield* editor.ended).toBe("started\nsurvived\n");
+        expect(yield* step("the editor resumed", editor.ended)).toBe("started\nsurvived\n");
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
