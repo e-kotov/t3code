@@ -1,7 +1,7 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveMarkdownMediaPreview } from "./markdownMedia";
+import { resolveMarkdownMediaPreview, retargetMarkdownMediaPreview } from "./markdownMedia";
 import { resolveMarkdownLinkPresentation } from "./markdownLinks";
 
 const input = {
@@ -118,5 +118,110 @@ describe("resolveMarkdownMediaPreview", () => {
     expect(resolveMarkdownMediaPreview("/tmp/clip.mp4", { ...input, imageEmbed: true })?.kind).toBe(
       "video",
     );
+  });
+});
+
+describe("workspace-relative Markdown file actions", () => {
+  const cases = [
+    { href: "./image.png", kind: "image", relativePath: "docs/image.png" },
+    { href: "../assets/clip.mp4", kind: "video", relativePath: "assets/clip.mp4" },
+    { href: "../assets/report.pdf", kind: "pdf", relativePath: "assets/report.pdf" },
+  ] as const;
+
+  it.each(cases)(
+    "rebases $kind actions without retargeting the scoped resource",
+    ({ href, kind, relativePath }) => {
+      for (const threadId of [input.threadId, undefined]) {
+        const preview = resolveMarkdownMediaPreview(href, {
+          ...input,
+          threadId,
+          workspaceRoot: "/repo/docs/",
+          imageEmbed: true,
+        });
+        expect(preview?.kind).toBe(kind);
+        const reference = preview?.source.actionsSource?.reference;
+        expect(reference?.kind).toBe("file");
+        if (!preview || reference?.kind !== "file") throw new Error("Missing file preview");
+        const retargeted = retargetMarkdownMediaPreview(preview, reference.path, "/repo");
+        expect(retargeted).toMatchObject({
+          kind,
+          source: {
+            environmentId: input.environmentId,
+            actionsSource: {
+              environmentId: input.environmentId,
+              threadId,
+              reference: { kind: "file", path: reference.path, relativePath },
+            },
+          },
+        });
+        expect(retargeted.source).toHaveProperty("resource");
+        const resource = "resource" in preview.source ? preview.source.resource : undefined;
+        const resultResource =
+          "resource" in retargeted.source ? retargeted.source.resource : undefined;
+        expect(resultResource).toEqual(resource);
+        expect(retargeted.source.actionsSource).toMatchObject({ resource });
+        if (threadId === undefined) {
+          expect(resultResource).toMatchObject({
+            _tag: "draft-workspace-file",
+            cwd: "/repo/docs/",
+          });
+        } else {
+          expect(resultResource).toMatchObject({ _tag: "media-file", threadId });
+        }
+      }
+    },
+  );
+
+  it.each([
+    {
+      href: "../../outside/report.pdf",
+      documentRoot: "/repo/docs/",
+      root: "/repo",
+      relativePath: undefined,
+    },
+    {
+      href: "../assets/report.pdf",
+      documentRoot: "C:\\repo\\docs\\",
+      root: "C:\\repo",
+      relativePath: "assets/report.pdf",
+    },
+    {
+      href: "D:\\other\\report.pdf",
+      documentRoot: "C:\\repo\\docs\\",
+      root: "C:\\repo",
+      relativePath: undefined,
+    },
+  ])(
+    "preserves absolute resource and workspace boundary for $href",
+    ({ href, documentRoot, root, relativePath }) => {
+      const preview = resolveMarkdownMediaPreview(href, { ...input, workspaceRoot: documentRoot });
+      const reference = preview?.source.actionsSource?.reference;
+      if (!preview || reference?.kind !== "file") throw new Error("Missing file preview");
+      const retargeted = retargetMarkdownMediaPreview(preview, reference.path, root);
+      expect(retargeted.source.actionsSource?.reference).toEqual({
+        kind: "file",
+        path: reference.path,
+        ...(relativePath ? { relativePath } : {}),
+      });
+      expect(retargeted.source).toHaveProperty("resource");
+      expect(retargeted.source).toMatchObject({
+        resource: "resource" in preview.source ? preview.source.resource : undefined,
+      });
+    },
+  );
+
+  it("keeps a captured document's remote URL direct and its local paths blocked", () => {
+    const context = { ...input, workspaceRoot: "/repo/docs/", captured: true, imageEmbed: true };
+    for (const href of ["./image.png", "../assets/clip.mp4", "../assets/report.pdf"]) {
+      expect(resolveMarkdownMediaPreview(href, context)).toBeNull();
+    }
+    const href = "https://cdn.example.com/report.pdf";
+    const remote = resolveMarkdownMediaPreview(href, context);
+    expect(remote?.source).toMatchObject({
+      uri: href,
+      actionsSource: { reference: { kind: "url", url: href } },
+    });
+    expect(remote?.source).not.toHaveProperty("resource");
+    expect(remote?.source.actionsSource).not.toHaveProperty("environmentId");
   });
 });
