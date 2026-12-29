@@ -39,7 +39,8 @@ function createTestRegistry() {
       runId: "run",
       rootNodeId: "root",
       attemptOrdinal: 1,
-      providerTurnId: "turn",
+      providerThreadId: "provider-thread",
+      providerTurnId: null,
       status: "completed",
     },
   ];
@@ -47,6 +48,7 @@ function createTestRegistry() {
     {
       id: "turn",
       runAttemptId: "attempt",
+      providerThreadId: "provider-thread",
       nodeId: "root",
       status: "completed",
       startedAt: at(0),
