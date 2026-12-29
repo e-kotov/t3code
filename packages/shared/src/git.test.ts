@@ -51,6 +51,54 @@ describe("normalizeGitRemoteUrl", () => {
     );
   });
 
+  it("preserves native Git path hashes without treating HTTP fragments as path text", () => {
+    const expected = { host: "code.example.test", path: "team%231/spec%232026" };
+    for (const remote of [
+      "git://code.example.test/team#1/spec#2026.git",
+      "git://code.example.test:9418/team%231/spec%232026.git",
+      "Git://CODE.EXAMPLE.TEST/team#1/spec#2026.git?view=compact#section",
+    ]) {
+      expect(parseGitRemoteRepository(remote), remote).toEqual(expected);
+      expect(normalizeGitRemoteUrl(remote), remote).toBe("code.example.test/team%231/spec%232026");
+    }
+    expect(parseGitRemoteRepository("git://[2001:db8::1]:9418/team/spec#2026.git")).toEqual({
+      host: "[2001:db8::1]",
+      path: "team/spec%232026",
+    });
+    expect(
+      parseGitRemoteRepository("git://code.example.test/team/spec%2Fname#2026.git")?.path,
+    ).toBe("team/spec%2fname%232026");
+    expect(parseGitRemoteRepository("https://code.example.test/team/spec.git#section")?.path).toBe(
+      "team/spec",
+    );
+    expect(parseGitRemoteRepository("git://code.example.test/team/spec.git?x=#section")?.path).toBe(
+      "team/spec",
+    );
+  });
+
+  it.each([
+    "git://code.example.test#other/team/spec.git",
+    "git://user@code.example.test/team/spec#name.git",
+    "git://user:dummy@code.example.test/team/spec#name.git",
+    "git://code%2fother.example.test/team/spec#name.git",
+    "git://code%5cother.example.test/team/spec#name.git",
+    "git://code%40other.example.test/team/spec#name.git",
+    "git://code%23other.example.test/team/spec#name.git",
+    "git://code\\other.example.test/team/spec#name.git",
+    "git://code.example.test:abc/team/spec#name.git",
+    "git://code.example.test:65536/team/spec#name.git",
+    "git://code.example.test:0/team/spec#name.git",
+    "git://[2001:db8:::1]/team/spec#name.git",
+    "git://[2001:db8::1/team/spec#name.git",
+    "git://code..example.test/team/spec#name.git",
+    "git://999.999.999.999/team/spec#name.git",
+    "git://code.\texample.test/team/spec#name.git",
+    "git:///team/spec#name.git",
+  ])("rejects malformed or credential-bearing native hash authority %s", (remote) => {
+    expect(parseGitRemoteRepository(remote)).toBeNull();
+    expect(normalizeGitRemoteUrl(remote)).not.toContain("%23name");
+  });
+
   it("preserves nested group paths for providers like GitLab", () => {
     expect(normalizeGitRemoteUrl("git@gitlab.com:T3Tools/platform/T3Code.git")).toBe(
       "gitlab.com/t3tools/platform/t3code",
