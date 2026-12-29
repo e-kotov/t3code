@@ -200,6 +200,29 @@ describe("GitHub repository page URLs", () => {
     }
   });
 
+  it.each(["new/main/docs?filename=guide.md", "upload/main", "delete/main/README.md"])(
+    "recognizes file-edit page %s",
+    (page) => {
+      expect(repositoryUrl(`https://github.com/acme/repo/${page}`)).toBe(
+        "https://github.com/acme/repo",
+      );
+    },
+  );
+
+  it.each([
+    "https://github.com/Settings/foo/new/main",
+    "https://github.com/new/foo/upload/main",
+    "https://github.com/upload/foo/delete/main",
+    "https://github.com/delete/foo/new/main",
+    "https://github.com/%73ettings/foo/upload/main",
+    "https://github.com/a%2Fb/repo/delete/main",
+    "https://github.com/acme/r%23po/new/main",
+    "https://github.com/acme/repo/new-extra",
+    "https://example.test/acme/repo/upload/main",
+  ])("does not claim unrelated file-edit page %s", (url) => {
+    expect(repositoryUrl(url)).toBeNull();
+  });
+
   it("normalizes repository pages and bare URLs while leaving reserved and unknown paths alone", () => {
     expect(repositoryUrl("https://github.com/o/r?tab=readme-ov-file#readme")).toBe(
       "https://github.com/o/r",
