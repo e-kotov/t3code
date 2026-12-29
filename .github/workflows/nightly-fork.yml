@@ -180,7 +180,7 @@ jobs:
       actions: write
     steps:
       # This runner executes no repository code and only tags the checked commit.
-      - name: Tag the checked commit and dispatch the platform builds
+      - name: Tag the checked commit and dispatch the core builds
         env:
           GH_TOKEN: ${{ github.token }}
           SYNC_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
@@ -224,6 +224,6 @@ jobs:
           [[ "$CHECKED_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-ek\.[0-9]+$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$RELEASE_VERSION" --jq .sha)" == "$CHECKED_SHA" ]]
-          gh workflow run release-fork.yml --repo "$GITHUB_REPOSITORY" --ref main \
-            -f version="$RELEASE_VERSION" -f commit="$CHECKED_SHA" -f mac_only=true -f publish=true
+          gh workflow run release-fork-mac.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f version="$RELEASE_VERSION" -f commit="$CHECKED_SHA"
           printf 'Dispatched Mac-only repair of %s from %s.\n' "$RELEASE_VERSION" "$CHECKED_SHA" >> "$GITHUB_STEP_SUMMARY"

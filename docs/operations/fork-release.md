@@ -2,7 +2,8 @@
 
 For installation, signing and platform testing limits, see [Install T3 Code EK](../user/fork-install.md).
 
-This fork publishes installers from `.github/workflows/release-fork.yml` using
+This fork publishes core installers from `.github/workflows/release-fork.yml` and signed
+Mac installers from `.github/workflows/release-fork-mac.yml` in independent Actions runs using
 GitHub-hosted runners. No upstream Blacksmith, Expo/EAS, Cloudflare or npm
 publishing account is required.
 
@@ -79,8 +80,10 @@ GitHub may delay scheduled starts; this is a target, not a guaranteed completion
 The release uses the exact candidate checked when the run starts. It skips a commit that already
 has a published EK release. If that exact commit has a new-style core release but no Mac assets, the next nightly dispatches only a Mac repair, without allocating a tag or rebuilding the core platforms. A partial Mac upload must be resumed from its original signed artifact. For a changed candidate it runs the eight package typechecks,
 selected fork/upstream regression tests and edit-budget gate, then creates an annotated tag
-and dispatches `release-fork.yml`. The independently attached signed Mac assets may finish later
-if macOS runner capacity is limited.
+and dispatches `release-fork.yml`. After verifying the published core, that run explicitly dispatches
+`release-fork-mac.yml` for the same version, commit and verified core manifest digest. The independent Mac run may finish later
+if macOS runner capacity is limited. Mac build, signing and upload failures do not change the
+core run's conclusion. A failed Mac handoff step reports a dispatch error, not a core build error.
 
 Nightlies retain `vX.Y.Z-ek.N` tags and GitHub's prerelease flag. `X.Y.Z` comes from the newest
 upstream nightly incorporated into the candidate. `N` is UTC `YYYYMMDD` followed by a
@@ -126,8 +129,8 @@ that the next release reads. Without `publish` a run only uploads Actions
 artifacts (a test build; it needs no tag). Publication requires the version tag
 to point at the build commit, which avoids relying on the Actions token to
 create a release tag at a commit that changes workflow files. The optional `commit` input pins a full main commit SHA; when omitted, the dispatch commit is
-built. Missing or mismatched tags fail before compilation. The core release and Mac attachments
-have independent build gates. Use a new version for a new release, not to repair the missing Mac
+built. Missing or mismatched tags fail before compilation. The core release and Mac attachments have independent workflow runs and build gates.
+A core dry run never dispatches Mac. Both publication workflows serialize on the same version lock. Use a new version for a new release, not to repair the missing Mac
 part of an existing release.
 
 `X.Y.Z` is the version of upstream's newest `vX.Y.Z-nightly.*` tag merged into
@@ -148,20 +151,23 @@ fork installers** with the original run ID and version. It verifies the tag's
 commit against the build receipt, downloads `release-core-installers` (or the legacy
 `release-installers`), checks every SHA-256, and publishes without recompiling. Publication
 verifies the existing tag rather than asking the workflow token to create one with a target
-commit. It does not replace an existing release.
+commit. It does not replace an existing release. Recovering a core-only release dispatches the same independent Mac workflow;
+legacy all-platform artifacts are published without an additional Mac build.
 
 If Mac capacity or signing fails after core publication, rerun only the failed Mac job
-in the original workflow while its bundle and signing artifacts are retained. The successful
-core jobs need not run again. If those artifacts have expired and no Mac asset was uploaded,
-dispatch **Fork release** on main with the original version, the full original commit SHA,
-`publish=true` and `mac_only=true`:
+in the **Fork Mac release** run while its bundle and signing artifacts are retained. The successful
+core run stays green and need not run again. If the handoff failed, or those artifacts have expired
+and no Mac asset was uploaded, dispatch **Fork Mac release** on main with the original version
+and full original commit SHA:
 
 ```sh
-gh workflow run release-fork.yml --ref main -f version="$version" -f commit="$sha" -f mac_only=true -f publish=true
+gh workflow run release-fork-mac.yml --ref main -f version="$version" -f commit="$sha"
 ```
 
 This repairs only the Mac build and signing, never creates a tag or rebuilds Android,
-Linux or Termux installers. The existing core asset inventory and digests must match first.
+Linux or Termux installers. The existing core asset inventory and digests must match first. A duplicate dispatch verifies all three
+Mac assets if they already exist and skips rebuilding. The old `mac_only=true` input on Fork release
+is a compatibility forwarder; new retries should use Fork Mac release directly.
 If an attachment upload was interrupted, rerun the original `mac_publish` job while
 its signed artifact is retained; it skips only existing byte-identical assets and uploads
 the checksum last. If those bytes are no longer available, stop for manual review rather
@@ -169,7 +175,8 @@ than overwrite a signed installer. GitHub may reserve an empty asset in the `sta
 an upload returns HTTP 502; the workflow stops rather than replacing or deleting it. An operator
 must confirm the exact asset is still `starter` with size zero before removing only that empty
 placeholder, then rerun the original attachment job with its retained signed artifact.
-Never remove a nonempty or uploaded installer. Rerun only the Homebrew job if the tap update failed.
+Never remove a nonempty or uploaded installer. Rerun only the Homebrew job if the tap update failed. For an older combined run, use that run's original
+attachment job to resume a partial upload; never rebuild a different signed artifact over it.
 
 This split design requires mutable GitHub releases: an immutable published release cannot accept
 later attachments. If that repository policy changes, reassess the release design; do not disable

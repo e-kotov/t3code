@@ -100,7 +100,9 @@ class NightlyReleaseTest(unittest.TestCase):
         self.assertIn("needs.plan.outputs.changed == 'false'", jobs["retry_mac"]["if"])
         self.assertIn("inputs.publish == true", jobs["retry_mac"]["if"])
         repair = jobs["retry_mac"]["steps"][0]["run"]
-        self.assertIn("mac_only=true", repair)
+        self.assertIn("gh workflow run release-fork-mac.yml", repair)
+        self.assertIn('-f version="$RELEASE_VERSION" -f commit="$CHECKED_SHA"', repair)
+        self.assertNotIn("mac_only=true", repair)
         self.assertNotIn("git push", repair)
         for plan, changed, validation, passed in [
             ("success", "true", "success", True),

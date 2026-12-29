@@ -1,0 +1,324 @@
+name: Fork Mac release
+
+# Independent run: a Mac capacity, compile, signing or attachment failure never changes
+# the completed core release's conclusion. Both workflows serialize publication by version.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Existing fork version without v"
+        required: true
+        type: string
+      commit:
+        description: "Exact full build commit SHA from the published core release"
+        required: true
+        type: string
+      core_manifest_sha256:
+        description: "Core manifest digest from automated handoff; leave empty for a manual repair"
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: fork-release-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  prepare:
+    if: github.repository == 'e-kotov/t3code'
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      sha: ${{ steps.version.outputs.sha }}
+      build: ${{ steps.core.outputs.build }}
+      core_manifest_sha256: ${{ steps.core.outputs.core_manifest_sha256 }}
+    steps:
+      - id: version
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Publication must be dispatched on main.'; exit 1; }
+          [[ "$REQUESTED_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-ek\.[0-9]+$ ]] || { echo 'Expected MAJOR.MINOR.PATCH-ek.NUMBER'; exit 1; }
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected the full original build commit SHA.'; exit 1; }
+          printf 'sha=%s\nversion=%s\ntag=v%s\n' "$RELEASE_SHA" "$REQUESTED_VERSION" "$REQUESTED_VERSION" >> "$GITHUB_OUTPUT"
+      - name: Require the published commit to belong to main and match its tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_SHA: ${{ steps.version.outputs.sha }}
+        run: |
+          set -euo pipefail
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$RELEASE_SHA...main" --jq .status)"
+          [[ "$status" == identical || "$status" == ahead ]] || { echo 'Published commit must be on main.'; exit 1; }
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" == "$RELEASE_SHA" ]] || { echo 'Release tag must point to the selected build commit.'; exit 1; }
+      - name: Checkout release asset verifier
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: scripts/fork-release-assets.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify the existing core release before building Mac
+        id: core
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_SHA: ${{ steps.version.outputs.sha }}
+          EXPECTED_CORE_MANIFEST: ${{ inputs.core_manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          python3 scripts/fork-release-assets.py verify-remote core "$RELEASE_VERSION" "$RUNNER_TEMP/SHA256SUMS" --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
+          core_digest="$(sha256sum "$RUNNER_TEMP/SHA256SUMS" | cut -d ' ' -f 1)"
+          [[ -z "$EXPECTED_CORE_MANIFEST" || "$EXPECTED_CORE_MANIFEST" == "$core_digest" ]] || { echo 'Core manifest changed after handoff.'; exit 1; }
+          printf 'core_manifest_sha256=%s\n' "$core_digest" >> "$GITHUB_OUTPUT"
+          count="$(jq -r --arg version "$RELEASE_VERSION" '
+            [.assets[].name | select(. == "SHA256SUMS-mac" or
+              . == ("T3-Code-" + $version + "-arm64.dmg") or
+              . == ("T3-Code-" + $version + "-arm64.zip"))] | length
+          ' "$RUNNER_TEMP/release.json")"
+          if [[ "$count" == 0 ]]; then
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$count" == 3 ]]; then
+            # A duplicate handoff is a no-op, not a second differently signed build.
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS-mac --dir "$RUNNER_TEMP"
+            python3 scripts/fork-release-assets.py verify-remote mac "$RELEASE_VERSION" "$RUNNER_TEMP/SHA256SUMS-mac" --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
+            echo 'build=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Mac assets are partially uploaded. Rerun the original attachment job with its retained signed artifact.'
+            exit 1
+          fi
+
+  bundle:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout release commit without vendored gitlinks
+        env:
+          RELEASE_REF: ${{ needs.prepare.outputs.sha }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$RELEASE_REF"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout --detach FETCH_HEAD
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/monorepo --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+      - run: node scripts/update-release-package-versions.ts "$RELEASE_VERSION"
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      - name: Typecheck Termux release packages
+        run: |
+          for package in packages/contracts packages/shared packages/client-runtime apps/web apps/server; do
+            (cd "$package" && vp exec effect-tsgo tsrs --noEmit --pretty false) || exit 1
+          done
+      - run: vp run build:desktop:bundle
+      # Stage only the expected hidden file so artifact upload keeps it.
+      - name: Stage web asset manifest
+        run: cp apps/server/dist/client/.vite/manifest.json apps/server/dist/client/vite-manifest.release.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: js-bundle
+          path: |
+            apps/server/dist
+            apps/desktop/dist-electron
+          if-no-files-found: error
+          retention-days: 3
+
+  mac:
+    needs: [prepare, bundle]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Apple Silicon only; Intel Macs are not a target of this fork.
+          - arch: arm64
+            runner: macos-26
+            rust_target: aarch64-apple-darwin
+            resource_key: darwin-arm64
+    uses: ./.github/workflows/release-desktop.yml
+    with:
+      label: Mac ${{ matrix.arch }}
+      runner: ${{ matrix.runner }}
+      platform: mac
+      target: dmg
+      arch: ${{ matrix.arch }}
+      rust_target: ${{ matrix.rust_target }}
+      resource_key: ${{ matrix.resource_key }}
+      version: ${{ needs.prepare.outputs.version }}
+      ref: ${{ needs.prepare.outputs.sha }}
+      release_channel: stable
+      relay_client_tracing: false
+      clerk_publishable_key: ""
+      clerk_jwt_template: ""
+      clerk_cli_oauth_client_id: ""
+      relay_url: ""
+
+  mac_signed:
+    needs: [prepare, mac]
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Checkout signing code from the build commit
+        env:
+          RELEASE_REF: ${{ needs.prepare.outputs.sha }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$RELEASE_REF"
+          git sparse-checkout set --no-cone /scripts/fork-macos-sign.py /scripts/fork-macos-sign.test.py /scripts/fork-homebrew-cask.rb
+          git checkout --detach FETCH_HEAD
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: desktop-mac-arm64
+          path: unsigned-mac
+      - name: Verify update identity and sign both installers
+        env:
+          FORK_MACOS_APPLE_CERTIFICATE_BASE64: ${{ secrets.FORK_MACOS_APPLE_CERTIFICATE_BASE64 }}
+          FORK_MACOS_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.FORK_MACOS_APPLE_CERTIFICATE_PASSWORD }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 scripts/fork-macos-sign.test.py
+          python3 scripts/fork-macos-sign.py unsigned-mac signed-mac --version "$RELEASE_VERSION"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: fork-mac-signed
+          path: signed-mac/*
+          compression-level: 0
+          if-no-files-found: error
+
+  mac_publish:
+    needs: [prepare, mac_signed]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: scripts/fork-release-assets.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: fork-mac-signed
+          path: mac-assets
+      - name: Attach the independently verified signed Mac installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
+          EXPECTED_CORE_MANIFEST: ${{ needs.prepare.outputs.core_manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" == "$RELEASE_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          python3 scripts/fork-release-assets.py verify-remote core "$RELEASE_VERSION" "$RUNNER_TEMP/SHA256SUMS" --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
+          [[ "$(sha256sum "$RUNNER_TEMP/SHA256SUMS" | cut -d ' ' -f 1)" == "$EXPECTED_CORE_MANIFEST" ]] || { echo 'Core manifest changed during Mac build.'; exit 1; }
+          python3 scripts/fork-release-assets.py collect mac "$RELEASE_VERSION" mac-assets
+          python3 scripts/fork-release-assets.py mac-missing mac "$RELEASE_VERSION" mac-assets --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA" > "$RUNNER_TEMP/mac-missing"
+          # Upload the checksum last. Retrying only this job with the same signed
+          # artifact can resume a partial upload without overwriting anything.
+          while IFS= read -r name; do
+            [[ -n "$name" ]] || continue
+            gh release upload "$RELEASE_TAG" "mac-assets/$name" --repo "$GITHUB_REPOSITORY"
+          done < "$RUNNER_TEMP/mac-missing"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"
+          python3 scripts/fork-release-assets.py verify-remote mac "$RELEASE_VERSION" mac-assets/SHA256SUMS-mac --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
+
+  homebrew_tap:
+    # Points e-kotov/tap's t3-code-ek cask at the release just published, so
+    # `brew upgrade --cask t3-code-ek` finds it. Installing stays manual.
+    needs: [prepare, mac_publish]
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' &&
+      (needs.mac_publish.result == 'success' || (needs.prepare.outputs.build == 'false' && needs.mac_publish.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: homebrew-tap-t3-code-ek
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: scripts/fork-release-assets.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Update t3-code-ek cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
+          EXPECTED_CORE_MANIFEST: ${{ needs.prepare.outputs.core_manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$TAP_DEPLOY_KEY" ]]; then
+            echo '::warning::HOMEBREW_TAP_DEPLOY_KEY is not set; the cask was not updated.'
+            exit 0
+          fi
+
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" == "$RELEASE_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          python3 scripts/fork-release-assets.py verify-remote core "$RELEASE_VERSION" "$RUNNER_TEMP/SHA256SUMS" --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA"
+          [[ "$(sha256sum "$RUNNER_TEMP/SHA256SUMS" | cut -d ' ' -f 1)" == "$EXPECTED_CORE_MANIFEST" ]]
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern SHA256SUMS-mac --dir "$RUNNER_TEMP"
+          arm="$(python3 scripts/fork-release-assets.py verify-remote mac "$RELEASE_VERSION" "$RUNNER_TEMP/SHA256SUMS-mac" --release "$RUNNER_TEMP/release.json" --sha "$RELEASE_SHA")"
+          [[ "$arm" =~ ^[0-9a-f]{64}$ ]]
+
+          # Trust only the host keys GitHub publishes over authenticated HTTPS.
+          ssh_dir="$RUNNER_TEMP/tap-ssh"
+          install -d -m 700 "$ssh_dir"
+          printf '%s\n' "$TAP_DEPLOY_KEY" > "$ssh_dir/key"
+          chmod 600 "$ssh_dir/key"
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$ssh_dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $ssh_dir/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$ssh_dir/known_hosts"
+
+          git clone --depth 1 git@github.com:e-kotov/homebrew-tap.git "$RUNNER_TEMP/tap"
+          cd "$RUNNER_TEMP/tap"
+          cask=Casks/t3-code-ek.rb
+          current="$(sed -n 's/^  version "\(.*\)"$/\1/p' "$cask")"
+          [[ -n "$current" ]] || { echo "No version line in $cask."; exit 1; }
+          newest="$(printf '%s\n%s\n' "$current" "$RELEASE_VERSION" | sort -V | tail -n 1)"
+          if [[ "$current" == "$RELEASE_VERSION" || "$newest" != "$RELEASE_VERSION" ]]; then
+            echo "Cask is at $current; not moving it to $RELEASE_VERSION."
+            exit 0
+          fi
+
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/fork-homebrew-cask.rb?ref=$RELEASE_SHA" \
+            --jq .content | base64 --decode > "$RUNNER_TEMP/cask-template.rb"
+          sed -e "s/@VERSION@/$RELEASE_VERSION/g" -e "s/@SHA256@/$arm/g" \
+            "$RUNNER_TEMP/cask-template.rb" > "$RUNNER_TEMP/cask.rb"
+          ruby -c "$RUNNER_TEMP/cask.rb"
+          mv "$RUNNER_TEMP/cask.rb" "$cask"
+          if ! grep -qF "\"$arm\"" "$cask"; then
+            echo 'Cask checksum line was not found.'
+            exit 1
+          fi
+
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qam "Update T3 Code EK cask to $RELEASE_VERSION"
+          git push origin HEAD
+          git diff HEAD~1 --stat

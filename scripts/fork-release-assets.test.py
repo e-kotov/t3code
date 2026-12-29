@@ -1,5 +1,9 @@
 """Release split tests use only synthetic assets and never contact GitHub."""
 import importlib.util
+import json
+import os
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -128,29 +132,133 @@ class ReleaseAssetsTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 assets.verify_files("core", VERSION, root)
 
+    def test_core_recovery_retries_an_identical_release_without_recreating_it(self):
+        workflow = yaml.load((ROOT / ".github/workflows/publish-fork-artifacts.yml").read_text(),
+                             Loader=yaml.BaseLoader)
+        step = next(s for s in workflow["jobs"]["publish"]["steps"] if s.get("id") == "publish")
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            core = tmp / "assets"
+            fake_assets("core", core)
+            assets.collect("core", VERSION, core)
+            published = release(core)
+            (tmp / "published.json").write_text(json.dumps(published))
+            (tmp / "scripts").mkdir()
+            shutil.copyfile(ROOT / "scripts/fork-release-assets.py", tmp / "scripts/fork-release-assets.py")
+            bin_dir = tmp / "bin"
+            bin_dir.mkdir()
+            fake_gh = bin_dir / "gh"
+            fake_gh.write_text("""#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+root = Path(os.environ["RUNNER_TEMP"])
+args = sys.argv[1:]
+if args[0:2] == ["api", "repos/e-kotov/t3code/commits/v" + os.environ["VERSION"]]:
+    print(os.environ["RELEASE_SHA"])
+elif args[0:2] == ["api", "repos/e-kotov/t3code/releases/tags/v" + os.environ["VERSION"]]:
+    if not (root / "created").exists():
+        sys.exit(1)
+    if (root / "fail-once").exists():
+        (root / "fail-once").unlink()
+        sys.exit(1)
+    print((root / "published.json").read_text())
+elif args[0:2] == ["release", "create"]:
+    if (root / "created").exists():
+        sys.exit(1)
+    (root / "created").write_text("one")
+else:
+    raise SystemExit("Unexpected fake gh call: " + repr(args))
+""")
+            fake_gh.chmod(0o755)
+            env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
+                       RUNNER_TEMP=str(tmp), GITHUB_REPOSITORY="e-kotov/t3code",
+                       VERSION=VERSION, RELEASE_SHA=BUILD_SHA, KIND="core",
+                       GH_TOKEN="synthetic", GITHUB_OUTPUT=str(tmp / "output"),
+                       GITHUB_STEP_SUMMARY=str(tmp / "summary"))
+            def run():
+                (tmp / "output").write_text("")
+                return subprocess.run(["bash", "-c", step["run"]], cwd=tmp, env=env,
+                                      capture_output=True, text=True)
+            # Simulate the API failing just after a successful creation.
+            (tmp / "fail-once").touch()
+            self.assertNotEqual(run().returncode, 0)
+            self.assertEqual((tmp / "created").read_text(), "one")
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            output = (tmp / "output").read_text()
+            self.assertIn("core_manifest_sha256=" + assets.digest(core / "SHA256SUMS"), output)
+            self.assertIn("mac_needed=true", output)
+
+            # Existing partial Mac assets must not cause another Mac build.
+            published["assets"].append({"name": assets.names("mac", VERSION)[0],
+                                        "state": "starter", "size": 0, "digest": None})
+            (tmp / "published.json").write_text(json.dumps(published))
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("mac_needed=false", (tmp / "output").read_text())
+
+            published["assets"][0]["digest"] = "sha256:" + "0" * 64
+            (tmp / "published.json").write_text(json.dumps(published))
+            self.assertNotEqual(run().returncode, 0)
+            self.assertEqual((tmp / "output").read_text(), "")
+
     def test_workflow_gates_do_not_wait_for_mac_or_allow_unsigned_upload(self):
-        workflow = yaml.load((ROOT / ".github/workflows/release-fork.yml").read_text(), Loader=yaml.BaseLoader)
-        jobs = workflow["jobs"]
+        def read(name):
+            return yaml.load((ROOT / ".github/workflows" / name).read_text(), Loader=yaml.BaseLoader)
+
+        core = read("release-fork.yml")
+        mac = read("release-fork-mac.yml")
+        recovery = read("publish-fork-artifacts.yml")
+        jobs = core["jobs"]
+        mac_jobs = mac["jobs"]
+        self.assertEqual(set(jobs), {"prepare", "bundle", "linux_server", "android",
+                                    "core_collect", "release", "mac_handoff"})
+        self.assertEqual(set(mac_jobs), {"prepare", "bundle", "mac", "mac_signed",
+                                        "mac_publish", "homebrew_tap"})
+        self.assertEqual(core["concurrency"], mac["concurrency"])
+        self.assertEqual(core["concurrency"], recovery["concurrency"])
+        self.assertEqual(mac["on"].keys(), {"workflow_dispatch"})
         self.assertCountEqual(jobs["core_collect"]["needs"], ["prepare", "bundle", "linux_server", "android"])
         self.assertCountEqual(jobs["release"]["needs"], ["prepare", "core_collect"])
         self.assertEqual(jobs["release"]["if"], "inputs.publish && !inputs.mac_only")
-        self.assertCountEqual(jobs["mac_signed"]["needs"], ["prepare", "mac"])
-        self.assertCountEqual(jobs["mac_publish"]["needs"], ["prepare", "mac_signed", "release"])
-        self.assertIn("needs.mac_signed.result == 'success'", jobs["mac_publish"]["if"])
-        self.assertIn("inputs.mac_only && needs.release.result == 'skipped'", jobs["mac_publish"]["if"])
-        self.assertIn("inputs.publish", jobs["mac_publish"]["if"])
-        self.assertCountEqual(jobs["homebrew_tap"]["needs"], ["prepare", "mac_publish"])
-        self.assertIn("needs.mac_publish.result == 'success'", jobs["homebrew_tap"]["if"])
-        for job in ("core_collect", "linux_server", "android"):
+        self.assertCountEqual(jobs["mac_handoff"]["needs"], ["prepare", "release"])
+        handoff = jobs["mac_handoff"]
+        self.assertIn("inputs.publish", handoff["if"])
+        self.assertIn("needs.prepare.result == 'success'", handoff["if"])
+        self.assertIn("needs.release.result == 'success' && needs.release.outputs.mac_needed == 'true'",
+                      handoff["if"])
+        self.assertEqual(jobs["release"]["outputs"]["mac_needed"], "${{ steps.core.outputs.mac_needed }}")
+        self.assertIn("mac_needed=false", jobs["release"]["steps"][-1]["run"])
+        self.assertIn("inputs.mac_only && needs.release.result == 'skipped'", handoff["if"])
+        self.assertEqual(handoff["permissions"], {"contents": "read", "actions": "write"})
+        self.assertEqual(core["permissions"]["actions"], "read")
+        self.assertEqual(handoff["steps"][0]["env"]["GH_TOKEN"], "${{ github.token }}")
+        self.assertIn("gh workflow run release-fork-mac.yml", handoff["steps"][0]["run"])
+        self.assertNotIn("git push", handoff["steps"][0]["run"])
+        self.assertNotIn("continue-on-error", handoff)
+        self.assertEqual(recovery["jobs"]["mac_handoff"]["if"],
+                         "needs.publish.outputs.kind == 'core' && needs.publish.outputs.mac_needed == 'true'")
+        self.assertEqual(recovery["jobs"]["mac_handoff"]["needs"], "publish")
+        self.assertCountEqual(mac_jobs["mac_signed"]["needs"], ["prepare", "mac"])
+        self.assertCountEqual(mac_jobs["mac_publish"]["needs"], ["prepare", "mac_signed"])
+        self.assertCountEqual(mac_jobs["homebrew_tap"]["needs"], ["prepare", "mac_publish"])
+        self.assertIn("needs.mac_publish.result == 'success'", mac_jobs["homebrew_tap"]["if"])
+        self.assertIn("needs.prepare.outputs.build == 'false' && needs.mac_publish.result == 'skipped'",
+                      mac_jobs["homebrew_tap"]["if"])
+        for job in ("bundle", "core_collect", "linux_server", "android"):
             self.assertEqual(jobs[job]["if"], "!inputs.mac_only")
+        self.assertEqual(mac_jobs["bundle"]["if"], "needs.prepare.outputs.build == 'true'")
         self.assertEqual(jobs["android"]["env"]["T3CODE_FORK_VERSION_CODE"], "${{ github.run_number }}")
         download = [
             step["with"]["name"] for step in jobs["core_collect"]["steps"]
             if "download-artifact" in step.get("uses", "")
         ]
         self.assertCountEqual(download, ["fork-linux-server", "fork-android", "fork-termux-server"])
+        self.assertIn("js-bundle", [step["with"]["name"] for step in jobs["bundle"]["steps"]
+                                   if "upload-artifact" in step.get("uses", "")])
         self.assertNotIn("--clobber", (ROOT / ".github/workflows/release-fork.yml").read_text())
-        self.assertIn("fork-mac-signed", jobs["mac_publish"]["steps"][1]["with"]["name"])
+        self.assertNotIn("--clobber", (ROOT / ".github/workflows/release-fork-mac.yml").read_text())
+        self.assertIn("fork-mac-signed", mac_jobs["mac_publish"]["steps"][1]["with"]["name"])
         for step in jobs["release"]["steps"]:
             if "gh release create" in step.get("run", ""):
                 self.assertEqual(step["if"], "inputs.publish")
@@ -158,6 +266,15 @@ class ReleaseAssetsTest(unittest.TestCase):
                 self.assertIn("mv assets/BUILD.json", step["run"])
                 self.assertIn("verify-remote core", step["run"])
                 self.assertIn("assets/SHA256SUMS", step["run"])
+        self.assertIn("verify-remote core", jobs["release"]["steps"][-1]["run"])
+        self.assertIn("verify-remote core", mac_jobs["prepare"]["steps"][-1]["run"])
+        self.assertIn("Core manifest changed after handoff", mac_jobs["prepare"]["steps"][-1]["run"])
+        self.assertIn("Core manifest changed during Mac build", mac_jobs["mac_publish"]["steps"][-1]["run"])
+        self.assertIn('-f core_manifest_sha256="$CORE_MANIFEST_SHA256"', handoff["steps"][0]["run"])
+        self.assertIn("verify-remote mac", mac_jobs["prepare"]["steps"][-1]["run"])
+        self.assertIn("verify-remote core", mac_jobs["mac_publish"]["steps"][-1]["run"])
+        self.assertIn("verify-remote mac", mac_jobs["mac_publish"]["steps"][-1]["run"])
+        self.assertIn("verify-remote mac", mac_jobs["homebrew_tap"]["steps"][-1]["run"])
 
 
 if __name__ == "__main__":

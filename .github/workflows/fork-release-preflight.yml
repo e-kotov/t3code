@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/fork-release-preflight.yml"
       - ".github/workflows/release-fork.yml"
+      - ".github/workflows/release-fork-mac.yml"
       - ".github/workflows/publish-fork-artifacts.yml"
       - ".github/workflows/fork-macos-signing.yml"
       - "scripts/fork-release-assets*.py"
