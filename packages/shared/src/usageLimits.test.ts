@@ -1403,6 +1403,56 @@ describe("sameUsageLimitCommandCoverage", () => {
   });
 });
 
+describe("usage access notices", () => {
+  it("only hides a deliberate denial that still needs usage access", () => {
+    const checkedAt = "2026-09-03T11:00:00.000Z";
+    const presentations = new Map([
+      [
+        EnvironmentId.make("env-a"),
+        {
+          entry: { target: { label: "Laptop" } },
+          serverConfig: {
+            providers: [
+              provider({
+                instanceId: ProviderInstanceId.make("denied"),
+                displayName: "Denied",
+                usageLimits: {
+                  checkedAt,
+                  windows: [window],
+                  needsUsageAccess: true,
+                  usageAccessDenied: true,
+                },
+              }),
+              provider({
+                instanceId: ProviderInstanceId.make("unanswered"),
+                displayName: "Unanswered",
+                usageLimits: { checkedAt, windows: [], needsUsageAccess: true },
+              }),
+              provider({
+                instanceId: ProviderInstanceId.make("failed"),
+                displayName: "Failed",
+                usageLimits: {
+                  checkedAt,
+                  windows: [],
+                  usageAccessDenied: true,
+                  unavailable: { reason: "probeFailed", message: "Probe failed." },
+                },
+              }),
+            ],
+          },
+        },
+      ],
+    ]);
+    const notices = collectLimitNotices(presentations);
+    expect(notices).toHaveLength(2);
+    expect(notices.some((notice) => notice.startsWith("Unanswered:"))).toBe(true);
+    expect(notices).toContain("Failed: Probe failed.");
+    expect(
+      presentations.values().next().value?.serverConfig.providers[0]?.usageLimits?.windows,
+    ).toEqual([window]);
+  });
+});
+
 describe("external usage links", () => {
   const managed = (auth: ServerProvider["auth"]) =>
     new Map([
