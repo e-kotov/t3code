@@ -763,7 +763,7 @@ describe("document output sanitization", () => {
   it("preserves table content and raster data while removing scripts and network resources", () => {
     const wrapped = "data:image/png;base64,iVBORw0K\nGgo=\n";
     const html = sanitizeDocumentHtml(
-      `<script>alert(1)</script><style>@import "https://example.com/style.css";</style><iframe src="https://example.com"></iframe><img src="https://example.com/tracker.png" onerror="alert(1)"><img src="data:image/svg+xml;base64,PHN2Zz4=\n"><img src="data:image/png;base64,iVBORw0KGgo\u00a0="><img src="data:image/png;base64,iVBORw0KGgo="><img src="${wrapped}"><table><tr><td>Research</td></tr></table><ol start="5" reversed="" type="i"><li value="4">Step</li></ol><ul data-odf-unmarked><li>Note</li></ul><ul><li data-odf-bullet="☑">Task</li></ul><div hidden>Parameters</div><div style="display:none">xarray.Dataset</div><p style="color:red">After</p><a href="https://example.com">Results</a>`,
+      `<script>alert(1)</script><style>@import "https://example.com/style.css";</style><iframe src="https://example.com"></iframe><img src="https://example.com/tracker.png" onerror="alert(1)"><img src="data:image/svg+xml;base64,PHN2Zz4=\n"><img src="data:image/png;base64,iVBORw0KGgo\u00a0="><img src="data:image/png;base64,iVBORw0KGgo="><img src="${wrapped}"><table><tr><td>Research</td></tr></table><ol start="5" reversed="" type="i"><li value="4">Step</li></ol><ul data-odf-unmarked><li>Note</li></ul><ul><li data-odf-bullet="☑">Task</li></ul><div hidden>Parameters</div><div style="display:none">xarray.Dataset</div><p style="color:red">After</p><span data-odf-caps>lower &amp; more</span><a href="https://example.com">Results</a>`,
     );
     const doc = new DOMParser().parseFromString(html, "text/html");
     expect(doc.querySelector("td")?.textContent).toBe("Research");
@@ -771,6 +771,7 @@ describe("document output sanitization", () => {
       '<ol start="5" reversed="" type="i"><li value="4">Step</li></ol>',
     );
     expect(doc.querySelector("ul[data-odf-unmarked] > li")?.textContent).toBe("Note");
+    expect(doc.querySelector("[data-odf-caps]")?.textContent).toBe("lower & more");
     expect(doc.querySelector('li[data-odf-bullet="☑"]')?.textContent).toBe("Task");
     expect([...doc.querySelectorAll("[hidden]")].map((element) => element.textContent)).toEqual([
       "Parameters",
