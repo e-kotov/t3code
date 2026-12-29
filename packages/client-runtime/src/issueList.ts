@@ -11,6 +11,7 @@ import type {
 import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
+import { foldSearchText } from "@t3tools/shared/path";
 import { pullRequestFilterProjects } from "./pullRequestProjectFilter.ts";
 import { mergeIssueListPage } from "./state/issues.ts";
 import { sourceControlClients } from "./sourceControlClients.ts";
@@ -263,7 +264,8 @@ export function groupIssues(
     ),
   );
   const reported = new Map<string, EnvironmentId>();
-  const needle = query.toLowerCase();
+  const fold = (text: string) => foldSearchText(text).replace(/[\u2018\u2019]/g, "'");
+  const needle = fold(query);
   for (const [environmentId, page] of held) {
     for (const tracker of page.answer.trackers) {
       const key = issueTrackerKey(tracker);
@@ -281,8 +283,8 @@ export function groupIssues(
       if (
         needle.length > 0 &&
         group.tracker.capabilities?.search !== true &&
-        !entry.title.toLowerCase().includes(needle) &&
-        !entry.displayKey.toLowerCase().includes(needle)
+        !fold(entry.title).includes(needle) &&
+        !fold(entry.displayKey).includes(needle)
       )
         continue;
       // Environments holding the same repository answer the same issue; the first one keeps it.

@@ -251,6 +251,51 @@ describe("groupIssues", () => {
     detail: null,
   } as IssueTrackerSummary;
 
+  it("folds apostrophes, accents and Greek case only for fallback issue matching", () => {
+    const straight = entry({ key: "1", title: "L'Été Σίσυφος", displayKey: "O'1" });
+    const curly = entry({ key: "2", title: "L’Été Σίσυφος", displayKey: "O’1" });
+    const other = entry({ key: "3" });
+    const held = holdIssuePages(
+      [[environmentId, answer({ trackers: [github], entries: [straight, curly, other] })]],
+      new Map(),
+    );
+    for (const query of ["l'ete", "l’ete", "l‘ete", "o’1", "o'1", "ΣΊΣΥΦΟΣ"]) {
+      const rows = groupIssues(held, query, [])[0]!.rows;
+      expect(
+        rows.map(({ key, url, title, displayKey, environmentId }) => ({
+          key,
+          url,
+          title,
+          displayKey,
+          environmentId,
+        })),
+      ).toEqual(
+        [straight, curly].map(({ key, url, title, displayKey }) => ({
+          key,
+          url,
+          title,
+          displayKey,
+          environmentId,
+        })),
+      );
+    }
+    const serverSearch = holdIssuePages(
+      [
+        [
+          environmentId,
+          answer({
+            trackers: [{ ...github, capabilities: { ...github.capabilities, search: true } }],
+            entries: [other],
+          }),
+        ],
+      ],
+      new Map(),
+    );
+    expect(groupIssues(serverSearch, "doesn't match", [])[0]!.rows.map(({ key }) => key)).toEqual([
+      "3",
+    ]);
+  });
+
   it("lists an issue once when two environments hold the same repository", () => {
     const page = answer({
       trackers: [github],
