@@ -3,6 +3,7 @@ import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/ba
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
@@ -26,7 +27,10 @@ import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EarlyQuotaResumeWorker from "./forkEarlyQuotaResumeWorker.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import * as ThreadManagement from "./ThreadManagementService.ts";
+import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
 
 const driver = ProviderDriverKind.make("claudeAgent");
@@ -35,13 +39,16 @@ const modelSelection = { instanceId, model: "claude-test" };
 const threadId = ThreadId.make("thread:early-quota");
 const startedAt = DateTime.makeUnsafe("2026-12-01T09:00:00.000Z");
 const resetAt = "2026-12-01T12:00:00.000Z";
+const minuteAfterReset = "2026-12-01T12:01:00.000Z";
+const nextDay = "2026-12-02T12:00:00.000Z";
 
 it.effect.each([
-  { choice: "every thread", autoResume: true, notice: "background read" },
-  { choice: "this thread", autoResume: false, notice: "published change" },
+  { choice: "every thread", autoResume: true, autoSnooze: true, notice: "background read" },
+  { choice: "this thread", autoResume: false, autoSnooze: true, notice: "published change" },
+  { choice: "this thread only", autoResume: false, autoSnooze: false, notice: "published change" },
 ] as const)(
-  "resumes early once across restarts, then keeps the schedule (auto-resume for $choice, $notice)",
-  ({ autoResume, notice }) =>
+  "resumes early once across restarts, then keeps the schedule (auto-resume for $choice, snooze $autoSnooze, $notice)",
+  ({ autoResume, autoSnooze, notice }) =>
     Effect.gen(function* () {
       yield* TestClock.setTime(DateTime.toEpochMillis(startedAt));
       const cwd = yield* checkpointWorkspace("early-quota-resume");
@@ -56,6 +63,7 @@ it.effect.each([
       });
       let full = true;
       let email = "person@example.com";
+      let snoozedInTime = false;
       const read = (checkedAt: DateTime.Utc): ServerProvider => ({
         instanceId,
         driver,
@@ -117,9 +125,17 @@ it.effect.each([
         ),
       );
       const sweeps = new Map<string, Effect.Effect<void>>();
+      // Runs between the worker's decision and its command, where a user's own choice can land.
+      let beforeResume: Effect.Effect<void> = Effect.void;
       const startWorker = Effect.gen(function* () {
         const scope = yield* Scope.make();
+        const threads = yield* ThreadManagement.ThreadManagementService;
         yield* EarlyQuotaResumeWorker.start().pipe(
+          Effect.provideService(ThreadManagement.ThreadManagementService, {
+            ...threads,
+            dispatch: (command) =>
+              Effect.suspend(() => beforeResume).pipe(Effect.andThen(threads.dispatch(command))),
+          }),
           Effect.provide(Layer.merge(layerRegistry, layerBackground)),
           Scope.provide(scope),
         );
@@ -140,7 +156,13 @@ it.effect.each([
             prefix: "t3-early-quota-resume-",
             name: "early-quota-resume",
             adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
-            settings: { autoResumeLimitedThreads: autoResume, snoozeLimitedThreads: true },
+            settings: { autoResumeLimitedThreads: autoResume, snoozeLimitedThreads: autoSnooze },
+            providerInstances: {
+              getInstance: () =>
+                Effect.succeed({
+                  snapshot: { getSnapshot: Effect.sync(() => provider) },
+                } as unknown as ProviderInstance),
+            },
           }),
         ),
       );
@@ -222,7 +244,6 @@ it.effect.each([
           });
           yield* Fiber.join(failed);
           yield* worker.drain();
-          yield* sweep;
         });
 
         const publish = Effect.gen(function* () {
@@ -263,6 +284,7 @@ it.effect.each([
         yield* worker.drain();
         yield* Fiber.join(firstRunning);
         yield* hitLimit(0, resetAt);
+        yield* sweep;
         const stopped = turns[0]!.turn.runId;
         if (!autoResume) {
           yield* orchestrator.dispatch({
@@ -295,14 +317,17 @@ it.effect.each([
           assert.lengthOf((yield* projection).runs, 1);
         }
 
-        // After a restart, another account's free quota says nothing about this stop.
+        // After a restart, another account is spent until the same reset and then refills. Neither
+        // says anything about the account that stopped this thread.
         yield* stopWorker;
-        full = false;
         email = "other@example.com";
         yield* Effect.repeat(step, { times: 2 });
         yield* publish;
         stopWorker = yield* startWorker;
-        yield* Effect.repeat(step, { times: 9 });
+        yield* Effect.repeat(step, { times: 2 });
+        full = false;
+        yield* publish;
+        yield* Effect.repeat(step, { times: 7 });
         assert.lengthOf(turns, 1);
         assert.lengthOf(backgroundReads, 0);
         full = true;
@@ -322,8 +347,54 @@ it.effect.each([
         } else {
           yield* Effect.repeat(step, { times: 4 });
           assert.lengthOf(turns, 1);
+
+          // The quota that returned is not the one another model would spend.
+          const selectModel = (id: string, model: string) =>
+            orchestrator.dispatch({
+              type: "thread.model-selection.set",
+              commandId: CommandId.make(id),
+              threadId,
+              modelSelection: { instanceId, model },
+            });
+          yield* selectModel("another-model", "claude-other");
           full = false;
           yield* publish;
+          yield* Effect.repeat(step, { times: 3 });
+          assert.lengthOf(turns, 1);
+
+          // A snooze that lands just before the resume wins, and keeps its own time.
+          beforeResume = orchestrator
+            .dispatch({
+              type: "thread.snooze",
+              commandId: CommandId.make("snooze-for-longer"),
+              threadId,
+              snoozedUntil: nextDay,
+            })
+            .pipe(
+              Effect.andThen(
+                Effect.sync(() => {
+                  beforeResume = Effect.void;
+                  snoozedInTime = true;
+                }),
+              ),
+              Effect.orDie,
+            );
+          yield* selectModel("same-model", modelSelection.model);
+          yield* stepUntil(
+            "a snooze just before the resume",
+            Effect.sync(() => snoozedInTime),
+          );
+          yield* Effect.repeat(step, { times: 2 });
+          const { thread, runs } = yield* projection;
+          assert.lengthOf(runs, 1);
+          assert.equal(thread.snoozedUntil && DateTime.formatIso(thread.snoozedUntil), nextDay);
+          assert.isTrue(thread.limitRecovery?.autoResume);
+          yield* orchestrator.dispatch({
+            type: "thread.unsnooze",
+            commandId: CommandId.make("wake"),
+            threadId,
+            reason: "user",
+          });
         }
         yield* stepUntil(
           "the early resume",
@@ -340,11 +411,29 @@ it.effect.each([
           stopped,
         );
 
-        // The provider refuses after a few minutes, names no reset time, and the server restarts.
+        // The provider refuses after a few minutes, names no reset time or a slightly different one,
+        // and the server restarts.
         yield* Effect.repeat(step, { times: 3 });
         yield* stopWorker;
-        yield* hitLimit(1, null);
-        stopWorker = yield* startWorker;
+        yield* hitLimit(1, autoResume ? null : minuteAfterReset);
+        // Settling a finished task asks this, so the thread is never seen without its schedule.
+        const store = yield* ProjectionStore.ProjectionStoreV2;
+        const refusedAt = yield* DateTime.now;
+        const [candidate] = yield* store.getLimitRecoveryCandidates({
+          threadId,
+          now: refusedAt,
+          autoResume,
+          snooze: autoSnooze,
+          includePendingResumes: true,
+        });
+        const arm = limitRecoveryCommand(
+          candidate!,
+          autoResume,
+          DateTime.toEpochMillis(refusedAt),
+          autoSnooze,
+        );
+        assert(arm?.type === "thread.metadata.update");
+        assert.deepInclude(arm.limitRecovery, { resetAt, autoResume: true });
         yield* stepUntil(
           "the refused attempt to wait for the original reset",
           projection.pipe(
@@ -356,6 +445,7 @@ it.effect.each([
             ),
           ),
         );
+        stopWorker = yield* startWorker;
         yield* Effect.repeat(step, { times: 19 });
         assert.lengthOf(turns, 2);
 

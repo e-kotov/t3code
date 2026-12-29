@@ -51,7 +51,7 @@ import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import { stripUnservedToolOutputImageBytes } from "./toolOutputImageBytes.ts";
 import { capToolItemForStorage } from "./toolItemStorage.ts";
 import { boundFileChangeForStorage } from "./WireProjection.ts";
-import { keepScheduledQuotaReset } from "./forkEarlyQuotaResume.ts";
+import { recordQuotaStop } from "./forkEarlyQuotaResume.ts";
 
 export class ProviderEventNormalizeError extends Schema.TaggedError<ProviderEventNormalizeError>()(
   "ProviderEventNormalizeError",
@@ -1010,9 +1010,9 @@ export const layer: Layer.Layer<
                         usageLimitResets.resetAt(input.event.driver, endpoint, model),
                       ),
                     );
-              const failure = yield* keepScheduledQuotaReset(
-                projections,
-                input,
+              const failure = yield* recordQuotaStop(
+                { projections, instances },
+                { ...input, unproven: input.event.planQuotaUnproven },
                 hubResetAt === null ? reported : { ...reported, resetAt: hubResetAt },
               );
               return [

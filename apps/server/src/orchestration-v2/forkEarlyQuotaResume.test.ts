@@ -12,6 +12,7 @@ import {
 import { resolveBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
 import * as EarlyQuota from "./forkEarlyQuotaResume.ts";
 
 const MINUTE = 60_000;
@@ -75,26 +76,26 @@ const providerWith = (
   ...overrides,
 });
 
-const stoppedBy = (provider: ServerProvider, model: string) =>
-  EarlyQuota.findStoppingQuota(
-    waitingOn(model),
-    provider,
-    EarlyQuota.latestQuotaReading(provider, [provider]),
-    nowMs,
-  );
+const accountOf = (driver: string) => EarlyQuota.quotaAccount(providerWith(driver, []))!;
 
-const returned = (stopping: EarlyQuota.StoppingQuota, provider: ServerProvider, model: string) =>
+const stoppedBy = (provider: ServerProvider, model: string) => {
+  const account = accountOf(provider.driver);
+  const reading = EarlyQuota.latestQuotaReading(provider, [provider], account);
+  return EarlyQuota.findStoppingWindows(waitingOn(model), provider, account, reading, nowMs);
+};
+
+const returned = (windows: ReadonlySet<string>, provider: ServerProvider, model: string) =>
   EarlyQuota.quotaReturned(
     waitingOn(model),
     provider,
-    stopping,
-    EarlyQuota.latestQuotaReading(provider, [provider])!,
+    windows,
+    EarlyQuota.latestQuotaReading(provider, [provider], accountOf(provider.driver))!,
     nowMs,
   );
 
 const nextWeek = iso(stoppedMs + 7 * 24 * 60 * MINUTE);
 
-describe("findStoppingQuota", () => {
+describe("findStoppingWindows", () => {
   it.each([
     ["codex", "gpt", "the weekly window", [window("primary", 100)], ["primary"]],
     ["codex", "gpt", "a stop just below 100%", [window("primary", 99.6)], ["primary"]],
@@ -123,7 +124,14 @@ describe("findStoppingQuota", () => {
     ],
   ] as const)("%s on %s finds %s", (driver, model, _case, windows, expected) => {
     const stopping = stoppedBy(providerWith(driver, windows), model);
-    assert.deepEqual(stopping && [...stopping.windowIds], expected && [...expected]);
+    assert.deepEqual(stopping && [...stopping], expected && [...expected]);
+  });
+
+  it("ignores another account that is spent until the same reset", () => {
+    const provider = providerWith("codex", [window("primary", 100)], {
+      auth: { status: "authenticated", email: "other@example.com" },
+    });
+    assert.isNull(stoppedBy(provider, "gpt"));
   });
 });
 
@@ -198,16 +206,6 @@ describe("quotaReturned", () => {
     assert.equal(returned(stopping, providerWith(driver, windows), model), expected);
   });
 
-  it("does not count another account's quota", () => {
-    const refilled = [window("primary", 0, nextWeek)];
-    for (const auth of [{ email: "other@example.com" }, {}]) {
-      const provider = providerWith("codex", refilled, {
-        auth: { status: "authenticated", ...auth },
-      });
-      assert.isFalse(returned(codex, provider, "gpt"));
-    }
-  });
-
   it("does not trust a refill that a newer partial update contradicts", () => {
     const provider = providerWith("codex", [window("primary", 0, nextWeek)]);
     const usageLimits = applyUsageLimitsUpdate({
@@ -227,14 +225,17 @@ describe("latestQuotaReading", () => {
   const main = providerWith("codex", [window("primary", 100)]);
   const instanceId = ProviderInstanceId.make("second");
 
+  const account = accountOf("codex");
+
   it("shares a newer reading between instances on one account only", () => {
     const same = { ...main, instanceId, usageLimits };
     const other = {
       ...same,
       auth: { status: "authenticated" as const, email: "other@example.com" },
     };
-    assert.equal(EarlyQuota.latestQuotaReading(main, [main, same])?.atMs, nowMs + MINUTE);
-    assert.equal(EarlyQuota.latestQuotaReading(main, [main, other])?.atMs, nowMs);
+    assert.equal(EarlyQuota.latestQuotaReading(main, [main, same], account)?.atMs, nowMs + MINUTE);
+    assert.equal(EarlyQuota.latestQuotaReading(main, [main, other], account)?.atMs, nowMs);
+    assert.isNull(EarlyQuota.latestQuotaReading(other, [other], account));
   });
 
   it("ignores failed and partial readings", () => {
@@ -242,7 +243,7 @@ describe("latestQuotaReading", () => {
       ...main,
       usageLimits: makeUnavailableUsageLimits({ checkedAt: iso(nowMs), reason: "probeFailed" }),
     };
-    assert.isNull(EarlyQuota.latestQuotaReading(failed, [failed]));
+    assert.isNull(EarlyQuota.latestQuotaReading(failed, [failed], account));
     const partial = {
       ...main,
       usageLimits: applyUsageLimitsUpdate({
@@ -251,16 +252,8 @@ describe("latestQuotaReading", () => {
         checkedAt: iso(nowMs),
       })!,
     };
-    assert.isNull(EarlyQuota.latestQuotaReading(partial, [partial]));
+    assert.isNull(EarlyQuota.latestQuotaReading(partial, [partial], account));
   });
-});
-
-it("treats accounts as the same only when an identifier proves it", () => {
-  const account = { driver: "codex", email: "person@example.com", workspaceId: "one" };
-  assert.isTrue(EarlyQuota.isSameAccount(account, { driver: "codex", workspaceId: "one" }));
-  assert.isFalse(EarlyQuota.isSameAccount(account, { driver: "codex" }));
-  assert.isFalse(EarlyQuota.isSameAccount(account, { ...account, email: "other@example.com" }));
-  assert.isFalse(EarlyQuota.isSameAccount(account, { ...account, workspaceId: "two" }));
 });
 
 it("does not read plan limits for an instance that a hub or custom endpoint serves", () => {
@@ -410,9 +403,53 @@ describe("early attempts", () => {
     );
   });
 
-  it("clears only a snooze that T3 set", () => {
-    assert.isNotNull(EarlyQuota.earlyWakeCommand(waitingOn("gpt")));
-    const awake = EarlyQuota.waitingThread(limited({ snoozedUntil: null }), nowMs)!;
-    assert.isNull(EarlyQuota.earlyWakeCommand(awake));
+  const modelSelection = { instanceId: ProviderInstanceId.make("main"), model: "gpt" };
+  const recovery = { runId, resetAt, autoResume: true, snooze: true };
+  const thread = {
+    modelSelection,
+    limitRecovery: recovery,
+    snoozedUntil: DateTime.makeUnsafe(resetMs),
+  };
+
+  it.effect.each([
+    ["T3 snoozed the thread until the reset", {}, true],
+    ["the thread is awake", { snoozedUntil: null }, true],
+    ["a snooze has ended", { snoozedUntil: DateTime.makeUnsafe(nowMs) }, true],
+    ["the user snoozed for longer", { snoozedUntil: DateTime.makeUnsafe(resetMs + 1) }, false],
+    ["the user chose the snooze", { limitRecovery: { ...recovery, snooze: false } }, false],
+    ["the model changed", { modelSelection: { ...modelSelection, model: "mini" } }, false],
+    [
+      "the effort changed",
+      { modelSelection: { ...modelSelection, options: [{ id: "effort", value: "high" }] } },
+      false,
+    ],
+  ] as const)("the command lock decides when %s", ([_case, changes, allowed]) =>
+    Effect.gen(function* () {
+      const check = EarlyQuota.allowsEarlyResume(
+        command,
+        { ...thread, ...changes },
+        { modelSelection },
+        DateTime.makeUnsafe(nowMs),
+      );
+      assert.isFalse(yield* check, "a client's command never counts as the server's");
+      const allows = yield* check.pipe(
+        Effect.provideService(EarlyQuota.AllowedEarlyResume, command.commandId),
+      );
+      assert.equal(allows, allowed);
+    }),
+  );
+});
+
+it("hands the schedule over only from the run that a refused attempt continued", () => {
+  const recovery = { runId, resetAt, autoResume: true };
+  const limit = { usageLimitResetAt: resetAt };
+  assert.deepEqual(EarlyQuota.keptQuotaSchedule(recovery, runId, limit), {
+    refusedContinuationOfRunId: runId,
   });
+  assert.deepEqual(EarlyQuota.keptQuotaSchedule(recovery, "run:other", limit), {});
+  assert.deepEqual(EarlyQuota.keptQuotaSchedule(recovery, null, limit), {});
+  assert.deepEqual(
+    EarlyQuota.keptQuotaSchedule(recovery, runId, { usageLimitResetAt: nextWeek }),
+    {},
+  );
 });

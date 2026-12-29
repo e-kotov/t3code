@@ -34,6 +34,7 @@ import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapsh
 import type { CodexEffectiveRuntime } from "../../provider/CodexManagedRuntime.ts";
 import { classifyCodexManagedError } from "../../provider/CodexManagedErrors.ts";
 import { makeForkCodexQuotaProtocolPrivacy } from "./forkCodexQuotaProtocolPrivacy.ts";
+import { makeForkCodexQuotaRoutes } from "./forkCodexQuotaRoute.ts";
 import {
   buildCodexInitializeParams,
   codexAppServerEnvironment,
@@ -3053,6 +3054,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         // A reroute names one turn; until new settings arrive, the thread's model is unknown.
         const reroutedTurnModels = new Map<string, string>();
         const reroutedThreads = new Set<string>();
+        const quotaRoutes = makeForkCodexQuotaRoutes();
         const reportedTurnModel = (nativeThreadId: string, nativeTurnId: string) => {
           const rerouted = reroutedTurnModels.get(nativeTurnId);
           reroutedTurnModels.delete(nativeTurnId);
@@ -6594,7 +6596,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         );
 
         yield* client.handleServerNotification("thread/settings/updated", (payload) =>
-          Effect.sync(() => reroutedThreads.delete(payload.threadId)).pipe(
+          Effect.sync(() => {
+            quotaRoutes.noteLoad(payload.threadId, payload.threadSettings);
+            reroutedThreads.delete(payload.threadId);
+          }).pipe(
             Effect.andThen(
               updateSubagentSelection(
                 payload.threadId,
@@ -8272,7 +8277,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               },
             };
           }
-          yield* emitProviderEvent(current);
+          const nativeId = context.providerThread.nativeThreadRef?.nativeId;
+          const spendsLogin = isUsageLoginCurrent() && !reroutedThreads.has(nativeId ?? "");
+          yield* emitProviderEvent(quotaRoutes.mark(current, nativeId, spendsLogin));
           if (current.status === "failed" && current.failure.class === "usage_limit") {
             const item = makeProviderFailureTurnItem({
               ...(current.failureItemId === undefined ? {} : { id: current.failureItemId }),
@@ -9492,9 +9499,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 }
               }),
             ),
-            Effect.tap(() =>
+            Effect.tap((response) =>
               Effect.sync(() => {
                 archivedThreads.delete(threadId);
+                quotaRoutes.noteLoad(threadId, response);
                 recordLoad(
                   threadId,
                   mcpServerNames,
@@ -9587,6 +9595,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 ),
                 withAppServerDeadline("config/read"),
               );
+            quotaRoutes.noteTurn(threadId, config);
             const configuredReasoningSummary = config?.model_reasoning_summary ?? undefined;
             const mcpServerNames = config === undefined ? undefined : codexMcpServerNames(config);
             const pinned = loadedConfig.get(threadId);
@@ -10316,6 +10325,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   .pipe(
                     Effect.tap((response) =>
                       Effect.sync(() => {
+                        quotaRoutes.noteLoad(response.thread.id, response);
                         recordLoad(
                           response.thread.id,
                           mcpServerNames,
@@ -11871,6 +11881,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     }),
                 ),
               );
+              quotaRoutes.noteLoad(response.thread.id, response);
               recordLoad(
                 response.thread.id,
                 mcpServerNames,

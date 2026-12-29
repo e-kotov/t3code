@@ -311,7 +311,7 @@ import {
   retryableCachePolicyRejection,
 } from "./ThreadCachePolicyDispatch.ts";
 import { unsafeCacheWarmingDispatch } from "./CacheWarmingDispatchGuard.ts";
-import { AllowedEarlyResume } from "./forkEarlyQuotaResume.ts";
+import { allowsEarlyResume } from "./forkEarlyQuotaResume.ts";
 
 const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
@@ -9129,6 +9129,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const run = usageLimitBlockedRun(projection.runs, projection.turnItems, null);
       const recovery = projection.thread.limitRecovery;
       const now = yield* DateTime.now;
+      const early = yield* allowsEarlyResume(command, projection.thread, run, now);
       if (
         run?.id !== command.usageLimitContinuationOfRunId ||
         threadShellFromProjection(projection).lastErrorClass !== "usage_limit" ||
@@ -9137,14 +9138,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         recovery.runId !== run.id ||
         recovery.resetAt !==
           usageLimitRecoveryResetAt(run, projection.runs, projection.turnItems) ||
-        (Date.parse(recovery.resetAt) > DateTime.toEpochMillis(now) &&
-          (yield* AllowedEarlyResume) !== command.commandId) ||
+        (!early && Date.parse(recovery.resetAt) > DateTime.toEpochMillis(now)) ||
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
         projection.thread.settledOverride === "settled" ||
         projection.thread.providerInstanceId !== run.providerInstanceId ||
         projection.runtimeRequests.some((request) => request.status === "pending") ||
-        (projection.thread.snoozedUntil != null &&
+        (!early &&
+          projection.thread.snoozedUntil != null &&
           DateTime.toEpochMillis(projection.thread.snoozedUntil) > DateTime.toEpochMillis(now))
       ) {
         yield* emit(

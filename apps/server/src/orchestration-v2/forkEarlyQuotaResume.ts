@@ -1,22 +1,28 @@
-import { CommandId, MessageId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, MessageId, RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { HostPowerSnapshot } from "@t3tools/contracts/background";
 import type {
+  OrchestrationV2AppThread,
   OrchestrationV2Command,
   OrchestrationV2ProviderFailure,
   OrchestrationV2Run,
+  OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import type {
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
 } from "@t3tools/contracts/providerUsageLimits";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { usageReports } from "@t3tools/provider-core/server/usageLimits";
 import type { ResolvedBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
+import { forkQuotaAccountId } from "@t3tools/shared/forkAccountFingerprintEmail";
+import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import type * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import type * as ProjectionStore from "./ProjectionStore.ts";
 
 const MINUTE_MS = 60_000;
@@ -32,13 +38,35 @@ export const AllowedEarlyResume = Context.Reference<CommandId | null>(
   { defaultValue: () => null },
 );
 
+type LimitRecovery = NonNullable<OrchestrationV2AppThread["limitRecovery"]>;
+
+const isOwnSnooze = (recovery: LimitRecovery, snoozedMs: number) =>
+  recovery.snooze === true && snoozedMs === Date.parse(recovery.resetAt);
+
+/**
+ * Whether this is the server's early resume and the thread still allows it. The orchestrator asks
+ * while it holds the thread's lock, so a snooze or model the user chose since then wins.
+ */
+export const allowsEarlyResume = Effect.fnUntraced(function* (
+  command: Pick<OrchestrationV2Command, "commandId">,
+  thread: Pick<OrchestrationV2AppThread, "limitRecovery" | "modelSelection" | "snoozedUntil">,
+  run: Pick<OrchestrationV2Run, "modelSelection"> | null,
+  now: DateTime.Utc,
+) {
+  if ((yield* AllowedEarlyResume) !== command.commandId || run === null) return false;
+  if (!thread.limitRecovery || !modelSelectionsEqual(thread.modelSelection, run.modelSelection))
+    return false;
+  const snoozedMs = thread.snoozedUntil == null ? 0 : DateTime.toEpochMillis(thread.snoozedUntil);
+  return snoozedMs <= DateTime.toEpochMillis(now) || isOwnSnooze(thread.limitRecovery, snoozedMs);
+});
+
 export type LimitedThread = ProjectionStore.ProjectionLimitRecoveryCandidate & {
   readonly latestRunModel: string;
 };
 
 export interface WaitingThread {
   readonly thread: LimitedThread;
-  readonly recovery: NonNullable<LimitedThread["limitRecovery"]>;
+  readonly recovery: LimitRecovery;
   readonly runId: RunId;
   readonly resetMs: number;
   readonly stoppedMs: number;
@@ -58,7 +86,7 @@ export function waitingThread(thread: LimitedThread, nowMs: number): WaitingThre
   const resetMs = Date.parse(recovery.resetAt);
   if (!(resetMs > nowMs)) return null;
   const snoozedMs = thread.snoozedUntil == null ? 0 : DateTime.toEpochMillis(thread.snoozedUntil);
-  if (snoozedMs > nowMs && !(recovery.snooze && snoozedMs === resetMs)) return null;
+  if (snoozedMs > nowMs && !isOwnSnooze(recovery, snoozedMs)) return null;
   return {
     thread,
     recovery,
@@ -70,44 +98,20 @@ export function waitingThread(thread: LimitedThread, nowMs: number): WaitingThre
   };
 }
 
-export interface QuotaAccount {
-  readonly driver: string;
-  readonly email?: string | undefined;
-  readonly workspaceId?: string | undefined;
-  readonly fingerprint?: string | undefined;
-}
-
 export interface QuotaReading {
   readonly atMs: number;
   /** The last complete reading, then the published limits with any newer partial update. */
   readonly limits: ReadonlyArray<ServerProviderUsageLimits>;
-  readonly account: QuotaAccount;
 }
 
-export const quotaAccount = (
-  provider: ServerProvider,
-  limits = provider.usageLimits,
-): QuotaAccount => ({
-  driver: provider.driver,
-  email: provider.auth.email?.toLowerCase(),
-  workspaceId: provider.auth.workspaceId,
-  fingerprint: limits?.credentialFingerprint,
-});
-
-const ACCOUNT_IDS = ["email", "workspaceId", "fingerprint"] as const;
-
-/** Both name the account, and nothing they both name differs. */
-export const isSameAccount = (a: QuotaAccount, b: QuotaAccount) => {
-  const shared = ACCOUNT_IDS.filter((id) => a[id] !== undefined && b[id] !== undefined);
-  return a.driver === b.driver && shared.length > 0 && shared.every((id) => a[id] === b[id]);
-};
-
-export const quotaAccountKey = (provider: ServerProvider) =>
-  JSON.stringify([
-    provider.driver,
-    provider.auth.email?.toLowerCase() ?? `instance:${provider.instanceId}`,
-    provider.auth.workspaceId ?? null,
-  ]);
+/** The account a provider or one of its readings belongs to; undefined when nothing names it. */
+export const quotaAccount = (provider: ServerProvider, limits = provider.usageLimits) =>
+  forkQuotaAccountId({
+    driver: provider.driver,
+    email: provider.auth.email,
+    workspaceId: provider.auth.workspaceId,
+    usageLimits: limits,
+  });
 
 /** Whether this server can read the plan limits that stopped the provider's own threads. */
 export const readsOwnQuota = (provider: ServerProvider) =>
@@ -118,26 +122,23 @@ export const readsOwnQuota = (provider: ServerProvider) =>
   provider.usageLimits?.needsUsageAccess !== true &&
   provider.usageLimits?.unavailable?.reason !== "unsupported";
 
-/** The newest complete, successful reading of the provider's account, from any instance on it. */
+/** The newest complete, successful reading of the account, from any instance signed in to it. */
 export function latestQuotaReading(
   provider: ServerProvider,
   providers: ReadonlyArray<ServerProvider>,
+  account: string,
 ): QuotaReading | null {
   let latest: QuotaReading | null = null;
   for (const candidate of providers) {
-    if (
-      candidate.instanceId !== provider.instanceId &&
-      (!readsOwnQuota(candidate) || quotaAccountKey(candidate) !== quotaAccountKey(provider))
-    )
-      continue;
+    if (candidate.instanceId !== provider.instanceId && !readsOwnQuota(candidate)) continue;
     const limits = usageReports(candidate).find((report) => !report.partial)?.usageLimits;
     if (!limits?.windows.length || limits.unavailable || limits.needsUsageAccess) continue;
+    if (quotaAccount(candidate, limits) !== account) continue;
     const atMs = Date.parse(limits.checkedAt);
     if (!(atMs > (latest?.atMs ?? 0))) continue;
     latest = {
       atMs,
       limits: candidate.usageLimits ? [limits, candidate.usageLimits] : [limits],
-      account: quotaAccount(candidate, limits),
     };
   }
   return latest;
@@ -158,28 +159,20 @@ const isSpent = (window: ServerProviderUsageWindow) => window.usedPercent > 95;
 const endsAtReset = (window: ServerProviderUsageWindow, resetMs: number) =>
   window.resetsAt !== undefined && Math.abs(Date.parse(window.resetsAt) - resetMs) <= SAME_RESET_MS;
 
-export interface StoppingQuota {
-  readonly account: QuotaAccount;
-  readonly windowIds: ReadonlySet<string>;
-}
-
 /**
- * The account and windows that stopped the thread, once a reading shows them spent until the
- * scheduled reset. The matching reset time ties the reading to the account that hit the limit.
+ * The windows that stopped the thread, once a reading of the account that hit the limit shows
+ * them spent until the scheduled reset.
  */
-export function findStoppingQuota(
+export function findStoppingWindows(
   waiting: WaitingThread,
   provider: ServerProvider,
+  account: string,
   reading: QuotaReading | null,
   nowMs: number,
-): StoppingQuota | null {
-  const sources = [
-    ...(reading?.limits.map((limits) => ({ limits, account: reading.account })) ?? []),
-    ...(provider.usageLimits
-      ? [{ limits: provider.usageLimits, account: quotaAccount(provider) }]
-      : []),
-  ];
-  for (const { limits, account } of sources) {
+): ReadonlySet<string> | null {
+  const published =
+    provider.usageLimits && quotaAccount(provider) === account ? [provider.usageLimits] : [];
+  for (const limits of [...(reading?.limits ?? []), ...published]) {
     const windowIds = limits.windows
       .filter(
         (window) =>
@@ -199,7 +192,7 @@ export function findStoppingQuota(
           ),
       )
       .map(({ id }) => id);
-    if (windowIds.length > 0) return { account, windowIds: new Set(windowIds) };
+    if (windowIds.length > 0) return new Set(windowIds);
   }
   return null;
 }
@@ -208,14 +201,13 @@ export function findStoppingQuota(
 export function quotaReturned(
   waiting: WaitingThread,
   provider: ServerProvider,
-  stopping: StoppingQuota,
+  stoppingWindows: ReadonlySet<string>,
   reading: QuotaReading,
   nowMs: number,
 ): boolean {
-  if (!isSameAccount(stopping.account, reading.account)) return false;
   const [complete] = reading.limits;
   // A missing window, or one that only allows paid use, is no evidence of a reset.
-  const refilled = [...stopping.windowIds].every((id) =>
+  const refilled = [...stoppingWindows].every((id) =>
     complete?.windows.some(
       (window) => window.id === id && !isSpent(window) && window.overageAllowed !== true,
     ),
@@ -224,7 +216,7 @@ export function quotaReturned(
     refilled &&
     reading.limits.every(
       (limits) =>
-        !limits.windows.some((window) => stopping.windowIds.has(window.id) && isSpent(window)) &&
+        !limits.windows.some((window) => stoppingWindows.has(window.id) && isSpent(window)) &&
         !isBlocked(waiting, provider, limits, nowMs),
     )
   );
@@ -248,18 +240,6 @@ export const isRefusedEarlyAttempt = (
 const deliveryIdentity = ({ thread, runId, resetMs, recovery }: WaitingThread) =>
   `${resetMs}:${thread.id}:${runId}:${recovery.requestId ?? "legacy"}`;
 
-/** Clears the snooze T3 set for this reset; null when the thread is not snoozed. */
-export function earlyWakeCommand(waiting: WaitingThread) {
-  const { thread, recovery, runId } = waiting;
-  if (thread.snoozedUntil == null || !recovery.snooze) return null;
-  return {
-    type: "thread.metadata.update",
-    commandId: CommandId.make(`limit-early-wake:${deliveryIdentity(waiting)}`),
-    threadId: thread.id,
-    limitRecovery: { runId, resetAt: recovery.resetAt, snooze: false },
-  } as const satisfies OrchestrationV2Command;
-}
-
 export function earlyResumeCommand(waiting: WaitingThread) {
   const { thread, recovery, runId } = waiting;
   const identity = `${EARLY_RESUME_PREFIX}${deliveryIdentity(waiting)}`;
@@ -279,9 +259,6 @@ export function earlyResumeCommand(waiting: WaitingThread) {
     creationSource: "server",
   } as const satisfies OrchestrationV2Command;
 }
-
-export const restoreChoiceCommandId = (threadId: ThreadId, runId: RunId) =>
-  CommandId.make(`limit-early-restore:${threadId}:${runId}`);
 
 export interface QuotaPoll {
   readonly atMs: number;
@@ -334,29 +311,88 @@ export function hostAllowsQuotaPolls(
 }
 
 /**
- * A refused early attempt can omit the reset time. The scheduled reset it tried to beat is still
- * ahead, so the failure keeps it.
+ * A refused early attempt can omit the reset time or report it a little differently. The reset it
+ * tried to beat is still ahead, so the failure keeps exactly that one.
  */
-export const keepScheduledQuotaReset = Effect.fnUntraced(
-  function* (
-    projections: Pick<
-      ProjectionStore.ProjectionStoreV2["Service"],
-      "getThread" | "getThreadRecords"
-    >,
-    input: { readonly threadId: ThreadId; readonly runId?: RunId | undefined },
-    failure: OrchestrationV2ProviderFailure,
-  ) {
-    if (failure.class !== "usage_limit" || input.runId === undefined) return failure;
-    const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
-    if (failure.resetAt != null && Date.parse(failure.resetAt) > nowMs) return failure;
-    const recovery = (yield* projections.getThread(input.threadId)).limitRecovery;
-    if (!recovery || !(Date.parse(recovery.resetAt) > nowMs)) return failure;
-    const { runs } = yield* projections.getThreadRecords(input.threadId, ["runs"], {
-      runIds: [input.runId],
-    });
-    return runs[0]?.usageLimitContinuationOfRunId === recovery.runId
-      ? { ...failure, resetAt: recovery.resetAt }
-      : failure;
+const keepScheduledReset = Effect.fnUntraced(function* (
+  projections: StopProjections,
+  input: { readonly threadId: ThreadId; readonly runId: RunId },
+  failure: OrchestrationV2ProviderFailure,
+) {
+  const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+  const recovery = (yield* projections.getThread(input.threadId)).limitRecovery;
+  const scheduledMs = Date.parse(recovery?.resetAt ?? "");
+  if (!recovery || !(scheduledMs > nowMs)) return failure;
+  const reportedMs = Date.parse(failure.resetAt ?? "");
+  if (reportedMs > nowMs && Math.abs(reportedMs - scheduledMs) > SAME_RESET_MS) return failure;
+  const { runs } = yield* projections.getThreadRecords(input.threadId, ["runs"], {
+    runIds: [input.runId],
+  });
+  return runs[0]?.usageLimitContinuationOfRunId === recovery.runId
+    ? { ...failure, resetAt: recovery.resetAt }
+    : failure;
+});
+
+type StopProjections = Pick<
+  ProjectionStore.ProjectionStoreV2["Service"],
+  "getThread" | "getThreadRecords"
+>;
+
+/**
+ * Stores what an early resume must later prove with the failure itself, so a restart or a changed
+ * sign-in cannot replace it: the account that hit the limit, and the reset it waits for.
+ */
+export const recordQuotaStop = Effect.fnUntraced(function* (
+  services: {
+    readonly projections: StopProjections;
+    readonly instances: Pick<
+      ProviderInstanceRegistry.ProviderInstanceRegistry["Service"],
+      "getInstance"
+    >;
   },
-  (effect, _projections, _input, failure) => effect.pipe(Effect.orElseSucceed(() => failure)),
-);
+  input: {
+    readonly threadId: ThreadId;
+    readonly runId?: RunId | undefined;
+    readonly providerInstanceId: ProviderInstanceId;
+    /** The provider cannot tell that the limit is its login's plan quota. */
+    readonly unproven: true | undefined;
+  },
+  failure: OrchestrationV2ProviderFailure,
+) {
+  const { runId, threadId } = input;
+  if (failure.class !== "usage_limit" || runId === undefined) return failure;
+  const kept = yield* keepScheduledReset(services.projections, { threadId, runId }, failure).pipe(
+    Effect.orElseSucceed(() => failure),
+  );
+  if (input.unproven) return kept;
+  const provider = yield* services.instances.getInstance(input.providerInstanceId).pipe(
+    Effect.flatMap((instance) => instance?.snapshot.getSnapshot ?? Effect.undefined),
+    // Without an account the thread waits for its schedule; the failure itself must be stored.
+    Effect.catchCause(() => Effect.undefined),
+  );
+  const account = provider && readsOwnQuota(provider) ? quotaAccount(provider) : undefined;
+  return account === undefined ? kept : { ...kept, quotaAccount: account };
+});
+
+/**
+ * Names the run that a refused early attempt continued while both wait for the same reset, so the
+ * ordinary recovery carries an auto-resume chosen for one thread over to the attempt.
+ */
+export const keptQuotaSchedule = (
+  recovery: LimitRecovery | null | undefined,
+  continuationOfRunId: string | null,
+  limit: { readonly usageLimitResetAt?: string | null | undefined },
+): { readonly refusedContinuationOfRunId?: RunId } =>
+  continuationOfRunId !== null &&
+  recovery?.runId === continuationOfRunId &&
+  recovery.resetAt === limit.usageLimitResetAt
+    ? { refusedContinuationOfRunId: RunId.make(continuationOfRunId) }
+    : {};
+
+/** Guests of a shared thread have no use for the account hash. */
+export function withoutQuotaAccount(
+  item: Extract<OrchestrationV2TurnItem, { readonly type: "error" }>,
+): OrchestrationV2TurnItem {
+  const { quotaAccount: _account, ...failure } = item.failure;
+  return { ...item, failure };
+}

@@ -99,6 +99,7 @@
       "group": "Usage and quotas",
       "summary": "Claude, Codex and Antigravity threads stopped by a usage limit also resume when quota returns before the scheduled reset",
       "tests": [
+        "apps/server/src/orchestration-v2/Adapters/forkCodexQuotaRoute.test.ts",
         "apps/server/src/orchestration-v2/forkEarlyQuotaResume.test.ts",
         "apps/server/src/orchestration-v2/forkEarlyQuotaResumeWorker.test.ts"
       ]
