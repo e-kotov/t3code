@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
+import { eventDocument } from "~/lib/ownerWindow";
 
 import { Button } from "../ui/button";
 import * as format from "./format";
@@ -46,6 +47,7 @@ import {
   type Vp,
 } from "./stage";
 import { WRAPPED_CSS } from "./styles";
+import { isKeyForWrappedDialog } from "./forkWrappedKeyboard";
 
 const lookOf = (id: SlideId): SlideLook => (id === "finale" ? ENDING : LOOKS[id]);
 
@@ -182,13 +184,14 @@ export function WrappedStory({
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       // The command palette and other dialogs open over the story and keep their own keys.
-      if ((event.target as Element).closest?.('[role="dialog"]')) return;
+      if (isKeyForWrappedDialog(event)) return;
       if (event.key === "Escape") close();
       else if (event.key === "ArrowRight") step(1);
       else if (event.key === "ArrowLeft") step(-1);
       else if (event.key === " ") {
         // A control reached with Tab keeps its own Space.
-        if (document.activeElement?.closest("button, a[href], input, select, textarea")) return;
+        if (eventDocument(event).activeElement?.closest("button, a[href], input, select, textarea"))
+          return;
         toggle();
       } else return;
       event.preventDefault();

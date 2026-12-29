@@ -82,6 +82,9 @@ it("keeps the newest reply playing when an older reply's math finishes loading",
   try {
     math.resolve((tex) => tex);
     await first;
+    const leaving = controller.start("1", "First formula: $x$.", settings);
+    controller.stopMatching((id) => id === "1");
+    await leaving;
     expect(controller.getSnapshot()).toMatchObject({ id: "2", status: "playing" });
     expect(heard).toEqual(["Second reply."]);
   } finally {
@@ -89,6 +92,96 @@ it("keeps the newest reply playing when an older reply's math finishes loading",
     await Promise.all([first, second]);
   }
 });
+
+it.each(["matching", "all"] as const)(
+  "cancels unresolved math before any playback exists (%s)",
+  async (mode) => {
+    const math = deferred<(tex: string) => string>();
+    const prepare = vi.fn(async () => ({
+      play: async () => {},
+      pause: () => {},
+      stop: () => {},
+      finished: Promise.resolve(),
+    }));
+    const controller = createReadAloudController(prepare, undefined, () => math.promise);
+    const settings = { ...DEFAULT_READ_ALOUD_SETTINGS, provider: "system" as const };
+    const pending = controller.start("env-a:thread-a:reply", "Formula $x$.", settings);
+    expect(controller.getSnapshot()).toMatchObject({ id: null, status: "idle" });
+    expect(prepare).not.toHaveBeenCalled();
+    if (mode === "all") controller.stop();
+    else controller.stopMatching((id) => id.startsWith("env-a:thread-a:"));
+    math.resolve((tex) => tex);
+    await pending;
+    expect(prepare).not.toHaveBeenCalled();
+    expect(controller.getSnapshot()).toMatchObject({ id: null, status: "idle" });
+  },
+);
+
+it.each([
+  { mode: "active", stopActive: true, playPending: true },
+  { mode: "pending", stopActive: false, playPending: false },
+  { mode: "same thread", stopActive: true, playPending: false },
+  { mode: "all", stopActive: true, playPending: false },
+] as const)(
+  "stops only the intended speech owners while another reply waits for math ($mode)",
+  async ({ mode, stopActive, playPending }) => {
+    const math = deferred<(tex: string) => string>();
+    const activePlaying = deferred<void>();
+    const activeFinished = deferred<void>();
+    const heard: string[] = [];
+    const activeId = "env-a:thread-a:first";
+    const pendingId = mode === "same thread" ? "env-a:thread-a:second" : "env-b:thread-a:second";
+    const stopFirst = vi.fn(() => activeFinished.resolve());
+    const controller = createReadAloudController(
+      async (text) => ({
+        play: async () => {
+          heard.push(text);
+        },
+        pause: () => {},
+        stop: text === "First reply." ? stopFirst : () => {},
+        finished: text === "First reply." ? activeFinished.promise : Promise.resolve(),
+      }),
+      undefined,
+      (markdown) => (markdown.includes("$x$") ? math.promise : undefined),
+    );
+    const unsubscribe = controller.subscribe(() => {
+      const state = controller.getSnapshot();
+      if (state.id === activeId && state.status === "playing") activePlaying.resolve();
+    });
+    const settings = { ...DEFAULT_READ_ALOUD_SETTINGS, provider: "system" as const };
+    const first = controller.start(activeId, "First reply.", settings);
+    await activePlaying.promise;
+    const second = controller.start(pendingId, "Second formula: $x$.", settings);
+    try {
+      expect(heard).toEqual(["First reply."]);
+      if (mode === "all") controller.stop();
+      else if (mode === "pending") {
+        // Focusing the active thread must cancel a pending read from another environment.
+        controller.stopMatching((id) => !id.startsWith("env-a:thread-a:"));
+      } else {
+        // Leaving or closing this scoped thread stops its active and/or pending reply.
+        controller.stopMatching((id) => id.startsWith("env-a:thread-a:"));
+      }
+      expect(stopFirst).toHaveBeenCalledTimes(stopActive ? 1 : 0);
+      expect(controller.getSnapshot()).toMatchObject(
+        stopActive ? { id: null, status: "idle" } : { id: activeId, status: "playing" },
+      );
+      math.resolve((tex) => tex);
+      await second;
+      expect(heard).toHaveLength(playPending ? 2 : 1);
+      if (playPending) expect(heard[1]).toContain("Second formula");
+      if (!stopActive) {
+        expect(stopFirst).not.toHaveBeenCalled();
+        expect(controller.getSnapshot()).toMatchObject({ id: activeId, status: "playing" });
+      }
+    } finally {
+      math.resolve((tex) => tex);
+      controller.stop();
+      await Promise.all([first, second]);
+      unsubscribe();
+    }
+  },
+);
 
 it("pauses without recursive audio-focus callbacks and ignores failures after cancellation", async () => {
   const started = deferred<void>();

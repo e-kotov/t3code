@@ -90,7 +90,8 @@
         "apps/mobile/src/features/usage/forkUsageLimitsOrder.test.tsx",
         "apps/server/src/wrapped/ForkWrappedHistoryRetention.test.ts",
         "packages/client-runtime/src/state/forkWrappedPrivacy.test.ts",
-        "apps/mobile/src/features/wrapped/forkWrappedTemporaryFile.test.ts"
+        "apps/mobile/src/features/wrapped/forkWrappedTemporaryFile.test.ts",
+        "apps/web/src/components/wrapped/forkWrappedKeyboard.browser.test.ts"
       ]
     },
     {
@@ -347,6 +348,13 @@
         "packages/client-runtime/src/forkMobileThreadFind.test.ts",
         "packages/client-runtime/src/scheduledTaskSearch.test.ts"
       ]
+    },
+    {
+      "id": "mobile-legacy-branch-naming",
+      "group": "Devices and Android",
+      "summary": "retain mobile branch naming settings coverage while the upstream worktree settings migration is held",
+      "readme": false,
+      "tests": ["apps/mobile/src/features/settings/components/BranchNamingSettings.test.tsx"]
     },
     {
       "id": "citations",
