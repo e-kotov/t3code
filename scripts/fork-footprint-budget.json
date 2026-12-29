@@ -1175,7 +1175,7 @@
     "packages/client-runtime/src/connection/wakeups.ts": 4,
     "packages/client-runtime/src/environmentMatrix.ts": 46,
     "packages/client-runtime/src/hexColor.ts": 14,
-    "packages/client-runtime/src/issueList.test.ts": 45,
+    "packages/client-runtime/src/issueList.test.ts": 60,
     "packages/client-runtime/src/issueList.ts": 7,
     "packages/client-runtime/src/issueSelection.test.ts": 41,
     "packages/client-runtime/src/issueSelection.ts": 81,

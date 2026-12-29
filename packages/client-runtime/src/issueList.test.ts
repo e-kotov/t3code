@@ -246,10 +246,21 @@ describe("groupIssues", () => {
     tracker: "github",
     host: "github.com",
     projectCount: 1,
-    capabilities: { labels: true, assignees: true },
+    capabilities: {
+      create: false,
+      edit: false,
+      comment: false,
+      labels: true,
+      assignees: true,
+      reactions: false,
+      templates: false,
+      linkedPullRequests: false,
+      events: false,
+      search: false,
+    },
     configured: true,
     detail: null,
-  } as IssueTrackerSummary;
+  } satisfies IssueTrackerSummary;
 
   it("folds apostrophes, accents and Greek case only for fallback issue matching", () => {
     const straight = entry({ key: "1", title: "L'Été Σίσυφος", displayKey: "O'1" });
