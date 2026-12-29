@@ -3,8 +3,9 @@ import { fileDisplayName } from "@t3tools/shared/path";
 import { officePreviewKind } from "@t3tools/shared/filePreview";
 import { filePreviewDelimiter } from "@t3tools/shared/delimitedPreview";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { type MouseEvent, useCallback, useRef, useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 import { useAssetUrlRefresh, useAssetUrlState } from "~/assets/assetUrls";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { useProjects } from "~/state/entities";
 import { useEnvironmentConnected } from "~/state/environments";
 import { useFilesystemReadAccess } from "~/state/filesystem";
@@ -105,7 +106,7 @@ function SelectedImage(props: {
   return failed ? (
     <FileSurfaceFailure message={gt`Unable to load image.`} />
   ) : (
-    <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
+    <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4 scrollbar-gutter-both">
       <AttachmentImage
         {...props}
         ref={cancelDetachedImage}
@@ -128,7 +129,7 @@ function SelectedMedia(props: {
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const media = useRef<HTMLMediaElement | null>(null);
-  const attachMedia = useCallback((node: HTMLMediaElement | null) => {
+  const attachMedia = useStableCallback((node: HTMLMediaElement | null) => {
     if (!node) return;
     node.disableRemotePlayback = true;
     media.current = node;
@@ -141,7 +142,7 @@ function SelectedMedia(props: {
         node.load();
       });
     };
-  }, []);
+  });
   const common = {
     src: props.src,
     "aria-label": props.name,
