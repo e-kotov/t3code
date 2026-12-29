@@ -111,9 +111,9 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
       // The next turn would spend another model's quota, which this stop says nothing about.
       const { modelSelection } = yield* projections.getThread(entry.thread.id);
       if (!modelSelectionsEqual(modelSelection, stop.modelSelection)) return;
-      const findProvider = (all: ReadonlyArray<ServerProvider>) =>
-        all.find(({ instanceId }) => instanceId === entry.thread.providerInstanceId);
-      const provider = findProvider(snapshots);
+      const provider = snapshots.find(
+        ({ instanceId }) => instanceId === entry.thread.providerInstanceId,
+      );
       if (!provider || !EarlyQuota.readsOwnQuota(provider)) return;
       // Undefined until a reading names the account, so only a different one ends the wait here.
       const signedIn = EarlyQuota.quotaAccount(provider);
@@ -133,10 +133,7 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
         stopped !== null &&
         reading !== null &&
         EarlyQuota.quotaReturned(entry, provider, stopped, reading, nowMs);
-      const ownReading = EarlyQuota.latestQuotaReading(provider, [provider], stop.account);
-      const current =
-        ownReading !== null && nowMs - ownReading.atMs <= EarlyQuota.CURRENT_READING_MS;
-      if (room && settled && current) {
+      if (stopped && EarlyQuota.resumesFree(entry, snapshots, stop.account, stopped, nowMs)) {
         if (resumed >= MAX_RESUMES_PER_PASS) {
           changed = true;
           return;
@@ -147,20 +144,22 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
         yield* threads.dispatch(command).pipe(
           Effect.provideService(EarlyQuota.AllowedEarlyResume, {
             commandId: command.commandId,
-            accountUnchanged: Effect.map(providers.getProviders, (latest) => {
-              const signedInNow = findProvider(latest);
-              return (
-                signedInNow !== undefined &&
-                EarlyQuota.readsOwnQuota(signedInNow) &&
-                EarlyQuota.quotaAccount(signedInNow) === stop.account
-              );
-            }),
+            stillFree: Effect.zipWith(providers.getProviders, DateTime.now, (latest, at) =>
+              EarlyQuota.resumesFree(
+                entry,
+                latest,
+                stop.account,
+                stopped,
+                DateTime.toEpochMillis(at),
+              ),
+            ),
           }),
         );
         return;
       }
       // Any instance can show that quota returned. Only this one can show who it is signed in to.
       const needsCurrentRead = room && settled;
+      const ownReading = EarlyQuota.latestQuotaReading(provider, [provider], stop.account);
       const key = needsCurrentRead ? `${stop.account}:${provider.instanceId}` : stop.account;
       const group = pending.get(key) ?? {
         provider,

@@ -30,7 +30,7 @@ const EARLY_RESUME_PREFIX = "limit-resume-early:";
 /** Providers can report the old usage for a moment after they refuse a turn. */
 export const READING_GRACE_MS = 2 * MINUTE_MS;
 /** An older reading does not show which account is signed in now. */
-export const CURRENT_READING_MS = MINUTE_MS;
+const CURRENT_READING_MS = MINUTE_MS;
 const CURRENT_READ_RETRY_MS = 5 * MINUTE_MS;
 const NEAR_RESET_MS = 10 * MINUTE_MS;
 const SAME_RESET_MS = 5 * MINUTE_MS;
@@ -38,8 +38,8 @@ const SAME_RESET_MS = 5 * MINUTE_MS;
 /** The command the server itself sends before the scheduled reset. No client input can set it. */
 export const AllowedEarlyResume = Context.Reference<{
   readonly commandId: CommandId;
-  /** Whether the provider is still signed in to the account whose quota returned. */
-  readonly accountUnchanged: Effect.Effect<boolean>;
+  /** Whether the provider is still signed in to the same account, with included quota left. */
+  readonly stillFree: Effect.Effect<boolean>;
 } | null>("t3/orchestration-v2/ForkAllowedEarlyResume", { defaultValue: () => null });
 
 type LimitRecovery = NonNullable<OrchestrationV2AppThread["limitRecovery"]>;
@@ -49,7 +49,7 @@ const isOwnSnooze = (recovery: LimitRecovery, snoozedMs: number) =>
 
 /**
  * Whether this is the server's early resume and the thread still allows it. The orchestrator asks
- * while it holds the thread's lock, so a snooze, model or sign-in the user chose since then wins.
+ * while it holds the thread's lock, so a snooze, model, sign-in or quota that changed since then wins.
  */
 export const allowsEarlyResume = Effect.fnUntraced(function* (
   command: Pick<OrchestrationV2Command, "commandId">,
@@ -59,7 +59,7 @@ export const allowsEarlyResume = Effect.fnUntraced(function* (
 ) {
   const allowed = yield* AllowedEarlyResume;
   if (allowed?.commandId !== command.commandId || run === null) return false;
-  if (!(yield* allowed.accountUnchanged)) return false;
+  if (!(yield* allowed.stillFree)) return false;
   if (!thread.limitRecovery || !modelSelectionsEqual(thread.modelSelection, run.modelSelection))
     return false;
   const snoozedMs = thread.snoozedUntil == null ? 0 : DateTime.toEpochMillis(thread.snoozedUntil);
@@ -180,10 +180,13 @@ const limitsThread = (
   return isBlocked(waiting, provider, { ...limits, windows }, nowMs);
 };
 
-/** Paid use can continue past a spent window. Only the user may choose to spend that money. */
-const withoutPaidUse = (limits: ServerProviderUsageLimits): ServerProviderUsageLimits => ({
+/**
+ * The windows with only their included quota. Paid use can continue past a spent window, but only
+ * the user may choose that. A reset time that has passed does not show that the window refilled.
+ */
+const includedQuota = (limits: ServerProviderUsageLimits): ServerProviderUsageLimits => ({
   ...limits,
-  windows: limits.windows.map(({ overageAllowed: _paid, ...window }) => ({
+  windows: limits.windows.map(({ overageAllowed: _paid, resetsAt: _passes, ...window }) => ({
     ...window,
     usedPercent: isSpent(window) ? 100 : window.usedPercent,
   })),
@@ -220,7 +223,7 @@ export function findStopEvidence(
         limitsThread(waiting, provider, limits, window, nowMs),
     );
     if (spent.length === 0) continue;
-    const free = withoutPaidUse(limits);
+    const free = includedQuota(limits);
     return {
       spent: new Set(spent.map(({ id }) => id)),
       all: new Set(
@@ -259,8 +262,34 @@ export function quotaReturned(
     reading.limits.every(
       (limits) =>
         !limits.windows.some((window) => spent.has(window.id) && isSpent(window)) &&
-        !isBlocked(waiting, provider, withoutPaidUse(limits), nowMs),
+        !isBlocked(waiting, provider, includedQuota(limits), nowMs),
     )
+  );
+}
+
+/**
+ * Whether the thread's own provider is signed in to the account that stopped it, and both its own
+ * recent reading and the newest one from any instance show that the quota returned.
+ */
+export function resumesFree(
+  waiting: WaitingThread,
+  providers: ReadonlyArray<ServerProvider>,
+  account: string,
+  evidence: StopEvidence,
+  nowMs: number,
+): boolean {
+  const provider = providers.find(
+    ({ instanceId }) => instanceId === waiting.thread.providerInstanceId,
+  );
+  if (!provider || !readsOwnQuota(provider) || quotaAccount(provider) !== account) return false;
+  const own = latestQuotaReading(provider, [provider], account);
+  const newest = latestQuotaReading(provider, providers, account);
+  return (
+    own !== null &&
+    newest !== null &&
+    own.atMs >= waiting.stoppedMs + READING_GRACE_MS &&
+    nowMs - own.atMs <= CURRENT_READING_MS &&
+    [own, newest].every((reading) => quotaReturned(waiting, provider, evidence, reading, nowMs))
   );
 }
 

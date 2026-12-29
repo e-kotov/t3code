@@ -186,6 +186,7 @@ describe("quotaReturned", () => {
       [
         ["still has free allowance", [window("seven_day", 90, nextWeek)], true],
         ["is spent", [window("seven_day", 100, nextWeek)], false],
+        ["is spent past its reset time", [window("seven_day", 100, iso(nowMs - 1))], false],
         ["is nearly spent", [window("seven_day", 97, nextWeek)], false],
         [
           "only allows paid use",
@@ -249,6 +250,43 @@ describe("quotaReturned", () => {
       checkedAt: iso(nowMs + MINUTE),
     })!;
     assert.isFalse(returned(codex, { ...provider, usageLimits }, "gpt"));
+  });
+});
+
+describe("resumesFree", () => {
+  const spent = providerWith("codex", [window("primary", 100)]);
+  const evidence = stoppedBy(spent, "gpt")!;
+  const free = providerWith("codex", [window("primary", 0, nextWeek)]);
+  const at = (provider: ServerProvider, ms: number): ServerProvider => ({
+    ...provider,
+    usageLimits: { ...provider.usageLimits!, checkedAt: iso(ms) },
+  });
+  const sibling = { instanceId: ProviderInstanceId.make("second") };
+  const other = { auth: { status: "authenticated" as const, email: "other@example.com" } };
+
+  it.each([
+    ["a current refill", [free], true],
+    ["a refill that was spent again", [spent], false],
+    ["another sign-in", [{ ...free, ...other }], false],
+    ["a reading older than a minute", [at(free, nowMs - MINUTE - 1)], false],
+    ["only another instance's refill", [spent, { ...at(free, nowMs + 1), ...sibling }], false],
+    ["another instance's newer limit", [free, { ...at(spent, nowMs + 1), ...sibling }], false],
+    ["a removed provider", [], false],
+  ] as ReadonlyArray<readonly [string, ReadonlyArray<ServerProvider>, boolean]>)(
+    "with %s",
+    (_case, providers, expected) => {
+      const account = accountOf("codex");
+      const resumes = EarlyQuota.resumesFree(waitingOn("gpt"), providers, account, evidence, nowMs);
+      assert.equal(resumes, expected);
+    },
+  );
+
+  it("does not trust a reading from just after the stop", () => {
+    const early = stoppedMs + MINUTE;
+    const providers = [at(free, early)];
+    assert.isFalse(
+      EarlyQuota.resumesFree(waitingOn("gpt"), providers, accountOf("codex"), evidence, early),
+    );
   });
 });
 
@@ -471,15 +509,15 @@ describe("early attempts", () => {
         DateTime.makeUnsafe(nowMs),
       );
       assert.isFalse(yield* check, "a client's command never counts as the server's");
-      const checkWith = (accountUnchanged: boolean) =>
+      const checkWith = (stillFree: boolean) =>
         check.pipe(
           Effect.provideService(EarlyQuota.AllowedEarlyResume, {
             commandId: command.commandId,
-            accountUnchanged: Effect.succeed(accountUnchanged),
+            stillFree: Effect.succeed(stillFree),
           }),
         );
       assert.equal(yield* checkWith(true), allowed);
-      assert.isFalse(yield* checkWith(false), "a changed sign-in always stops it");
+      assert.isFalse(yield* checkWith(false), "a changed sign-in or quota always stops it");
     }),
   );
 });

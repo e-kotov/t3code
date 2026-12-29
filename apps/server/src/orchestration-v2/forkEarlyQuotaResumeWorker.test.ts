@@ -85,7 +85,7 @@ it.effect.each([
       let windowReset = resetAt;
       let email = "person@example.com";
       let snoozedInTime = false;
-      let switchedInTime = false;
+      let changedInTime = false;
       const read = (checkedAt: DateTime.Utc): ServerProvider => ({
         instanceId,
         driver,
@@ -369,28 +369,33 @@ it.effect.each([
           );
           yield* step;
           assert.lengthOf(turns, 1);
-          // A sign-in that changes after the last reading, just before the resume, stops it.
-          beforeResume = Effect.sync(() => {
-            beforeResume = Effect.void;
-            email = "other@example.com";
-            provider = { ...provider, auth: { ...provider.auth, email } };
-            switchedInTime = true;
-          });
           full = false;
-          yield* stepUntil(
-            "a sign-in change just before the resume",
-            Effect.sync(() => switchedInTime),
-          );
-          yield* Effect.repeat(step, { times: 2 });
-          assert.lengthOf((yield* projection).runs, 1);
-          email = "person@example.com";
-          yield* publish;
-          yield* orchestrator.dispatch({
-            type: "thread.metadata.update",
-            commandId: CommandId.make("resume-again"),
-            threadId,
-            limitRecovery: { runId: stopped, resetAt, autoResume: true, snooze: true },
-          });
+          // A sign-in or quota that changes after the decision, just before the resume, stops it.
+          for (const changes of ["sign-in", "quota"] as const) {
+            changedInTime = false;
+            beforeResume = Effect.gen(function* () {
+              beforeResume = Effect.void;
+              if (changes === "sign-in") email = "other@example.com";
+              else full = true;
+              provider = read(yield* DateTime.now);
+              changedInTime = true;
+            });
+            yield* stepUntil(
+              `a ${changes} change just before the resume`,
+              Effect.sync(() => changedInTime),
+            );
+            yield* Effect.repeat(step, { times: 2 });
+            assert.lengthOf((yield* projection).runs, 1);
+            email = "person@example.com";
+            full = false;
+            yield* publish;
+            yield* orchestrator.dispatch({
+              type: "thread.metadata.update",
+              commandId: CommandId.make(`resume-after-${changes}`),
+              threadId,
+              limitRecovery: { runId: stopped, resetAt, autoResume: true, snooze: true },
+            });
+          }
         } else {
           yield* Effect.repeat(step, { times: 4 });
           assert.lengthOf(turns, 1);
