@@ -99,8 +99,16 @@ export function deriveForkReplyTiming(
     const owned = turns.filter(
       (turn) => turn.runAttemptId === attempt.id && turn.nodeId === attempt.rootNodeId,
     );
-    if (!owned.length || !owned.some((turn) => turn.id === attempt.providerTurnId))
+    // The attempt's optional forward pointer is not set by ordinary provider turns.
+    // The reverse attempt ID and root node still identify all its turns.
+    const pointer = attempt.providerTurnId;
+    if (
+      !owned.length ||
+      (pointer !== null && !owned.some((turn) => turn.id === pointer)) ||
+      owned.some((turn) => turn.providerThreadId !== attempt.providerThreadId)
+    ) {
       return durationOnly;
+    }
     for (const turn of owned) {
       const usage = turn.turnTokenUsage;
       const window = span(turn.startedAt, turn.completedAt);

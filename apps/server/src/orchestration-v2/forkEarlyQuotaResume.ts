@@ -205,7 +205,7 @@ export function findStoppingQuota(
   return null;
 }
 
-/** Whether the windows that stopped the thread are reported as refilled and nothing else blocks it. */
+/** Whether the windows that stopped the thread are reported refilled and nothing else blocks it. */
 export function quotaReturned(
   waiting: WaitingThread,
   provider: ServerProvider,
