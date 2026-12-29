@@ -89,6 +89,37 @@ describe("filterProjectScopes", () => {
     expect(filterProjectScopes([composed], "resume")).toEqual([composed]);
     expect(filterProjectScopes([decomposed], "résumé")).toEqual([decomposed]);
   });
+
+  it("finds straight and curly apostrophes in scope labels, project names and paths without changing selection", () => {
+    const straightProject = makeProject("straight", "mac", {
+      title: "Doctor's Résumé",
+      workspaceRoot: "/work/doctor's",
+    });
+    const curlyProject = makeProject("curly", "server", {
+      title: "Doctor’s Résumé",
+      workspaceRoot: "/work/doctor’s",
+    });
+    const straight = { ...makeScope([straightProject]), key: "straight", title: "Doctor's" };
+    const curly = { ...makeScope([curlyProject]), key: "curly", title: "Doctor’s" };
+    const unrelated = makeScope([makeProject("other")]);
+    for (const query of [
+      "doctor's",
+      "doctor’s",
+      "doctor‘s",
+      "/work/doctor's",
+      "/work/doctor’s",
+      "doctor’s resume",
+    ]) {
+      const result = filterProjectScopes([straight, curly, unrelated], query);
+      expect(result).toEqual([straight, curly]);
+      expect(result[0]).toBe(straight);
+      expect(result[1]).toBe(curly);
+      expect(getProjectScopeSelectionTarget(straight, null, new Set())).toBe(straightProject);
+      expect(getProjectScopeSelectionTarget(curly, null, new Set())).toBe(curlyProject);
+    }
+    expect(straightProject.workspaceRoot).toBe("/work/doctor's");
+    expect(curlyProject.workspaceRoot).toBe("/work/doctor’s");
+  });
 });
 
 describe("newTaskListEnvironmentId", () => {
