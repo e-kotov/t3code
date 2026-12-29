@@ -76,6 +76,7 @@ import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
 import { ForkBackgroundUsageRead } from "../forkBackgroundUsageRead.ts";
+import { withClaudeQuotaAccount } from "../../orchestration-v2/forkSessionQuotaAccount.ts";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("claudeAgent");
@@ -227,7 +228,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
             modelCatalog,
             routeModelCatalog: modelRoutes.route,
           },
-        ),
+        ).pipe(withClaudeQuotaAccount(readOrganizationId)),
     });
     const textGeneration = yield* makeClaudeTextGeneration(
       effectiveConfig,

@@ -81,21 +81,21 @@ const accountOf = (driver: string) => EarlyQuota.quotaAccount(providerWith(drive
 const stoppedBy = (provider: ServerProvider, model: string) => {
   const account = accountOf(provider.driver);
   const reading = EarlyQuota.latestQuotaReading(provider, [provider], account);
-  return EarlyQuota.findStoppingWindows(waitingOn(model), provider, account, reading, nowMs);
+  return EarlyQuota.findStopEvidence(waitingOn(model), provider, account, reading, nowMs);
 };
 
-const returned = (windows: ReadonlySet<string>, provider: ServerProvider, model: string) =>
+const returned = (evidence: EarlyQuota.StopEvidence, provider: ServerProvider, model: string) =>
   EarlyQuota.quotaReturned(
     waitingOn(model),
     provider,
-    windows,
+    evidence,
     EarlyQuota.latestQuotaReading(provider, [provider], accountOf(provider.driver))!,
     nowMs,
   );
 
 const nextWeek = iso(stoppedMs + 7 * 24 * 60 * MINUTE);
 
-describe("findStoppingWindows", () => {
+describe("findStopEvidence", () => {
   it.each([
     ["codex", "gpt", "the weekly window", [window("primary", 100)], ["primary"]],
     ["codex", "gpt", "a stop just below 100%", [window("primary", 99.6)], ["primary"]],
@@ -124,7 +124,7 @@ describe("findStoppingWindows", () => {
     ],
   ] as const)("%s on %s finds %s", (driver, model, _case, windows, expected) => {
     const stopping = stoppedBy(providerWith(driver, windows), model);
-    assert.deepEqual(stopping && [...stopping], expected && [...expected]);
+    assert.deepEqual(stopping && [...stopping.spent], expected && [...expected]);
   });
 
   it("ignores another account that is spent until the same reset", () => {
@@ -141,6 +141,15 @@ describe("quotaReturned", () => {
     providerWith("claudeAgent", [window("five_hour", 10, nextWeek), window("seven_day_opus", 100)]),
     "claude-opus",
   )!;
+  // Claude's session limit stopped it while the weekly one still had a little left.
+  const session = stoppedBy(
+    providerWith("claudeAgent", [
+      window("five_hour", 100),
+      window("seven_day", 90, nextWeek),
+      window("seven_day_opus", 90, nextWeek),
+    ]),
+    "claude-sonnet",
+  )!;
   const antigravity = stoppedBy(
     providerWith("antigravity", [window("gemini-weekly", 0, null), window("3p-weekly", 97)]),
     "claude-opus",
@@ -151,6 +160,9 @@ describe("quotaReturned", () => {
     ["refilled and used a little", codex, "codex", "gpt", [window("primary", 1, nextWeek)], true],
     ["refilled without a reset time", codex, "codex", "gpt", [window("primary", 0, null)], true],
     ["refilled with the same reset time", codex, "codex", "gpt", [window("primary", 0)], true],
+    ["half used", codex, "codex", "gpt", [window("primary", 50, nextWeek)], true],
+    ["mostly used", codex, "codex", "gpt", [window("primary", 51, nextWeek)], false],
+    ["down from 96% to 95%", codex, "codex", "gpt", [window("primary", 95)], false],
     ["still full", codex, "codex", "gpt", [window("primary", 100)], false],
     ["still just below 100%", codex, "codex", "gpt", [window("primary", 99.6)], false],
     [
@@ -170,6 +182,29 @@ describe("quotaReturned", () => {
       [{ ...window("primary", 0, nextWeek), overageAllowed: true }],
       false,
     ],
+    ...(
+      [
+        ["still has free allowance", [window("seven_day", 90, nextWeek)], true],
+        ["is spent", [window("seven_day", 100, nextWeek)], false],
+        ["is nearly spent", [window("seven_day", 97, nextWeek)], false],
+        [
+          "only allows paid use",
+          [{ ...window("seven_day", 100, nextWeek), overageAllowed: true }],
+          false,
+        ],
+        ["is missing", [], false],
+      ] as const
+    ).map(
+      ([state, weekly, expected]) =>
+        [
+          `session refilled, extra usage enabled and the weekly limit ${state}`,
+          session,
+          "claudeAgent",
+          "claude-sonnet",
+          [window("five_hour", 0, nextWeek), ...weekly, window("monthly_spend", 5, null)],
+          expected,
+        ] as const,
+    ),
     [
       "model limit refilled",
       claude,
@@ -305,6 +340,7 @@ describe("nextQuotaPoll", () => {
       waiting: [waitingOn("gpt")],
       readingAtMs: null,
       needsEarlyRead: false,
+      needsCurrentRead: false,
       poll: undefined,
       nowMs,
       ...input,
@@ -335,6 +371,17 @@ describe("nextQuotaPoll", () => {
     assert.equal(minutes(due({ needsEarlyRead: true, readingAtMs: stoppedMs + MINUTE })), 2);
     const poll = { atMs: stoppedMs + 2 * MINUTE, failures: 0 };
     assert.equal(minutes(due({ needsEarlyRead: true, readingAtMs: poll.atMs, poll })), 17);
+  });
+
+  it("reads at once to confirm a sign-in, then waits and backs off", () => {
+    const input = { needsCurrentRead: true, readingAtMs: nowMs - 2 * MINUTE };
+    assert.isAtMost(due(input)!.dueMs, nowMs);
+    const poll = { atMs: input.readingAtMs, failures: 0 };
+    assert.deepEqual(due({ ...input, poll }), { dueMs: nowMs + 3 * MINUTE, failures: 0 });
+    assert.deepEqual(due({ ...input, poll: { atMs: nowMs, failures: 0 } }), {
+      dueMs: nowMs + 30 * MINUTE,
+      failures: 1,
+    });
   });
 
   it("stops when the scheduled reset is near", () => {
@@ -390,17 +437,9 @@ describe("hostAllowsQuotaPolls", () => {
 describe("early attempts", () => {
   const command = EarlyQuota.earlyResumeCommand(waitingOn("gpt"));
 
-  it("counts as refused while it waits for the reset it tried to beat", () => {
-    const run = (userMessageId: MessageId) => ({
-      userMessageId,
-      usageLimitContinuationOfRunId: runId,
-    });
-    assert.isTrue(EarlyQuota.isRefusedEarlyAttempt(run(command.messageId), resetAt));
-    assert.isTrue(EarlyQuota.isRefusedEarlyAttempt(run(command.messageId), iso(resetMs + MINUTE)));
-    assert.isFalse(EarlyQuota.isRefusedEarlyAttempt(run(command.messageId), nextWeek));
-    assert.isFalse(
-      EarlyQuota.isRefusedEarlyAttempt(run(MessageId.make("limit-resume:x")), resetAt),
-    );
+  it("shows in the run it started, whatever reset the provider names next", () => {
+    assert.isTrue(EarlyQuota.isEarlyAttempt({ userMessageId: command.messageId }));
+    assert.isFalse(EarlyQuota.isEarlyAttempt({ userMessageId: MessageId.make("limit-resume:x") }));
   });
 
   const modelSelection = { instanceId: ProviderInstanceId.make("main"), model: "gpt" };
@@ -432,24 +471,80 @@ describe("early attempts", () => {
         DateTime.makeUnsafe(nowMs),
       );
       assert.isFalse(yield* check, "a client's command never counts as the server's");
-      const allows = yield* check.pipe(
-        Effect.provideService(EarlyQuota.AllowedEarlyResume, command.commandId),
+      const checkWith = (accountUnchanged: boolean) =>
+        check.pipe(
+          Effect.provideService(EarlyQuota.AllowedEarlyResume, {
+            commandId: command.commandId,
+            accountUnchanged: Effect.succeed(accountUnchanged),
+          }),
+        );
+      assert.equal(yield* checkWith(true), allowed);
+      assert.isFalse(yield* checkWith(false), "a changed sign-in always stops it");
+    }),
+  );
+});
+
+describe("recordQuotaStop", () => {
+  const provider = providerWith("codex", []);
+  const account = accountOf("codex");
+  const failure = { class: "usage_limit" as const, message: "", code: null, retryable: null };
+  type Services = Parameters<typeof EarlyQuota.recordQuotaStop>[0];
+
+  it.effect.each([
+    ["the account the session proved", {}, account, account],
+    ["nothing when the session proved none", {}, undefined, undefined],
+    [
+      "nothing when another account is published",
+      { auth: { status: "authenticated", email: "other@example.com" } },
+      account,
+      undefined,
+    ],
+    [
+      "nothing behind another endpoint",
+      { auth: { ...provider.auth, endpoint: "https://hub.example.com" } },
+      account,
+      undefined,
+    ],
+  ] as ReadonlyArray<
+    readonly [string, Partial<ServerProvider>, string | undefined, string | undefined]
+  >)("stores %s", ([_case, changes, proven, expected]) =>
+    Effect.gen(function* () {
+      const services = {
+        projections: { getThread: () => Effect.fail("no thread") },
+        instances: {
+          getInstance: () =>
+            Effect.succeed({
+              snapshot: { getSnapshot: Effect.succeed({ ...provider, ...changes }) },
+            }),
+        },
+      } as unknown as Services;
+      const stored = yield* EarlyQuota.recordQuotaStop(
+        services,
+        {
+          threadId: ThreadId.make("thread:limited"),
+          runId,
+          providerInstanceId: provider.instanceId,
+          account: proven,
+        },
+        failure,
       );
-      assert.equal(allows, allowed);
+      assert.equal(stored.quotaAccount, expected);
     }),
   );
 });
 
 it("hands the schedule over only from the run that a refused attempt continued", () => {
   const recovery = { runId, resetAt, autoResume: true };
-  const limit = { usageLimitResetAt: resetAt };
-  assert.deepEqual(EarlyQuota.keptQuotaSchedule(recovery, runId, limit), {
-    refusedContinuationOfRunId: runId,
-  });
-  assert.deepEqual(EarlyQuota.keptQuotaSchedule(recovery, "run:other", limit), {});
-  assert.deepEqual(EarlyQuota.keptQuotaSchedule(recovery, null, limit), {});
-  assert.deepEqual(
-    EarlyQuota.keptQuotaSchedule(recovery, runId, { usageLimitResetAt: nextWeek }),
-    {},
-  );
+  const attempt = {
+    continuation_of_run_id: runId as string | null,
+    completed_at: iso(nowMs) as string | null,
+    requested_at: iso(stoppedMs),
+  };
+  const kept = (changes: Partial<typeof attempt> = {}) =>
+    EarlyQuota.keptQuotaSchedule(recovery, { ...attempt, ...changes });
+  assert.deepEqual(kept(), { refusedContinuationOfRunId: runId });
+  assert.deepEqual(kept({ completed_at: null }), { refusedContinuationOfRunId: runId });
+  assert.deepEqual(kept({ continuation_of_run_id: "run:other" }), {});
+  assert.deepEqual(kept({ continuation_of_run_id: null }), {});
+  assert.deepEqual(kept({ completed_at: iso(resetMs + MINUTE) }), {}, "a scheduled resume");
 });

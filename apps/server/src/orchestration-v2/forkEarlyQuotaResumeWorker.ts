@@ -38,19 +38,15 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
   let changed = true;
   let lastPassMs = 0;
   const stops = new Map<RunId, Stop | null>();
-  const stoppingWindows = new Map<RunId, ReadonlySet<string>>();
+  const evidence = new Map<RunId, EarlyQuota.StopEvidence>();
   const attempted = new Map<RunId, string>();
   const polls = new Map<string, EarlyQuota.QuotaPoll>();
   const markChanged = Effect.sync(() => {
     changed = true;
   });
 
-  // A stop allows one early attempt. A refused attempt is a new stop, which allows none.
-  const readStop = Effect.fnUntraced(function* ({
-    thread,
-    runId,
-    recovery,
-  }: EarlyQuota.WaitingThread) {
+  // A stop allows one early attempt. If that attempt hits a limit too, the stop allows none.
+  const readStop = Effect.fnUntraced(function* ({ thread, runId }: EarlyQuota.WaitingThread) {
     const known = stops.get(runId);
     if (known !== undefined) return known;
     const { runs, turnItems } = yield* projections.getThreadRecords(
@@ -61,7 +57,7 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
     const run = runs.find(({ id }) => id === runId);
     const account = latestRootProviderFailure(run ?? null, turnItems)?.quotaAccount;
     const stop =
-      run && account && !EarlyQuota.isRefusedEarlyAttempt(run, recovery.resetAt)
+      run && account && !EarlyQuota.isEarlyAttempt(run)
         ? { account, modelSelection: run.modelSelection }
         : null;
     stops.set(runId, stop);
@@ -87,7 +83,7 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
     const waiting = candidates.flatMap((thread) => EarlyQuota.waitingThread(thread, nowMs) ?? []);
     // A thread the user snoozed can wait again later, so it keeps what was seen of its limit.
     const stoppedRuns = new Set(candidates.map(({ latestRunId }) => latestRunId));
-    for (const seen of [stops, stoppingWindows, attempted]) {
+    for (const seen of [stops, evidence, attempted]) {
       for (const runId of seen.keys()) if (!stoppedRuns.has(runId)) seen.delete(runId);
     }
     if (waiting.length === 0) {
@@ -103,6 +99,7 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
         readonly readingAtMs: number | null;
         readonly waiting: Array<EarlyQuota.WaitingThread>;
         needsEarlyRead: boolean;
+        readonly needsCurrentRead: boolean;
       }
     >();
     let resumed = 0;
@@ -114,9 +111,9 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
       // The next turn would spend another model's quota, which this stop says nothing about.
       const { modelSelection } = yield* projections.getThread(entry.thread.id);
       if (!modelSelectionsEqual(modelSelection, stop.modelSelection)) return;
-      const provider = snapshots.find(
-        ({ instanceId }) => instanceId === entry.thread.providerInstanceId,
-      );
+      const findProvider = (all: ReadonlyArray<ServerProvider>) =>
+        all.find(({ instanceId }) => instanceId === entry.thread.providerInstanceId);
+      const provider = findProvider(snapshots);
       if (!provider || !EarlyQuota.readsOwnQuota(provider)) return;
       // Undefined until a reading names the account, so only a different one ends the wait here.
       const signedIn = EarlyQuota.quotaAccount(provider);
@@ -125,18 +122,21 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
       const reading = EarlyQuota.latestQuotaReading(provider, snapshots, stop.account);
       const settled =
         reading !== null && reading.atMs >= entry.stoppedMs + EarlyQuota.READING_GRACE_MS;
-      const windows =
-        stoppingWindows.get(entry.runId) ??
-        EarlyQuota.findStoppingWindows(entry, provider, stop.account, reading, nowMs);
-      if (windows) stoppingWindows.set(entry.runId, windows);
+      const stopped =
+        evidence.get(entry.runId) ??
+        EarlyQuota.findStopEvidence(entry, provider, stop.account, reading, nowMs);
+      if (stopped) evidence.set(entry.runId, stopped);
       // The account no longer shows the limit, so nothing can prove that this one reset.
       else if (settled) return;
       const room =
         signedIn !== undefined &&
-        windows !== null &&
+        stopped !== null &&
         reading !== null &&
-        EarlyQuota.quotaReturned(entry, provider, windows, reading, nowMs);
-      if (room && settled) {
+        EarlyQuota.quotaReturned(entry, provider, stopped, reading, nowMs);
+      const ownReading = EarlyQuota.latestQuotaReading(provider, [provider], stop.account);
+      const current =
+        ownReading !== null && nowMs - ownReading.atMs <= EarlyQuota.CURRENT_READING_MS;
+      if (room && settled && current) {
         if (resumed >= MAX_RESUMES_PER_PASS) {
           changed = true;
           return;
@@ -144,20 +144,34 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
         resumed += 1;
         attempted.set(entry.runId, command.commandId);
         // One command, so nothing changes unless the orchestrator still allows the resume.
-        yield* threads
-          .dispatch(command)
-          .pipe(Effect.provideService(EarlyQuota.AllowedEarlyResume, command.commandId));
+        yield* threads.dispatch(command).pipe(
+          Effect.provideService(EarlyQuota.AllowedEarlyResume, {
+            commandId: command.commandId,
+            accountUnchanged: Effect.map(providers.getProviders, (latest) => {
+              const signedInNow = findProvider(latest);
+              return (
+                signedInNow !== undefined &&
+                EarlyQuota.readsOwnQuota(signedInNow) &&
+                EarlyQuota.quotaAccount(signedInNow) === stop.account
+              );
+            }),
+          }),
+        );
         return;
       }
-      const group = pending.get(stop.account) ?? {
+      // Any instance can show that quota returned. Only this one can show who it is signed in to.
+      const needsCurrentRead = room && settled;
+      const key = needsCurrentRead ? `${stop.account}:${provider.instanceId}` : stop.account;
+      const group = pending.get(key) ?? {
         provider,
-        readingAtMs: reading?.atMs ?? null,
+        readingAtMs: (needsCurrentRead ? ownReading : reading)?.atMs ?? null,
         waiting: [],
         needsEarlyRead: false,
+        needsCurrentRead,
       };
       group.waiting.push(entry);
-      group.needsEarlyRead ||= room || windows === null;
-      pending.set(stop.account, group);
+      group.needsEarlyRead ||= room || stopped === null;
+      pending.set(key, group);
     });
     for (const entry of waiting) {
       yield* check(entry).pipe(
@@ -179,17 +193,18 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
       )
     )
       return;
-    for (const [account, group] of pending) {
+    for (const [key, group] of pending) {
       const next = EarlyQuota.nextQuotaPoll({
         driver: group.provider.driver,
         waiting: group.waiting,
         readingAtMs: group.readingAtMs,
         needsEarlyRead: group.needsEarlyRead,
-        poll: polls.get(account),
+        needsCurrentRead: group.needsCurrentRead,
+        poll: polls.get(key),
         nowMs,
       });
       if (next === null || next.dueMs > nowMs) continue;
-      polls.set(account, { atMs: nowMs, failures: next.failures });
+      polls.set(key, { atMs: nowMs, failures: next.failures });
       yield* providers
         .refreshUsageLimits(group.provider.instanceId, { fresh: true })
         .pipe(

@@ -3054,7 +3054,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         // A reroute names one turn; until new settings arrive, the thread's model is unknown.
         const reroutedTurnModels = new Map<string, string>();
         const reroutedThreads = new Set<string>();
-        const quotaRoutes = makeForkCodexQuotaRoutes();
+        const quotaRoutes = makeForkCodexQuotaRoutes(
+          resolvedRuntime?.environment ?? adapterOptions.environment,
+        );
         const reportedTurnModel = (nativeThreadId: string, nativeTurnId: string) => {
           const rerouted = reroutedTurnModels.get(nativeTurnId);
           reroutedTurnModels.delete(nativeTurnId);
@@ -8279,7 +8281,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           }
           const nativeId = context.providerThread.nativeThreadRef?.nativeId;
           const spendsLogin = isUsageLoginCurrent() && !reroutedThreads.has(nativeId ?? "");
-          yield* emitProviderEvent(quotaRoutes.mark(current, nativeId, spendsLogin));
+          const login = spendsLogin ? usageLogin?.account : undefined;
+          yield* emitProviderEvent(quotaRoutes.mark(current, nativeId, login));
           if (current.status === "failed" && current.failure.class === "usage_limit") {
             const item = makeProviderFailureTurnItem({
               ...(current.failureItemId === undefined ? {} : { id: current.failureItemId }),

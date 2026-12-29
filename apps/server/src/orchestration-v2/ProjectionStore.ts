@@ -7796,7 +7796,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   OR (${booleanInt(options.snooze)} AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(${DateTime.formatIso(options.now)}))
                   -- A per-thread resume of the run a refused continuation retries carries over.
                   OR (
-                    (${refusedContinuation} OR json_extract(t.payload_json, '$.limitRecovery.resetAt') IS json_extract(item.payload_json, '$.failure.resetAt'))
+                    (${refusedContinuation} OR julianday(json_extract(t.payload_json, '$.limitRecovery.resetAt')) > julianday(COALESCE(r.completed_at, r.requested_at)))
                     AND json_extract(t.payload_json, '$.limitRecovery.runId') IS json_extract(r.payload_json, '$.usageLimitContinuationOfRunId')
                     AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
                   )
@@ -7858,7 +7858,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   )
                 : summary.usageLimitResetAt,
             ...(refusedSource === null
-              ? keptQuotaSchedule(thread.limitRecovery, row.continuation_of_run_id, summary)
+              ? keptQuotaSchedule(thread.limitRecovery, row)
               : { refusedContinuationOfRunId: RunId.make(refusedSource) }),
             latestRunId: RunId.make(row.run_id),
             ...(row.completed_at === null

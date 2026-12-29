@@ -315,8 +315,8 @@ export const ProviderAdapterEvent = Schema.Union([
     status: Schema.Literal("failed"),
     failure: OrchestrationV2ProviderFailure,
     rateLimited: Schema.optional(Schema.Boolean),
-    /** The limit may not be the plan quota of the login T3 reads. */
-    planQuotaUnproven: Schema.optional(Schema.Literal(true)),
+    /** A hash of the session's account, once it proves that this account's plan quota ran out. */
+    planQuotaAccount: Schema.optional(Schema.String),
     modelCooldown: Schema.optional(
       Schema.Struct({
         resetAt: Schema.NullOr(Schema.String),

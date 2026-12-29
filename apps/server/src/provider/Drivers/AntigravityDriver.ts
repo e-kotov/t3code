@@ -85,6 +85,7 @@ import {
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import type { AntigravityAdapterRuntimeInput } from "../../orchestration-v2/Adapters/AntigravityAdapter.ts";
+import { withSignedInQuotaAccount } from "../../orchestration-v2/forkSessionQuotaAccount.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import {
   AntigravityProbeIncompatibility,
@@ -1266,7 +1267,7 @@ export const AntigravityDriver: ProviderDriver<
               provider: DRIVER,
               threadId,
             }),
-        });
+        }).pipe(withSignedInQuotaAccount(DRIVER, usageAccess, usage.accountEmail));
       }),
     });
     const textGeneration = yield* makeLazyProviderTextGeneration({

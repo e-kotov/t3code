@@ -25,6 +25,7 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapter.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
+import * as EarlyQuota from "./forkEarlyQuotaResume.ts";
 import * as EarlyQuotaResumeWorker from "./forkEarlyQuotaResumeWorker.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -40,15 +41,34 @@ const threadId = ThreadId.make("thread:early-quota");
 const startedAt = DateTime.makeUnsafe("2026-12-01T09:00:00.000Z");
 const resetAt = "2026-12-01T12:00:00.000Z";
 const minuteAfterReset = "2026-12-01T12:01:00.000Z";
+const hoursAfterReset = "2026-12-01T16:00:00.000Z";
 const nextDay = "2026-12-02T12:00:00.000Z";
 
 it.effect.each([
-  { choice: "every thread", autoResume: true, autoSnooze: true, notice: "background read" },
-  { choice: "this thread", autoResume: false, autoSnooze: true, notice: "published change" },
-  { choice: "this thread only", autoResume: false, autoSnooze: false, notice: "published change" },
+  {
+    choice: "every thread",
+    autoResume: true,
+    autoSnooze: true,
+    notice: "background read",
+    refused: null,
+  },
+  {
+    choice: "this thread",
+    autoResume: false,
+    autoSnooze: true,
+    notice: "published change",
+    refused: minuteAfterReset,
+  },
+  {
+    choice: "this thread only",
+    autoResume: false,
+    autoSnooze: false,
+    notice: "published change",
+    refused: hoursAfterReset,
+  },
 ] as const)(
-  "resumes early once across restarts, then keeps the schedule (auto-resume for $choice, snooze $autoSnooze, $notice)",
-  ({ autoResume, autoSnooze, notice }) =>
+  "resumes early once across restarts, then keeps the schedule (auto-resume for $choice, snooze $autoSnooze, $notice, refused with $refused)",
+  ({ autoResume, autoSnooze, notice, refused }) =>
     Effect.gen(function* () {
       yield* TestClock.setTime(DateTime.toEpochMillis(startedAt));
       const cwd = yield* checkpointWorkspace("early-quota-resume");
@@ -62,8 +82,10 @@ it.effect.each([
         turns,
       });
       let full = true;
+      let windowReset = resetAt;
       let email = "person@example.com";
       let snoozedInTime = false;
+      let switchedInTime = false;
       const read = (checkedAt: DateTime.Utc): ServerProvider => ({
         instanceId,
         driver,
@@ -84,12 +106,15 @@ it.effect.each([
               kind: "session",
               label: "Session",
               usedPercent: full ? 100 : 0,
-              resetsAt: full ? resetAt : DateTime.formatIso(DateTime.add(checkedAt, { hours: 5 })),
+              resetsAt: full
+                ? windowReset
+                : DateTime.formatIso(DateTime.add(checkedAt, { hours: 5 })),
             },
           ],
         },
       });
       let provider = read(startedAt);
+      const planQuotaAccount = EarlyQuota.quotaAccount(provider)!;
       const changes = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
       const backgroundReads: Array<boolean> = [];
       const layerRegistry = Layer.effect(
@@ -228,6 +253,7 @@ it.effect.each([
               providerTurnId: current.id,
               runOrdinal: turn.runOrdinal,
               failureItemOrdinal: 1,
+              planQuotaAccount,
               status: "failed",
               failure: {
                 class: "usage_limit",
@@ -343,7 +369,28 @@ it.effect.each([
           );
           yield* step;
           assert.lengthOf(turns, 1);
+          // A sign-in that changes after the last reading, just before the resume, stops it.
+          beforeResume = Effect.sync(() => {
+            beforeResume = Effect.void;
+            email = "other@example.com";
+            provider = { ...provider, auth: { ...provider.auth, email } };
+            switchedInTime = true;
+          });
           full = false;
+          yield* stepUntil(
+            "a sign-in change just before the resume",
+            Effect.sync(() => switchedInTime),
+          );
+          yield* Effect.repeat(step, { times: 2 });
+          assert.lengthOf((yield* projection).runs, 1);
+          email = "person@example.com";
+          yield* publish;
+          yield* orchestrator.dispatch({
+            type: "thread.metadata.update",
+            commandId: CommandId.make("resume-again"),
+            threadId,
+            limitRecovery: { runId: stopped, resetAt, autoResume: true, snooze: true },
+          });
         } else {
           yield* Effect.repeat(step, { times: 4 });
           assert.lengthOf(turns, 1);
@@ -411,11 +458,12 @@ it.effect.each([
           stopped,
         );
 
-        // The provider refuses after a few minutes, names no reset time or a slightly different one,
-        // and the server restarts.
+        // The provider refuses after a few minutes, names no reset time or a different one, and the
+        // server restarts.
+        const nextReset = refused === hoursAfterReset ? refused : resetAt;
         yield* Effect.repeat(step, { times: 3 });
         yield* stopWorker;
-        yield* hitLimit(1, autoResume ? null : minuteAfterReset);
+        yield* hitLimit(1, refused);
         // Settling a finished task asks this, so the thread is never seen without its schedule.
         const store = yield* ProjectionStore.ProjectionStoreV2;
         const refusedAt = yield* DateTime.now;
@@ -433,23 +481,30 @@ it.effect.each([
           autoSnooze,
         );
         assert(arm?.type === "thread.metadata.update");
-        assert.deepInclude(arm.limitRecovery, { resetAt, autoResume: true });
+        assert.deepInclude(arm.limitRecovery, { resetAt: nextReset, autoResume: true });
         yield* stepUntil(
-          "the refused attempt to wait for the original reset",
+          "the refused attempt to wait for the next reset",
           projection.pipe(
             Effect.map(
               ({ thread: { limitRecovery } }) =>
                 limitRecovery?.runId === turns[1]!.turn.runId &&
                 limitRecovery.autoResume &&
-                limitRecovery.resetAt === resetAt,
+                limitRecovery.resetAt === nextReset,
             ),
           ),
         );
         stopWorker = yield* startWorker;
-        yield* Effect.repeat(step, { times: 19 });
+        // Even a complete refill of the new limit does not allow a second early attempt.
+        windowReset = nextReset;
+        full = true;
+        yield* publish;
+        yield* Effect.repeat(step, { times: 3 });
+        full = false;
+        yield* publish;
+        yield* Effect.repeat(step, { times: 16 });
         assert.lengthOf(turns, 2);
 
-        yield* TestClock.setTime(Date.parse(resetAt) + 1_000);
+        yield* TestClock.setTime(Date.parse(nextReset) + 1_000);
         yield* sweep;
         yield* worker.drain();
         yield* stepUntil(

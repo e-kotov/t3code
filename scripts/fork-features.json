@@ -101,7 +101,8 @@
       "tests": [
         "apps/server/src/orchestration-v2/Adapters/forkCodexQuotaRoute.test.ts",
         "apps/server/src/orchestration-v2/forkEarlyQuotaResume.test.ts",
-        "apps/server/src/orchestration-v2/forkEarlyQuotaResumeWorker.test.ts"
+        "apps/server/src/orchestration-v2/forkEarlyQuotaResumeWorker.test.ts",
+        "apps/server/src/orchestration-v2/forkSessionQuotaAccount.test.ts"
       ]
     },
     {

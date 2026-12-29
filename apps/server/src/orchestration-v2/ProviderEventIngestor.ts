@@ -1012,7 +1012,7 @@ export const layer: Layer.Layer<
                     );
               const failure = yield* recordQuotaStop(
                 { projections, instances },
-                { ...input, unproven: input.event.planQuotaUnproven },
+                { ...input, account: input.event.planQuotaAccount },
                 hubResetAt === null ? reported : { ...reported, resetAt: hubResetAt },
               );
               return [
