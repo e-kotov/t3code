@@ -39,7 +39,7 @@ it("displays the exact destination but never copies on render; a deliberate clic
   expect(onCopy).toHaveBeenCalledExactlyOnceWith(reference.path);
 });
 
-it("offers the explicit PDF picker only on a connected, known machine", async () => {
+it("offers the explicit file picker only on a connected, known machine", async () => {
   const onBrowse = vi.fn();
   await using screen = await render(
     <ForkMachineFileReferenceView
@@ -190,5 +190,22 @@ it("leaves file and pull-request Markdown references as ordinary inert markup", 
   expect(screen.container.querySelectorAll("code")).toHaveLength(3);
   await expect.element(screen.getByText(href, { exact: true }).first()).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Copy path" })).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "File picker" })).not.toBeInTheDocument();
+});
+
+it("does not offer a picker for explicit folder references", async () => {
+  await using screen = await render(
+    <ForkMachineFileReferenceView
+      reference={{ environmentId: "linux", path: "/work/folder/" }}
+      label="Linux"
+      connected
+      copied={false}
+      onCopy={vi.fn()}
+      onBrowse={vi.fn()}
+    />,
+  );
+  await expect
+    .element(screen.getByText("No preview for this file", { exact: false }))
+    .toBeVisible();
   await expect.element(screen.getByRole("button", { name: "File picker" })).not.toBeInTheDocument();
 });
