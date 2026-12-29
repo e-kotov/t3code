@@ -1,9 +1,9 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type {
-  IssueListEntry,
-  IssueListResult,
+import {
+  type IssueListEntry,
+  type IssueListResult,
   IssueTrackerKind,
-  IssueTrackerSummary,
+  type IssueTrackerSummary,
 } from "@t3tools/contracts/issue";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -243,7 +243,7 @@ describe("issueFilterScopes", () => {
 
 describe("groupIssues", () => {
   const github = {
-    tracker: "github",
+    tracker: IssueTrackerKind.make("github"),
     host: "github.com",
     projectCount: 1,
     capabilities: {
