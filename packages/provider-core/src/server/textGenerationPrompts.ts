@@ -449,7 +449,8 @@ ${avoidRule(projectTitle, "quotes, labels, filler, and trailing punctuation")}
 - Use attached images as primary context for UI issues.
 - When a URL or attachment is the only source of the subject, use available tools to inspect it directly.
 - Local git history is not evidence of what a linked PR or issue is about. Never title the thread after branch names, commit messages, or merged commits found in the checkout.
-- If a linked PR or issue cannot be read, fall back to the user's stated action plus its number, such as "PR 8588 takeover". This is the one case where a PR or issue number belongs in the title.`;
+- If a linked PR or issue cannot be read, fall back to the user's stated action plus its number, such as "PR 8588 takeover". This is the one case where a PR or issue number belongs in the title.
+- When the user explicitly names the subject, preserve that identity while correcting clear typos. Never substitute a different thing with a similar name. This does not override privacy, user title instructions, or the rules for subjects identified from context.`;
 }
 
 function regenerateThreadTitlePrompt(
@@ -485,6 +486,7 @@ ${avoidRule(projectTitle, "PR numbers, quotes, labels, filler, and trailing punc
 - When a URL or attachment is the only source of the subject, use available tools to inspect it directly.
 - Local git history is not evidence of what a linked PR or issue is about. Never title the thread after branch names, commit messages, or merged commits found in the checkout.
 - If a linked PR or issue cannot be read, fall back to the user's stated action plus its number, such as "PR 8588 takeover". This is the one case where a PR or issue number belongs in the title.
+- When the user explicitly names the subject, preserve that identity while correcting clear typos. Never substitute a different thing with a similar name. This does not override privacy, user title instructions, or the rules for subjects identified from context.
 - Keep the previous title unchanged if it still covers the thread and follows the title rules. Otherwise preserve the accurate details while correcting the scope or style.
 
 Examples of the distinction:
