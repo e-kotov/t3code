@@ -186,10 +186,33 @@ export function canonicalScpRepositoryPath(host: string, path: string): string {
 /** Git's `<helper>::<address>` remote form, which names a transport helper rather than a host. */
 const GIT_REMOTE_HELPER = /^\s*([a-z][a-z0-9+.-]*)::([\s\S]*)$/i;
 
+// Only native Git path hashes are literal. A malformed authority must not become a host.
+export function escapeNativeGitPathHash(remote: string): string | null {
+  if (!/^git:\/\//iu.test(remote)) return remote;
+  const beforeQuery = remote.split("?", 1)[0]!;
+  if (!beforeQuery.includes("#")) return remote;
+  const match =
+    /^(git:\/\/)((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.?|\[[a-f0-9:.]+\])(?::([0-9]{1,5}))?(\/[^\x00-\x1f\x7f]*)$/i.exec(
+      beforeQuery,
+    );
+  if (!match) return null;
+  const [, scheme, hostname, port, path] = match;
+  const authority = port === undefined ? hostname : `${hostname}:${port}`;
+  if (port !== undefined && (Number(port) === 0 || Number(port) > 65535)) return null;
+  try {
+    if (!new URL(`http://${authority}/`).hostname) return null;
+  } catch {
+    return null;
+  }
+  return `${scheme}${authority}${path!.replaceAll("#", "%23")}${remote.slice(beforeQuery.length)}`;
+}
+
 function normalizeRemoteForParsing(value: string): string {
   const remote = value.trim().replace(/\/+$/g, "").toLowerCase();
   // Git sends a literal # in an ssh:// path. URL would discard it and the rest of the name.
-  return remote.startsWith("ssh://") ? remote.replaceAll("#", "%23") : remote;
+  return remote.startsWith("ssh://")
+    ? remote.replaceAll("#", "%23")
+    : (escapeNativeGitPathHash(remote) ?? remote);
 }
 
 /** A non-ASCII host in punycode, as `URL` spells it for https; SCP keeps it raw and ssh:// escapes it. */
@@ -212,7 +235,7 @@ export function parseGitRemoteRepository(
   value: string,
   options?: { readonly keepGitSuffix?: boolean },
 ): { readonly host: string; readonly path: string } | null {
-  if (GIT_REMOTE_HELPER.test(value)) return null;
+  if (GIT_REMOTE_HELPER.test(value) || escapeNativeGitPathHash(value.trim()) === null) return null;
   const dropSuffix = options?.keepGitSuffix ? (path: string) => path : stripGitSuffix;
   const normalized = normalizeRemoteForParsing(value);
 

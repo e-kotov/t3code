@@ -1,6 +1,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
+import { escapeNativeGitPathHash } from "@t3tools/shared/git";
 import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import type {
   ChangeRequest,
@@ -115,11 +116,14 @@ export function sourceControlRefFromInput(input: {
 
 export function repositoryPathFromRemoteUrl(url: string | null): string | null {
   const remote = url?.trim() ?? "";
-  const trimmed = /^ssh:\/\//iu.test(remote)
-    ? remote.split("?", 1)[0]!
-    : /^(?:https?|git):\/\//iu.test(remote)
-      ? remote.split(/[?#]/u, 1)[0]!
-      : remote;
+  const escapedNative = escapeNativeGitPathHash(remote);
+  if (escapedNative === null) return null;
+  const trimmed =
+    /^ssh:\/\//iu.test(remote) || escapedNative !== remote
+      ? remote.split("?", 1)[0]!
+      : /^(?:https?|git):\/\//iu.test(remote)
+        ? remote.split(/[?#]/u, 1)[0]!
+        : remote;
   if (trimmed.length === 0) {
     return null;
   }
