@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { subscribePreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
 import * as chatThreadActions from "../lib/chatThreadActions";
 import { isMacPlatform } from "../lib/utils";
+import { isBrowserSurfaceFocused, isPreviewFocused } from "../lib/previewFocus";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import * as session from "../state/session";
@@ -101,9 +102,105 @@ describe("chat route commands", () => {
 
     const browser = document.createElement("div");
     browser.setAttribute("data-preview-view", "");
+    browser.style.height = "20px";
     panel.append(browser);
     for (const key of ["r", "l", "=", "+", "-", "0"])
       expect(pressMod(key).defaultPrevented).toBe(true);
+  });
+
+  it("reads browser focus in the owning document and ignores a hidden browser or side chat", () => {
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    using stack = new DisposableStack();
+    stack.defer(() => frame.remove());
+    const doc = frame.contentDocument!;
+    const panel = doc.createElement("div");
+    panel.dataset.previewPanelMode = "inline";
+    const browser = doc.createElement("div");
+    browser.dataset.previewView = "";
+    const url = doc.createElement("input");
+    browser.append(url);
+    const header = doc.createElement("button");
+    const side = doc.createElement("div");
+    side.dataset.sideChatPane = "";
+    const chat = doc.createElement("input");
+    side.append(chat);
+    const surfaces = doc.createElement("div");
+    surfaces.dataset.rightPanelSurfaceContent = "";
+    const diff = doc.createElement("button");
+    surfaces.append(browser, side, diff);
+    panel.append(header, surfaces);
+    doc.body.append(panel);
+
+    url.focus();
+    expect(doc.activeElement).toBe(url);
+    expect(isBrowserSurfaceFocused(doc)).toBe(true);
+    expect(isPreviewFocused(doc)).toBe(true);
+    expect(isBrowserSurfaceFocused(document)).toBe(false);
+
+    chat.focus();
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+    expect(isPreviewFocused(doc)).toBe(false);
+    diff.focus();
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+    browser.hidden = true;
+    header.focus();
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+
+    browser.hidden = false;
+    browser.style.visibility = "hidden";
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+    browser.style.visibility = "visible";
+    expect(isBrowserSurfaceFocused(doc)).toBe(true);
+    const modal = doc.createElement("div");
+    modal.id = "file-preview-dialog";
+    doc.body.append(modal);
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+    modal.remove();
+
+    const guest = doc.createElement("webview");
+    guest.tabIndex = 0;
+    doc.body.append(guest);
+    guest.focus();
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+
+    const overlay = doc.createElement("div");
+    overlay.dataset.browserSurfaceOverlay = "browser-tab";
+    const overlayButton = doc.createElement("button");
+    overlay.append(overlayButton);
+    doc.body.append(overlay);
+    overlayButton.focus();
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+
+    const slot = doc.createElement("div");
+    slot.dataset.browserSurfaceSlot = "browser-tab";
+    slot.dataset.browserSurfaceVisible = "";
+    browser.append(slot);
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+    slot.style.height = "20px";
+    expect(isBrowserSurfaceFocused(doc)).toBe(true);
+    panel.dataset.workspaceUnavailable = "true";
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+    delete panel.dataset.workspaceUnavailable;
+    slot.hidden = true;
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+    slot.hidden = false;
+    expect(isBrowserSurfaceFocused(doc)).toBe(true);
+
+    const viewport = doc.createElement("div");
+    viewport.dataset.previewViewport = "browser-tab";
+    guest.setAttribute("data-preview-tab", "browser-tab");
+    guest.style.display = "block";
+    guest.style.height = "20px";
+    viewport.append(guest);
+    doc.body.append(viewport);
+    guest.focus();
+    expect(doc.activeElement).toBe(guest);
+    expect(isBrowserSurfaceFocused(doc)).toBe(true);
+    guest.setAttribute("data-preview-tab", "unmatched");
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
+
+    panel.remove();
+    expect(isBrowserSurfaceFocused(doc)).toBe(false);
   });
 
   it("leaves Find unclaimed on Diff but routes it to Files and Browser on a thread", () => {
@@ -143,6 +240,7 @@ describe("chat route commands", () => {
     files.hidden = true;
     const browser = document.createElement("div");
     browser.setAttribute("data-preview-view", "");
+    browser.style.height = "20px";
     browser.tabIndex = 0;
     panel.append(browser);
     browser.focus();
