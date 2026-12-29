@@ -1,5 +1,5 @@
-import { getSchema } from "@tiptap/core";
-import { history, undo } from "@tiptap/pm/history";
+import { getSchema, Node } from "@tiptap/core";
+import { history, redo, undo } from "@tiptap/pm/history";
 import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vite-plus/test";
@@ -9,9 +9,17 @@ import {
   type ComposerChangeKind,
   groupUndoByChangeKind,
   markAsClipboardEdit,
+  markAsCompositionReplace,
 } from "@t3tools/client-runtime/composer-editor/undo-grouping";
 
-const schema = getSchema([StarterKit]);
+const Citation = Node.create({
+  name: "citation",
+  group: "inline",
+  inline: true,
+  atom: true,
+  addAttributes: () => ({ id: { default: null } }),
+});
+const schema = getSchema([StarterKit, Citation]);
 
 function composer(text = "") {
   let clock = 0;
@@ -31,6 +39,30 @@ function composer(text = "") {
   dispatch(state.tr.setSelection(TextSelection.atEnd(state.doc)));
   const api = {
     text: () => state.doc.textContent,
+    doc: () => state.doc.toJSON(),
+    selection: () => [state.selection.from, state.selection.to],
+    select: (from: number, to: number) => {
+      clock += 80;
+      dispatch(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
+      return api;
+    },
+    insertCitation: (id: string) => {
+      clock += 80;
+      dispatch(state.tr.replaceSelectionWith(schema.node("citation", { id })));
+      return api;
+    },
+    composeReplacement: (s: string) => {
+      const start = state.selection.from;
+      clock += 80;
+      dispatch(markAsCompositionReplace(state.tr.insertText(s.slice(0, 1))));
+      for (let i = 2; i <= s.length; i += 1) {
+        clock += 80;
+        dispatch(
+          state.tr.insertText(s.slice(0, i), start, start + i - 1).setMeta("composition", 1),
+        );
+      }
+      return api;
+    },
     wait: (ms: number) => ((clock += ms), api),
     type: (s: string, gap = 80) => {
       for (const ch of s) {
@@ -96,6 +128,7 @@ function composer(text = "") {
       return api;
     },
     undo: () => (undo(state, dispatch), api),
+    redo: () => (redo(state, dispatch), api),
   };
   return api;
 }
@@ -113,5 +146,44 @@ describe("composer undo grouping", () => {
     const editor = composer().type("see ").paste("pasted text").type(" ok");
     expect(editor.undo().text()).toBe("see pasted text");
     expect(editor.undo().text()).toBe("see ");
+  });
+});
+
+describe("typed selection replacements", () => {
+  it("undoes a replacement and adjacent typing together, restoring text and selection", () => {
+    const editor = composer("hello world").select(7, 12).type("there");
+    expect(editor.text()).toBe("hello there");
+    expect(editor.undo().text()).toBe("hello world");
+    expect(editor.selection()).toEqual([7, 12]);
+    expect(editor.redo().text()).toBe("hello there");
+  });
+
+  it("keeps earlier typing in a separate undo group", () => {
+    const editor = composer().type("hello world").select(7, 12).type("there");
+    expect(editor.undo().text()).toBe("hello world");
+    expect(editor.undo().text()).toBe("");
+  });
+
+  it("restores a citation atom and surrounding text on undo", () => {
+    const editor = composer("before ").insertCitation("citation-1").type(" after");
+    const original = editor.doc();
+    editor.select(8, 15).type("notes");
+    expect(editor.undo().doc()).toEqual(original);
+    expect(editor.selection()).toEqual([8, 15]);
+    expect(editor.redo().text()).toBe("before notes");
+  });
+
+  it("keeps clipboard replacement and adjacent typing separate", () => {
+    const editor = composer("hello world").select(7, 12).paste("there").type("!");
+    expect(editor.undo().text()).toBe("hello there");
+    expect(editor.undo().text()).toBe("hello world");
+  });
+
+  it("keeps IME replacement together and separate from earlier typing", () => {
+    const editor = composer().type("hello world").select(7, 12).composeReplacement("你好");
+    expect(editor.text()).toBe("hello 你好");
+    expect(editor.undo().text()).toBe("hello world");
+    expect(editor.selection()).toEqual([7, 12]);
+    expect(editor.undo().text()).toBe("");
   });
 });

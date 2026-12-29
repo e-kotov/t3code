@@ -21,6 +21,7 @@ import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { isElectron } from "~/env";
 import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { useRelayEnvironmentDiscovery } from "~/state/environments";
 import { relayEnvironmentDiscovery } from "~/state/relay";
 
@@ -36,6 +37,7 @@ import { Button } from "../ui/button";
 import { ENDING } from "./slides";
 import { cssVars } from "./stage";
 import { WrappedStory } from "./WrappedStory";
+import { isKeyForWrappedDialog } from "./forkWrappedKeyboard";
 
 const MARK_BOX = `${T3_WORDMARK_VIEWBOX.x} ${T3_WORDMARK_VIEWBOX.y} ${T3_WORDMARK_VIEWBOX.width} ${T3_WORDMARK_VIEWBOX.height}`;
 
@@ -194,13 +196,13 @@ export function WrappedPage() {
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (hasStory || event.metaKey || event.ctrlKey || event.altKey) return;
     // An open dialog has its own Escape and Enter.
-    if (asksForUsage || (event.target as Element).closest?.('[role="dialog"]')) return;
+    if (asksForUsage || isKeyForWrappedDialog(event)) return;
     if (event.key === "Escape") close();
     else if (
       event.key === "Enter" &&
       canStart &&
       !live.isLoading &&
-      !(event.target as Element).closest("button")
+      !(isElementOfAnyWindow(event.target) && event.target.closest("button"))
     ) {
       start();
     }
