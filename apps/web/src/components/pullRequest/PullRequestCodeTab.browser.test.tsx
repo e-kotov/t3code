@@ -4,6 +4,7 @@ import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { cloneElement } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
+import { markCutLineNotes } from "./cutLineNotes";
 
 import "~/index.css";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
@@ -763,4 +764,77 @@ it("places the plus right after the file count while more diff pages remain", as
 
   await expect.element(screen.getByText("2+ files", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("0+ / 2+", { exact: true })).toBeVisible();
+});
+
+it("keeps cut-line highlights in the owning window and cleans collapsed or detached ranges", () => {
+  const name = "t3-cut-line-note";
+  const firstFrame = document.createElement("iframe");
+  const secondFrame = document.createElement("iframe");
+  document.body.append(firstFrame, secondFrame);
+  const firstView = firstFrame.contentDocument!.defaultView!;
+  const secondView = secondFrame.contentDocument!.defaultView!;
+  const firstRegistry = firstView.CSS.highlights;
+  const secondRegistry = secondView.CSS.highlights;
+  const makeFile = (doc: Document, count: number) => {
+    const file = doc.createElement("div");
+    const root = file.attachShadow({ mode: "open" });
+    const text = doc.createTextNode(`const x = 1; …[${count} more characters]`);
+    root.append(text);
+    doc.body.append(file);
+    return { file, text };
+  };
+  const first = makeFile(firstView.document, 12);
+  const second = makeFile(secondView.document, 34);
+  try {
+    const mainHighlight = CSS.highlights.get(name);
+    markCutLineNotes(first.file);
+    markCutLineNotes(second.file);
+    const firstHighlight = firstRegistry.get(name)!;
+    const secondHighlight = secondRegistry.get(name)!;
+    expect(firstHighlight).not.toBe(secondHighlight);
+    expect([...firstHighlight].map((range) => range.toString())).toEqual(["…[12 more characters]"]);
+    expect([...secondHighlight].map((range) => range.toString())).toEqual([
+      "…[34 more characters]",
+    ]);
+    expect([...firstHighlight][0]?.startContainer.ownerDocument).toBe(firstView.document);
+    expect([...secondHighlight][0]?.startContainer.ownerDocument).toBe(secondView.document);
+    expect(CSS.highlights.get(name)).toBe(mainHighlight);
+
+    markCutLineNotes(first.file);
+    expect(firstHighlight.size).toBe(1);
+    first.text.remove();
+    markCutLineNotes(first.file);
+    expect(firstHighlight.size).toBe(0);
+    expect(secondHighlight.size).toBe(1);
+
+    second.file.remove();
+    markCutLineNotes(second.file);
+    expect(secondHighlight.size).toBe(0);
+  } finally {
+    firstRegistry.delete(name);
+    secondRegistry.delete(name);
+    firstFrame.remove();
+    secondFrame.remove();
+  }
+});
+
+it("does not fall back to another window when the owning document lacks CSS highlights", () => {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  const view = frame.contentDocument!.defaultView!;
+  const file = view.document.createElement("div");
+  file.attachShadow({ mode: "open" }).append("code …[12 more characters]");
+  view.document.body.append(file);
+  const mainHighlight = CSS.highlights.get("t3-cut-line-note");
+  try {
+    Object.defineProperty(view, "CSS", { configurable: true, value: undefined });
+    expect(() => markCutLineNotes(file)).not.toThrow();
+    expect(CSS.highlights.get("t3-cut-line-note")).toBe(mainHighlight);
+    const detachedDocument = document.implementation.createHTMLDocument();
+    const detachedFile = detachedDocument.createElement("div");
+    detachedFile.attachShadow({ mode: "open" }).append("code …[12 more characters]");
+    expect(() => markCutLineNotes(detachedFile)).not.toThrow();
+  } finally {
+    frame.remove();
+  }
 });
