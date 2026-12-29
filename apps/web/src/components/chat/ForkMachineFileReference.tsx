@@ -4,13 +4,14 @@ import {
   formatMachineFileReference,
   type MachineFileReference,
 } from "@t3tools/shared/forkMachineFileReference";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
 import { lazy, Suspense, useState } from "react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useEnvironmentConnected, useEnvironmentLabel } from "../../state/environments";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { MarkdownExtensions } from "../../markdown/wordsHast";
+import { isFolderReference } from "./forkMachinePdfBrowse.logic";
 
 const assistantExtensions = new WeakMap<MarkdownExtensions, MarkdownExtensions>();
 const otherExtensions = new WeakMap<MarkdownExtensions, MarkdownExtensions>();
@@ -29,9 +30,9 @@ export function machineRefsExtensions(
   return result;
 }
 
-const ForkMachinePdfBrowseDialog = lazy(() =>
+const ForkMachineFileBrowseDialog = lazy(() =>
   import("./ForkMachinePdfBrowseDialog").then((module) => ({
-    default: module.ForkMachinePdfBrowseDialog,
+    default: module.ForkMachineFileBrowseDialog,
   })),
 );
 
@@ -71,7 +72,12 @@ export function ForkMachineFileReferenceView(props: {
       <button type="button" className="underline" onClick={() => props.onCopy(reference.path)}>
         {props.copied ? gt`Copied` : gt`Copy path`}
       </button>
-      {connected && label && props.onBrowse ? (
+      {isFolderReference(reference.path) ? (
+        <span className="text-muted-foreground">
+          <T>Folder</T> · <T>No preview for this file</T>
+        </span>
+      ) : null}
+      {connected && label && props.onBrowse && !isFolderReference(reference.path) ? (
         <button
           type="button"
           className="underline"
@@ -91,7 +97,10 @@ export function ForkMachineFileReference({
   const label = useEnvironmentLabel(environmentId);
   const connected = useEnvironmentConnected(environmentId);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>();
-  const [browsing, setBrowsing] = useState(false);
+  const referenceKey = formatMachineFileReference(reference);
+  const [browsingKey, setBrowsingKey] = useState<string | null>(null);
+  if (browsingKey !== null && browsingKey !== referenceKey) setBrowsingKey(null);
+  const browsing = browsingKey !== null && browsingKey === referenceKey;
   return (
     <>
       <ForkMachineFileReferenceView
@@ -100,16 +109,20 @@ export function ForkMachineFileReference({
         connected={connected}
         copied={isCopied}
         onCopy={(path) => copyToClipboard(path, undefined)}
-        onBrowse={/\.pdf$/i.test(reference.path) ? () => setBrowsing(true) : undefined}
+        onBrowse={
+          referenceKey && !isFolderReference(reference.path)
+            ? () => setBrowsingKey(referenceKey)
+            : undefined
+        }
       />
-      {browsing && label ? (
+      {browsing && label && !isFolderReference(reference.path) ? (
         <Suspense fallback={null}>
-          <ForkMachinePdfBrowseDialog
-            key={environmentId}
+          <ForkMachineFileBrowseDialog
+            key={referenceKey}
             environmentId={environmentId}
             machineLabel={label}
             referencePath={reference.path}
-            onClose={() => setBrowsing(false)}
+            onClose={() => setBrowsingKey(null)}
           />
         </Suspense>
       ) : null}
