@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -6,7 +7,12 @@ import stylesheet from "~/index.css?inline";
 import { act, render, type Screen, stubGlobal } from "../../../test/render";
 import { PreviewPanelShell } from "./PreviewPanelShell";
 
-function Workspace(props: { open: boolean; present?: boolean; children?: ReactNode }) {
+function Workspace(props: {
+  open: boolean;
+  present?: boolean;
+  children?: ReactNode;
+  restoreFocusOnUnmount?: (origin: HTMLElement | null) => HTMLElement | null;
+}) {
   return (
     <div>
       <div data-workspace-area="composer">
@@ -14,7 +20,13 @@ function Workspace(props: { open: boolean; present?: boolean; children?: ReactNo
       </div>
       <button type="button" aria-label="Toggle right panel" data-right-panel-toggle />
       {(props.present ?? true) ? (
-        <PreviewPanelShell mode="inline" open={props.open}>
+        <PreviewPanelShell
+          mode="inline"
+          open={props.open}
+          {...(props.restoreFocusOnUnmount
+            ? { restoreFocusOnUnmount: props.restoreFocusOnUnmount }
+            : {})}
+        >
           {props.children ?? <div role="region" aria-label="Open a surface" tabIndex={-1} />}
         </PreviewPanelShell>
       ) : null}
@@ -37,6 +49,126 @@ describe("PreviewPanelShell focus", () => {
     await screen.rerender(<Workspace open={false} />);
 
     await expect.element(screen.getByRole("textbox", { name: "Message New thread" })).toHaveFocus();
+  });
+
+  it("restores a popped-out owner's origin on collapse and unmount", async () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const doc = frame.contentDocument!;
+    const portal = (open: boolean, present = true) =>
+      createPortal(<Workspace open={open} present={present} />, doc.body);
+    try {
+      await using screen = await render(portal(false));
+      const origin = doc.querySelector<HTMLInputElement>("input")!;
+      const surface = () => doc.querySelector<HTMLElement>('[role="region"]')!;
+      for (const present of [true, false]) {
+        await act(() => origin.focus());
+        await screen.rerender(portal(true));
+        await act(() => surface().focus());
+        expect(doc.activeElement).toBe(surface());
+        await screen.rerender(portal(false, present));
+        await vi.waitFor(() => expect(doc.activeElement).toBe(origin));
+      }
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it("recognizes the pressed toggle in a popped-out owner before collapse", async () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const doc = frame.contentDocument!;
+    const portal = (open: boolean) => createPortal(<Workspace open={open} />, doc.body);
+    try {
+      await using screen = await render(portal(false));
+      const origin = doc.querySelector<HTMLInputElement>("input")!;
+      const toggle = doc.querySelector<HTMLButtonElement>("[data-right-panel-toggle]")!;
+      await act(() => origin.focus());
+      await screen.rerender(portal(true));
+      await act(() => doc.querySelector<HTMLElement>('[role="region"]')!.focus());
+      const matches = toggle.matches.bind(toggle);
+      // A real pointer press supplies :active during blur, before its click closes the panel.
+      using _pressed = vi
+        .spyOn(toggle, "matches")
+        .mockImplementation(
+          (selector) => selector === "[data-right-panel-toggle]:active" || matches(selector),
+        );
+      await act(() => toggle.focus());
+      expect(doc.activeElement).toBe(toggle);
+      await screen.rerender(portal(false));
+      expect(doc.activeElement).toBe(origin);
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it("restores the origin when a real toggle pointer click closes the panel", async () => {
+    await using screen = await render(<Workspace open={false} />);
+    await openPanelFromComposer(screen);
+    await userEvent.click(screen.getByRole("button", { name: "Toggle right panel" }));
+    await screen.rerender(<Workspace open={false} />);
+    await expect.element(screen.getByRole("textbox", { name: "Message New thread" })).toHaveFocus();
+  });
+
+  it("never focuses a foreign document's proposed origin on unmount", async () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const doc = frame.contentDocument!;
+    doc.body.innerHTML = '<div data-workspace-area="composer"><button>Foreign</button></div>';
+    const foreign = doc.querySelector("button")!;
+    const focus = vi.spyOn(foreign, "focus");
+    const restore = () => foreign;
+    try {
+      await using screen = await render(<Workspace open restoreFocusOnUnmount={restore} />);
+      await act(() => screen.getByRole("region", { name: "Open a surface" }).element().focus());
+      await screen.rerender(
+        <Workspace open={false} present={false} restoreFocusOnUnmount={restore} />,
+      );
+      await expect
+        .element(screen.getByRole("button", { name: "Toggle right panel" }))
+        .toHaveFocus();
+      expect(focus).not.toHaveBeenCalled();
+    } finally {
+      focus.mockRestore();
+      frame.remove();
+    }
+  });
+
+  it.each(["hidden", "disconnected"])(
+    "falls back to the local toggle for a %s origin",
+    async (state) => {
+      await using screen = await render(<Workspace open={false} />);
+      await openPanelFromComposer(screen);
+      const origin = screen.getByRole("textbox", { name: "Message New thread" }).element();
+      await act(() => {
+        if (state === "hidden") origin.setAttribute("hidden", "");
+        else origin.remove();
+      });
+      try {
+        await screen.rerender(<Workspace open={false} />);
+        await expect
+          .element(screen.getByRole("button", { name: "Toggle right panel" }))
+          .toHaveFocus();
+      } finally {
+        // Restore the DOM React owns after exercising disconnection.
+        if (state === "hidden") origin.removeAttribute("hidden");
+        else document.querySelector('[data-workspace-area="composer"]')?.append(origin);
+      }
+    },
+  );
+
+  it("leaves focus where the user moved it when the panel closes", async () => {
+    await using screen = await render(<Workspace open={false} />);
+    await openPanelFromComposer(screen);
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    try {
+      await act(() => outside.focus());
+      await screen.rerender(<Workspace open={false} present={false} />);
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
   });
 
   it("returns focus to the composer when a panel opened from it unmounts", async () => {

@@ -74,6 +74,266 @@ describe("toActivity", () => {
     assert.strictEqual(result.reviewThreads[0]?.isResolved, resolvedAt !== null);
     assert.strictEqual(result.reviewThreads[0]?.comments.length, 2);
   });
+
+  it("keeps live anchorless replies on a deleted anchored root without exposing deleted remarks", () => {
+    const capabilities = {
+      edit: false,
+      hide: false,
+      unhide: false,
+      delete: false,
+      resolve: false,
+      unresolve: true,
+    };
+    const deletedActor = { ...actor, actorId: "deleted-actor", handle: "deleted-author" };
+    const result = activity(
+      [
+        {
+          ...lineComment,
+          author: deletedActor,
+          body: "deleted-body",
+          id: "root",
+          threadId: "root",
+          deletedAt: timestamp,
+          resolvedAt: timestamp,
+          capabilities,
+          commitOid: "old-head",
+        },
+        {
+          ...lineComment,
+          id: "reply",
+          threadId: "root",
+          path: null,
+          line: null,
+          side: null,
+          commitOid: null,
+          deletedAt: null,
+        },
+        { ...lineComment, id: "gone", threadId: "gone", deletedAt: timestamp },
+        {
+          ...lineComment,
+          id: "note",
+          threadId: "note",
+          path: null,
+          line: null,
+          side: null,
+          deletedAt: timestamp,
+        },
+        {
+          ...lineComment,
+          id: "live-note",
+          threadId: "live-note",
+          path: null,
+          line: null,
+          side: null,
+          body: null,
+        },
+      ],
+      {
+        reactions: {
+          items: [
+            {
+              subject: { kind: "pull_request_comment", id: "root" },
+              emoji: { kind: "unicode", value: "👍" },
+              count: 1,
+              viewerReactionId: null,
+              reactors: [deletedActor],
+            },
+            {
+              subject: { kind: "pull_request_comment", id: "reply" },
+              emoji: { kind: "unicode", value: "👍" },
+              count: 1,
+              viewerReactionId: null,
+              reactors: [actor],
+            },
+          ],
+          next: null,
+        },
+      },
+    );
+    assert.deepStrictEqual(
+      result.comments.map((comment) => comment.id),
+      ["reply", "live-note"],
+    );
+    assert.strictEqual(result.commentCount, 2);
+    assert.deepStrictEqual(
+      result.reviewThreads.map((thread) => ({
+        id: thread.id,
+        path: thread.path,
+        line: thread.line,
+        side: thread.side,
+        isResolved: thread.isResolved,
+        isOutdated: thread.isOutdated,
+        canResolve: thread.canResolve,
+        comments: thread.comments.map((comment) => comment.id),
+      })),
+      [
+        {
+          id: "root",
+          path: "file.ts",
+          line: 3,
+          side: "right",
+          isResolved: true,
+          isOutdated: true,
+          canResolve: true,
+          comments: ["reply"],
+        },
+      ],
+    );
+    assert.strictEqual(result.reviewThreads[0]?.comments[0]?.reactions?.length, 1);
+    assert.notInclude(JSON.stringify(result), "deleted-body");
+    assert.notInclude(JSON.stringify(result), "deleted-author");
+  });
+
+  it("uses a valid child anchor when the root is anchorless, retaining explicit root resolution capability", () => {
+    const capabilities = {
+      edit: false,
+      hide: false,
+      unhide: false,
+      delete: false,
+      resolve: false,
+      unresolve: false,
+    };
+    const result = activity([
+      {
+        ...lineComment,
+        id: "root",
+        threadId: "root",
+        path: null,
+        line: null,
+        side: null,
+        capabilities,
+      },
+      {
+        ...lineComment,
+        id: "deleted-child",
+        threadId: "root",
+        path: "deleted-path.ts",
+        line: 42,
+        deletedAt: timestamp,
+        body: "deleted child text",
+      },
+      { ...lineComment, id: "child", threadId: "root", path: "child.ts", line: 7, side: "left" },
+      { ...lineComment, id: "reply", threadId: "root", path: null, line: null, side: null },
+    ]);
+    const thread = result.reviewThreads[0]!;
+    assert.strictEqual(thread.id, "root");
+    assert.strictEqual(thread.path, "child.ts");
+    assert.strictEqual(thread.line, 7);
+    assert.strictEqual(thread.side, "left");
+    assert.strictEqual(thread.canResolve, false);
+    assert.deepStrictEqual(
+      thread.comments.map(({ id }) => id),
+      ["root", "child", "reply"],
+    );
+    assert.notInclude(JSON.stringify(result), "deleted-path.ts");
+    assert.notInclude(JSON.stringify(result), "deleted child text");
+  });
+
+  it("does not manufacture a thread from a deleted non-root anchor and live anchorless remarks", () => {
+    const result = activity([
+      { ...lineComment, id: "root", threadId: "root", path: null, line: null, side: null },
+      {
+        ...lineComment,
+        id: "deleted-child",
+        threadId: "root",
+        path: "deleted-path.ts",
+        body: "deleted child text",
+        deletedAt: timestamp,
+      },
+      { ...lineComment, id: "reply", threadId: "root", path: null, line: null, side: null },
+    ]);
+    assert.deepStrictEqual(result.reviewThreads, []);
+    assert.deepStrictEqual(
+      result.comments.map(({ id }) => id),
+      ["root", "reply"],
+    );
+    assert.strictEqual(result.commentCount, 2);
+    assert.notInclude(JSON.stringify(result), "deleted-path.ts");
+    assert.notInclude(JSON.stringify(result), "deleted child text");
+  });
+
+  it("keeps first valid anchor order and leaves resolution unknown when the root is paginated out", () => {
+    const capabilities = {
+      edit: true,
+      hide: false,
+      unhide: false,
+      delete: false,
+      resolve: true,
+      unresolve: true,
+    };
+    const result = GitCafePullRequestJson.toActivity({
+      comments: decodeComments({
+        items: [
+          {
+            ...lineComment,
+            id: "late-reply",
+            threadId: "late",
+            path: null,
+            line: null,
+            side: null,
+          },
+          { ...lineComment, id: "second-root", threadId: "second-root" },
+          {
+            ...lineComment,
+            id: "late-anchor",
+            threadId: "late",
+            path: "other.ts",
+            line: 10,
+            capabilities,
+          },
+          { ...lineComment, id: "orphan", threadId: "missing", path: null, line: null, side: null },
+        ],
+        next: "next",
+      }),
+      reviews: noReviews,
+      commits: noCommits,
+      headOid: "abcdef",
+      host: "git.cafe",
+    });
+    assert.isTrue(result.commentsTruncated);
+    assert.strictEqual(result.commentCount, 4);
+    assert.deepStrictEqual(
+      result.reviewThreads.map(({ id }) => id),
+      ["second-root", "late"],
+    );
+    const late = result.reviewThreads[1]!;
+    assert.strictEqual(late.isResolved, false);
+    assert.isFalse("canResolve" in late);
+    assert.deepStrictEqual(
+      late.comments.map(({ id }) => id),
+      ["late-reply", "late-anchor"],
+    );
+  });
+
+  it("drops a deleted-only review thread and preserves unanchored live notes", () => {
+    const result = activity([
+      { ...lineComment, id: "gone", threadId: "gone", deletedAt: timestamp },
+      {
+        ...lineComment,
+        id: "gone-reply",
+        threadId: "gone",
+        path: null,
+        line: null,
+        side: null,
+        deletedAt: timestamp,
+      },
+      {
+        ...lineComment,
+        id: "note",
+        threadId: "note",
+        path: null,
+        line: null,
+        side: null,
+        deletedAt: null,
+      },
+    ]);
+    assert.deepStrictEqual(result.reviewThreads, []);
+    assert.deepStrictEqual(
+      result.comments.map(({ id }) => id),
+      ["note"],
+    );
+    assert.strictEqual(result.commentCount, 1);
+  });
 });
 
 describe("toStack", () => {

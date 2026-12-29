@@ -133,6 +133,7 @@ const GitCafeComment = Schema.Struct({
   side: Schema.NullOr(Schema.Literals(["left", "right"])),
   commitOid: Schema.NullOr(Schema.String),
   resolvedAt: Schema.NullOr(IsoDateTime),
+  deletedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   capabilities: Schema.optional(CommentCapabilities),
 });
 type GitCafeComment = typeof GitCafeComment.Type;
@@ -497,21 +498,39 @@ export function toActivity(input: {
     ...(reactions === undefined ? {} : { reactions: reactions.byComment.get(comment.id) ?? [] }),
   });
   const ordered = input.comments.items.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const live = ordered.filter((comment) => comment.deletedAt == null);
   const groups = new Map<string, Array<GitCafeComment>>();
+  const roots = new Map<string, GitCafeComment>();
+  const firstAnchors = new Map<string, GitCafeComment>();
+  const isAnchor = (comment: GitCafeComment) =>
+    !!comment.path && comment.line !== null && comment.line > 0 && comment.side !== null;
   for (const comment of ordered) {
-    if (!comment.path || comment.line === null || comment.line < 1 || comment.side === null)
-      continue;
-    groups.set(comment.threadId, [...(groups.get(comment.threadId) ?? []), comment]);
+    const group = groups.get(comment.threadId);
+    if (group) group.push(comment);
+    else groups.set(comment.threadId, [comment]);
+    if (comment.id === comment.threadId && !roots.has(comment.threadId)) {
+      roots.set(comment.threadId, comment);
+    }
+    if (
+      isAnchor(comment) &&
+      (comment.deletedAt == null || comment.id === comment.threadId) &&
+      !firstAnchors.has(comment.threadId)
+    ) {
+      firstAnchors.set(comment.threadId, comment);
+    }
   }
-  const reviewThreads = [...groups.values()].map((group): PullRequestReviewThread => {
-    const first = group[0]!;
-    const latest = group.at(-1)!;
-    const root = group.find((comment) => comment.id === comment.threadId);
-    return {
-      id: first.threadId,
-      path: first.path!,
-      line: first.line,
-      side: first.side!,
+  const reviewThreads: Array<PullRequestReviewThread> = [];
+  for (const [threadId, first] of firstAnchors) {
+    const group = groups.get(threadId)!.filter((comment) => comment.deletedAt == null);
+    if (group.length === 0) continue;
+    const root = roots.get(threadId);
+    const anchor = root && isAnchor(root) ? root : first;
+    const latest = group.findLast(isAnchor) ?? anchor;
+    reviewThreads.push({
+      id: threadId,
+      path: anchor.path!,
+      line: anchor.line,
+      side: anchor.side!,
       isResolved: root?.resolvedAt != null,
       isOutdated:
         input.headOid !== undefined &&
@@ -524,10 +543,10 @@ export function toActivity(input: {
             canResolve:
               root.resolvedAt === null ? root.capabilities.resolve : root.capabilities.unresolve,
           }),
-    };
-  });
+    });
+  }
   const comments: Array<PullRequestComment> = [
-    ...ordered.map((comment) => ({
+    ...live.map((comment) => ({
       ...remark(comment),
       kind: comment.path === null ? ("issue-comment" as const) : ("review-comment" as const),
       path: comment.path,
@@ -546,7 +565,7 @@ export function toActivity(input: {
   ];
   return {
     comments: comments.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    commentCount: input.comments.items.length + input.reviews.items.length,
+    commentCount: live.length + input.reviews.items.length,
     commentsTruncated: input.comments.next !== null || input.reviews.next !== null,
     reviewThreads,
     commits: input.commits.items.map((commit) => ({
