@@ -357,7 +357,8 @@
       "summary": "link saved machines, renew and forget linked environments from machine settings in React Native and Nitro",
       "tests": [
         "packages/client-runtime/src/forkMobileLinkForm.test.ts",
-        "packages/client-runtime/src/forkMobileLinkManagement.test.ts"
+        "packages/client-runtime/src/forkMobileLinkManagement.test.ts",
+        "packages/client-runtime/src/forkPeerLinkForget.test.ts"
       ]
     },
     {

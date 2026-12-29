@@ -140,6 +140,10 @@ it("binds permission and source transport identity, not only a saved name", asyn
   expect(sameManualLinkSource(state, { ...state, transport: {} })).toBe(false);
   expect(sameManualLinkSource(state, { ...state, sessionId: "other" })).toBe(false);
   expect(sameManualLinkSource(state, { ...state, generation: 2 })).toBe(false);
+  const legacy = { ...state, sessionId: null };
+  expect(sameManualLinkSource(legacy, { ...legacy })).toBe(true);
+  expect(sameManualLinkSource(legacy, { ...legacy, transport: {} })).toBe(false);
+  expect(sameManualLinkSource(legacy, { ...legacy, generation: 2 })).toBe(false);
   for (const flag of ["allowed", "supported", "connected", "enabled"] as const)
     expect(sameManualLinkSource(state, { ...state, [flag]: false })).toBe(false);
 });

@@ -1308,6 +1308,7 @@ export const OrchestratorMcpEnvironmentUnlinkResult = Schema.Struct({
   environmentId: EnvironmentId,
   removed: Schema.Boolean,
   endedThere: Schema.Boolean,
+  localSecretRemoved: Schema.optionalKey(Schema.Boolean),
 });
 export type OrchestratorMcpEnvironmentUnlinkResult =
   typeof OrchestratorMcpEnvironmentUnlinkResult.Type;

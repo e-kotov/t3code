@@ -186,6 +186,137 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+const removeFailureLayer = (attempts: Ref.Ref<ReadonlyArray<string>>, failures: number) =>
+  Layer.effect(
+    ServerSecretStore.ServerSecretStore,
+    ServerSecretStore.make.pipe(
+      Effect.map((store) =>
+        ServerSecretStore.ServerSecretStore.of({
+          ...store,
+          remove: (name) =>
+            Ref.updateAndGet(attempts, (existing) => [...existing, name]).pipe(
+              Effect.flatMap((names) =>
+                names.length <= failures
+                  ? Effect.fail(
+                      new ServerSecretStore.SecretStoreRemoveError({
+                        resource: "test secret",
+                        cause: "injected cleanup failure",
+                      }),
+                    )
+                  : store.remove(name),
+              ),
+            ),
+        }),
+      ),
+    ),
+  );
+
+it.effect(
+  "forget attempts revocation even when the deleted link's local credential cannot be removed",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const attempts = yield* Ref.make<ReadonlyArray<string>>([]);
+        const secrets = removeFailureLayer(attempts, 2);
+        const b = yield* serveB(box);
+        const a = yield* makeA(laptop, secrets);
+        const pairing = yield* b.auth.issuePairingCredential({
+          access: "auto",
+          purpose: "peer-link",
+        });
+        yield* a.links.link({ url: b.url, pairingCode: pairing.credential, access: "auto" });
+        const rows = yield* a.sql<{
+          secret_name: string;
+        }>`SELECT secret_name FROM peer_environment_links WHERE environment_id = ${box.environmentId}`;
+        const secretName = rows[0]!.secret_name;
+        const result = yield* a.links.unlink(box.environmentId);
+        expect(result).toEqual({ removed: true, endedThere: true, localSecretRemoved: false });
+        expect(yield* linkedSessions(b)).toEqual([]);
+        expect(yield* Ref.get(attempts)).toEqual([secretName, secretName]);
+        expect(Option.isNone(yield* a.links.get(box.environmentId))).toBe(true);
+        expect((yield* a.links.resolve(box.environmentId).pipe(Effect.flip)).reason).toBe(
+          "unknown_link",
+        );
+        expect(yield* a.links.unlink(box.environmentId)).toEqual({
+          removed: false,
+          endedThere: false,
+        });
+        expect(yield* Ref.get(attempts)).toEqual([secretName, secretName]);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect(
+  "forget reports remote revocation unconfirmed when both local cleanup and peer identity fail",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const attempts = yield* Ref.make<ReadonlyArray<string>>([]);
+        const secrets = removeFailureLayer(attempts, 2);
+        const b = yield* serveB(box);
+        const a = yield* makeA(laptop, secrets);
+        const pairing = yield* b.auth.issuePairingCredential({
+          access: "auto",
+          purpose: "peer-link",
+        });
+        yield* a.links.link({ url: b.url, pairingCode: pairing.credential, access: "auto" });
+        const other = yield* serveApart(descriptorOf("environment-other", "Other"));
+        yield* a.sql`UPDATE peer_environment_links SET urls_json = ${JSON.stringify([other.url])}`;
+        const result = yield* a.links.unlink(box.environmentId);
+        expect(result).toEqual({ removed: true, endedThere: false, localSecretRemoved: false });
+        expect(yield* linkedSessions(b)).toHaveLength(1);
+        expect(yield* linkedSessions(other)).toEqual([]);
+        expect(yield* Ref.get(attempts)).toHaveLength(2);
+        expect(Option.isNone(yield* a.links.get(box.environmentId))).toBe(true);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a bounded local cleanup retry can recover without a second peer revocation", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const attempts = yield* Ref.make<ReadonlyArray<string>>([]);
+      const b = yield* serveB(box);
+      const a = yield* makeA(laptop, removeFailureLayer(attempts, 1));
+      yield* a.links.link({
+        url: b.url,
+        pairingCode: (yield* b.auth.issuePairingCredential({
+          access: "auto",
+          purpose: "peer-link",
+        })).credential,
+        access: "auto",
+      });
+      expect(yield* a.links.unlink(box.environmentId)).toEqual({ removed: true, endedThere: true });
+      const names = yield* Ref.get(attempts);
+      expect(names).toHaveLength(2);
+      expect(names[0]).toBe(names[1]);
+      expect(yield* linkedSessions(b)).toEqual([]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a pre-delete storage error neither removes the secret nor revokes the peer", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const attempts = yield* Ref.make<ReadonlyArray<string>>([]);
+      const b = yield* serveB(box);
+      const a = yield* makeA(laptop, removeFailureLayer(attempts, 2));
+      yield* a.links.link({
+        url: b.url,
+        pairingCode: (yield* b.auth.issuePairingCredential({
+          access: "auto",
+          purpose: "peer-link",
+        })).credential,
+        access: "auto",
+      });
+      yield* a.sql`DROP TABLE peer_environment_links`;
+      expect((yield* a.links.unlink(box.environmentId).pipe(Effect.flip)).reason).toBe("storage");
+      expect(yield* Ref.get(attempts)).toEqual([]);
+      expect(yield* linkedSessions(b)).toHaveLength(1);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect("the peer names a linked environment by its current name after it is renamed", () =>
   Effect.scoped(
     Effect.gen(function* () {

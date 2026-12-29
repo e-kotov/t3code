@@ -83,17 +83,14 @@ export function newManualLinkTarget(source: EnvironmentId): ManualLinkTarget {
   };
 }
 
-export function validRenewal(
-  target: ManualLinkTarget,
-  links: ReadonlyArray<PeerLinkSummary>,
-): boolean {
+function validRenewal(target: ManualLinkTarget, links: ReadonlyArray<PeerLinkSummary>): boolean {
   return target.renewsAt === null
     ? target.expectedEnvironmentId !== null &&
         !links.some((link) => link.environmentId === target.expectedEnvironmentId)
     : links.some((link) => linkRelationshipKey(link) === target.renewsAt);
 }
 
-export function manualLinkAddresses(urls: ReadonlyArray<string>): ReadonlyArray<string> {
+function manualLinkAddresses(urls: ReadonlyArray<string>): ReadonlyArray<string> {
   const valid = urls.filter((url) => manualLinkOrigin(url) !== null);
   return valid.length > 0 ? valid : [""];
 }
@@ -122,7 +119,7 @@ export function chooseManualMachine(
   };
 }
 
-export function validManualMachine(
+function validManualMachine(
   target: ManualLinkTarget,
   machines: ReadonlyArray<LinkableMachine>,
 ): boolean {
@@ -140,4 +137,15 @@ export function manualLinkHealth(
     return "expired";
   if (link.status === "unreachable" || link.lastError !== null) return "unreachable";
   return "reachable";
+}
+
+export function validManualLinkTarget(
+  target: ManualLinkTarget,
+  presentations: ReadonlyMap<EnvironmentId, EnvironmentPresentation>,
+  links: ReadonlyArray<PeerLinkSummary>,
+): boolean {
+  return (
+    validRenewal(target, links) &&
+    validManualMachine(target, manualLinkMachines(target.sourceEnvironmentId, presentations, links))
+  );
 }

@@ -67,6 +67,8 @@ export const PeerLinkRemoveResult = Schema.Struct({
   removed: Schema.Boolean,
   // Whether the peer ended the link's session. Older servers never ask it to.
   endedThere: Schema.optionalKey(Schema.Boolean),
+  /** False when the local relationship was removed but credential cleanup failed. */
+  localSecretRemoved: Schema.optionalKey(Schema.Boolean),
 });
 export type PeerLinkRemoveResult = typeof PeerLinkRemoveResult.Type;
 

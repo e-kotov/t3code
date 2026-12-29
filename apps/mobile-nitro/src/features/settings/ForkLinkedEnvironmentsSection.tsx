@@ -19,9 +19,9 @@ import {
   manualLinkSourceState,
   newManualLinkTarget,
   renewManualLinkTarget,
-  validManualMachine,
-  validRenewal,
+  validManualLinkTarget,
 } from "@t3tools/client-runtime/fork-mobile-link-management";
+import { forgetPeerLinkNotice } from "@t3tools/client-runtime/fork-peer-link-forget";
 import {
   environmentSessionGenerationAtom,
   isAtomCommandOutcomeUnknown,
@@ -153,15 +153,11 @@ function LinkControls(props: {
       if (
         list._tag === "Failure" ||
         (AsyncResult.isSuccess(list) &&
-          (!validRenewal(target, list.value.links) ||
-            !validManualMachine(
-              target,
-              manualLinkMachines(
-                environmentId,
-                appAtomRegistry.get(environmentPresentations.presentationsAtom),
-                list.value.links,
-              ),
-            )))
+          !validManualLinkTarget(
+            target,
+            appAtomRegistry.get(environmentPresentations.presentationsAtom),
+            list.value.links,
+          ))
       ) {
         if (current.form !== null) store.invalidate(current.form.binding);
       }
@@ -229,14 +225,10 @@ function LinkControls(props: {
         lifetime.owns(signal) &&
         linkAllowed() &&
         rows !== null &&
-        validRenewal(form.target, rows) &&
-        validManualMachine(
+        validManualLinkTarget(
           form.target,
-          manualLinkMachines(
-            environmentId,
-            appAtomRegistry.get(environmentPresentations.presentationsAtom),
-            rows,
-          ),
+          appAtomRegistry.get(environmentPresentations.presentationsAtom),
+          rows,
         )
       );
     };
@@ -301,30 +293,19 @@ function LinkControls(props: {
           { ...quiet, signal },
         );
         if (!lifetime.owns(signal) || !live()) return;
-        if (unlinked._tag !== "Success" && isAtomCommandOutcomeUnknown(unlinked))
-          alert(
-            m(msg("Could not confirm the link was forgotten")),
-            m(msg("The result is unknown. Refresh linked environments before trying again.")),
-          );
-        else if (unlinked._tag !== "Success")
-          alert(
-            m(msg("Could not forget the link")),
-            m(msg("The action could not be completed. Try again.")),
-          );
-        else if (unlinked.value.removed && unlinked.value.endedThere !== true)
-          alert(
-            m(msg`${{ label: link.label }} did not answer`),
-            m(
-              msg`Revoke "T3 Code · …" in ${{ label: link.label }}'s Sharing & access to end the session there too.`,
-            ),
-          );
+        if (unlinked._tag !== "Success") refresh();
+        const notice = forgetPeerLinkNotice(
+          unlinked._tag === "Success" ? unlinked.value : null,
+          link.label,
+          m,
+        );
+        if (notice) alert(notice.title, notice.description);
       })
       .catch(() => {
-        if (lifetime.owns(signal) && live())
-          alert(
-            m(msg("Could not forget the link")),
-            m(msg("The action could not be completed. Try again.")),
-          );
+        if (!lifetime.owns(signal) || !live()) return;
+        refresh();
+        const notice = forgetPeerLinkNotice(null, link.label, m);
+        if (notice) alert(notice.title, notice.description);
       })
       .finally(finish);
   };

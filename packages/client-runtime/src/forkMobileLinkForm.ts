@@ -46,7 +46,7 @@ function origins(target: ManualLinkTarget): ReadonlyArray<string> | null {
     : [...new Set(values.filter((value): value is string => value !== null))];
 }
 
-export function manualLinkTargetKey(target: ManualLinkTarget): string | null {
+function manualLinkTargetKey(target: ManualLinkTarget): string | null {
   const urls = origins(target);
   return urls === null
     ? null

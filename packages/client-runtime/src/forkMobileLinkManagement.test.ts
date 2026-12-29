@@ -13,8 +13,7 @@ import {
   manualLinkMachines,
   manualLinkSourceState,
   renewManualLinkTarget,
-  validManualMachine,
-  validRenewal,
+  validManualLinkTarget,
 } from "./forkMobileLinkManagement.ts";
 const source = EnvironmentId.make("one");
 const peer = EnvironmentId.make("two");
@@ -65,15 +64,17 @@ describe("scoped mobile settings links", () => {
     expect(machines.map((x) => x.environmentId)).toEqual([peer, third]);
     const picked = chooseManualMachine(source, machines[1]!);
     expect(manualLinkInput(picked, "fake")?.expectedEnvironmentId).toBe(third);
-    expect(validManualMachine(picked, machines)).toBe(true);
+    expect(validManualLinkTarget(picked, presentations, [])).toBe(true);
     expect(
       manualLinkMachines(source, presentations, [{ ...link(), status: "expired" }]).map(
         (row) => row.environmentId,
       ),
     ).toEqual([third]);
-    expect(validRenewal(chooseManualMachine(source, machines[0]!), [link()])).toBe(false);
+    expect(
+      validManualLinkTarget(chooseManualMachine(source, machines[0]!), presentations, [link()]),
+    ).toBe(false);
     presentations.set(third, presentation(third, "https://changed.test"));
-    expect(validManualMachine(picked, manualLinkMachines(source, presentations, []))).toBe(false);
+    expect(validManualLinkTarget(picked, presentations, [])).toBe(false);
   });
   it("renews only the exact existing relationship, preserving access and expected identity", () => {
     const row = link();
@@ -82,12 +83,16 @@ describe("scoped mobile settings links", () => {
       expectedEnvironmentId: peer,
       access: "read-only",
     });
-    expect(validRenewal(target, [row])).toBe(true);
-    expect(validRenewal(target, [])).toBe(false);
-    expect(validRenewal(target, [{ ...row, linkedAt: DateTime.makeUnsafe("2026-12-30") }])).toBe(
+    expect(validManualLinkTarget(target, new Map(), [row])).toBe(true);
+    expect(validManualLinkTarget(target, new Map(), [])).toBe(false);
+    expect(
+      validManualLinkTarget(target, new Map(), [
+        { ...row, linkedAt: DateTime.makeUnsafe("2026-12-30") },
+      ]),
+    ).toBe(false);
+    expect(validManualLinkTarget(target, new Map(), [{ ...row, access: "full-access" }])).toBe(
       false,
     );
-    expect(validRenewal(target, [{ ...row, access: "full-access" }])).toBe(false);
   });
   it("does not offer list or link when managed policy or exact read permission denies", () => {
     const base = presentation(source, "https://s.test");
