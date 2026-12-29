@@ -36,7 +36,7 @@ const REPOSITORY_PAGE_PATH =
 
 // Only the new routes use this stricter fallback; legacy page recognition remains unchanged.
 const REPOSITORY_EXTRA_PAGE_PATH =
-  /^\/([^/]+\/[^/]+)\/(?:search|find|community|codespaces|new|upload|delete)(?:\/|$)/u;
+  /^\/([^/]+\/[^/]+)\/(?:search|find|community|codespaces|new|upload|delete|fork)(?:\/|$)/u;
 const RESERVED_PAGE_OWNERS = new Set([
   "orgs",
   "organizations",
@@ -57,6 +57,7 @@ const RESERVED_PAGE_OWNERS = new Set([
   "new",
   "upload",
   "delete",
+  "fork",
   "features",
   "login",
   "signup",
