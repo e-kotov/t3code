@@ -5,7 +5,9 @@ import type {
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import { forkQuotaAccountId } from "@t3tools/shared/forkAccountFingerprintEmail";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Predicate from "effect/Predicate";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { ClaudeAgentSdkQueryRunner } from "./Adapters/ClaudeAdapterSupport.ts";
 
@@ -24,7 +26,9 @@ const stampLimits = (event: ProviderAdapterEvent, account: Account) =>
 
 const withLimitAccounts = (
   adapter: Adapter,
-  accountOf: (input: Parameters<Adapter["openSession"]>[0]) => Effect.Effect<Account>,
+  accountOf: (
+    input: Parameters<Adapter["openSession"]>[0],
+  ) => Effect.Effect<Account, never, Scope.Scope>,
 ): Adapter => ({
   ...adapter,
   openSession: Effect.fnUntraced(function* (input) {
@@ -72,10 +76,15 @@ const claudeProcessEmail = (initialization: unknown) => {
  * changed either; the published account must then still match both.
  */
 export const withClaudeQuotaAccount =
-  (organization: Account) =>
+  (readOrganization: Effect.Effect<string | undefined, never, FileSystem.FileSystem>) =>
   <E, R>(create: Effect.Effect<Adapter, E, R>) =>
     Effect.gen(function* () {
       const runner = yield* ClaudeAgentSdkQueryRunner;
+      const organization = Effect.provideService(
+        readOrganization,
+        FileSystem.FileSystem,
+        yield* FileSystem.FileSystem,
+      );
       const processes = new Map<string, Account>();
       const adapter = yield* create.pipe(
         Effect.provideService(ClaudeAgentSdkQueryRunner, {
