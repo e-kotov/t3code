@@ -718,7 +718,7 @@ it.effect("keeps a network failure neutral", () => {
   }).pipe(Effect.provide(layer));
 });
 
-for (const scenario of [
+it.effect.each([
   {
     label: "replace email",
     status: 401,
@@ -754,51 +754,49 @@ for (const scenario of [
     expectedAccount: Option.none(),
     expectedStatus: "unauthenticated",
   },
-] as const) {
-  it.effect("ignores an obsolete auth probe: " + scenario.label, () => {
-    const arrived = Deferred.makeUnsafe<void>();
-    const release = Deferred.makeUnsafe<void>();
-    const { execute, layer } = makeLayer({
-      env: { T3CODE_BITBUCKET_API_BASE_URL: "https://api.test.local/2.0" },
-      response: () =>
-        scenario.status === 200
-          ? Response.json({ username: "obsolete-account" })
-          : new Response("synthetic-secret-response-body", { status: scenario.status }),
-      answer: (response) =>
-        Deferred.succeed(arrived, undefined).pipe(
-          Effect.andThen(Deferred.await(release)),
-          Effect.as(response),
-        ),
-    });
-    return Effect.gen(function* () {
-      const bitbucket = yield* BitbucketApi.BitbucketApi;
-      const settings = yield* TestSourceControlHost.TestSourceControlHostSettings;
-      yield* settings.update({
-        sourceControlHosts: {
-          bitbucket: { email: "old@example.com", apiToken: "fake-old-token" },
-        },
-      });
-      const probing = yield* Effect.forkChild(bitbucket.probeAuth);
-      yield* Deferred.await(arrived);
-      assert.strictEqual(
-        execute.mock.calls[0]?.[0].headers.authorization,
-        "Basic " + btoa("old@example.com:fake-old-token"),
-      );
-      yield* settings.update({ sourceControlHosts: { bitbucket: scenario.replacement } });
-      yield* Deferred.succeed(release, undefined);
-      const auth = yield* Fiber.join(probing);
-      assert.strictEqual(auth.status, scenario.expectedStatus);
-      assert.deepStrictEqual(auth.account, scenario.expectedAccount);
-      const serialized = JSON.stringify(auth);
-      assert.notInclude(serialized, "Bitbucket rejected the configured credentials.");
-      assert.notInclude(serialized, "obsolete-account");
-      assert.notInclude(serialized, "fake-old-token");
-      assert.notInclude(serialized, "fake-new-token");
-      assert.notInclude(serialized, "synthetic-secret-response-body");
-      assert.strictEqual(execute.mock.calls.length, 1);
-    }).pipe(Effect.provide(layer));
+] as const)("ignores an obsolete auth probe: $label", (scenario) => {
+  const arrived = Deferred.makeUnsafe<void>();
+  const release = Deferred.makeUnsafe<void>();
+  const { execute, layer } = makeLayer({
+    env: { T3CODE_BITBUCKET_API_BASE_URL: "https://api.test.local/2.0" },
+    response: () =>
+      scenario.status === 200
+        ? Response.json({ username: "obsolete-account" })
+        : new Response("synthetic-secret-response-body", { status: scenario.status }),
+    answer: (response) =>
+      Deferred.succeed(arrived, undefined).pipe(
+        Effect.andThen(Deferred.await(release)),
+        Effect.as(response),
+      ),
   });
-}
+  return Effect.gen(function* () {
+    const bitbucket = yield* BitbucketApi.BitbucketApi;
+    const settings = yield* TestSourceControlHost.TestSourceControlHostSettings;
+    yield* settings.update({
+      sourceControlHosts: {
+        bitbucket: { email: "old@example.com", apiToken: "fake-old-token" },
+      },
+    });
+    const probing = yield* Effect.forkChild(bitbucket.probeAuth);
+    yield* Deferred.await(arrived);
+    assert.strictEqual(
+      execute.mock.calls[0]?.[0].headers.authorization,
+      "Basic " + btoa("old@example.com:fake-old-token"),
+    );
+    yield* settings.update({ sourceControlHosts: { bitbucket: scenario.replacement } });
+    yield* Deferred.succeed(release, undefined);
+    const auth = yield* Fiber.join(probing);
+    assert.strictEqual(auth.status, scenario.expectedStatus);
+    assert.deepStrictEqual(auth.account, scenario.expectedAccount);
+    const serialized = JSON.stringify(auth);
+    assert.notInclude(serialized, "Bitbucket rejected the configured credentials.");
+    assert.notInclude(serialized, "obsolete-account");
+    assert.notInclude(serialized, "fake-old-token");
+    assert.notInclude(serialized, "fake-new-token");
+    assert.notInclude(serialized, "synthetic-secret-response-body");
+    assert.strictEqual(execute.mock.calls.length, 1);
+  }).pipe(Effect.provide(layer));
+});
 
 it.effect.each([false, true] as const)(
   "uses the credential at request time, or skips the request when removed (removed=%s)",

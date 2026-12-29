@@ -993,8 +993,9 @@ it.effect("waitForThread returns the result of the turn that answered a cut run'
   }).pipe(Effect.provide(makeLayer())),
 );
 
-for (const scheduled of [false, true]) {
-  it.effect(`submitRunOutput checks a fresh-context boundary (scheduled=${scheduled})`, () =>
+it.effect.each([false, true] as const)(
+  "submitRunOutput checks a fresh-context boundary (scheduled=%s)",
+  (scheduled) =>
     Effect.gen(function* () {
       const threads = yield* ThreadManagementService.ThreadManagementService;
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -1049,8 +1050,7 @@ for (const scheduled of [false, true]) {
       const output = after.runs.find((run) => run.id === owing.id)?.output;
       expect(output?.value).toEqual(scheduled ? { ok: true } : undefined);
     }).pipe(Effect.provide(makeLayer())),
-  );
-}
+);
 
 it.effect("waitForThread leaves a cut run when its answer was steered into another run", () =>
   Effect.gen(function* () {
