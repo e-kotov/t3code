@@ -63,12 +63,17 @@ export type PeerLinkCreateInput = typeof PeerLinkCreateInput.Type;
 export const PeerLinkRemoveInput = Schema.Struct({ environmentId: EnvironmentId });
 export type PeerLinkRemoveInput = typeof PeerLinkRemoveInput.Type;
 
+/** An opaque, generated local credential name, never the token or a filesystem path. */
+export const PeerLinkCleanupId = Schema.String.check(Schema.isPattern(/^peer-link-[0-9a-f]{32}$/));
+
 export const PeerLinkRemoveResult = Schema.Struct({
   removed: Schema.Boolean,
   // Whether the peer ended the link's session. Older servers never ask it to.
   endedThere: Schema.optionalKey(Schema.Boolean),
   /** False when the local relationship was removed but credential cleanup failed. */
   localSecretRemoved: Schema.optionalKey(Schema.Boolean),
+  /** Only present for persistent cleanup failure, for the local server administrator. */
+  localSecretCleanupId: Schema.optionalKey(PeerLinkCleanupId),
 });
 export type PeerLinkRemoveResult = typeof PeerLinkRemoveResult.Type;
 

@@ -14,6 +14,7 @@ import {
   type PeerLinkName,
   type PeerLinkSummary,
   PeerLinkError,
+  PeerLinkCleanupId,
 } from "@t3tools/contracts/peerLink";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
@@ -54,6 +55,7 @@ const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
 
 /** The redirect registered for a link. Nothing ever listens there: the code comes back in the response. */
 const LINK_REDIRECT_URI = "http://127.0.0.1/t3code-peer-link";
+const isPeerLinkCleanupId = Schema.is(PeerLinkCleanupId);
 /**
  * How long a peer's descriptor or MCP handshake may take before a route counts
  * as unreachable. A tailnet or relayed route to a machine that is waking up takes longer.
@@ -130,6 +132,7 @@ export class PeerLinks extends Context.Service<
         readonly removed: boolean;
         readonly endedThere: boolean;
         readonly localSecretRemoved?: false;
+        readonly localSecretCleanupId?: string;
       },
       PeerLinkError
     >;
@@ -782,6 +785,7 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.catch(failStorage));
       let endedThere = false;
       let localSecretRemoved = true;
+      let localSecretCleanupId: string | undefined;
       for (const row of deleted) {
         // Unreadable only skips the revocation; the secret is still removed below.
         const token = yield* secrets
@@ -808,6 +812,8 @@ const make = Effect.gen(function* () {
         // Retry only the immutable, now-unreferenced local secret. A failed cleanup must not prevent the original revocation attempt.
         if (!removedInitially && !(yield* removeLocal)) {
           localSecretRemoved = false;
+          // Recovery does not depend on logs. Only return the immutable generated name, never token or path.
+          if (isPeerLinkCleanupId(row.secret_name)) localSecretCleanupId = row.secret_name;
           yield* Effect.logWarning(
             "Unlinked peer credential cleanup failed; remove the orphaned secret locally",
             { secretName: row.secret_name },
@@ -818,6 +824,7 @@ const make = Effect.gen(function* () {
         removed: deleted.length > 0,
         endedThere,
         ...(localSecretRemoved ? {} : { localSecretRemoved: false as const }),
+        ...(localSecretCleanupId === undefined ? {} : { localSecretCleanupId }),
       };
     },
   );

@@ -9173,6 +9173,7 @@
   "713cb5bb59cc0e93": "No se pudo confirmar que se olvidara el vínculo.",
   "e34e3e4389ad7769": "Se desconoce el resultado. Actualiza los entornos vinculados antes de volver a intentarlo.",
   "b15527b0762c089f": "No se pudo eliminar la credencial local. Consulta el registro del servidor para ver los detalles de la limpieza.",
+  "b9a95bc799333fac": ["Pida al administrador del servidor de origen que elimine solo ", ["filename"], " del directorio de secretos de ese servidor."],
   "57edc2c300d5ab37": "Vínculo olvidado, pero no se pudo eliminar la credencial local",
   "a8d376d243549b41": "No se pudo confirmar la revocación del acceso remoto",
   "130e51beb6cf5aad": "Vincular un entorno",

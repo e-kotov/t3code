@@ -9884,6 +9884,7 @@
   "713cb5bb59cc0e93": "Nie udało się potwierdzić usunięcia powiązania.",
   "e34e3e4389ad7769": "Wynik jest nieznany. Odśwież powiązane środowiska przed ponowną próbą.",
   "b15527b0762c089f": "Nie udało się usunąć lokalnych danych uwierzytelniających. Szczegóły czyszczenia znajdują się w dzienniku serwera.",
+  "b9a95bc799333fac": ["Poproś administratora serwera źródłowego o usunięcie tylko pliku ", ["filename"], " z katalogu sekretów tego serwera."],
   "57edc2c300d5ab37": "Usunięto powiązanie, ale nie udało się usunąć lokalnych danych uwierzytelniających",
   "a8d376d243549b41": "Nie udało się potwierdzić cofnięcia zdalnego dostępu",
   "130e51beb6cf5aad": "Powiąż środowisko",

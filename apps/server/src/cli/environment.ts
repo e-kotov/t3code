@@ -314,9 +314,8 @@ const environmentUnlinkCommand = Command.make("unlink", {
   Command.withHandler((flags) =>
     runWithPeerLinks(flags, (links) =>
       Effect.gen(function* () {
-        const { removed, endedThere, localSecretRemoved } = yield* links.unlink(
-          flags.environmentId,
-        );
+        const { removed, endedThere, localSecretRemoved, localSecretCleanupId } =
+          yield* links.unlink(flags.environmentId);
         yield* Console.log(
           !removed
             ? `No linked environment ${flags.environmentId}.\n`
@@ -326,7 +325,9 @@ const environmentUnlinkCommand = Command.make("unlink", {
         );
         if (localSecretRemoved === false) {
           yield* Console.warn(
-            "The local credential could not be removed. See the server log for cleanup details.",
+            localSecretCleanupId === undefined
+              ? "The local credential could not be removed. See the server log for cleanup details."
+              : `The local credential could not be removed. Ask the administrator of this server to remove only ${localSecretCleanupId}.bin from its secrets directory.`,
           );
         }
       }),

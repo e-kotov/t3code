@@ -31,6 +31,7 @@ import {
 import { scheduledTaskMcpTarget } from "./fork/scheduledTaskMcpTarget.ts";
 import { ProviderInteractionMode, ProviderRequestKind, RuntimeMode } from "./providerPolicy.ts";
 import { PullRequestState } from "./pullRequest.ts";
+import { PeerLinkCleanupId } from "./peerLink.ts";
 import {
   ThreadLinkedPullRequest,
   ThreadPullRequestKey,
@@ -1309,6 +1310,7 @@ export const OrchestratorMcpEnvironmentUnlinkResult = Schema.Struct({
   removed: Schema.Boolean,
   endedThere: Schema.Boolean,
   localSecretRemoved: Schema.optionalKey(Schema.Boolean),
+  localSecretCleanupId: Schema.optionalKey(PeerLinkCleanupId),
 });
 export type OrchestratorMcpEnvironmentUnlinkResult =
   typeof OrchestratorMcpEnvironmentUnlinkResult.Type;

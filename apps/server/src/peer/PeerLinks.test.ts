@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as References from "effect/References";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
@@ -212,7 +213,7 @@ const removeFailureLayer = (attempts: Ref.Ref<ReadonlyArray<string>>, failures: 
   );
 
 it.effect(
-  "forget attempts revocation even when the deleted link's local credential cannot be removed",
+  "forget attempts revocation and identifies the orphan even when local cleanup fails and logs are disabled",
   () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -229,8 +230,16 @@ it.effect(
           secret_name: string;
         }>`SELECT secret_name FROM peer_environment_links WHERE environment_id = ${box.environmentId}`;
         const secretName = rows[0]!.secret_name;
-        const result = yield* a.links.unlink(box.environmentId);
-        expect(result).toEqual({ removed: true, endedThere: true, localSecretRemoved: false });
+        const result = yield* a.links
+          .unlink(box.environmentId)
+          .pipe(Effect.provideService(References.MinimumLogLevel, "None"));
+        expect(result).toEqual({
+          removed: true,
+          endedThere: true,
+          localSecretRemoved: false,
+          localSecretCleanupId: secretName,
+        });
+        expect(secretName).toMatch(/^peer-link-[0-9a-f]{32}$/);
         expect(yield* linkedSessions(b)).toEqual([]);
         expect(yield* Ref.get(attempts)).toEqual([secretName, secretName]);
         expect(Option.isNone(yield* a.links.get(box.environmentId))).toBe(true);
@@ -263,7 +272,12 @@ it.effect(
         const other = yield* serveApart(descriptorOf("environment-other", "Other"));
         yield* a.sql`UPDATE peer_environment_links SET urls_json = ${JSON.stringify([other.url])}`;
         const result = yield* a.links.unlink(box.environmentId);
-        expect(result).toEqual({ removed: true, endedThere: false, localSecretRemoved: false });
+        expect(result).toEqual({
+          removed: true,
+          endedThere: false,
+          localSecretRemoved: false,
+          localSecretCleanupId: (yield* Ref.get(attempts))[0],
+        });
         expect(yield* linkedSessions(b)).toHaveLength(1);
         expect(yield* linkedSessions(other)).toEqual([]);
         expect(yield* Ref.get(attempts)).toHaveLength(2);

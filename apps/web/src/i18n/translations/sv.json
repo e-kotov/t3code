@@ -8914,6 +8914,7 @@
   "713cb5bb59cc0e93": "Det gick inte att bekräfta att länken glömts.",
   "e34e3e4389ad7769": "Resultatet är okänt. Uppdatera länkade miljöer innan du försöker igen.",
   "b15527b0762c089f": "Den lokala autentiseringsuppgiften kunde inte tas bort. Se serverloggen för information om rensningen.",
+  "b9a95bc799333fac": ["Be källserverns administratör att endast ta bort ", ["filename"], " från den serverns hemlighetskatalog."],
   "57edc2c300d5ab37": "Länken har glömts, men rensningen av den lokala autentiseringsuppgiften misslyckades",
   "a8d376d243549b41": "Det gick inte att bekräfta att fjärråtkomsten återkallades",
   "130e51beb6cf5aad": "Länka en miljö",

@@ -17,9 +17,16 @@ export function forgetPeerLinkNotice(
       description: `${resolve(msg("The result is unknown. Refresh linked environments before trying again."))} ${manual()}`,
     };
   if (result.localSecretRemoved === false) {
-    const cleanup = resolve(
-      msg("The local credential could not be removed. See the server log for cleanup details."),
-    );
+    const cleanup =
+      result.localSecretCleanupId === undefined
+        ? resolve(
+            msg(
+              "The local credential could not be removed. See the server log for cleanup details.",
+            ),
+          )
+        : resolve(
+            msg`Ask the source server administrator to remove only ${{ filename: `${result.localSecretCleanupId}.bin` }} from that server's secrets directory.`,
+          );
     return {
       title: resolve(msg("Link forgotten, but local credential cleanup failed")),
       description: result.endedThere === true ? cleanup : `${cleanup} ${manual()}`,

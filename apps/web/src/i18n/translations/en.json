@@ -8642,6 +8642,7 @@
   "713cb5bb59cc0e93": "Could not confirm the link was forgotten",
   "e34e3e4389ad7769": "The result is unknown. Refresh linked environments before trying again.",
   "b15527b0762c089f": "The local credential could not be removed. See the server log for cleanup details.",
+  "b9a95bc799333fac": ["Ask the source server administrator to remove only ", ["filename"], " from that server's secrets directory."],
   "57edc2c300d5ab37": "Link forgotten, but local credential cleanup failed",
   "a8d376d243549b41": "Remote access revocation could not be confirmed",
   "130e51beb6cf5aad": "Link an environment",

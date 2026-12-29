@@ -9414,6 +9414,7 @@
   "713cb5bb59cc0e93": "Das Entfernen der Verknüpfung konnte nicht bestätigt werden.",
   "e34e3e4389ad7769": "Das Ergebnis ist unbekannt. Aktualisiere die verknüpften Umgebungen, bevor du es erneut versuchst.",
   "b15527b0762c089f": "Die lokale Zugangsinformation konnte nicht entfernt werden. Details zur Bereinigung stehen im Serverprotokoll.",
+  "b9a95bc799333fac": ["Bitten Sie den Administrator des Quellservers, nur ", ["filename"], " aus dem Verzeichnis für Geheimnisse dieses Servers zu entfernen."],
   "57edc2c300d5ab37": "Verknüpfung entfernt, aber lokale Zugangsinformation konnte nicht gelöscht werden",
   "a8d376d243549b41": "Der Entzug des Fernzugriffs konnte nicht bestätigt werden",
   "130e51beb6cf5aad": "Umgebung verknüpfen",
