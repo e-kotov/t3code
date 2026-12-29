@@ -52,6 +52,31 @@ describe("pdfFindMatchRuns", () => {
     expect(pdfFindMatchRuns(["ab-", "\n", "cd"], "abcd")).toEqual([true, false, true]);
   });
 
+  it("ignores retained soft hyphens without changing the owner of neighboring runs", () => {
+    const runs = ["pre", "co\u00ad", "\u00ad", "operate", " post"];
+    const page = foldPdfPageText(runs.join(""));
+    for (const query of ["cooperate", "co\u00adoperate"]) {
+      expect(pdfFindIncludes(page, query)).toBe(true);
+      expect(pdfFindMatchRuns(runs, query)).toEqual([false, true, false, true, false]);
+    }
+    expect(pdfFindIncludes(page, "\u00ad")).toBe(false);
+    expect(pdfFindMatchRuns(runs, "\u00ad")).toEqual([false, false, false, false, false]);
+  });
+
+  it("joins a word wrapped after a combining mark and retains the matching source runs", () => {
+    const runs = ["prefix ", "cafe", "\u0301", "-", "\n", "teria", " suffix"];
+    expect(pdfFindIncludes(foldPdfPageText(runs.join("")), "caféteria")).toBe(true);
+    expect(pdfFindMatchRuns(runs, "caféteria")).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
   it("highlights every run a match spans when a word is split across spans", () => {
     expect(pdfFindMatchRuns(["Quarter", "ly outlook", " for Q3"], "quarterly OUTLOOK")).toEqual([
       true,
