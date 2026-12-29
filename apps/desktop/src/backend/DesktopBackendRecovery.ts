@@ -103,6 +103,44 @@ async function readRecord(path: string): Promise<RecordReadResult> {
   }
 }
 
+// A token and executable alone do not prove this desktop actually spawned this process.
+export function verifyBackendOwnership(
+  native: Pick<MacProcessAuditToken, "read" | "parent" | "executable">,
+  launcherPid: number,
+  backendPid: number,
+  executable: string,
+) {
+  const unverified = (reason: string) =>
+    new Error(`Could not verify desktop ownership of the backend: ${reason}`);
+  const launcher = native.read(launcherPid);
+  const backend = native.read(backendPid);
+  if (launcher === undefined) throw unverified("the launcher's identity is unreadable");
+  if (backend === undefined) throw unverified("the backend's identity is unreadable");
+  const parent = native.parent(backendPid);
+  if (parent !== launcherPid) {
+    throw unverified(
+      parent === undefined ? "the parent is unreadable" : "the parent does not match the launcher",
+    );
+  }
+  const backendExecutable = native.executable(backendPid);
+  if (backendExecutable !== executable) {
+    throw unverified(
+      backendExecutable === undefined
+        ? "the executable is unreadable"
+        : "the executable does not match",
+    );
+  }
+  const reread = native.read(backendPid);
+  if (reread !== backend) {
+    throw unverified(
+      reread === undefined
+        ? "the identity became unreadable while checked"
+        : "the identity changed while checked",
+    );
+  }
+  return { launcher, backend };
+}
+
 type ProcessStatus = "same" | "gone" | "unknown";
 
 function status(native: MacProcessAuditToken, token: string): ProcessStatus {
@@ -215,18 +253,12 @@ export function make(input: {
           readBootId(),
           scope(),
         ]);
-        const launcher = native.read(input.launcherPid);
-        const backend = native.read(backendPid);
-        // A token and executable alone do not prove this desktop actually spawned this process.
-        if (
-          launcher === undefined ||
-          backend === undefined ||
-          native.parent(backendPid) !== input.launcherPid ||
-          native.executable(backendPid) !== executable ||
-          native.read(backendPid) !== backend
-        ) {
-          throw new Error("Could not verify desktop ownership of the backend");
-        }
+        const { launcher, backend } = verifyBackendOwnership(
+          native,
+          input.launcherPid,
+          backendPid,
+          executable,
+        );
         await NodeFSP.mkdir(directory.path, { mode: 0o700 }).catch((error) => {
           if (!isErrorCode(error, "EEXIST")) throw error;
         });

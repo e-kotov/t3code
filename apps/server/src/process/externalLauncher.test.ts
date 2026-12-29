@@ -648,12 +648,16 @@ it.live.skipIf(!windowsHost)("opens Windows folders through the default shell ha
     assert.ok(spawned);
     assert.equal(spawned.options.detached, false);
     const source = Buffer.from(String(spawned.args.at(-1) ?? ""), "base64").toString("utf16le");
+    assert.include(
+      source,
+      "try { $form.Show() } finally { $form.Dispose() } } catch { }; Invoke-Item -LiteralPath ",
+    );
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const output = yield* spawner.string(
       ChildProcess.make(spawned.command, [
         ...spawned.args.slice(0, -1),
         Buffer.from(
-          `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); function Invoke-Item { param($LiteralPath) Write-Output $LiteralPath }; ${source}`,
+          `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); function Add-Type { throw "fixture Forms unavailable" }; function Invoke-Item { param($LiteralPath) Write-Output $LiteralPath }; ${source}`,
           "utf16le",
         ).toString("base64"),
       ]),

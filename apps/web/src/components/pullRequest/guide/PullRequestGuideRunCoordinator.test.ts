@@ -9,6 +9,7 @@ import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 
+import * as settings from "~/hooks/useSettings";
 import { guideRunKey, useGuideRunStore } from "./guideRunStore";
 import { startGuideRunNotifications } from "./PullRequestGuideRunCoordinator";
 
@@ -50,11 +51,8 @@ function setup() {
     refresh.mock.calls.flatMap(([atom]) =>
       [1, 2].filter((number) => atom === guideAtom(`${environmentId}:${number}`)).map(String),
     );
-  const stop = startGuideRunNotifications(
-    registry,
-    { navigate: vi.fn() } as unknown as AnyRouter,
-    mSource,
-  );
+  const navigate = vi.fn();
+  const stop = startGuideRunNotifications(registry, { navigate } as unknown as AnyRouter, mSource);
   const watch = (number: number, since = 0) =>
     useGuideRunStore.getState().watch({
       environmentId,
@@ -64,7 +62,7 @@ function setup() {
       previousFailedAt: null,
       since,
     });
-  return { registry, refreshed, stop, watch };
+  return { registry, refreshed, stop, watch, navigate };
 }
 
 it("polls each watched run once, however often the watches change", () => {
@@ -151,3 +149,74 @@ it("lets a status read slower than the poll interval finish", async () => {
   expect(useGuideRunStore.getState().watches[key]).toBe(undefined);
   stop();
 });
+
+it.each(["desktop", "browser", "rejected"] as const)(
+  "reveals the desktop window only when a guide notification is clicked (%s)",
+  async (kind) => {
+    const currentSettings = settings.getClientSettings();
+    const settingsMock = vi.spyOn(settings, "getClientSettings").mockReturnValue({
+      ...currentSettings,
+      notificationMode: "notifications",
+    });
+    using _settings = { [Symbol.dispose]: () => settingsMock.mockRestore() };
+    const notifications: EventTarget[] = [];
+    const close = vi.fn();
+    class MockNotification extends EventTarget {
+      static permission = "granted";
+      close = close;
+      constructor() {
+        super();
+        notifications.push(this);
+      }
+    }
+    const focus = vi.fn();
+    const revealWindow =
+      kind === "rejected"
+        ? vi.fn().mockRejectedValue(new Error("unavailable"))
+        : vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("Notification", MockNotification);
+    vi.stubGlobal("document", { visibilityState: "hidden", hasFocus: () => false });
+    vi.stubGlobal("window", {
+      focus,
+      ...(kind === "browser" ? {} : { desktopBridge: { revealWindow } }),
+    });
+    using _globals = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
+    const { registry, stop, navigate } = setup();
+    using _stop = { [Symbol.dispose]: stop };
+    const atom = guideAtom(environmentId + ":1");
+    registry.set(atom, AsyncResult.success(running));
+    useGuideRunStore.getState().watch({
+      environmentId,
+      reference: reference(1),
+      title: "Test guide",
+      previousGuideAt: null,
+      previousFailedAt: null,
+      since: 0,
+    });
+    registry.set(
+      atom,
+      AsyncResult.success({
+        guide: null,
+        run: { _tag: "Failed", failedAt: "2026-12-01T00:00:00.000Z", detail: "boom" },
+      } as unknown as PullRequestReviewGuideResult),
+    );
+    expect(notifications).toHaveLength(1);
+    expect(revealWindow).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    notifications[0]?.dispatchEvent(new Event("click"));
+    await Promise.resolve();
+    expect(revealWindow).toHaveBeenCalledTimes(kind === "browser" ? 0 : 1);
+    expect(focus).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "/pull-requests",
+        search: expect.objectContaining({
+          selectedEnvironmentId: environmentId,
+          selectedProjectId: reference(1).projectId,
+          number: 1,
+        }),
+      }),
+    );
+  },
+);

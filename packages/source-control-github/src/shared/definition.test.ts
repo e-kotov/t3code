@@ -174,6 +174,32 @@ describe("GitHub media URLs", () => {
 describe("GitHub repository page URLs", () => {
   const repositoryUrl = (url: string) => definition.repositoryUrlFromPage(new URL(url), false);
 
+  it("recognizes additional repository pages without claiming site routes", () => {
+    for (const route of ["search", "find/main", "community", "codespaces"]) {
+      expect(repositoryUrl("https://github.com/acme/repo/" + route + "?x=1#y")).toBe(
+        "https://github.com/acme/repo",
+      );
+    }
+    expect(
+      definition.repositoryUrlFromPage(
+        new URL("https://token@custom.example:8443/acme/repo/search"),
+        true,
+      ),
+    ).toBe("https://token@custom.example:8443/acme/repo");
+    for (const url of [
+      "https://github.com/Settings/foo/search",
+      "https://github.com/codespaces/foo/find",
+      "https://github.com/notifications/foo/community",
+      "https://github.com/%73ettings/foo/search",
+      "https://github.com/a%2Fb/repo/search",
+      "https://github.com/acme/r%23po/search",
+      "https://github.com/acme/repo/search-extra",
+      "https://example.test/acme/repo/search",
+    ]) {
+      expect(repositoryUrl(url), url).toBeNull();
+    }
+  });
+
   it("normalizes repository pages and bare URLs while leaving reserved and unknown paths alone", () => {
     expect(repositoryUrl("https://github.com/o/r?tab=readme-ov-file#readme")).toBe(
       "https://github.com/o/r",

@@ -17,6 +17,34 @@ it("keeps literal syslog process ids searchable across CRLF lines", () => {
   ).toContain(second);
 });
 
+it("keeps literal TSV columns searchable across line breaks", () => {
+  const text = "name\tcount\r\nAda\t2";
+  expect(searchableMessageSegments({ role: "user", text, streaming: false })).toEqual([
+    "name\tcount",
+    " Ada\t2",
+  ]);
+  expect(searchableMessageSegments({ role: "assistant", text, streaming: false })).toEqual([
+    "name\tcount Ada\t2",
+  ]);
+});
+
+it("still parses a Markdown table delimiter containing tabs", () => {
+  const text = "Name | Count\n|\t--- | --- |\nAda | 2";
+  expect(searchableMessageSegments({ role: "assistant", text, streaming: false })).toEqual([
+    "Name",
+    "Count",
+    "Ada",
+    "2",
+  ]);
+});
+
+it("still renders a file label next to a literal tab", () => {
+  const text = "See\t[src/notes.ts](src/notes.ts#L42-L64)";
+  expect(
+    searchableMessageSegments({ role: "user", text, streaming: false }, "/workspace/repo"),
+  ).toEqual(["See\tnotes.ts · L42–64"]);
+});
+
 it("skips the footnotes label that only screen readers get", () => {
   const text = "Release notes are out.[^1]\n\n[^1]: Footnotes live here.";
   expect(searchableMessageSegments({ role: "assistant", text, streaming: false })).toEqual([

@@ -96,6 +96,38 @@ describe("Wrapped history retention", () => {
         (yield* readWrappedActiveSessionIds(sql)).map(({ sessionId }) => sessionId).sort(),
         ["keep", "keep-prior"],
       );
+
+      const cases = [
+        { text: "/src/a.ts", untyped: false },
+        { text: "/README.md", untyped: false },
+        { text: "/context all", untyped: true },
+        { text: "/help", untyped: true },
+        { text: " \t\n/help", untyped: true },
+        { text: "\u00a0\ufeff/src/a.ts", untyped: false },
+        { text: "/" + "a".repeat(300) + "/file", untyped: false },
+        { text: "/" + "a".repeat(300), untyped: true },
+        { text: "/foo\0bar", untyped: false },
+        { text: "/foo \0bar", untyped: true },
+        { text: "/help", attachments: [{ type: "file" }], untyped: true },
+        { text: "synthetic-prompt-private-sentinel", untyped: false },
+        { text: "/x/path", creationSource: "server", untyped: true },
+        { text: "/x/path", asyncAnswer: true, untyped: true },
+        { text: "/x/path", scheduledTaskId: "scheduled", untyped: false },
+      ] as const;
+      for (const [index, fixture] of cases.entries()) {
+        const id = "asyncAnswer" in fixture ? `async-answer:${index}` : `prompt:${index}`;
+        const at = `2026-12-01T10:02:${String(index).padStart(2, "0")}.000Z`;
+        yield* sql`INSERT INTO orchestration_v2_projection_messages VALUES (
+          ${id}, 'keep', ${at}, ${JSON.stringify({ createdBy: "user", ...fixture })}, 'keep', 'user')`;
+      }
+      const classified = yield* wrapped.read();
+      assert.deepEqual(
+        classified.prompts.slice(1).map((prompt) => prompt.untyped === 1),
+        cases
+          .filter((fixture) => !("scheduledTaskId" in fixture))
+          .map((fixture) => fixture.untyped),
+      );
+      assert.notInclude(JSON.stringify(classified), "synthetic-prompt-private-sentinel");
     }).pipe(Effect.provide(layer)),
   );
 });

@@ -21,6 +21,10 @@ import { makeModelResolver } from "./modelNames.ts";
 
 const readFailed = (cause: unknown) => new WrappedReadError({ cause });
 const COMPARED_FROM_MS = Date.parse(COMPARED_FROM);
+// Match JavaScript trim and \s (composerTrigger.isSlashCommand), not just SQLite's ASCII space.
+const PROMPT_WHITESPACE =
+  "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+const COMMAND_NAME_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_:-";
 
 export class WrappedService extends Context.Service<
   WrappedService,
@@ -35,7 +39,7 @@ interface PromptRow {
   readonly threadId: string;
   readonly sentAt: string;
   readonly source: string | null;
-  readonly firstCharacter: string | null;
+  readonly slashCommand: 0 | 1;
   readonly runId: string | null;
   readonly driver: string | null;
   readonly model: string | null;
@@ -74,12 +78,13 @@ export const make = Effect.fnUntraced(function* (rates: Effect.Effect<RateTable 
   // Threads from before runs were stored have none. Their model is the last one the thread used.
   // Omit ORDER BY here: buildWrappedReport sorts prompts by sentAt, avoiding a SQLite temp B-tree.
   const readPrompts = sql<PromptRow>`
+    WITH prompt AS (
     SELECT
       message.message_id AS "messageId",
       message.thread_id AS "threadId",
       message.created_at AS "sentAt",
       json_extract(message.payload_json, '$.creationSource') AS "source",
-      substr(ltrim(json_extract(message.payload_json, '$.text')), 1, 1) AS "firstCharacter",
+      ltrim(json_extract(message.payload_json, '$.text'), ${PROMPT_WHITESPACE}) AS "opening",
       run.run_id AS "runId",
       COALESCE(run.provider, thread.default_provider) AS "driver",
       json_extract(COALESCE(run.payload_json, thread.payload_json), '$.modelSelection.model')
@@ -99,6 +104,22 @@ export const make = Effect.fnUntraced(function* (rates: Effect.Effect<RateTable 
         run.run_id IS NULL
         AND (message.thread_id LIKE 'import:%' OR message.thread_id LIKE 'thread:import:%')
       )
+    )
+    SELECT messageId, threadId, sentAt, source, runId, driver, model,
+      -- Classify slash commands in SQLite, without materializing prompt text in application rows.
+      CASE WHEN substr(opening, 1, 2) GLOB '/[A-Za-z0-9_:-]'
+        THEN CASE
+          -- SQLite substr stops at NUL: an empty suffix is end-of-text only without a NUL.
+          WHEN substr(ltrim(substr(opening, 2), ${COMMAND_NAME_CHARACTERS}), 1, 1) = ''
+            THEN CASE WHEN instr(opening, char(0)) = 0 THEN 1 ELSE 0 END
+          WHEN instr(${PROMPT_WHITESPACE},
+            substr(ltrim(substr(opening, 2), ${COMMAND_NAME_CHARACTERS}), 1, 1)) > 0
+            THEN 1
+          ELSE 0
+        END
+        ELSE 0
+      END AS "slashCommand"
+    FROM prompt
   `;
 
   const readSettledThreads = sql<{ readonly threadId: string; readonly settledAt: string }>`
@@ -273,7 +294,7 @@ export const make = Effect.fnUntraced(function* (rates: Effect.Effect<RateTable 
       .map((row): WrappedHistory["prompts"][number] => {
         const named = model(row.driver, row.model);
         const typed =
-          row.firstCharacter !== "/" &&
+          row.slashCommand !== 1 &&
           !row.messageId.startsWith("async-answer:") &&
           (row.source !== "server" || row.runId === null);
         return {

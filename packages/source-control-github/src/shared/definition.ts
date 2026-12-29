@@ -34,6 +34,38 @@ const ISSUE_PATH = /^\/([^/]+\/[^/]+)\/issues\/(\d+)(?:\/|$)/u;
 const REPOSITORY_PAGE_PATH =
   /^\/(?!(?:orgs|organizations|enterprises|settings|marketplace|sponsors|apps|topics|collections|users|pulls|issues)\/)([^/]+\/[^/]+)(?:\/?$|\/(?:tree|blob|blame|raw|pulls?|issues|commits?|compare|releases|tags|branches|actions|discussions|wiki|labels|milestones?|projects|packages|deployments|settings|security|pulse|graphs|network|activity|forks|stargazers|watchers|edit)(?:\/|$))/u;
 
+// Only the new routes use this stricter fallback; legacy page recognition remains unchanged.
+const REPOSITORY_EXTRA_PAGE_PATH =
+  /^\/([^/]+\/[^/]+)\/(?:search|find|community|codespaces)(?:\/|$)/u;
+const RESERVED_PAGE_OWNERS = new Set([
+  "orgs",
+  "organizations",
+  "enterprises",
+  "settings",
+  "marketplace",
+  "sponsors",
+  "apps",
+  "topics",
+  "collections",
+  "users",
+  "pulls",
+  "issues",
+  "search",
+  "find",
+  "community",
+  "codespaces",
+  "features",
+  "login",
+  "signup",
+  "account",
+  "explore",
+  "trending",
+  "notifications",
+  "dashboard",
+  "about",
+  "pricing",
+]);
+
 const KIND = SourceControlProviderKind.make("github");
 
 function isGitHubHost(hostname: string): boolean {
@@ -49,6 +81,16 @@ function isRepositoryPath(repository: string): boolean {
     // be an encoded dot segment, query or fragment that `new URL` would reinterpret.
     segments.every((segment) => /^[\w.-]+$/u.test(segment) && segment !== "." && segment !== "..")
   );
+}
+
+function repositoryUrlForPage(url: URL): string | null {
+  const existing = repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH);
+  if (existing !== null) return existing;
+  const repository = REPOSITORY_EXTRA_PAGE_PATH.exec(url.pathname)?.[1];
+  if (!repository || !isRepositoryPath(repository)) return null;
+  const owner = repository.split("/")[0];
+  if (!owner || RESERVED_PAGE_OWNERS.has(owner.toLowerCase())) return null;
+  return repositoryUrlFromPagePath(url, REPOSITORY_EXTRA_PAGE_PATH);
 }
 
 /** Signing in through the T3 Code for GitHub app lifts the per-user API rate limit to the app's. */
@@ -111,9 +153,7 @@ export const definition = defineSourceControl({
   parseIssueUrl: (url, known) =>
     known || isGitHubHost(url.hostname) ? parseIssuePath(url, ISSUE_PATH) : null,
   repositoryUrlFromPage: (url, known) =>
-    known || isGitHubHost(url.hostname)
-      ? repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH)
-      : null,
+    known || isGitHubHost(url.hostname) ? repositoryUrlForPage(url) : null,
   // GitHub writes every bare reference through `/issues/`, including pull requests.
   changeRequestUrlFromReferenceAutolink: (url) => {
     const match = isGitHubHost(url.hostname) ? ISSUE_PATH.exec(url.pathname) : null;

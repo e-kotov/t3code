@@ -1195,8 +1195,11 @@
   "cba52a6b34d8905d": "Indéfiniment",
   "2f6c81d757321d23": "maintenant",
   "8d962e28492f3fd6": [["minutes"], " min"],
+  "e48dba0e71d104c4": [["minutes", "plural", { "other": ["Reporté, encore ", ["remaining"]] }]],
   "410d2dafa1c24692": [["hours"], " h"],
+  "1b43172eb12c288d": [["hours", "plural", { "other": ["Reporté, encore ", ["remaining"]] }]],
   "82e06f1c9780e8ed": [["days"], " j"],
+  "fcc134741bd4606a": [["days", "plural", { "other": ["Reporté, encore ", ["remaining"]] }]],
   "758efd84eae21704": [
     [
       "kind",
@@ -3694,7 +3697,7 @@
   "4155b76a259950e4": ["Clore (", ["count"], ")"],
   "09c559484f1464e3": ["Reporter (", ["count"], ")"],
   "bc5ec5a92e253965": "Personnalisé…",
-  "0dd9c50df357f591": ["Marquer comme non lu (", ["count"], ")"],
+  "0dd9c50df357f591": [["count", "plural", { "=1": "Marquer comme non lu", "other": "Marquer comme non lus" }], " (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Supprimer (", ["count"], ")"],
   "0deb66c028bd202e": [["count", "plural", { "one": ["Échec du report de ", ["count"], " fil"], "other": ["Échec du report de ", ["count"], " fils"] }]],
   "a775ec2c21165f4b": "Échec du report des fils",
@@ -5870,7 +5873,6 @@
   "47858a23ae75e538": "Checkout changé, mais le fil n’a pas pu être mis à jour",
   "61538f025c25d18f": "Échec de l’arrêt du travail en arrière-plan.",
   "7675677d0e0f3d4d": "Ce fil n’est plus disponible",
-  "28b9ab2fb372233a": ["Reporté, encore ", ["remaining"]],
   "5d941e754e3b1b2f": "Reporté",
   "4a837115df4980bb": "Réveil...",
   "623ede11df14bf5a": ["Clos ", ["time"]],
