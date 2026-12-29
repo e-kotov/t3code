@@ -43,6 +43,7 @@ const clientLaunchHarness = (input: {
   readonly providers?: readonly ServerProvider[];
   /** Where Settings saves a project's model; the legacy project field stays null. */
   readonly overrideModel?: ModelSelection;
+  readonly overrideThreadEnvMode?: "local" | "worktree";
   /** The environment's default model, for a project without its own, turned off in the model list. */
   readonly hiddenEnvironmentModel?: ModelSelection;
   readonly defaultAutoPull?: boolean;
@@ -99,12 +100,19 @@ const clientLaunchHarness = (input: {
       ...(input.defaultThreadEnvMode === undefined
         ? {}
         : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
-      ...(input.overrideModel === undefined
+      ...(input.overrideModel === undefined && input.overrideThreadEnvMode === undefined
         ? {}
         : {
             projectSettingsFolded: true,
             projectSettingsOverrides: {
-              [projectId]: { defaultModelSelection: input.overrideModel },
+              [projectId]: {
+                ...(input.overrideModel === undefined
+                  ? {}
+                  : { defaultModelSelection: input.overrideModel }),
+                ...(input.overrideThreadEnvMode === undefined
+                  ? {}
+                  : { defaultThreadEnvMode: input.overrideThreadEnvMode }),
+              },
             },
           }),
     },
@@ -1119,18 +1127,58 @@ it.effect("an agent cannot delete the built-in scratch project, even with force"
   ),
 );
 
-it.effect("a project read reports the automatic pull that Settings applies", () =>
+it.effect("a project read reports the workspace and automatic pull saved in Settings", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const { projectId, call } = yield* clientLaunchHarness({
         runtimeModeCeiling: "full-access",
+        defaultThreadEnvMode: "local",
+        overrideThreadEnvMode: "worktree",
         defaultAutoPull: true,
         launched: [],
       });
 
       const result = yield* call("t3_project_read", { projectId });
 
-      expect(result.at(-1)?.result).toMatchObject({ id: projectId, autoPull: true });
+      expect(result.at(-1)?.result).toMatchObject({
+        id: projectId,
+        defaultThreadEnvMode: "worktree",
+        autoPull: true,
+      });
+    }),
+  ),
+);
+
+it.effect("a project read does not claim an inherited workspace mode is saved on the project", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const inherited = yield* clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        defaultThreadEnvMode: "worktree",
+        defaultAutoPull: false,
+        launched: [],
+      });
+      const inheritedResult = yield* inherited.call("t3_project_read", {
+        projectId: inherited.projectId,
+      });
+      expect(inheritedResult.at(-1)?.result).toMatchObject({
+        id: inherited.projectId,
+        defaultThreadEnvMode: null,
+        autoPull: false,
+      });
+      const explicit = yield* clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        defaultThreadEnvMode: "worktree",
+        overrideThreadEnvMode: "local",
+        launched: [],
+      });
+      const explicitResult = yield* explicit.call("t3_project_read", {
+        projectId: explicit.projectId,
+      });
+      expect(explicitResult.at(-1)?.result).toMatchObject({
+        id: explicit.projectId,
+        defaultThreadEnvMode: "local",
+      });
     }),
   ),
 );
