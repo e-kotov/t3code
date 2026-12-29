@@ -19,6 +19,7 @@ import {
 } from "./threadLinks.ts";
 import { parseMarkdownWithMath } from "./markdownMath.ts";
 import { relabelThreadLinks } from "./threadLinksCopy.ts";
+import "./testing/i18n.ts";
 
 const ref = (environmentId: string, threadId = "chat-1") => ({
   environmentId: EnvironmentId.make(environmentId),

@@ -123,7 +123,7 @@ const svgAttrs = (
   "x y x1 x2 y1 y2 cx cy r rx ry dx dy width height viewBox preserveAspectRatio transform d points " +
   "fill fill-rule fill-opacity paint-order stroke stroke-width stroke-opacity stroke-dasharray stroke-dashoffset " +
   "stroke-linecap stroke-linejoin stroke-miterlimit opacity display visibility overflow color font-size " +
-  "font-family font-weight font-style font-variant text-anchor textLength lengthAdjust dominant-baseline baseline-shift letter-spacing word-spacing text-decoration rotate " +
+  "font-family font-weight font-style font-variant text-anchor textLength lengthAdjust dominant-baseline baseline-shift writing-mode letter-spacing word-spacing text-decoration rotate " +
   "gradientUnits gradientTransform spreadMethod fx fy fr offset stop-color stop-opacity clip-path " +
   "clip-rule clipPathUnits mask maskUnits maskContentUnits patternUnits patternContentUnits patternTransform startOffset " +
   "marker-start marker-mid marker-end markerWidth markerHeight markerUnits refX refY orient " +
@@ -147,6 +147,11 @@ const attrOrder = (list: readonly string[]) => {
 const htmlAttrOrder = attrOrder(htmlAttrs);
 const formAttrOrder = attrOrder(formAttrs);
 const svgAttrOrder = attrOrder(svgAttrs);
+const svgWritingModes = new Set(
+  "horizontal-tb vertical-rl vertical-lr sideways-rl sideways-lr lr-tb rl-tb tb-rl lr rl tb".split(
+    " ",
+  ),
+);
 const mathAttrOrder = attrOrder(mathAttrs);
 const emptyAttrOrder: ReadonlyMap<string, number> = new Map();
 
@@ -1156,6 +1161,11 @@ export async function openEpub(archive: JSZip) {
                 })
               : rawAttrs[key];
           if (value === undefined) continue;
+          // SVG writing-mode is an enumerated presentation attribute, never a resource URL.
+          if (key === "writing-mode") {
+            if (svgWritingModes.has(value.toLowerCase())) result += attr(key, value);
+            continue;
+          }
           result += attr(key, value.includes("url(") ? await cssUrls(value, base) : value);
         }
       }

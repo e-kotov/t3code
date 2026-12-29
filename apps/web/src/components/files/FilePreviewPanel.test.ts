@@ -1927,6 +1927,49 @@ describe("document preview contents", () => {
     expect(html).toContain('<text baseline-shift="sub">2</text>');
   });
 
+  it("keeps SVG writing modes in EPUB drawings without processing malformed attributes", async () => {
+    const archive = new JSZip()
+      .file(
+        "META-INF/container.xml",
+        '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
+      )
+      .file(
+        "book.opf",
+        '<package><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="svg" href="drawing.svg" media-type="image/svg+xml"/></manifest><spine><itemref idref="a"/><itemref idref="svg"/></spine></package>',
+      )
+      .file(
+        "a.xhtml",
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><div writing-mode="vertical-rl">HTML</div><svg xmlns="http://www.w3.org/2000/svg"><text writing-mode="tb-rl">Visio</text><text writing-mode="vertical-rl">Modern</text><text writing-mode="url(https://example.invalid/track)">Remote</text><text writing-mode="url(local.png)">Local</text><text writing-mode="vertical-rl&quot; onload=&quot;alert(1)">Quote</text><text writing-mode="vertical-rl;fill:red" onload="alert(1)">Declaration</text><script>alert(1)</script><foreignObject><p>Foreign</p></foreignObject></svg></body></html>`,
+      )
+      .file(
+        "drawing.svg",
+        '<svg xmlns="http://www.w3.org/2000/svg"><g writing-mode="sideways-lr"><text writing-mode="vertical-lr">Standalone</text></g></svg>',
+      )
+      .file(
+        "local.png",
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
+          "base64",
+        ),
+      );
+    const book = await openEpub(archive);
+    const inline = await book.page(0);
+    expect(inline.html).toContain('<text writing-mode="tb-rl">Visio</text>');
+    expect(inline.html).toContain('<text writing-mode="vertical-rl">Modern</text>');
+    expect(inline.html).toContain("<div>HTML</div>");
+    expect(inline.html).toContain(
+      "<text>Remote</text><text>Local</text><text>Quote</text><text>Declaration</text>",
+    );
+    expect(inline.html).not.toMatch(
+      /example\.invalid|local\.png|alert|onload|<script|<foreignObject/,
+    );
+    expect(inline.assets).toEqual([]);
+    const standalone = await book.page(1);
+    expect(standalone.html).toContain(
+      '<g writing-mode="sideways-lr"><text writing-mode="vertical-lr">Standalone</text></g>',
+    );
+  });
+
   it("names an EPUB chapter from the alt text of an image heading", async () => {
     const archive = new JSZip()
       .file(
