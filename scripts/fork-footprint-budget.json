@@ -749,6 +749,7 @@
     "apps/server/testkit/fixtures/opencode2_background/opencode_transcript.ndjson": 2,
     "apps/server/testkit/fixtures/opencode2_nested_background/opencode_transcript.ndjson": 4,
     "apps/server/testkit/fixtures/opencode2_subagent/opencode_transcript.ndjson": 2,
+    "apps/server/testkit/fixtures/simple/pi_output.ts": 9,
     "apps/server/testkit/fixtures/subagent/claude_output.ts": 14,
     "apps/server/testkit/story/Runner.ts": 5,
     "apps/server/testkit/story/StubAdapter.ts": 1,
