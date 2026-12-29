@@ -141,6 +141,38 @@ describe("add project shared logic", () => {
     }
   });
 
+  it.each(["forks", "stars", "watchers"])(
+    "recognizes public root Forgejo repository page %s without inferring mounts or ports",
+    (page) => {
+      for (const host of ["codeberg.org", "gitea.com"]) {
+        expect(normalizePastedCloneUrl(`https://${host}/owner/repo/${page}/?x=1#top`)).toBe(
+          `https://${host}/owner/repo`,
+        );
+        for (const url of [
+          `https://${host}/OWNER/-/${page}?x=1#top`,
+          `https://${host}/owner/%2d/${page}`,
+          `https://${host}/owner/%2D/${page}`,
+          `https://${host}/Explore/repo/${page}`,
+          `https://${host}/ORG/repo/${page}`,
+          `https://${host}/%6frg/repo/${page}`,
+          `https://${host}/a%2Fb/repo/${page}`,
+          `https://${host}/owner/r%2epo/${page}`,
+          `https://${host}/owner/r%23po/${page}`,
+          `https://${host}/owner/repo/${page}-extra`,
+          `https://${host}/owner/repo/${page}/extra`,
+          `https://${host}:8443/owner/repo/${page}`,
+          `http://${host}/owner/repo/${page}`,
+          `https://user@${host}/owner/repo/${page}`,
+          `https://${host}/mount/owner/repo/${page}`,
+          `https://forgejo.example.test/owner/repo/${page}`,
+          `https://other.example.test/owner/repo/${page}`,
+        ]) {
+          expect(normalizePastedCloneUrl(url), url).toBe(url);
+        }
+      }
+    },
+  );
+
   it("clones the repository when given a page URL copied from the browser", () => {
     for (const [pageUrl, pageRoute, repository] of [
       ["https://github.com/pingdotgg/t3code/tree/main", "/tree/", "t3code"],
