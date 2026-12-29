@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import type { HostPowerSnapshot } from "@t3tools/contracts/background";
-import { CommandId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -75,59 +75,137 @@ const providerWith = (
   ...overrides,
 });
 
-const hasRoom = (provider: ServerProvider, model: string) => {
-  const reading = EarlyQuota.latestQuotaReading(provider, [provider]);
-  assert.isNotNull(reading);
-  return EarlyQuota.readingHasRoom(waitingOn(model), provider, reading!, nowMs);
-};
+const stoppedBy = (provider: ServerProvider, model: string) =>
+  EarlyQuota.findStoppingQuota(
+    waitingOn(model),
+    provider,
+    EarlyQuota.latestQuotaReading(provider, [provider]),
+    nowMs,
+  );
+
+const returned = (stopping: EarlyQuota.StoppingQuota, provider: ServerProvider, model: string) =>
+  EarlyQuota.quotaReturned(
+    waitingOn(model),
+    provider,
+    stopping,
+    EarlyQuota.latestQuotaReading(provider, [provider])!,
+    nowMs,
+  );
 
 const nextWeek = iso(stoppedMs + 7 * 24 * 60 * MINUTE);
 
-describe("readingHasRoom", () => {
+describe("findStoppingQuota", () => {
   it.each([
-    ["codex", "gpt", "weekly window only, refilled", [window("primary", 0, nextWeek)], true],
-    ["codex", "gpt", "refilled and already used a little", [window("primary", 1, nextWeek)], true],
-    ["codex", "gpt", "refilled without a reset time", [window("primary", 0, null)], true],
-    ["codex", "gpt", "refilled with the same reset time", [window("primary", 0)], true],
-    ["codex", "gpt", "still full", [window("primary", 100)], false],
-    ["codex", "gpt", "stopped just below 100%", [window("primary", 99.6)], false],
-    [
-      "codex",
-      "gpt",
-      "session refilled but the week is full",
-      [window("primary", 0, nextWeek), window("secondary", 100, nextWeek)],
-      false,
-    ],
+    ["codex", "gpt", "the weekly window", [window("primary", 100)], ["primary"]],
+    ["codex", "gpt", "a stop just below 100%", [window("primary", 99.6)], ["primary"]],
+    ["codex", "gpt", "a limit with another reset time", [window("primary", 100, nextWeek)], null],
+    ["codex", "gpt", "no spent window", [window("primary", 40)], null],
     [
       "claudeAgent",
       "claude-sonnet",
-      "another model's weekly limit is full",
-      [window("five_hour", 0, nextWeek), window("seven_day_opus", 100)],
-      true,
+      "another model's weekly limit",
+      [window("five_hour", 10, nextWeek), window("seven_day_opus", 100)],
+      null,
     ],
     [
+      "antigravity",
+      "claude-opus",
+      "only its own pool",
+      [window("gemini-weekly", 100), window("3p-weekly", 97)],
+      ["3p-weekly"],
+    ],
+    [
+      "copilot",
+      "gpt",
+      "no window that allows paid use",
+      [{ ...window("premium", 100), overageAllowed: true }],
+      null,
+    ],
+  ] as const)("%s on %s finds %s", (driver, model, _case, windows, expected) => {
+    const stopping = stoppedBy(providerWith(driver, windows), model);
+    assert.deepEqual(stopping && [...stopping.windowIds], expected);
+  });
+});
+
+describe("quotaReturned", () => {
+  const codex = stoppedBy(providerWith("codex", [window("primary", 100)]), "gpt")!;
+  const claude = stoppedBy(
+    providerWith("claudeAgent", [window("five_hour", 10, nextWeek), window("seven_day_opus", 100)]),
+    "claude-opus",
+  )!;
+  const antigravity = stoppedBy(
+    providerWith("antigravity", [window("gemini-weekly", 0, null), window("3p-weekly", 97)]),
+    "claude-opus",
+  )!;
+
+  it.each([
+    ["refilled", codex, "codex", "gpt", [window("primary", 0, nextWeek)], true],
+    ["refilled and used a little", codex, "codex", "gpt", [window("primary", 1, nextWeek)], true],
+    ["refilled without a reset time", codex, "codex", "gpt", [window("primary", 0, null)], true],
+    ["refilled with the same reset time", codex, "codex", "gpt", [window("primary", 0)], true],
+    ["still full", codex, "codex", "gpt", [window("primary", 100)], false],
+    ["still just below 100%", codex, "codex", "gpt", [window("primary", 99.6)], false],
+    [
+      "refilled while another window is full",
+      codex,
+      "codex",
+      "gpt",
+      [window("primary", 0, nextWeek), window("secondary", 100, nextWeek)],
+      false,
+    ],
+    ["no longer reported", codex, "codex", "gpt", [window("secondary", 0, nextWeek)], false],
+    [
+      "only allowing paid use",
+      codex,
+      "codex",
+      "gpt",
+      [{ ...window("primary", 0, nextWeek), overageAllowed: true }],
+      false,
+    ],
+    [
+      "model limit refilled",
+      claude,
       "claudeAgent",
       "claude-opus",
-      "this model's weekly limit is full",
-      [window("five_hour", 0, nextWeek), window("seven_day_opus", 100)],
-      false,
-    ],
-    [
-      "antigravity",
-      "gemini-pro",
-      "only the Claude and GPT pool is full",
-      [window("gemini-weekly", 0, nextWeek), window("3p-weekly", 97)],
+      [window("five_hour", 10, nextWeek), window("seven_day_opus", 0, nextWeek)],
       true,
     ],
     [
-      "antigravity",
+      "model limit missing",
+      claude,
+      "claudeAgent",
       "claude-opus",
-      "only the Gemini pool refilled",
-      [window("gemini-weekly", 0, nextWeek), window("3p-weekly", 97)],
+      [window("five_hour", 0, nextWeek)],
       false,
     ],
-  ] as const)("%s on %s: %s", (driver, model, _case, windows, expected) => {
-    assert.equal(hasRoom(providerWith(driver, windows), model), expected);
+    [
+      "other pool untouched, own pool refilled",
+      antigravity,
+      "antigravity",
+      "claude-opus",
+      [window("gemini-weekly", 100), window("3p-weekly", 0, null)],
+      true,
+    ],
+    [
+      "own pool missing",
+      antigravity,
+      "antigravity",
+      "claude-opus",
+      [window("gemini-weekly", 0, nextWeek)],
+      false,
+    ],
+  ] as const)("%s", (_case, stopping, driver, model, windows, expected) => {
+    assert.equal(returned(stopping, providerWith(driver, windows), model), expected);
+  });
+
+  it("does not count another account's quota", () => {
+    const refilled = [window("primary", 0, nextWeek)];
+    for (const auth of [{ email: "other@example.com" }, {}]) {
+      const provider = providerWith("codex", refilled, {
+        auth: { status: "authenticated", ...auth },
+      });
+      assert.isFalse(returned(codex, provider, "gpt"));
+    }
   });
 
   it("does not trust a refill that a newer partial update contradicts", () => {
@@ -137,7 +215,7 @@ describe("readingHasRoom", () => {
       update: { windows: [window("primary", 100, nextWeek)] },
       checkedAt: iso(nowMs + MINUTE),
     })!;
-    assert.isFalse(hasRoom({ ...provider, usageLimits }, "gpt"));
+    assert.isFalse(returned(codex, { ...provider, usageLimits }, "gpt"));
   });
 });
 
@@ -177,11 +255,12 @@ describe("latestQuotaReading", () => {
   });
 });
 
-it("recognises a switched account and ignores details that were only missing", () => {
+it("treats accounts as the same only when an identifier proves it", () => {
   const account = { driver: "codex", email: "person@example.com", workspaceId: "one" };
-  assert.isFalse(EarlyQuota.isOtherAccount(account, { driver: "codex", workspaceId: "one" }));
-  assert.isTrue(EarlyQuota.isOtherAccount(account, { ...account, email: "other@example.com" }));
-  assert.isTrue(EarlyQuota.isOtherAccount(account, { ...account, workspaceId: "two" }));
+  assert.isTrue(EarlyQuota.isSameAccount(account, { driver: "codex", workspaceId: "one" }));
+  assert.isFalse(EarlyQuota.isSameAccount(account, { driver: "codex" }));
+  assert.isFalse(EarlyQuota.isSameAccount(account, { ...account, email: "other@example.com" }));
+  assert.isFalse(EarlyQuota.isSameAccount(account, { ...account, workspaceId: "two" }));
 });
 
 it("does not read plan limits for an instance that a hub or custom endpoint serves", () => {
@@ -232,7 +311,7 @@ describe("nextQuotaPoll", () => {
       driver: "codex",
       waiting: [waitingOn("gpt")],
       readingAtMs: null,
-      roomTooSoon: false,
+      needsEarlyRead: false,
       poll: undefined,
       nowMs,
       ...input,
@@ -259,10 +338,10 @@ describe("nextQuotaPoll", () => {
     });
   });
 
-  it("checks again soon when room appeared right after the stop, but only once", () => {
-    assert.equal(minutes(due({ roomTooSoon: true, readingAtMs: stoppedMs + MINUTE })), 2);
+  it("reads once soon after a stop when it still needs evidence", () => {
+    assert.equal(minutes(due({ needsEarlyRead: true, readingAtMs: stoppedMs + MINUTE })), 2);
     const poll = { atMs: stoppedMs + 2 * MINUTE, failures: 0 };
-    assert.equal(minutes(due({ roomTooSoon: true, readingAtMs: poll.atMs, poll })), 17);
+    assert.equal(minutes(due({ needsEarlyRead: true, readingAtMs: poll.atMs, poll })), 17);
   });
 
   it("stops when the scheduled reset is near", () => {
@@ -318,24 +397,17 @@ describe("hostAllowsQuotaPolls", () => {
 describe("early attempts", () => {
   const command = EarlyQuota.earlyResumeCommand(waitingOn("gpt"));
 
-  it("only a server command passes as an early attempt", () => {
-    assert.isTrue(EarlyQuota.isEarlyQuotaResume(command));
-    assert.isFalse(EarlyQuota.isEarlyQuotaResume({ ...command, creationSource: "web" }));
-    assert.isFalse(
-      EarlyQuota.isEarlyQuotaResume({ ...command, commandId: CommandId.make("limit-resume:x") }),
-    );
-  });
-
-  it("counts as refused only when it ended at once", () => {
-    const run = (userMessageId: MessageId, lastedMs: number) => ({
+  it("counts as refused while it waits for the reset it tried to beat", () => {
+    const run = (userMessageId: MessageId) => ({
       userMessageId,
-      requestedAt: DateTime.makeUnsafe(nowMs),
-      startedAt: DateTime.makeUnsafe(nowMs),
-      completedAt: DateTime.makeUnsafe(nowMs + lastedMs),
+      usageLimitContinuationOfRunId: runId,
     });
-    assert.isTrue(EarlyQuota.isRefusedEarlyAttempt(run(command.messageId, 5_000)));
-    assert.isFalse(EarlyQuota.isRefusedEarlyAttempt(run(command.messageId, 10 * MINUTE)));
-    assert.isFalse(EarlyQuota.isRefusedEarlyAttempt(run(MessageId.make("message:user"), 5_000)));
+    assert.isTrue(EarlyQuota.isRefusedEarlyAttempt(run(command.messageId), resetAt));
+    assert.isTrue(EarlyQuota.isRefusedEarlyAttempt(run(command.messageId), iso(resetMs + MINUTE)));
+    assert.isFalse(EarlyQuota.isRefusedEarlyAttempt(run(command.messageId), nextWeek));
+    assert.isFalse(
+      EarlyQuota.isRefusedEarlyAttempt(run(MessageId.make("limit-resume:x")), resetAt),
+    );
   });
 
   it("clears only a snooze that T3 set", () => {

@@ -1,4 +1,4 @@
-import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import { routineSpan } from "@t3tools/shared/observability";
@@ -14,10 +14,10 @@ import * as EarlyQuota from "./forkEarlyQuotaResume.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
+import { MAX_OVERDUE_ARM_MS } from "./usageLimitRecovery.ts";
 
 const PASS_INTERVAL_MS = 60_000;
 const MAX_RESUMES_PER_PASS = 3;
-const ATTEMPT_WATCH_MS = 10 * 60_000;
 
 /** Resumes usage-limited threads when their quota returns before the scheduled reset. */
 export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
@@ -31,93 +31,110 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
 
   let changed = true;
   let lastPassMs = 0;
-  const accounts = new Map<RunId, EarlyQuota.QuotaAccount>();
+  const stops = new Map<RunId, EarlyQuota.StoppingQuota>();
   const polls = new Map<string, EarlyQuota.QuotaPoll>();
   const checked = new Set<RunId>();
   const attempted = new Set<RunId>();
-  const attempts = new Map<ThreadId, number>();
   const markChanged = Effect.sync(() => {
     changed = true;
   });
 
   // Global auto-resume re-arms a refused attempt by itself. A choice made for one thread would be
-  // lost, because it names the run the attempt continued.
-  const restoreThreadChoice = Effect.fnUntraced(function* (now: DateTime.Utc, snooze: boolean) {
-    const nowMs = DateTime.toEpochMillis(now);
-    for (const [threadId, attemptedMs] of attempts) {
-      if (nowMs - attemptedMs > ATTEMPT_WATCH_MS) attempts.delete(threadId);
-      const [thread] = yield* projections.getLimitRecoveryCandidates({
-        threadId,
-        now,
-        autoResume: false,
-        snooze: false,
-        activeLimitsOnly: true,
-      });
-      const recovery = thread?.limitRecovery;
+  // lost, because it names the run the attempt continued. The stored runs show which to restore.
+  const restoreThreadChoices = Effect.fnUntraced(function* (now: DateTime.Utc, snooze: boolean) {
+    const limited = yield* projections.getLimitRecoveryCandidates({
+      // Also finds resets that passed while the server was down.
+      now: DateTime.makeUnsafe(DateTime.toEpochMillis(now) - MAX_OVERDUE_ARM_MS),
+      autoResume: false,
+      snooze: false,
+      activeLimitsOnly: true,
+    });
+    for (const thread of limited) {
+      const { latestRunId, usageLimitResetAt, limitRecovery: recovery } = thread;
       if (
-        !thread?.latestRunId ||
-        !thread.usageLimitResetAt ||
+        !latestRunId ||
+        !usageLimitResetAt ||
         !recovery ||
         thread.archivedAt !== null ||
         thread.settledOverride === "settled"
       )
         continue;
-      const { runs } = yield* projections.getThreadRecords(threadId, ["runs"], {
-        runIds: [thread.latestRunId],
-      });
-      const run = runs[0];
-      if (!run || !EarlyQuota.isRefusedEarlyAttempt(run)) continue;
-      const limitRecovery = {
-        runId: thread.latestRunId,
-        resetAt: thread.usageLimitResetAt,
-        autoResume: true,
-      };
-      const commandId = EarlyQuota.restoreChoiceCommandId(threadId, thread.latestRunId);
-      if (recovery.runId === run.usageLimitContinuationOfRunId && recovery.autoResume) {
-        yield* orchestrator.autoArmLimitRecovery({
-          commandId,
-          threadId,
-          limitRecovery: { ...limitRecovery, snooze },
-        });
-      } else if (
-        // The snooze-only sweep armed the refused run first. Any other id is the user's choice.
-        recovery.runId === run.id &&
+      // The snooze-only sweep can arm the refused run first. Any other id is the user's choice.
+      const sweptOver =
+        recovery.runId === latestRunId &&
         !recovery.autoResume &&
-        recovery.requestId?.startsWith("limit-arm:")
-      ) {
-        yield* threads.dispatch({
-          type: "thread.metadata.update",
-          commandId,
-          threadId,
-          limitRecovery,
+        recovery.requestId?.startsWith("limit-arm:") === true;
+      if (!sweptOver && (recovery.runId === latestRunId || !recovery.autoResume)) continue;
+      yield* Effect.gen(function* () {
+        const { runs } = yield* projections.getThreadRecords(thread.id, ["runs"], {
+          runIds: [latestRunId],
         });
-      }
-      attempts.delete(threadId);
+        const run = runs[0];
+        if (
+          !run ||
+          !EarlyQuota.isRefusedEarlyAttempt(run, usageLimitResetAt) ||
+          (!sweptOver && run.usageLimitContinuationOfRunId !== recovery.runId)
+        )
+          return;
+        const commandId = EarlyQuota.restoreChoiceCommandId(thread.id, latestRunId);
+        const limitRecovery = {
+          runId: latestRunId,
+          resetAt: usageLimitResetAt,
+          autoResume: true,
+        };
+        if (sweptOver) {
+          yield* threads.dispatch({
+            type: "thread.metadata.update",
+            commandId,
+            threadId: thread.id,
+            limitRecovery,
+          });
+        } else {
+          yield* orchestrator.autoArmLimitRecovery({
+            commandId,
+            threadId: thread.id,
+            limitRecovery: {
+              ...limitRecovery,
+              snooze: snooze && Date.parse(usageLimitResetAt) > DateTime.toEpochMillis(now),
+            },
+          });
+        }
+      }).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("orchestration-v2.early-quota-resume.restore-failed", {
+            threadId: thread.id,
+            cause,
+          }),
+        ),
+      );
     }
   });
 
-  const resume = Effect.fnUntraced(function* (waiting: EarlyQuota.WaitingThread, nowMs: number) {
+  const resume = Effect.fnUntraced(function* (waiting: EarlyQuota.WaitingThread) {
     attempted.add(waiting.runId);
     const wake = EarlyQuota.earlyWakeCommand(waiting);
     if (wake) yield* threads.dispatch(wake);
-    attempts.set(waiting.thread.id, nowMs);
-    yield* threads.dispatch(
-      EarlyQuota.earlyResumeCommand(
-        wake
-          ? { ...waiting, recovery: { ...waiting.recovery, requestId: wake.commandId } }
-          : waiting,
-      ),
+    const command = EarlyQuota.earlyResumeCommand(
+      wake
+        ? { ...waiting, recovery: { ...waiting.recovery, requestId: wake.commandId } }
+        : waiting,
     );
+    yield* threads
+      .dispatch(command)
+      .pipe(Effect.provideService(EarlyQuota.AllowedEarlyResume, command.commandId));
   });
 
   // A stop allows one early attempt. A refused attempt is a new stop, which allows none.
-  const allowsAttempt = Effect.fnUntraced(function* ({ thread, runId }: EarlyQuota.WaitingThread) {
+  const allowsAttempt = Effect.fnUntraced(function* (waiting: EarlyQuota.WaitingThread) {
+    const { thread, runId, recovery } = waiting;
     if (!checked.has(runId)) {
       const { runs } = yield* projections.getThreadRecords(thread.id, ["runs"], {
         runIds: [runId],
       });
       checked.add(runId);
-      if (!runs[0] || EarlyQuota.isRefusedEarlyAttempt(runs[0])) attempted.add(runId);
+      if (!runs[0] || EarlyQuota.isRefusedEarlyAttempt(runs[0], recovery.resetAt)) {
+        attempted.add(runId);
+      }
     }
     return !attempted.has(runId);
   }, Effect.orElseSucceed(() => false));
@@ -129,8 +146,9 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
     changed = false;
     lastPassMs = nowMs;
     const preferences = yield* settings.getSettings;
-    if (preferences.autoResumeLimitedThreads) attempts.clear();
-    else yield* restoreThreadChoice(now, preferences.snoozeLimitedThreads);
+    if (!preferences.autoResumeLimitedThreads) {
+      yield* restoreThreadChoices(now, preferences.snoozeLimitedThreads);
+    }
 
     const candidates =
       (yield* projections.getLimitRecoveryWakeAt(now)) === null
@@ -143,7 +161,7 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
           });
     const waiting = candidates.flatMap((thread) => EarlyQuota.waitingThread(thread, nowMs) ?? []);
     const waitingRuns = new Set(waiting.map(({ runId }) => runId));
-    for (const seen of [accounts, checked, attempted]) {
+    for (const seen of [stops, checked, attempted]) {
       for (const runId of seen.keys()) if (!waitingRuns.has(runId)) seen.delete(runId);
     }
     if (waiting.length === 0) {
@@ -158,7 +176,7 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
         readonly provider: ServerProvider;
         readonly readingAtMs: number | null;
         readonly waiting: Array<EarlyQuota.WaitingThread>;
-        roomTooSoon: boolean;
+        needsEarlyRead: boolean;
       }
     >();
     let resumed = 0;
@@ -169,26 +187,30 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
       );
       if (!provider || !EarlyQuota.readsOwnQuota(provider)) continue;
       const reading = EarlyQuota.latestQuotaReading(provider, snapshots);
-      const account = reading?.account ?? EarlyQuota.quotaAccount(provider);
-      const stoppedAccount = accounts.get(entry.runId);
-      // Another account's quota says nothing about the limit that stopped this thread.
-      if (stoppedAccount && EarlyQuota.isOtherAccount(stoppedAccount, account)) continue;
-      accounts.set(entry.runId, {
-        driver: account.driver,
-        email: stoppedAccount?.email ?? account.email,
-        workspaceId: stoppedAccount?.workspaceId ?? account.workspaceId,
-        fingerprint: stoppedAccount?.fingerprint ?? account.fingerprint,
-      });
-      const room = reading !== null && EarlyQuota.readingHasRoom(entry, provider, reading, nowMs);
       const settled =
         reading !== null && reading.atMs >= entry.stoppedMs + EarlyQuota.READING_GRACE_MS;
+      const stopping =
+        stops.get(entry.runId) ?? EarlyQuota.findStoppingQuota(entry, provider, reading, nowMs);
+      if (stopping) {
+        stops.set(entry.runId, stopping);
+        // Another account's quota says nothing about the limit that stopped this thread.
+        const account = reading?.account ?? EarlyQuota.quotaAccount(provider);
+        if (!EarlyQuota.isSameAccount(stopping.account, account)) continue;
+      } else if (settled) {
+        // The account no longer shows the limit, so nothing can prove that this one reset.
+        continue;
+      }
+      const room =
+        stopping !== null &&
+        reading !== null &&
+        EarlyQuota.quotaReturned(entry, provider, stopping, reading, nowMs);
       if (room && settled) {
         if (resumed >= MAX_RESUMES_PER_PASS) {
           changed = true;
           continue;
         }
         resumed += 1;
-        yield* resume(entry, nowMs).pipe(
+        yield* resume(entry).pipe(
           Effect.catchCause((cause) =>
             Effect.logWarning("orchestration-v2.early-quota-resume.failed", {
               threadId: entry.thread.id,
@@ -203,10 +225,10 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
         provider,
         readingAtMs: reading?.atMs ?? null,
         waiting: [],
-        roomTooSoon: false,
+        needsEarlyRead: false,
       };
       group.waiting.push(entry);
-      group.roomTooSoon ||= room;
+      group.needsEarlyRead ||= room || stopping === null;
       pending.set(key, group);
     }
 
@@ -224,7 +246,7 @@ export const start = Effect.fn("EarlyQuotaResume.start")(function* () {
         driver: group.provider.driver,
         waiting: group.waiting,
         readingAtMs: group.readingAtMs,
-        roomTooSoon: group.roomTooSoon,
+        needsEarlyRead: group.needsEarlyRead,
         poll: polls.get(key),
         nowMs,
       });

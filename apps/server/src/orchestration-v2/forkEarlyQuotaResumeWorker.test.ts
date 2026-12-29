@@ -7,9 +7,11 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -37,7 +39,7 @@ it.effect.each([
   { choice: "every thread", autoResume: true, notice: "background read" },
   { choice: "this thread", autoResume: false, notice: "published change" },
 ] as const)(
-  "resumes early once, then keeps the schedule when refused (auto-resume for $choice, $notice)",
+  "resumes early once across restarts, then keeps the schedule (auto-resume for $choice, $notice)",
   ({ autoResume, notice }) =>
     Effect.gen(function* () {
       yield* TestClock.setTime(DateTime.toEpochMillis(startedAt));
@@ -52,6 +54,7 @@ it.effect.each([
         turns,
       });
       let full = true;
+      let email = "person@example.com";
       const read = (checkedAt: DateTime.Utc): ServerProvider => ({
         instanceId,
         driver,
@@ -59,7 +62,7 @@ it.effect.each([
         installed: true,
         status: "ready",
         version: null,
-        auth: { status: "authenticated", email: "person@example.com" },
+        auth: { status: "authenticated", email },
         checkedAt: DateTime.formatIso(checkedAt),
         models: [],
         slashCommands: [],
@@ -111,22 +114,24 @@ it.effect.each([
         }),
       });
       const sweeps = new Map<string, Effect.Effect<void>>();
-      const layerTest = Layer.merge(
-        Layer.effectDiscard(EarlyQuotaResumeWorker.start()).pipe(
-          Layer.provide(Layer.merge(layerRegistry, layerBackground)),
+      const startWorker = Effect.gen(function* () {
+        const scope = yield* Scope.make();
+        yield* EarlyQuotaResumeWorker.start().pipe(
+          Effect.provide(Layer.merge(layerRegistry, layerBackground)),
+          Scope.provide(scope),
+        );
+        return Scope.close(scope, Exit.void);
+      });
+      const layerTest = UsageLimitRecoveryWorker.layer.pipe(
+        Layer.provide(
+          Layer.succeed(Scheduler.Scheduler, {
+            register: <E, R>(name: string, work: Effect.Effect<void, E, R>) =>
+              Effect.gen(function* () {
+                const context = yield* Effect.context<R>();
+                sweeps.set(name, work.pipe(Effect.provideContext(context), Effect.orDie));
+              }),
+          }),
         ),
-        UsageLimitRecoveryWorker.layer.pipe(
-          Layer.provide(
-            Layer.succeed(Scheduler.Scheduler, {
-              register: <E, R>(name: string, work: Effect.Effect<void, E, R>) =>
-                Effect.gen(function* () {
-                  const context = yield* Effect.context<R>();
-                  sweeps.set(name, work.pipe(Effect.provideContext(context), Effect.orDie));
-                }),
-            }),
-          ),
-        ),
-      ).pipe(
         Layer.provideMerge(
           McpToolkitSupport.makeMcpTestBaseLayer({
             prefix: "t3-early-quota-resume-",
@@ -217,6 +222,12 @@ it.effect.each([
           yield* sweep;
         });
 
+        const publish = Effect.gen(function* () {
+          provider = read(yield* DateTime.now);
+          yield* Queue.offer(changes, [provider]);
+        });
+
+        let stopWorker = yield* startWorker;
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make("create"),
@@ -255,12 +266,46 @@ it.effect.each([
             type: "thread.metadata.update",
             commandId: CommandId.make("resume-this-thread"),
             threadId,
-            limitRecovery: { runId: stopped, resetAt, autoResume: true, snooze: true },
+            limitRecovery: { runId: stopped, resetAt, autoResume: true, snooze: false },
           });
         }
         const waiting = (yield* projection).thread;
         assert.deepInclude(waiting.limitRecovery, { runId: stopped, resetAt, autoResume: true });
-        assert.equal(DateTime.formatIso(waiting.snoozedUntil!), resetAt);
+        assert.equal(waiting.snoozedUntil != null, autoResume);
+        if (!autoResume) {
+          // Nothing but the schedule holds this thread, and a client can send any of these fields.
+          const id = `limit-resume-early:${Date.parse(resetAt)}:forged`;
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(id),
+            messageId: MessageId.make(id),
+            threadId,
+            usageLimitContinuationOfRunId: stopped,
+            usageLimitRecoveryRequestId: waiting.limitRecovery!.requestId!,
+            text: "Continue where you left off.",
+            attachments: [],
+            dispatchMode: { type: "start_immediately" },
+            createdBy: "agent",
+            creationSource: "server",
+          });
+          yield* worker.drain();
+          assert.lengthOf((yield* projection).runs, 1);
+        }
+
+        // After a restart, another account's free quota says nothing about this stop.
+        yield* stopWorker;
+        full = false;
+        email = "other@example.com";
+        yield* Effect.repeat(step, { times: 2 });
+        yield* publish;
+        stopWorker = yield* startWorker;
+        yield* Effect.repeat(step, { times: 9 });
+        assert.lengthOf(turns, 1);
+        assert.lengthOf(backgroundReads, 0);
+        full = true;
+        email = "person@example.com";
+        yield* publish;
+        yield* step;
 
         const secondRunning = yield* turnRunning;
         if (notice === "background read") {
@@ -275,8 +320,7 @@ it.effect.each([
           yield* Effect.repeat(step, { times: 4 });
           assert.lengthOf(turns, 1);
           full = false;
-          provider = read(yield* DateTime.now);
-          yield* Queue.offer(changes, [provider]);
+          yield* publish;
         }
         yield* stepUntil(
           "the early resume",
@@ -293,8 +337,11 @@ it.effect.each([
           stopped,
         );
 
-        // The provider refuses at once and names no reset time.
+        // The provider refuses after a few minutes, names no reset time, and the server restarts.
+        yield* Effect.repeat(step, { times: 3 });
+        yield* stopWorker;
         yield* hitLimit(1, null);
+        stopWorker = yield* startWorker;
         yield* stepUntil(
           "the refused attempt to wait for the original reset",
           projection.pipe(
@@ -317,6 +364,7 @@ it.effect.each([
           Effect.sync(() => turns.length > 2),
         );
         assert.lengthOf(turns, 3);
+        yield* stopWorker;
       }).pipe(Effect.provide(layerTest));
     }),
   30_000,

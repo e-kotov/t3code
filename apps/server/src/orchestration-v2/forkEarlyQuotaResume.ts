@@ -5,11 +5,15 @@ import type {
   OrchestrationV2ProviderFailure,
   OrchestrationV2Run,
 } from "@t3tools/contracts/orchestrationV2";
-import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { usageReports } from "@t3tools/provider-core/server/usageLimits";
 import type { ResolvedBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -19,9 +23,14 @@ const MINUTE_MS = 60_000;
 const EARLY_RESUME_PREFIX = "limit-resume-early:";
 /** Providers can report the old usage for a moment after they refuse a turn. */
 export const READING_GRACE_MS = 2 * MINUTE_MS;
-const REFUSED_WITHIN_MS = 2 * MINUTE_MS;
 const NEAR_RESET_MS = 10 * MINUTE_MS;
 const SAME_RESET_MS = 5 * MINUTE_MS;
+
+/** The command the server itself sends before the scheduled reset. No client input can set it. */
+export const AllowedEarlyResume = Context.Reference<CommandId | null>(
+  "t3/orchestration-v2/ForkAllowedEarlyResume",
+  { defaultValue: () => null },
+);
 
 export type LimitedThread = ProjectionStore.ProjectionLimitRecoveryCandidate & {
   readonly latestRunModel: string;
@@ -85,14 +94,13 @@ export const quotaAccount = (
   fingerprint: limits?.credentialFingerprint,
 });
 
-const differs = (a: string | undefined, b: string | undefined) =>
-  a !== undefined && b !== undefined && a !== b;
+const ACCOUNT_IDS = ["email", "workspaceId", "fingerprint"] as const;
 
-export const isOtherAccount = (a: QuotaAccount, b: QuotaAccount) =>
-  a.driver !== b.driver ||
-  differs(a.email, b.email) ||
-  differs(a.workspaceId, b.workspaceId) ||
-  differs(a.fingerprint, b.fingerprint);
+/** Both name the account, and nothing they both name differs. */
+export const isSameAccount = (a: QuotaAccount, b: QuotaAccount) => {
+  const shared = ACCOUNT_IDS.filter((id) => a[id] !== undefined && b[id] !== undefined);
+  return a.driver === b.driver && shared.length > 0 && shared.every((id) => a[id] === b[id]);
+};
 
 export const quotaAccountKey = (provider: ServerProvider) =>
   JSON.stringify([
@@ -135,50 +143,111 @@ export function latestQuotaReading(
   return latest;
 }
 
-/** Whether the reading shows usable quota for the model that was stopped. */
-export function readingHasRoom(
+const isBlocked = (
+  { thread }: WaitingThread,
+  provider: ServerProvider,
+  limits: ServerProviderUsageLimits,
+  nowMs: number,
+) =>
+  exhaustedUsageWindow({ ...provider, usageLimits: limits }, nowMs, thread.latestRunModel) !==
+  undefined;
+
+// Providers can stop a run just below 100%.
+const isSpent = (window: ServerProviderUsageWindow) => window.usedPercent > 95;
+
+const endsAtReset = (window: ServerProviderUsageWindow, resetMs: number) =>
+  window.resetsAt !== undefined &&
+  Math.abs(Date.parse(window.resetsAt) - resetMs) <= SAME_RESET_MS;
+
+export interface StoppingQuota {
+  readonly account: QuotaAccount;
+  readonly windowIds: ReadonlySet<string>;
+}
+
+/**
+ * The account and windows that stopped the thread, once a reading shows them spent until the
+ * scheduled reset. The matching reset time ties the reading to the account that hit the limit.
+ */
+export function findStoppingQuota(
   waiting: WaitingThread,
   provider: ServerProvider,
+  reading: QuotaReading | null,
+  nowMs: number,
+): StoppingQuota | null {
+  const sources = [
+    ...(reading?.limits.map((limits) => ({ limits, account: reading.account })) ?? []),
+    ...(provider.usageLimits
+      ? [{ limits: provider.usageLimits, account: quotaAccount(provider) }]
+      : []),
+  ];
+  for (const { limits, account } of sources) {
+    const windowIds = limits.windows
+      .filter(
+        (window) =>
+          isSpent(window) &&
+          endsAtReset(window, waiting.resetMs) &&
+          isBlocked(
+            waiting,
+            provider,
+            {
+              ...limits,
+              windows: limits.windows.map((other) => ({
+                ...other,
+                usedPercent: other === window ? 100 : 0,
+              })),
+            },
+            nowMs,
+          ),
+      )
+      .map(({ id }) => id);
+    if (windowIds.length > 0) return { account, windowIds: new Set(windowIds) };
+  }
+  return null;
+}
+
+/** Whether the windows that stopped the thread are reported as refilled and nothing else blocks it. */
+export function quotaReturned(
+  waiting: WaitingThread,
+  provider: ServerProvider,
+  stopping: StoppingQuota,
   reading: QuotaReading,
   nowMs: number,
 ): boolean {
-  return reading.limits.every((limits) => {
-    // Providers can stop a run just below 100%, so the window that stopped it counts as full
-    // for as long as it still ends at the scheduled reset.
-    const windows = limits.windows.map((window) =>
-      window.usedPercent > 95 &&
-      window.resetsAt !== undefined &&
-      Math.abs(Date.parse(window.resetsAt) - waiting.resetMs) <= SAME_RESET_MS
-        ? { ...window, usedPercent: 100 }
-        : window,
-    );
-    return (
-      exhaustedUsageWindow(
-        { ...provider, usageLimits: { ...limits, windows } },
-        nowMs,
-        waiting.thread.latestRunModel,
-      ) === undefined
-    );
-  });
+  if (!isSameAccount(stopping.account, reading.account)) return false;
+  const [complete] = reading.limits;
+  // A missing window, or one that only allows paid use, is no evidence of a reset.
+  const refilled = [...stopping.windowIds].every((id) =>
+    complete?.windows.some(
+      (window) => window.id === id && !isSpent(window) && window.overageAllowed !== true,
+    ),
+  );
+  return (
+    refilled &&
+    reading.limits.every(
+      (limits) =>
+        !limits.windows.some((window) => stopping.windowIds.has(window.id) && isSpent(window)) &&
+        !isBlocked(waiting, provider, limits, nowMs),
+    )
+  );
 }
 
-export const isEarlyQuotaResume = (command: {
-  readonly commandId: CommandId;
-  readonly creationSource?: string | undefined;
-}) => command.creationSource === "server" && command.commandId.startsWith(EARLY_RESUME_PREFIX);
-
-/** An early attempt that ended at once: the reading was wrong, so only the schedule applies now. */
+/**
+ * Whether the run was an early attempt at the same reset it now waits for. The quota had not
+ * reset, however long the attempt lasted, so only the schedule applies. The run's own message id
+ * holds the reset, which survives a restart.
+ */
 export const isRefusedEarlyAttempt = (
-  run: Pick<OrchestrationV2Run, "userMessageId" | "startedAt" | "requestedAt" | "completedAt">,
+  run: Pick<OrchestrationV2Run, "userMessageId" | "usageLimitContinuationOfRunId">,
+  resetAt: string,
 ) =>
+  run.usageLimitContinuationOfRunId !== undefined &&
   run.userMessageId.startsWith(EARLY_RESUME_PREFIX) &&
-  run.completedAt !== null &&
-  DateTime.toEpochMillis(run.completedAt) -
-    DateTime.toEpochMillis(run.startedAt ?? run.requestedAt) <
-    REFUSED_WITHIN_MS;
+  Math.abs(
+    Number.parseInt(run.userMessageId.slice(EARLY_RESUME_PREFIX.length), 10) - Date.parse(resetAt),
+  ) <= SAME_RESET_MS;
 
 const deliveryIdentity = ({ thread, runId, resetMs, recovery }: WaitingThread) =>
-  `${thread.id}:${runId}:${resetMs}:${recovery.requestId ?? "legacy"}`;
+  `${resetMs}:${thread.id}:${runId}:${recovery.requestId ?? "legacy"}`;
 
 /** Clears the snooze T3 set for this reset; null when the thread is not snoozed. */
 export function earlyWakeCommand(waiting: WaitingThread) {
@@ -225,8 +294,8 @@ export function nextQuotaPoll(input: {
   readonly driver: string;
   readonly waiting: ReadonlyArray<WaitingThread>;
   readonly readingAtMs: number | null;
-  /** The reading shows room but was taken too soon after the stop to trust. */
-  readonly roomTooSoon: boolean;
+  /** A thread still lacks a reading that shows what stopped it, or one late enough to trust. */
+  readonly needsEarlyRead: boolean;
   readonly poll: QuotaPoll | undefined;
   readonly nowMs: number;
 }): { readonly dueMs: number; readonly failures: number } | null {
@@ -244,7 +313,7 @@ export function nextQuotaPoll(input: {
   const recheckMs = Math.max(...waiting.map((entry) => entry.stoppedMs)) + READING_GRACE_MS;
   return {
     dueMs:
-      input.roomTooSoon && (poll?.atMs ?? 0) < recheckMs ? Math.min(dueMs, recheckMs) : dueMs,
+      input.needsEarlyRead && (poll?.atMs ?? 0) < recheckMs ? Math.min(dueMs, recheckMs) : dueMs,
     failures,
   };
 }
