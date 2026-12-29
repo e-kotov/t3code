@@ -223,6 +223,35 @@ describe("GitHub repository page URLs", () => {
     expect(repositoryUrl(url)).toBeNull();
   });
 
+  it("recognizes the singular fork page through the strict repository parser", () => {
+    expect(repositoryUrl("https://github.com/owner/repo/fork?owner=target#form")).toBe(
+      "https://github.com/owner/repo",
+    );
+    expect(repositoryUrl("https://github.com/owner/repo/forks")).toBe(
+      "https://github.com/owner/repo",
+    );
+    expect(
+      definition.repositoryUrlFromPage(
+        new URL("https://code.example.test:8443/acme/repo/fork"),
+        true,
+      ),
+    ).toBe("https://code.example.test:8443/acme/repo");
+    for (const url of [
+      "https://github.com/fork/repo/fork",
+      "https://github.com/settings/repo/fork",
+      "https://github.com/FORK/repo/fork",
+      "https://github.com/%66ork/repo/fork",
+      "https://github.com/owner/%2e%2e/fork",
+      "https://github.com/owner/repo%2edot/fork",
+      "https://github.com/a%2Fb/repo/fork",
+      "https://github.com/owner/repo/fork-extra",
+      "https://github-com.example.test/owner/repo/fork",
+      "https://code.example.test/acme/repo/fork",
+    ]) {
+      expect(repositoryUrl(url), url).toBeNull();
+    }
+  });
+
   it("normalizes repository pages and bare URLs while leaving reserved and unknown paths alone", () => {
     expect(repositoryUrl("https://github.com/o/r?tab=readme-ov-file#readme")).toBe(
       "https://github.com/o/r",

@@ -27,10 +27,36 @@ describe("adf", () => {
     const document = markdownToAdf(MARKDOWN);
     expect(adfToMarkdown(document)).toBe(MARKDOWN);
     // https://github.com/pingdotgg/t3code/pull/38003#issuecomment-7101618257
-    expect(document.content?.find((node) => node.type === "taskList")?.content).toMatchObject([
+    const checklist = document.content?.find((node) => node.type === "taskList");
+    expect(checklist?.content).toMatchObject([
       { type: "taskItem", attrs: { state: "DONE" }, content: [{ text: "shipped" }] },
       { type: "taskItem", attrs: { state: "TODO" }, content: [{ text: "review" }] },
     ]);
+    const taskIds = [
+      checklist?.attrs?.["localId"],
+      ...(checklist?.content ?? []).map((item) => item.attrs?.["localId"]),
+    ];
+    expect(new Set(taskIds).size).toBe(taskIds.length);
+  });
+
+  it("assigns deterministic string IDs across distinct task lists and preserves state", () => {
+    const markdown = "- [x] first\n- [ ] second\n\nBetween lists.\n\n- [ ] third\n- [x] fourth";
+    const document = markdownToAdf(markdown);
+    const lists = document.content?.filter((node) => node.type === "taskList") ?? [];
+    expect(lists).toHaveLength(2);
+    const ids = lists.flatMap((list) => [
+      list.attrs?.["localId"],
+      ...(list.content ?? []).map((item) => item.attrs?.["localId"]),
+    ]);
+    expect(ids).toHaveLength(6);
+    expect(ids.every((id) => typeof id === "string" && id.length > 0)).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(lists.map((list) => list.content?.map((item) => item.attrs?.["state"]))).toEqual([
+      ["DONE", "TODO"],
+      ["TODO", "DONE"],
+    ]);
+    expect(markdownToAdf(markdown)).toEqual(document);
+    expect(adfToMarkdown(document)).toBe(markdown);
   });
 
   it("reads what markdown cannot say as text and reports it as unwritable", () => {
