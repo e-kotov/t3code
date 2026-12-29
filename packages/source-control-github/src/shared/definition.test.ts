@@ -252,6 +252,36 @@ describe("GitHub repository page URLs", () => {
     }
   });
 
+  it.each(["insights", "custom-properties", "attestations"])(
+    "recognizes strict additional page %s without claiming reserved owners",
+    (page) => {
+      expect(repositoryUrl(`https://github.com/acme/repo/${page}/details?x=1#top`)).toBe(
+        "https://github.com/acme/repo",
+      );
+      expect(
+        definition.repositoryUrlFromPage(
+          new URL(`https://code.example.test:8443/acme/repo/${page}?x=1#top`),
+          true,
+        ),
+      ).toBe("https://code.example.test:8443/acme/repo");
+      for (const url of [
+        `https://github.com/Settings/repo/${page}`,
+        `https://github.com/INSIGHTS/repo/${page}`,
+        `https://github.com/Custom-Properties/repo/${page}`,
+        `https://github.com/ATTESTATIONS/repo/${page}`,
+        `https://github.com/%69nsights/repo/${page}`,
+        `https://github.com/a%2Fb/repo/${page}`,
+        `https://github.com/acme/r%23po/${page}`,
+        `https://github.com/acme/r%2epo/${page}`,
+        `https://github.com/acme/%2e%2e/${page}`,
+        `https://github.com/acme/repo/${page}-extra`,
+        `https://example.test/acme/repo/${page}`,
+      ]) {
+        expect(repositoryUrl(url), url).toBeNull();
+      }
+    },
+  );
+
   it("normalizes repository pages and bare URLs while leaving reserved and unknown paths alone", () => {
     expect(repositoryUrl("https://github.com/o/r?tab=readme-ov-file#readme")).toBe(
       "https://github.com/o/r",

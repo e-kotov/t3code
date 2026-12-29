@@ -34,11 +34,18 @@ export function assertPiSettledTokenUsage(
 ) {
   const expected: Array<Record<string, unknown>> = [];
   let messageUsage: unknown;
+  let model: unknown;
   for (const entry of transcript.entries) {
     if (entry.type !== "emit_inbound") continue;
     const usage = field(entry.frame, "usage");
     if (field(entry.frame, "type") === "message_update" && field(usage, "totalTokens") !== 0) {
       messageUsage = usage;
+    }
+    if (
+      field(entry.frame, "type") === "response" &&
+      field(entry.frame, "command") === "get_state"
+    ) {
+      model = field(field(entry.frame, "data"), "model");
     }
     if (
       field(entry.frame, "type") === "response" &&
@@ -51,6 +58,8 @@ export function assertPiSettledTokenUsage(
         maxTokens: field(contextUsage, "contextWindow"),
         inputTokens: count("input") + count("cacheRead") + count("cacheWrite"),
         cachedInputTokens: count("cacheRead"),
+        cacheCreationTokens: count("cacheWrite"),
+        cacheScopeKey: `pi:${String(field(model, "provider"))}/${String(field(model, "id"))}`,
         outputTokens: count("output"),
       });
     }

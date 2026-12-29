@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as CliError from "effect/cli/CliError";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Ref from "effect/Ref";
 import * as Logger from "effect/Logger";
@@ -145,9 +146,28 @@ describe("runMigrations", () => {
         VALUES (${newerMigrationId}, 'NewerV2Migration')
       `;
 
+      const before = yield* history;
       const failure = yield* Effect.flip(runMigrations());
       assert.equal(failure._tag, "MigrationError");
       assert.include(failure.message, `${newerMigrationId}_NewerV2Migration`);
+      assert.equal(CliError.getUserMessage(failure), failure.message);
+      if (failure._tag === "MigrationError") assert.equal(failure.kind, "BadState");
+      assert.deepStrictEqual(yield* history, before);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("keeps unexpected SQL errors out of the concise migration-history message path", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TABLE effect_sql_migrations (unexpected TEXT)`;
+      yield* sql`INSERT INTO effect_sql_migrations VALUES ('untouched')`;
+
+      const failure = yield* Effect.flip(runMigrations());
+      assert.equal(failure._tag, "SqlError");
+      assert.isUndefined(CliError.getUserMessage(failure));
+      assert.deepStrictEqual(yield* sql`SELECT * FROM effect_sql_migrations`, [
+        { unexpected: "untouched" },
+      ]);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 

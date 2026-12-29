@@ -80,6 +80,33 @@ describe("Hyprland capture config edits", () => {
   ] as const)("does not steal an existing %s shortcut", (format, source) => {
     expect(() => editCaptureConfig(source, format, app, "install")).toThrow("already used");
   });
+  it.each([
+    ["hyprland", "bind = CTRL_SHIFT, 2, exec, kitty\n", "Ctrl+Shift+2"],
+    ["hyprland", "bind = MOD1, Y, exec, kitty\n", "Alt+Y"],
+    ["hyprland", "bind = MOD4, Y, exec, kitty\n", "Super+Y"],
+    ["hyprland-lua", 'hl.bind("LOGO + CTRL + Y", hl.dsp.exec_cmd("kitty"))\n', "Super+Ctrl+Y"],
+    ["hyprland-lua", 'hl.bind("WIN CTRL Y", hl.dsp.exec_cmd("kitty"))\n', "Super+Ctrl+Y"],
+  ] as const)("refuses aliased occupied %s keys: %s", (format, source, keys) => {
+    expect(() => editCaptureConfig(source, format, app, "install", keys)).toThrow("already used");
+  });
+
+  it.each([
+    ["hyprland", `bind = MOD4_CTRL, Y, global, ${app}:capture-window\n`],
+    ["hyprland-lua", `hl.bind("LOGO CTRL Y", hl.dsp.global("${app}:capture-window"))\n`],
+  ] as const)(
+    "recognizes existing aliased %s capture without rewriting unrelated keys",
+    (format, capture) => {
+      const unrelated =
+        format === "hyprland"
+          ? "bind = CTRL, Super_L, exec, kitty\n"
+          : 'hl.bind("CTRL + Super_L", hl.dsp.exec_cmd("kitty"))\n';
+      const before = unrelated + capture;
+      const installed = editCaptureConfig(before, format, app, "install");
+      expect(installed.after).toBe(before);
+      expect(installed.shortcut).toBe("Ctrl+Super+Y");
+      expect(editCaptureConfig(before, format, app, "remove").after).toBe(unrelated);
+    },
+  );
   it("recognizes a described binding as this app's capture binding", () => {
     const source = `bindd = CTRL SHIFT, 2, Capture window, global, ${app}:capture-window\n`;
     expect(editCaptureConfig(source, "hyprland", app, "install").after).toBe(source);

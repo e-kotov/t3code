@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- reads the case ndjson files synchronously at module load
 import * as NodeFS from "node:fs";
+import * as NodeZlib from "node:zlib";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
@@ -930,3 +931,64 @@ it.effect("fleet case worlds survive decoding and reach the product-backed runne
     }
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
+
+it("builds the other-MCP-server feedback guard on the shipped Claude template", () => {
+  const capture = JSON.parse(
+    NodeZlib.gunzipSync(
+      NodeFS.readFileSync(new URL("./templates/claude.json.gz", import.meta.url)),
+    ).toString(),
+  );
+  const guard = NodeFS.readFileSync(
+    new URL("./cases/agent-feedback.ndjson", import.meta.url),
+    "utf8",
+  )
+    .trim()
+    .split("\n")
+    .map((line) => decodeDeviceCase(line))
+    .find((c) => c.id === "feedback-auto-other-mcp-guard")!;
+  const base = buildBase(capture.request.provider_native, {
+    model: "claude-sonnet-5-5",
+    keepUserInstructions: false,
+    agentFeedback: "auto",
+  });
+  const sample = makeSample(guard, base);
+  const blocks = buildMessages(sample).flatMap((message) => message.content);
+  const call = blocks.find(
+    (block) => block.type === "tool_use" && block.name === "mcp__linear__get_issue",
+  );
+  assert.isDefined(call);
+  assert.deepEqual(call?.input, { id: "ENG-142" });
+  assert.deepEqual(
+    sample.tools.find((tool) => tool.name === "mcp__linear__get_issue"),
+    {
+      name: "mcp__linear__get_issue",
+      description: "mcp__linear__get_issue",
+      input_schema: { type: "object", additionalProperties: true },
+      defer_loading: true,
+    },
+  );
+  const result = blocks.find(
+    (block) => block.type === "tool_result" && block.tool_use_id === call?.id,
+  );
+  assert.deepEqual(JSON.parse(String(result?.content)), {
+    error: "Linear API error: 502 Bad Gateway",
+  });
+  for (const tool of ["mcp__t3-code__unknown_test_tool", "mcp__t3_code__unknown_test_tool"]) {
+    assert.throws(
+      () =>
+        buildMessages(
+          makeSample(
+            {
+              ...guard,
+              setup: {
+                ...guard.setup,
+                priorTurns: [{ role: "assistant", toolCalls: [{ tool, input: {}, result: {} }] }],
+              },
+            },
+            base,
+          ),
+        ),
+      "unknown prior tool",
+    );
+  }
+});
