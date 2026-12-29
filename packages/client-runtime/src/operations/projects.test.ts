@@ -329,6 +329,44 @@ describe("add project shared logic", () => {
     }
   });
 
+  it.each([
+    [
+      "https://bitbucket.org/workspace/repo/raw/main/README.md",
+      "https://bitbucket.org/workspace/repo",
+    ],
+    [
+      "https://bitbucket.org/workspace/repo/annotate/main/README.md",
+      "https://bitbucket.org/workspace/repo",
+    ],
+    [
+      "https://bitbucket.org/workspace/repo/history-node/main/README.md",
+      "https://bitbucket.org/workspace/repo",
+    ],
+    [
+      "https://bitbucket.org/workspace/repo/diff/README.md?diff1=abc&diff2=def",
+      "https://bitbucket.org/workspace/repo",
+    ],
+    [
+      "https://alice:example@bitbucket.org:8443/workspace/repo/raw/main/README.md",
+      "https://alice:example@bitbucket.org:8443/workspace/repo",
+    ],
+  ])("normalizes a Bitbucket Cloud file page %s", (page, repository) => {
+    expect(normalizePastedCloneUrl(page)).toBe(repository);
+  });
+
+  it.each([
+    "https://bitbucket.org/Account/settings/raw/main",
+    "https://bitbucket.org/%61ccount/settings/raw/main",
+    "https://bitbucket.org/workspace/repo%2Fother/raw/main",
+    "https://bitbucket.org/workspace/repo%20other/raw/main",
+    "https://bitbucket.org/workspace/workspace/raw/main",
+    "https://bitbucket.org/workspace/repo.git/raw/main",
+    "https://bitbucket.org/workspace/repo/raw-extra",
+    "https://bitbucket.example.test/workspace/repo/raw/main",
+  ])("does not claim unrelated Bitbucket file page %s", (url) => {
+    expect(normalizePastedCloneUrl(url)).toBe(url);
+  });
+
   it("clones the repository from any page of an Azure DevOps repository", () => {
     for (const repositoryUrl of [
       "https://dev.azure.com/org/My%20Project/_git/repo",
