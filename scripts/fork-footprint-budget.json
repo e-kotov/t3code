@@ -1505,7 +1505,7 @@
     "packages/shared/src/serverSettings.ts": 27,
     "packages/shared/src/sidebarRowLayout.ts": 10,
     "packages/shared/src/threadFindText.test.ts": 44,
-    "packages/shared/src/threadLinks.test.ts": 40,
+    "packages/shared/src/threadLinks.test.ts": 41,
     "packages/shared/src/threadLinks.ts": 103,
     "packages/shared/src/usageLimits.test.ts": 154,
     "packages/shared/src/usageLimits.ts": 270,
