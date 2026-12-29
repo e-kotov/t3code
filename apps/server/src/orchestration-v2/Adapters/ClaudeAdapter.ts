@@ -2727,6 +2727,7 @@ export const makeClaudeQueryRunner = (
           ),
         ),
         exited: Effect.promise(() => processExit ?? Promise.resolve()),
+        initialization: Effect.promise(() => queryRuntime.initializationResult()),
       } satisfies ClaudeAgentSdkQuerySession;
     });
 

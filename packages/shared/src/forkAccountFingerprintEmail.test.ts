@@ -3,7 +3,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { forkEmailFingerprint } from "./forkAccountFingerprintEmail.ts";
+import { forkEmailFingerprint, forkQuotaAccountId } from "./forkAccountFingerprintEmail.ts";
 import {
   collectLimitAccounts,
   collectProviderUsageLimits,
@@ -175,5 +175,33 @@ describe("forkFingerprintEmailResolver", () => {
       machine("Cluster", [opencode()]),
     ];
     expect(accountsOf(machines)).toEqual(["Cluster", "Mac"]);
+  });
+});
+
+describe("forkQuotaAccountId", () => {
+  const driver = ProviderDriverKind.make("codex");
+
+  it("names one account and workspace without storing the address", () => {
+    const id = forkQuotaAccountId({ driver, email: "A1@example.com ", workspaceId: "one" });
+    expect(id).toMatch(/^[0-9a-f]{64}$/);
+    expect(forkQuotaAccountId({ driver, email: "a1@example.com", workspaceId: "one" })).toBe(id);
+    for (const other of [
+      { driver, email: "a2@example.com", workspaceId: "one" },
+      { driver, email: "a1@example.com", workspaceId: "two" },
+      { driver, email: "a1@example.com" },
+      { driver: ProviderDriverKind.make("claudeAgent"), email: "a1@example.com" },
+    ]) {
+      expect(forkQuotaAccountId(other)).not.toBe(id);
+    }
+  });
+
+  it("is undefined when nothing, or two different sign-ins, name the account", () => {
+    expect(forkQuotaAccountId({ driver })).toBeUndefined();
+    const switched = provider({ instanceId: "a", email: "a2@example.com", fingerprint: FP_A1 });
+    const report = { driver: switched.driver, usageLimits: switched.usageLimits };
+    expect(forkQuotaAccountId({ ...report, email: "a2@example.com" })).toBeUndefined();
+    expect(forkQuotaAccountId({ ...report, email: "a1@example.com" })).toBe(
+      forkQuotaAccountId(report),
+    );
   });
 });
