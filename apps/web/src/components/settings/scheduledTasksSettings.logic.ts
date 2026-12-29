@@ -6,6 +6,7 @@ import type { RuntimeMode, ProviderInteractionMode } from "@t3tools/contracts/pr
 import {
   isWebhookDedupeTemplate,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
+  scheduledTaskEffectiveIntervalMs,
   scheduledTaskThreadMode,
   type ScheduledTask,
   type ScheduledTaskSchedule,
@@ -54,10 +55,11 @@ export function scheduleLabel(
     );
   }
   if (schedule.type === "interval") {
-    const minutes = schedule.everyMs / 60_000;
+    const everyMs = scheduledTaskEffectiveIntervalMs(schedule.everyMs);
+    const minutes = everyMs / 60_000;
     return Number.isInteger(minutes)
       ? resolve(msg`Every ${{ minutes }} min`)
-      : resolve(msg`Every ${{ seconds: Math.round(schedule.everyMs / 1000) }} sec`);
+      : resolve(msg`Every ${{ seconds: Math.round(everyMs / 1000) }} sec`);
   }
   const weekdays = [...new Set(schedule.weekdays ?? [])]
     .filter((day) => day >= 0 && day <= 6)
@@ -128,6 +130,8 @@ export interface DraftState extends WebhookDedupeDraft {
   readonly runAt: string;
   /** The stored ISO run time, sent back unchanged when the field was not edited. */
   readonly savedRunAt: string;
+  /** The local input value shown when savedRunAt was captured. */
+  readonly savedRunAtLocal: string;
   readonly weekdays: ReadonlySet<number>;
   readonly projectId: string;
   readonly threadId: string;
@@ -172,6 +176,13 @@ export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver 
     { title: resolve(msg("Invalid run time")), description },
   ];
   if (draft.scheduleMode === "once") {
+    if (
+      draft.runAt !== "" &&
+      draft.savedRunAtLocal === draft.runAt &&
+      !Number.isNaN(Date.parse(draft.savedRunAt))
+    ) {
+      return [];
+    }
     const runAt = new Date(draft.runAt);
     if (Number.isNaN(runAt.getTime())) return invalidRunTime(resolve(msg("Pick a date and time.")));
     // A time skipped by a daylight saving change parses to a different clock time.
@@ -245,8 +256,9 @@ export function scheduleFromDraft(
 ): ScheduledTaskUpsertSchedule | null {
   if (scheduleDraftErrors(draft, m).length > 0) return null;
   if (draft.scheduleMode === "once") {
-    const saved = draft.savedRunAt ? new Date(draft.savedRunAt) : null;
-    if (saved !== null && toDateTimeLocalValue(saved) === draft.runAt)
+    const parsedSaved = new Date(draft.savedRunAt);
+    const saved = Number.isNaN(parsedSaved.getTime()) ? null : parsedSaved;
+    if (saved !== null && draft.savedRunAtLocal === draft.runAt)
       return { type: "once", runAt: draft.savedRunAt };
     // A `datetime-local` value has no offset. In an hour that repeats when clocks go
     // back, keep the saved time's offset; otherwise Date reads it as local time.
@@ -322,6 +334,9 @@ function workspaceDraft(strategy: ScheduledTask["workspaceStrategy"]) {
 
 export function taskToDraft(task: ScheduledTask): DraftState {
   const schedule = task.schedule;
+  const savedRunAt = schedule.type === "once" ? schedule.runAt : "";
+  const savedDate = new Date(savedRunAt);
+  const savedRunAtLocal = Number.isNaN(savedDate.getTime()) ? "" : toDateTimeLocalValue(savedDate);
   const filters = webhookFilterDrafts(schedule.type === "webhook" ? schedule.filters : undefined);
   const weekdays =
     schedule.type === "fixed_time" && schedule.weekdays && schedule.weekdays.length > 0
@@ -334,11 +349,14 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     enabled: task.enabled,
     scheduleMode: schedule.type === "fixed_time" ? "fixed" : schedule.type,
     intervalMinutes:
-      schedule.type === "interval" ? String(Math.max(1, schedule.everyMs / 60_000)) : "15",
+      schedule.type === "interval"
+        ? String(scheduledTaskEffectiveIntervalMs(schedule.everyMs) / 60_000)
+        : "15",
     // A time input shows nothing for an unpadded hour such as 9:05, which agents may save.
     timeOfDay: schedule.type === "fixed_time" ? schedule.timeOfDay.padStart(5, "0") : "09:00",
-    runAt: schedule.type === "once" ? toDateTimeLocalValue(new Date(schedule.runAt)) : "",
-    savedRunAt: schedule.type === "once" ? schedule.runAt : "",
+    runAt: savedRunAtLocal,
+    savedRunAt,
+    savedRunAtLocal,
     weekdays,
     projectId: task.projectId,
     threadId: task.threadId ?? "",

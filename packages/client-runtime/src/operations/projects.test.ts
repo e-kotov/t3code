@@ -59,6 +59,11 @@ describe("add project shared logic", () => {
     ]) {
       expect(normalizePastedCloneUrl(command)).toBe(url);
     }
+    expect(normalizePastedCloneUrl("gh repo clone my_org/repo")).toBe(
+      "https://github.com/my_org/repo.git",
+    );
+    expect(normalizePastedCloneUrl("my_org/repo")).toBe("my_org/repo");
+    expect(normalizePastedCloneUrl("git clone my_org/repo")).toBe("git clone my_org/repo");
     for (const command of [
       "gh\nrepo clone octocat/Hello-World",
       "gh repo\nclone octocat/Hello-World",
@@ -69,7 +74,8 @@ describe("add project shared logic", () => {
       'gh repo clone "octocat/Hello-World"',
       "gh repo clone octocat/Hello-World;pwd",
       "gh repo clone $(pwd)",
-      "gh repo clone my_org/repo",
+      "gh repo clone _org/repo",
+      "gh repo clone org_/repo",
       "gh repo clone enterprise.example/octocat/Hello-World",
       "gh repo clone https://github.com/octocat/Hello-World",
     ]) {
