@@ -241,6 +241,7 @@ const EMPTY_DRAFT: DraftState = {
   timeOfDay: "09:00",
   runAt: "",
   savedRunAt: "",
+  savedRunAtLocal: "",
   weekdays: new Set([1, 2, 3, 4, 5]),
   projectId: "",
   threadId: "",
@@ -2311,6 +2312,7 @@ function ScheduledTaskEditorForm({
                           : {
                               runAt: toDateTimeLocalValue(suggested),
                               savedRunAt: suggested.toISOString(),
+                              savedRunAtLocal: toDateTimeLocalValue(suggested),
                             }),
                         prompt:
                           mode === "webhook" && !current.prompt.trim()

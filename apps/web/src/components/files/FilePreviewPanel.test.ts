@@ -151,6 +151,25 @@ describe("workspaceAssetResource", () => {
 describe("document preview contents", () => {
   const bytes = (text: string) => new TextEncoder().encode(text).buffer;
 
+  it("renders RTF caps as scoped styling without changing the saved letters or escapes", () => {
+    const result = openRtf(
+      bytes(
+        String.raw`{\rtf1\ansi plain {\caps one & two\caps0 lower} after \caps upper\plain normal}`,
+      ),
+    );
+    if (result.type !== "document") throw new Error("Expected document");
+    const html = result.pages[0]!.html;
+    const capitals = Array.from(
+      html.matchAll(/<span data-rtf-caps>(.*?)<\/span>/g),
+      (match) => match[1],
+    );
+    expect(capitals).toEqual(["one &amp; two", "upper"]);
+    expect(html).toContain("lower");
+    expect(html).toContain("after");
+    expect(html).toContain("normal");
+    expect(html).not.toContain("ONE");
+  });
+
   it("decodes rich text formatting and Unicode without showing hidden destinations", () => {
     const result = openRtf(
       bytes(
@@ -597,6 +616,32 @@ describe("document preview contents", () => {
                 { data: { "text/plain": "\u001b[0m", "text/latex": "$z$" } },
                 { data: { "text/latex": ["a".repeat(128_001), "b".repeat(128_000)] } },
                 { data: { "text/markdown": "**preferred**", "text/latex": "a".repeat(256_001) } },
+                {
+                  data: {
+                    "text/plain": "<IPython.core.display.JSON object>",
+                    "application/json": { rows: ["a", "b"] },
+                  },
+                },
+                {
+                  data: {
+                    "text/plain": "<IPython.core.display.JSON object>",
+                    "application/json": "a".repeat(256_001),
+                  },
+                },
+                {
+                  data: {
+                    "text/plain": "<IPython.core.display.JSON object>",
+                    "application/json": Array.from({ length: 70 }).reduce<unknown>(
+                      (value) => [value],
+                      0,
+                    ),
+                  },
+                },
+                { output_type: "display_data", data: { "application/json": ["a", "b"] } },
+                { data: { "application/json": null } },
+                { data: { "application/json": "<script>literal</script>" } },
+                { data: { "text/plain": "ordinary text", "application/json": { a: 1 } } },
+                { data: { "text/latex": "$z$", "application/json": { a: 2 } } },
                 { data: { "text/plain": "", "text/markdown": "**ready**" } },
                 {
                   data: {
@@ -670,6 +715,14 @@ describe("document preview contents", () => {
             { kind: "text", text: "$$\\frac{a}{b}$$" },
             { kind: "text", text: "$z$" },
             { kind: "text", text: "**preferred**" },
+            { kind: "text", text: '{"rows":["a","b"]}' },
+            { kind: "text", text: "<IPython.core.display.JSON object>" },
+            { kind: "text", text: "<IPython.core.display.JSON object>" },
+            { kind: "text", text: '["a","b"]' },
+            { kind: "text", text: "null" },
+            { kind: "text", text: '"<script>literal</script>"' },
+            { kind: "text", text: "ordinary text" },
+            { kind: "text", text: "$z$" },
             { kind: "text", text: "**ready**" },
             { kind: "text", text: "ANSI fallback" },
             { kind: "text", text: "Status: Done\n" },
@@ -909,6 +962,26 @@ describe("document preview contents", () => {
     const result = await openDocument(archive, "odp");
     if (result.type !== "document") throw new Error("Expected document");
     expect(result.pages.map((page) => page.html)).toEqual(["<p>Visible slide text</p>"]);
+  });
+
+  it("shows the words typed on an ODP picture", async () => {
+    // Impress saves them inside the picture, and an empty paragraph in a picture without any.
+    const png =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const picture = (words: string) =>
+      `<draw:frame><draw:image xlink:href="Pictures/photo.png" draw:mime-type="image/png">${words}</draw:image></draw:frame>`;
+    const archive = new JSZip()
+      .file("Pictures/photo.png", png, { base64: true })
+      .file(
+        "content.xml",
+        `<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:body><office:presentation><draw:page draw:name="page1">${picture("<text:p>North entrance</text:p><text:p>Opens in May</text:p>")}${picture("<text:p/>")}</draw:page></office:presentation></office:body></office:document-content>`,
+      );
+    const result = await openDocument(archive, "odp");
+    if (result.type !== "document") throw new Error("Expected document");
+    const image = `<img src="data:image/png;base64,${png}" alt="">`;
+    expect(result.pages.map((page) => page.html)).toEqual([
+      `${image}<p>North entrance</p><p>Opens in May</p>${image}`,
+    ]);
   });
 
   it("shows each ODP slide's name for a slide name field", async () => {

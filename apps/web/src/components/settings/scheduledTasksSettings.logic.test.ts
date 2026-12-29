@@ -17,6 +17,7 @@ import {
   changeDraftProject,
   matchesScheduledTaskScope,
   scheduleFromDraft,
+  scheduleLabel,
   taskToDraft,
 } from "./scheduledTasksSettings.logic";
 
@@ -149,17 +150,44 @@ describe("fixed-time scheduled tasks", () => {
   });
 });
 
+describe("legacy interval display", () => {
+  it.each([
+    { stored: 30_000, effective: 60_000, label: "Every 1 min" },
+    { stored: 90_000, effective: 90_000, label: "Every 90 sec" },
+    { stored: 120_000, effective: 120_000, label: "Every 2 min" },
+  ])("shows the effective interval ($stored)", ({ stored, effective, label }) => {
+    const schedule = { type: "interval", everyMs: stored } as const;
+    expect(scheduleLabel(schedule, "24-hour", undefined, undefined, undefined, "en-US")).toBe(
+      label,
+    );
+    const draft = taskToDraft({ ...legacyTask, schedule });
+    expect(scheduleFromDraft({ ...draft, title: "Renamed" })).toEqual({
+      type: "interval",
+      everyMs: effective,
+    });
+  });
+});
+
 describe("one-time scheduled tasks", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it("round-trips the run time through the local date-time input", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
     const runAt = "2026-11-03T17:00:42.000Z";
     const draft = taskToDraft({ ...legacyTask, schedule: { type: "once", runAt } });
     expect(draft.scheduleMode).toBe("once");
     expect(scheduleFromDraft(draft)).toEqual({ type: "once", runAt });
+    vi.stubEnv("TZ", "America/New_York");
+    expect(scheduleFromDraft({ ...draft, title: "Renamed" })).toEqual({ type: "once", runAt });
     const moved = scheduleFromDraft({ ...draft, runAt: "2026-11-04T09:30" });
     expect(moved).toEqual({ type: "once", runAt: new Date("2026-11-04T09:30").toISOString() });
     expect(scheduleFromDraft({ ...draft, runAt: "" })).toBeNull();
+  });
+
+  it("does not accept an invalid stored instant", () => {
+    const draft = taskToDraft({ ...legacyTask, schedule: { type: "once", runAt: "invalid" } });
+    expect(draft.runAt).toBe("");
+    expect(scheduleFromDraft(draft)).toBeNull();
   });
 
   it("rejects a time skipped by daylight saving", () => {

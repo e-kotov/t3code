@@ -152,6 +152,9 @@ export function parseAddProjectRemoteSource(
 }
 
 const REPOSITORY_SHORTHAND = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]+(?:\.git)?$/;
+// An explicitly pasted gh repo clone can name an enterprise managed user (octocat_acme).
+const GH_ENTERPRISE_REPOSITORY_SHORTHAND =
+  /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,37}[A-Za-z0-9-])?\/[A-Za-z0-9._-]+(?:\.git)?$/;
 
 /**
  * The clone URL of `owner/name` on the public host of the host a repository reads as before it
@@ -221,8 +224,14 @@ export function normalizePastedCloneUrl(input: string, known?: KnownSourceContro
   const trimmed = input
     .trim()
     .replace(/^git[ \t]+clone[ \t]+(?=(?:https?:\/\/|ssh:\/\/|git@)[^\s"'&;|<>`$()\\]+$)/, "");
-  const shorthand = /^gh[ \t]+repo[ \t]+clone[ \t]+([^\s]+)$/.exec(trimmed)?.[1] ?? trimmed;
-  if (REPOSITORY_SHORTHAND.test(shorthand)) return defaultHostCloneUrl(shorthand) ?? trimmed;
+  const ghClone = /^gh[ \t]+repo[ \t]+clone[ \t]+([^\s]+)$/.exec(trimmed)?.[1];
+  const shorthand = ghClone ?? trimmed;
+  if (
+    REPOSITORY_SHORTHAND.test(shorthand) ||
+    (ghClone !== undefined && GH_ENTERPRISE_REPOSITORY_SHORTHAND.test(shorthand))
+  ) {
+    return defaultHostCloneUrl(shorthand) ?? trimmed;
+  }
   return (
     sourceControlClients.repositoryUrlFromPage(
       trimmed,
