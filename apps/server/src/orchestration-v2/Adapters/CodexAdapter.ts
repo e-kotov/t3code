@@ -33,15 +33,6 @@ import {
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import type { CodexEffectiveRuntime } from "../../provider/CodexManagedRuntime.ts";
 import { classifyCodexManagedError } from "../../provider/CodexManagedErrors.ts";
-import {
-  captureForkCodexQuotaAfterTerminal,
-  forkCodexNativeOrdinaryRoute,
-  registerForkCodexQuotaAccountNotifications,
-} from "./forkCodexOrdinaryQuotaRpc.ts";
-import {
-  makeForkCodexOrdinaryQuotaObserver,
-  type ForkCodexQuotaIdentity,
-} from "./forkCodexOrdinaryQuotaObservation.ts";
 import { makeForkCodexQuotaProtocolPrivacy } from "./forkCodexQuotaProtocolPrivacy.ts";
 import {
   buildCodexInitializeParams,
@@ -2557,7 +2548,6 @@ export const createCodexAdapter = Effect.fn("CodexAdapter.createCodexAdapter")(f
     CodexAdapterOptions,
     | "onUsageLimits"
     | "usageLogin"
-    | "forkQuotaIdentity"
     | "resolveRuntime"
     | "compatibility"
     | "models"
@@ -2628,7 +2618,6 @@ export interface CodexAdapterOptions {
   readonly clientFactory: CodexAppServerClientFactoryShape;
   readonly onUsageLimits?: ManagedServerProvider["applyUsageLimits"];
   readonly usageLogin?: () => { readonly account: string };
-  readonly forkQuotaIdentity?: () => ForkCodexQuotaIdentity | undefined;
   /** The provider's published models, read per turn for catalog defaults. */
   readonly models?: Effect.Effect<ReadonlyArray<ServerProviderModel>>;
   /** Enabled skills per workspace, shared with the driver's scan for the composer. */
@@ -2692,13 +2681,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
     openSession: Effect.fn("CodexAdapter.openSession")(
       function* (input) {
         const usageLogin = adapterOptions.usageLogin?.();
-        const ordinaryQuota = makeForkCodexOrdinaryQuotaObserver({
-          providerInstanceId: adapterOptions.instanceId,
-          providerSessionId: input.providerSessionId,
-          login: adapterOptions.forkQuotaIdentity?.(),
-          currentLogin: () => adapterOptions.forkQuotaIdentity?.(),
-        });
-        yield* Effect.addFinalizer(() => Effect.sync(ordinaryQuota.invalidate));
         const isUsageLoginCurrent = (retryLogin?: ServerProviderAuth) => {
           const current = adapterOptions.usageLogin?.();
           // A sibling can confirm a new login before this alias finishes probing.
@@ -6518,10 +6500,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           }).pipe(Effect.orDie),
         );
 
-        yield* registerForkCodexQuotaAccountNotifications(client, ordinaryQuota.invalidate);
         yield* client.handleServerNotification("account/rateLimits/updated", (payload) =>
           Effect.gen(function* () {
-            ordinaryQuota.noteQuotaMutation(DateTime.toEpochMillis(yield* DateTime.now));
             const previous = yield* Ref.getAndUpdate(rateLimitSnapshot, (previous) =>
               mergeCodexRateLimits(previous, payload.rateLimits),
             );
@@ -6614,14 +6594,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         );
 
         yield* client.handleServerNotification("thread/settings/updated", (payload) =>
-          Effect.sync(() => {
-            ordinaryQuota.noteNativeSettings(
-              payload.threadId,
-              payload.threadSettings.modelProvider,
-              payload.threadSettings.model,
-            );
-            reroutedThreads.delete(payload.threadId);
-          }).pipe(
+          Effect.sync(() => reroutedThreads.delete(payload.threadId)).pipe(
             Effect.andThen(
               updateSubagentSelection(
                 payload.threadId,
@@ -6634,7 +6607,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         );
         yield* client.handleServerNotification("model/rerouted", (payload) =>
           Effect.sync(() => {
-            ordinaryQuota.noteNativeClosed(payload.threadId);
             reroutedTurnModels.set(payload.turnId, payload.toModel);
             reroutedThreads.add(payload.threadId);
           }).pipe(Effect.andThen(updateSubagentSelection(payload.threadId, payload.toModel))),
@@ -6999,7 +6971,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const closing = threadClosings.get(payload.threadId);
             threadClosings.delete(payload.threadId);
             loadedConfig.delete(payload.threadId);
-            ordinaryQuota.noteNativeClosed(payload.threadId);
             endMcpStartupLoad(payload.threadId);
             const closedThread = rootProviderThreads.get(payload.threadId);
             if (closedThread !== undefined) threadCwds.delete(closedThread.id);
@@ -8318,14 +8289,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             yield* Ref.update(limitedTurnItems, (items) =>
               new Map(items).set(context.providerThread.id, item),
             );
-            yield* captureForkCodexQuotaAfterTerminal({
-              observer: ordinaryQuota,
-              turn: context.input,
-              failure: current.failure,
-              client,
-              rateLimitSnapshot,
-              scope,
-            });
           }
         });
 
@@ -9529,10 +9492,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 }
               }),
             ),
-            Effect.tap((response) =>
+            Effect.tap(() =>
               Effect.sync(() => {
                 archivedThreads.delete(threadId);
-                ordinaryQuota.noteNativeLoad(threadId, response);
                 recordLoad(
                   threadId,
                   mcpServerNames,
@@ -9694,15 +9656,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               ...(yield* Ref.get(settledTurns)),
               ...(yield* Ref.get(activeTurns)),
             ]);
-            ordinaryQuota.noteStart(
-              turnInput,
-              forkCodexNativeOrdinaryRoute(
-                config,
-                resolvedRuntime?.environment ?? adapterOptions.environment,
-              ),
-              threadId,
-              turnStartParams.model ?? undefined,
-            );
             return { pendingTurn, turnStartParams, previousTurns };
           },
           (effect, threadId) => withRetryDeadline(effect, threadId),
@@ -10258,7 +10211,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           },
           events: Stream.fromEffectRepeat(Queue.take(events)),
           isUsageLoginCurrent,
-          ...ordinaryQuota.runtimeHooks(),
           onTurnItemDelivered: (item) => {
             undeliveredResults.delete(item);
           },
@@ -10364,7 +10316,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   .pipe(
                     Effect.tap((response) =>
                       Effect.sync(() => {
-                        ordinaryQuota.noteNativeLoad(response.thread.id, response);
                         recordLoad(
                           response.thread.id,
                           mcpServerNames,

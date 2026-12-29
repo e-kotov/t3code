@@ -311,6 +311,7 @@ import {
   retryableCachePolicyRejection,
 } from "./ThreadCachePolicyDispatch.ts";
 import { unsafeCacheWarmingDispatch } from "./CacheWarmingDispatchGuard.ts";
+import { isEarlyQuotaResume } from "./forkEarlyQuotaResume.ts";
 
 const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
@@ -9136,7 +9137,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         recovery.runId !== run.id ||
         recovery.resetAt !==
           usageLimitRecoveryResetAt(run, projection.runs, projection.turnItems) ||
-        Date.parse(recovery.resetAt) > DateTime.toEpochMillis(now) ||
+        (Date.parse(recovery.resetAt) > DateTime.toEpochMillis(now) &&
+          !isEarlyQuotaResume(command)) ||
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
         projection.thread.settledOverride === "settled" ||

@@ -81,7 +81,6 @@
         "apps/web/src/components/settings/ForkProviderQuotaPlanRow.browser.test.tsx",
         "apps/server/src/provider/forkAntigravityQuotaIdentity.test.ts",
         "apps/server/src/provider/CodexProvider.usageLimits.test.ts",
-        "apps/server/src/orchestration-v2/Adapters/forkCodexOrdinaryQuotaObservation.test.ts",
         "apps/server/src/orchestration-v2/Adapters/forkCodexQuotaProtocolPrivacy.test.ts",
         "packages/shared/src/antigravityUsagePool.test.ts",
         "packages/shared/src/forkAccountFingerprintEmail.test.ts",
@@ -92,6 +91,15 @@
         "apps/server/src/wrapped/ForkWrappedHistoryRetention.test.ts",
         "packages/client-runtime/src/state/forkWrappedPrivacy.test.ts",
         "apps/mobile/src/features/wrapped/forkWrappedTemporaryFile.test.ts"
+      ]
+    },
+    {
+      "id": "early-quota-resume",
+      "group": "Usage and quotas",
+      "summary": "Claude, Codex and Antigravity threads stopped by a usage limit also resume when quota returns before the scheduled reset",
+      "tests": [
+        "apps/server/src/orchestration-v2/forkEarlyQuotaResume.test.ts",
+        "apps/server/src/orchestration-v2/forkEarlyQuotaResumeWorker.test.ts"
       ]
     },
     {
