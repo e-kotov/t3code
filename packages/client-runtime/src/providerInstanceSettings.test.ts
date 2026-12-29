@@ -2,13 +2,15 @@ import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildProviderInstanceOverridePatch,
   managedInstanceLocks,
   canWriteProviderOverride,
+  planProviderInstanceUpdate,
   resolveProviderInstanceEnablement,
   resolveRemoteOperateAccess,
 } from "./providerInstanceSettings.ts";
@@ -164,5 +166,81 @@ describe("managedInstanceLocks", () => {
     expect(locks && [...locks.configKeys]).toEqual(["binaryPath"]);
     expect(locks && [...locks.environmentNames]).toEqual(["OPENAI_BASE_URL", "HTTPS_PROXY"]);
     expect(locks?.reason).toBe("Managed by Example Corp.");
+  });
+});
+
+describe("planProviderInstanceUpdate", () => {
+  it.each([
+    { generator: true, canWriteSettings: true, reset: false },
+    { generator: false, canWriteSettings: true, reset: true },
+    { generator: false, canWriteSettings: false, reset: false },
+  ])(
+    "respects disabled custom generator precedence and settings authority ($generator, $canWriteSettings)",
+    ({ generator, canWriteSettings, reset }) => {
+      const instanceId = ProviderInstanceId.make("codex");
+      const providers = [
+        { instanceId, driver: codex, enabled: true },
+      ] as unknown as ServerProvider[];
+      const settings = {
+        textGenerators: generator
+          ? {
+              [instanceId]: {
+                kind: "openaiCompatible" as const,
+                baseUrl: "http://127.0.0.1:8080/v1",
+                apiKey: "",
+                enabled: false,
+              },
+            }
+          : {},
+        textGenerationModelSelection: { instanceId, model: "selected" },
+      } satisfies Pick<ServerSettings, "textGenerators" | "textGenerationModelSelection">;
+      const { patch } = planProviderInstanceUpdate({
+        settings,
+        providers,
+        instanceId,
+        previous: { driver: codex, enabled: true },
+        next: { driver: codex, enabled: false },
+        canWriteSettings,
+      });
+      expect(patch).toEqual(
+        reset
+          ? { textGenerationModelSelection: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection }
+          : {},
+      );
+    },
+  );
+
+  it("keeps a text generator selection when the first enabled provider is turned off", () => {
+    const instanceId = ProviderInstanceId.make("codex");
+    const providers = ["codex", "claudeAgent"].map((id) => ({
+      instanceId: ProviderInstanceId.make(id),
+      driver: ProviderDriverKind.make(id),
+      enabled: true,
+    })) as unknown as ServerProvider[];
+    const settings = {
+      textGenerators: {
+        [ProviderInstanceId.make("my-title-generator")]: {
+          kind: "openaiCompatible",
+          baseUrl: "http://127.0.0.1:8080/v1",
+          apiKey: "",
+          enabled: true,
+        },
+      },
+      textGenerationModelSelection: {
+        instanceId: ProviderInstanceId.make("my-title-generator"),
+        model: "my-title-model",
+      },
+    } satisfies Pick<ServerSettings, "textGenerators" | "textGenerationModelSelection">;
+
+    const { patch } = planProviderInstanceUpdate({
+      settings,
+      providers,
+      instanceId,
+      previous: { driver: codex, enabled: true },
+      next: { driver: codex, enabled: false },
+      canWriteSettings: true,
+    });
+
+    expect(patch).toEqual({});
   });
 });
