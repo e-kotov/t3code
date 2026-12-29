@@ -44,6 +44,22 @@ it("searches a descriptive file link's label, not its hidden filename", () => {
   );
 });
 
+it("does not give a visible file chip a suffix because a linked image shares its basename", () => {
+  expect(
+    shownText(
+      "[![manifest](./left/manifest.json)](https://example.test) and [manifest.json](./right/manifest.json)",
+    ),
+  ).toBe("manifest and manifest.json");
+  expect(
+    shownText(
+      "[![](./left/manifest.json)](https://example.test) and [manifest.json](./right/manifest.json)",
+    ),
+  ).toBe("manifest.json and manifest.json");
+  expect(
+    shownText("![manifest](./left/manifest.json) and [manifest.json](./right/manifest.json)"),
+  ).toContain("manifest.json · repo/right");
+});
+
 it.each([
   {
     name: "inline",

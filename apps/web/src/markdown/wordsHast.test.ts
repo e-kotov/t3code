@@ -742,6 +742,8 @@ describe("wordsHast", () => {
       // An HTML parser closes `<p>` at `<h2>`, and drops table parts outside a table.
       '<p align="center">\n<h2>Setup</h2>\ntext\n</p>',
       "text\n<td>\n\nArray<string> and `<p>`",
+      String.raw`1234567. Indented math $\{x\}$
+         continues with $a\_b$.`,
       "<ul>\n<li>a\n<li>b\n</ul>\n\n<a>bare</a> <svg><b>b</svg>",
       "> [!NOTE]\n> one\n\n> \\[!NOTE]\n> two",
       "- [ ] task\n\n| a |\n|--|\n| $a|b$ |",
@@ -765,5 +767,7 @@ describe("wordsHast", () => {
     // A copied position is told from Words' own by the whole file.
     const copied = `${markdown}\n\n<p data-sourcepos="0-5">x</p>`;
     expect(blocksHtml(copied)).toEqual([toHtml(wordsHast(copied, options)).trim()]);
+    const copiedSvg = `${markdown}\n\n<svg data-sourcepos="0-5"><svg data-sourcepos="6-8"></svg></svg> $x$`;
+    expect(blocksHtml(copiedSvg)).toEqual([toHtml(wordsHast(copiedSvg, options)).trim()]);
   });
 });

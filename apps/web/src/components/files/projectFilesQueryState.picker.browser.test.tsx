@@ -45,6 +45,7 @@ vi.mock(import("../../state/projects"), async (original) => {
 });
 
 import { render } from "../../../test/render";
+import { useDebouncedValue, useProjectPathSearch } from "../../state/queries";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { ProjectFilePicker } from "./ProjectFilePicker";
 
@@ -121,4 +122,62 @@ describe("useProjectFilePickerQuery", () => {
     expect(openFile).toHaveBeenCalledExactlyOnceWith(activeThreadRef, "src/delta.ts");
     expect(setOpen).toHaveBeenCalledWith(false);
   });
+});
+
+it("clears immediately and does not restore the prior value when typing again", async () => {
+  function Probe({
+    query,
+    clearImmediately = true,
+  }: {
+    query: string;
+    clearImmediately?: boolean;
+  }) {
+    const value = useDebouncedValue(
+      query,
+      60_000,
+      clearImmediately ? (next) => !next.trim() : undefined,
+    );
+    return <output>{JSON.stringify(value)}</output>;
+  }
+
+  await using screen = await render(<Probe query="alpha" />, { router: false, locale: false });
+  expect(screen.container.textContent).toBe('"alpha"');
+  await screen.rerender(<Probe query="   " />);
+  expect(screen.container.textContent).toBe('"   "');
+  await screen.rerender(<Probe query="beta" />);
+  expect(screen.container.textContent).toBe('"   "');
+
+  // Composer callers which accept an empty search retain normal debouncing.
+  await screen.rerender(<Probe key="composer" query="alpha" clearImmediately={false} />);
+  await screen.rerender(<Probe key="composer" query="" clearImmediately={false} />);
+  expect(screen.container.textContent).toBe('"alpha"');
+});
+
+it("does not display cached entries from before clearing a path search", async () => {
+  const registry = resetSearches();
+  const before = searchAtom("alpha");
+  const after = searchAtom("beta");
+  registry.set(before, fileResults("src/alpha.ts"));
+  function Probe({ query }: { query: string }) {
+    const result = useProjectPathSearch(
+      { environmentId: primaryEnvironmentId, cwd: "/repo", query },
+      20,
+    );
+    return <output>{result.entries.map((entry) => entry.path).join(",")}</output>;
+  }
+  const ui = (query: string) => (
+    <RegistryContext.Provider value={registry}>
+      <Probe query={query} />
+    </RegistryContext.Provider>
+  );
+  await using screen = await render(ui("alpha"), { router: false });
+  await expect.element(screen.getByRole("status")).toHaveTextContent("src/alpha.ts");
+  await screen.rerender(ui(" "));
+  expect(screen.container.textContent).toBe("");
+  await screen.rerender(ui("beta"));
+  expect(screen.container.textContent).toBe("");
+  await vi.waitFor(() => expect(searches.requested).toContain("beta"));
+  expect(screen.container.textContent).toBe("");
+  registry.set(after, fileResults("src/beta.ts"));
+  await expect.element(screen.getByRole("status")).toHaveTextContent("src/beta.ts");
 });
