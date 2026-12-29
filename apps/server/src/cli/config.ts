@@ -1,4 +1,3 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Node system error names validate native errno values.
 import * as NodeUtil from "node:util";
 
 import * as NetService from "@t3tools/shared/Net";
