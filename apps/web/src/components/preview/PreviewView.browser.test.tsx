@@ -241,6 +241,7 @@ import { useBrowserPointerStore } from "~/browser/browserPointerStore";
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
 import { usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
 import { PreviewView } from "./PreviewView";
+import { dispatchPreviewAction } from "./previewActionBus";
 import { PreviewChromeRow } from "./PreviewChromeRow";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { ToastProvider } from "~/components/ui/toast";
@@ -455,6 +456,40 @@ describe("PreviewView", () => {
 
     await expect.element(page.getByRole("button", { name: "Stop recording" })).toBeEnabled();
   });
+});
+
+it("selects the address for the current preview window without navigating", async () => {
+  setup();
+  await using screen = await render(view());
+  const field = screen.getByRole("textbox", { name: "Search or enter URL" });
+  await expect.element(field).toHaveValue("http://example.com/");
+  const input = field.element() as HTMLInputElement;
+  input.blur();
+  input.setSelectionRange(2, 2);
+  const otherWindow = document.body.appendChild(document.createElement("iframe"));
+  try {
+    await act(() => dispatchPreviewAction("focus-url", otherWindow.contentWindow!));
+    expect(input.ownerDocument.activeElement).not.toBe(input);
+    expect(input.selectionStart).toBe(2);
+    expect(input.selectionEnd).toBe(2);
+    await act(() => dispatchPreviewAction("focus-url"));
+    await expect.element(field).toHaveFocus();
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(input.value.length);
+    expect(input.value).toBe("http://example.com/");
+    // Focus alone already selects on entry; exercise Ctrl-L while the address is already focused.
+    await userEvent.fill(field, "new.example");
+    input.setSelectionRange(2, 4);
+    await act(() => dispatchPreviewAction("focus-url"));
+    expect(input.ownerDocument.activeElement).toBe(input);
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(input.value.length);
+    expect(input.value).toBe("new.example");
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.serverNavigate).not.toHaveBeenCalled();
+  } finally {
+    otherWindow.remove();
+  }
 });
 
 it("cancels the URL edit without dismissing the right panel sheet", async () => {

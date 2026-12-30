@@ -6,6 +6,11 @@ describe("classifyChangedFile", () => {
   it.each([
     ["App.xcworkspace/xcshareddata/swiftpm/Package.resolved", "generated"],
     ["go.work.sum", "generated"],
+    ["pnpm-lock.fix!search.v2.yaml", "generated"],
+    ["packages/app/pnpm-lock.feature.yaml", "generated"],
+    ["pnpm-lock..yaml", "code"],
+    ["pnpm-lock.feature.yaml.bak", "code"],
+    ["pnpm-lock-feature.yaml", "code"],
     ["gems.locked", "generated"],
     ["renv.lock", "generated"],
     ["r/RENV.LOCK", "generated"],

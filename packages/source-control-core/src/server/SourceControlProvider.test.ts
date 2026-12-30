@@ -1,9 +1,22 @@
 import { assert, it } from "@effect/vitest";
 
 import {
+  parseSourceControlOwnerRef,
   repositoryPathFromRemoteUrl,
+  sourceBranch,
   transportSafeSourceControlErrorValue,
 } from "./SourceControlProvider.ts";
+
+it("keeps Unicode whitespace in exact branch selectors without changing owner parsing", () => {
+  assert.deepStrictEqual(parseSourceControlOwnerRef("  acme:feature\u00a0  "), {
+    owner: "acme",
+    refName: "feature\u00a0",
+  });
+  assert.strictEqual(sourceBranch({ headSelector: "\u3000feature\u00a0" }), "\u3000feature\u00a0");
+  assert.strictEqual(sourceBranch({ headSelector: "  acme:feature\u2028  " }), "feature\u2028");
+  assert.strictEqual(parseSourceControlOwnerRef("bad/owner:feature"), undefined);
+  assert.strictEqual(parseSourceControlOwnerRef("acme:feature\nother"), undefined);
+});
 
 it("removes URL credentials, query parameters, and fragments from error transport values", () => {
   assert.strictEqual(

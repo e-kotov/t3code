@@ -19,8 +19,12 @@ const FILE_HEADING = /^File: (.+)$/;
 // OpenCode and Gemini put a space after the colon; ripgrep's `--heading` lines start right after it.
 const NUMBERED_LINE = /^\s*(?:(?:Line |L)(\d+): ?|(\d+):)(.*)$/;
 const CONTEXT_LINE = /^\s*\d+-/;
-const PATH_LINE_TEXT = /^(\S.*?):(\d+):(.*)$/;
-const PATH_POSITIVE_LINE_TEXT = /^(\S.*?):(0*[1-9]\d*):(.*)$/;
+// A file name may start with spaces, which ripgrep prints as they are.
+const PATH_LINE_TEXT = /^(\s*\S.*?):(\d+):(.*)$/;
+const PATH_POSITIVE_LINE_TEXT = /^(\s*\S.*?):(0*[1-9]\d*):(.*)$/;
+// `.` stops at these, so such a line never matches; without this check the regex retries from
+// every `:N:` first, which is quadratic in the line's length.
+const STRAY_LINE_BREAK = /[\r\u2028\u2029]/;
 const COLON_HEADING = /^(\S.*):$/;
 const OPENCODE_NUMBERED_LINE = /^\s+Line \d+:/;
 const RIPGREP_NUMBERED_LINE = /^\d+:/;
@@ -53,6 +57,8 @@ export function parseGrepOutput(
   let file: string | undefined;
   let ripgrepFormat: "heading" | "inline" | undefined;
   const lines = output.split(/\r?\n/);
+  // Refuse ambiguous line breaks before any inline or look-ahead match can rescan them.
+  if (lines.some((line) => STRAY_LINE_BREAK.test(line))) return undefined;
   // `searchedFile`: `root` is one file, which ripgrep prints no name for unless `-H` repeats `root`.
   // Recognize leading context so it reaches the raw fallback below instead of becoming a heading.
   if (

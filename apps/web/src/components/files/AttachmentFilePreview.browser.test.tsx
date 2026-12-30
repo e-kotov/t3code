@@ -1093,6 +1093,48 @@ it("keeps blank lines when copying selected lines of a text preview", async () =
   expect(selection.toString()).toBe("first\n\nthird\n\n\n\tsixth");
 });
 
+it.each([true, false])(
+  "leaves Shift-wheel to native scrolling only on a wide CSV: %s",
+  async (wide) => {
+    const columns = wide ? 20 : 2;
+    const text = Array.from({ length: 300 }, (_, row) =>
+      Array.from({ length: columns }, (_, column) => `row-${row}-column-${column}`).join(","),
+    ).join("\n");
+    await using screen = await render(
+      <div className="flex h-96 w-[560px]">
+        <LargeTextViewer name="wheel.csv" text={text} delimiter="," />
+      </div>,
+    );
+    const viewport = await vi.waitFor(
+      () => {
+        const node = screen.container.querySelector<HTMLElement>("[aria-keyshortcuts]")!;
+        expect(node).not.toBeNull();
+        expect(node.scrollHeight).toBeGreaterThan(node.clientHeight);
+        expect(node.scrollWidth > node.clientWidth).toBe(wide);
+        return node;
+      },
+      { timeout: 10_000 },
+    );
+    const shifted = new WheelEvent("wheel", {
+      deltaY: 250,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    const before = viewport.scrollTop;
+    await act(() => viewport.dispatchEvent(shifted));
+    expect(shifted.defaultPrevented).toBe(!wide);
+    if (wide) expect(viewport.scrollTop).toBe(before);
+    else expect(viewport.scrollTop).toBeGreaterThan(before);
+
+    const plain = new WheelEvent("wheel", { deltaY: 250, bubbles: true, cancelable: true });
+    const beforePlain = viewport.scrollTop;
+    await act(() => viewport.dispatchEvent(plain));
+    expect(plain.defaultPrevented).toBe(true);
+    expect(viewport.scrollTop).toBeGreaterThan(beforePlain);
+  },
+);
+
 it("copies offscreen CSV rows with Select All on a non-Latin layout", async () => {
   const text = "name,count\n" + Array.from({ length: 500 }, (_, i) => `item,${i}`).join("\n");
   await using screen = await render(<LargeTextViewer name="items.csv" text={text} delimiter="," />);
