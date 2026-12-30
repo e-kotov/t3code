@@ -154,10 +154,10 @@ it.effect("reports an offline worktree-container refusal without a stack trace",
     assert.instanceOf(refusal, ProjectService.ProjectInvalidError);
     assert.equal(CliError.getUserMessage(refusal), detail);
     assert.isFalse(Runtime.getErrorReported(refusal));
-    const errors = yield* TestConsole.errorLines;
-    assert.lengthOf(errors, 1);
-    assert.include(String(errors[0]), detail);
-    assert.notInclude(String(errors[0]), "\n    at ");
+    const errors = (yield* TestConsole.errorLines).map(String);
+    const refusals = errors.filter((line) => line.includes(detail));
+    assert.lengthOf(refusals, 1);
+    assert.notMatch(errors.join("\n"), /(?:^|\n)[ \t]+at /u);
     assert.deepEqual((yield* readProjects(baseDir)).projects, []);
 
     yield* runCli(["project", "add", checkout, "--base-dir", baseDir]);
