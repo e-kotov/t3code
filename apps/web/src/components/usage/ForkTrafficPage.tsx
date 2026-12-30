@@ -13,7 +13,6 @@ import {
   use,
   useEffect,
   useEffectEvent,
-  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -63,20 +62,15 @@ export function ForkUsageTrafficSwitch({
   const desktop = use(ForkTrafficCapability);
   const [traffic, setTraffic] = useState(false);
   const [preferences, setPreferences] = useState(readUsagePagePreferences);
-  const currentPreferences = useRef(preferences);
-  const rememberPreferences = (next: UsagePagePreferences) => {
-    currentPreferences.current = next;
-    setPreferences(next);
-  };
   const returnToMetric = (metric: UsageMetric) => {
-    const next = { ...currentPreferences.current, metric };
-    rememberPreferences(next);
+    const next = { ...preferences, metric };
+    setPreferences(next);
     saveUsagePagePreferences(next);
     setTraffic(false);
   };
   // The pane switch survives either pane's unmount, even when persistence fails.
   return (
-    <ForkUsagePreferences value={[preferences, rememberPreferences]}>
+    <ForkUsagePreferences value={[preferences, setPreferences]}>
       {desktop && traffic
         ? renderTraffic(returnToMetric)
         : renderMetrics(desktop ? () => setTraffic(true) : undefined)}

@@ -5,6 +5,7 @@ import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2"
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { USAGE_CONTRACT_VERSION, UsageSummaryInput } from "@t3tools/contracts/usage";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -173,7 +174,7 @@ it.live(
           .not.toBeInTheDocument();
         expect(router.state.location.pathname).toBe("/usage");
         const since = formatDateTimeTimestamp(
-          new Date(forkTrafficCounter.snapshot().since).toISOString(),
+          DateTime.formatIso(DateTime.makeUnsafe(forkTrafficCounter.snapshot().since)),
           "24-hour",
         );
         await expect
