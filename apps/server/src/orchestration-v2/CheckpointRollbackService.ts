@@ -706,10 +706,11 @@ export const layer: Layer.Layer<
             thread: committed.thread,
             ordinals: committed.runsToRollback.map((run) => run.ordinal),
           }),
-          restored?.discardOlderSnapshots ?? Effect.void,
         ],
-        { concurrency: 3, discard: true },
+        { concurrency: 2, discard: true },
       );
+      // Not beside the others: both can delete refs in one submodule, and Git's lock fails one.
+      if (restored !== null) yield* restored.discardOlderSnapshots;
     }, Effect.scoped);
 
     return CheckpointRollbackServiceV2.of({

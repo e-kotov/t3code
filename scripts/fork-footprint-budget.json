@@ -779,7 +779,7 @@
     "apps/server/src/orchestration-v2/AttachmentClaims.ts": 5,
     "apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts": 57,
     "apps/server/src/orchestration-v2/CheckpointRollbackService.taskFolder.test.ts": 268,
-    "apps/server/src/orchestration-v2/CheckpointRollbackService.ts": 215,
+    "apps/server/src/orchestration-v2/CheckpointRollbackService.ts": 214,
     "apps/server/src/orchestration-v2/CheckpointService.ts": 81,
     "apps/server/src/orchestration-v2/ContextHandoffBudget.test.ts": 33,
     "apps/server/src/orchestration-v2/DelegatedTaskQuestionReactor.ts": 16,
