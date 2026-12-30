@@ -38,6 +38,17 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+it("keeps live remote thread updates off by default and stores the opt-in only on the client", () => {
+  expect(decodeClientSettings({}).remoteThreadLiveUpdatesEnabled).toBe(false);
+  const enabled = decodeClientSettings({ remoteThreadLiveUpdatesEnabled: true });
+  expect(decodeClientSettings(encodeClientSettings(enabled)).remoteThreadLiveUpdatesEnabled).toBe(
+    true,
+  );
+  expect(decodeServerSettings({ remoteThreadLiveUpdatesEnabled: true })).not.toHaveProperty(
+    "remoteThreadLiveUpdatesEnabled",
+  );
+});
+
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();

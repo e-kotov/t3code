@@ -26,6 +26,7 @@ import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-fi
 import { Switch } from "../ui/switch";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { ScopedSwitch } from "./ScopedSwitch";
+import { ForkRemoteThreadLiveUpdatesRow } from "./ForkRemoteThreadLiveUpdatesRow";
 import {
   SettingResetButton,
   SettingsPageContainer,
@@ -55,6 +56,7 @@ export function LabsSettingsPanel() {
         <BroadcastModeRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
         <FoldBackgroundUpdatesRow />
+        <ForkRemoteThreadLiveUpdatesRow />
         {/* Clerk is only mounted when this build has T3 Connect. */}
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
         <WorkflowsRow />

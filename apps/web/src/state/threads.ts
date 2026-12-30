@@ -5,6 +5,7 @@ import {
   enabledEnvironmentIds,
 } from "@t3tools/client-runtime/state/connections";
 import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
+import { createRemoteKeepAliveEnvironmentIdsAtom } from "@t3tools/client-runtime/state/fork-remote-thread-live-updates";
 import {
   createEnvironmentThreadDetailAtoms,
   createEnvironmentThreadShellAtoms,
@@ -35,6 +36,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
+import { environmentSession } from "./session";
 
 export const threadFamilies = createThreadFamilyAtoms(
   connectionAtomRuntime,
@@ -229,6 +231,17 @@ export function createRunningThreadKeepAliveAtom<E>(input: {
 
 export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   environmentIdsAtom: createLocalKeepAliveEnvironmentIdsAtom(environmentCatalog.catalogValueAtom),
+  threadsAtom: environmentThreadShells.environmentThreadsAtom,
+  stateAtom: environmentThreads.stateAtom,
+});
+
+export const remoteRunningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
+  environmentIdsAtom: createRemoteKeepAliveEnvironmentIdsAtom({
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    localEnvironmentIds: localKeepAliveEnvironmentIds,
+    connectionPhaseAtom: environmentPresentations.connectionPhaseAtom,
+    sessionStateAtom: environmentSession.sessionStateAtom,
+  }),
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
   stateAtom: environmentThreads.stateAtom,
 });

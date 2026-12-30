@@ -66,6 +66,10 @@ import {
 import { environmentMismatchError } from "../connection/errors.ts";
 import { recordServerClock } from "../clock.ts";
 import * as Persistence from "../platform/persistence.ts";
+import {
+  observeForkRemoteSocketTraffic,
+  type ForkSocketTrafficReporter,
+} from "./forkSocketTraffic.ts";
 
 const SOCKET_OPEN_TIMEOUT = "15 seconds";
 const DEFAULT_PING_INTERVAL = Duration.seconds(5);
@@ -330,11 +334,12 @@ export interface RpcSessionOptions {
   /** Silence that drops the socket once a ping went unanswered. Defaults to `PING_TIMEOUT`. */
   readonly pingTimeout?: Duration.Input;
   readonly onInitialConfig?: () => void;
+  readonly onForkSocketTraffic?: ForkSocketTrafficReporter;
 }
 
 export type ServerConfigSubscriptionDefaults = Omit<
   RpcSessionOptions,
-  "pingInterval" | "pingTimeout" | "onInitialConfig"
+  "pingInterval" | "pingTimeout" | "onInitialConfig" | "onForkSocketTraffic"
 >;
 
 /** Config subscription options the connection's sessions were opened with. */
@@ -584,8 +589,10 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     // from this session's one socket.
     let inboundFrames = 0;
     const awaitingReply = yield* Latch.make();
+    const optionsTraffic = options.onForkSocketTraffic;
     const countingWebSocketConstructor: typeof webSocketConstructor = (url, options) => {
       const socket = webSocketConstructor(url, options);
+      observeForkRemoteSocketTraffic(socket, connection.target, optionsTraffic);
       socket.addEventListener("message", () => {
         inboundFrames += 1;
         awaitingReply.closeUnsafe();

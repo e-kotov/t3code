@@ -633,6 +633,13 @@ const SETTINGS_ROWS = [
     desktopOnly: true,
   },
   {
+    id: "remote-thread-live-updates",
+    title: msg("Live updates from remote threads"),
+    to: "/settings/labs",
+    desktopOnly: true,
+    searchTerms: [msg("remote background messages running threads network data")],
+  },
+  {
     id: "fold-background-updates",
     title: msg("Fold background updates"),
     to: "/settings/labs",
@@ -2078,6 +2085,7 @@ const SETTINGS_SUBSECTIONS = {
       "broadcast-mode",
       "thread-popout-windows",
       "fold-background-updates",
+      "remote-thread-live-updates",
       "guest-links",
       "workflows-beta",
       "workflow-skipped-runs",
