@@ -50,6 +50,7 @@ export const fetchEnvironmentThreadHistoryPage = Effect.fn(
     ...input,
     group: "orchestration",
     method: "GET",
+    forkTrafficThread: { threadId: input.threadId, kind: "history" },
     url: (urls) => urls.threadHistoryPage(endpoint),
     timeoutMs: input.timeoutMs ?? DEFAULT_THREAD_HISTORY_TIMEOUT_MS,
     request: ({ client, headers }) =>

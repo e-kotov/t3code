@@ -1,5 +1,6 @@
 import { ClientActivityReportInput } from "@t3tools/contracts/background";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   ServerConfig,
@@ -157,6 +158,12 @@ type RawStreamRequest =
       readonly method: typeof WS_METHODS.terminalObserve;
       readonly input: Parameters<
         RpcSession.RpcSession["client"][typeof WS_METHODS.terminalObserve]
+      >[0];
+    }
+  | {
+      readonly method: typeof ORCHESTRATION_V2_WS_METHODS.subscribeThread;
+      readonly input: Parameters<
+        RpcSession.RpcSession["client"][typeof ORCHESTRATION_V2_WS_METHODS.subscribeThread]
       >[0];
     };
 
@@ -671,7 +678,12 @@ export const Rpc = {
               )
             : options.method === WS_METHODS.terminalAttach
               ? runClientStream(session.client[WS_METHODS.terminalAttach](options.input), sink)
-              : runClientStream(session.client[WS_METHODS.terminalObserve](options.input), sink);
+              : options.method === WS_METHODS.terminalObserve
+                ? runClientStream(session.client[WS_METHODS.terminalObserve](options.input), sink)
+                : runClientStream(
+                    session.client[ORCHESTRATION_V2_WS_METHODS.subscribeThread](options.input),
+                    sink,
+                  );
         const fiber =
           ctx.directScope !== undefined
             ? yield* runEffect.pipe(Effect.forkScoped, Scope.provide(ctx.directScope))
@@ -686,14 +698,24 @@ export const Rpc = {
     box: HostRef,
     name: string,
     chunks: ReadonlyArray<unknown>,
-    options?: { readonly awaitConsumed?: "each" | "first" | "none" },
+    options?: { readonly awaitConsumed?: "each" | "first" | "none"; readonly partBytes?: number },
   ): StoryStep {
     return doStep(`send ${chunks.length} chunk(s) on stream '${name}'`, (state) =>
       Effect.gen(function* () {
         const handle = requireStream(state, box, name);
         const mode = options?.awaitConsumed ?? "each";
         for (const chunk of chunks) {
-          handle.socket.sendChunk(handle.requestId, [chunk]);
+          if (options?.partBytes === undefined) {
+            handle.socket.sendChunk(handle.requestId, [chunk]);
+          } else {
+            const wire = encodeJson({
+              _tag: "Chunk",
+              requestId: handle.requestId,
+              values: [chunk],
+            });
+            for (const part of splitSocketFrame(wire, options.partBytes))
+              handle.socket.serverMessage(part);
+          }
           if (mode === "each") yield* Queue.take(handle.received);
         }
         if (mode === "first") yield* Deferred.await(handle.firstConsumed);
@@ -714,6 +736,15 @@ export const Rpc = {
       const handle = requireStream(state, box, name);
       getBox(state, box).streams.delete(name);
       return Fiber.interrupt(handle.fiber);
+    });
+  },
+
+  finishStream(box: HostRef, name: string): StoryStep {
+    return doStep("complete stream " + name + " on " + box.environmentId, (state) => {
+      const handle = requireStream(state, box, name);
+      handle.socket.sendExitSuccess(handle.requestId);
+      getBox(state, box).streams.delete(name);
+      return Fiber.join(handle.fiber).pipe(Effect.map((failed) => expect(failed).toBe(false)));
     });
   },
 

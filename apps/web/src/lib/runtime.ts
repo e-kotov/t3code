@@ -16,12 +16,13 @@ import {
   resolveRelayTracingConfig,
 } from "../cloud/publicConfig";
 import * as ClientTracer from "../observability/clientTracer";
+import { forkTrafficFetch } from "../connection/forkTraffic";
 
 function configuredRelayUrl(): string {
   return resolveCloudPublicConfig().relayUrl ?? "http://relay.invalid";
 }
 
-const layerHttpClient = layerRemoteHttpClient((input, init) => globalThis.fetch(input, init));
+const layerHttpClient = layerRemoteHttpClient(forkTrafficFetch);
 const layerRelayTracing = RelayTracing.layer(
   resolveRelayTracingConfig(),
   {

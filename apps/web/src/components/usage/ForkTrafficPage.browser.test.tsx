@@ -56,16 +56,57 @@ it("shows per-environment received and sent data and inclusive totals with scope
         ],
         other: { received: 4n, sent: 8n },
         total: { received: 2564n, sent: 1288n },
+        received: {
+          environments: [
+            {
+              environmentId: "a",
+              onDemand: 1000n,
+              backgroundOnly: 700n,
+              prefetch: 100n,
+              otherRpc: 148n,
+              unclassified: 100n,
+              http: 400n,
+            },
+            {
+              environmentId: "b",
+              onDemand: 0n,
+              backgroundOnly: 512n,
+              prefetch: 0n,
+              otherRpc: 0n,
+              unclassified: 0n,
+              http: 0n,
+            },
+          ],
+          other: {
+            onDemand: 0n,
+            backgroundOnly: 0n,
+            prefetch: 0n,
+            otherRpc: 0n,
+            unclassified: 4n,
+            http: 0n,
+          },
+          total: {
+            onDemand: 1000n,
+            backgroundOnly: 1212n,
+            prefetch: 100n,
+            otherRpc: 148n,
+            unclassified: 104n,
+            http: 400n,
+          },
+        },
       }}
       environmentLabels={new Map([["a", "Lab server"]])}
       timestampFormat="24-hour"
     />,
   );
   await expect.element(screen.getByRole("heading", { name: "Traffic" })).toBeVisible();
-  await expect.element(screen.getByText(/HTTP, TLS, network and OS overhead/)).toBeVisible();
+  await expect.element(screen.getByText(/TLS, network and OS overhead/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("columnheader", { name: "Background-only live updates" }))
+    .toBeVisible();
   expect(
     [...screen.container.querySelectorAll("th[scope=row]")].map((row) => row.textContent),
-  ).toEqual(["Lab server", "b", "Other environments"]);
+  ).toEqual(["Lab server", "b", "Other environments", "All environments"]);
   const lab = screen.getByRole("row", { name: /Lab server/ });
   await expect.element(lab.getByText("2 KiB", { exact: true })).toBeVisible();
   await expect.element(lab.getByText("2,048 B", { exact: true })).toBeVisible();
@@ -73,7 +114,14 @@ it("shows per-environment received and sent data and inclusive totals with scope
   await expect.element(lab.getByText("3 KiB", { exact: true })).toBeVisible();
   await expect.element(screen.getByRole("rowheader", { name: "b", exact: true })).toBeVisible();
   await expect.element(screen.getByRole("row", { name: /Other environments/ })).toBeVisible();
-  await expect.element(screen.getByText("3.76 KiB", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("3.76 KiB", { exact: true }).nth(0)).toBeVisible();
+  await expect
+    .element(
+      screen.getByRole("row", { name: /All environments/ }).getByText("3.76 KiB", { exact: true }),
+    )
+    .toBeVisible();
+  await expect.element(lab.getByText("700 B", { exact: true })).toBeVisible();
+  await expect.element(lab.getByText("400 B", { exact: true })).toBeVisible();
 });
 
 it.each(["12-hour", "24-hour"] as const)(
@@ -91,6 +139,25 @@ it.each(["12-hour", "24-hour"] as const)(
           environments: [],
           other: { received: 0n, sent: 0n },
           total: { received: 0n, sent: 0n },
+          received: {
+            environments: [],
+            other: {
+              onDemand: 0n,
+              backgroundOnly: 0n,
+              prefetch: 0n,
+              otherRpc: 0n,
+              unclassified: 0n,
+              http: 0n,
+            },
+            total: {
+              onDemand: 0n,
+              backgroundOnly: 0n,
+              prefetch: 0n,
+              otherRpc: 0n,
+              unclassified: 0n,
+              http: 0n,
+            },
+          },
         }}
         environmentLabels={new Map()}
         timestampFormat={timestampFormat}
