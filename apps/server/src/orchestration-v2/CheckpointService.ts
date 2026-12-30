@@ -286,9 +286,6 @@ export interface CheckpointServiceV2Shape {
    * Restores a thread's folders together. Every snapshot is checked before a folder changes and
    * each folder is snapshotted first, so a restore that fails puts back the ones already
    * restored: a rewind changes all of them or none.
-   *
-   * Snapshots that earlier failed rewinds left may be the only copy of someone's edits. Run
-   * `discardOlderSnapshots` once this rewind is recorded, never before.
    */
   readonly restore: (input: {
     readonly targets: ReadonlyArray<CheckpointRestoreTarget>;
@@ -300,7 +297,10 @@ export interface CheckpointServiceV2Shape {
      */
     readonly requestId?: CommandId;
   }) => Effect.Effect<
-    { readonly discardOlderSnapshots: Effect.Effect<void> },
+    {
+      /** Run only once the rewind is recorded: these may be the only copy of someone's edits. */
+      readonly discardOlderSnapshots: Effect.Effect<void>;
+    },
     CheckpointServiceV2Error
   >;
   readonly deleteStaleRefs: (input: {
