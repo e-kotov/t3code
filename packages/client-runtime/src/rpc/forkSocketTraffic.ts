@@ -1,3 +1,5 @@
+import type { WebSocketLike } from "effect/socket/Socket";
+
 export type ForkTrafficDirection = "received" | "sent";
 export type ForkSocketTrafficReporter = (
   environmentId: string,
@@ -47,8 +49,8 @@ export function socketPayloadBytes(data: unknown): number {
 }
 
 /** One existing browser socket only, not a global WebSocket or fetch monkey patch. */
-export function observeForkSocketTraffic(
-  socket: Pick<WebSocket, "send" | "readyState" | "addEventListener">,
+function observeForkSocketTraffic(
+  socket: Pick<WebSocketLike, "send" | "readyState" | "addEventListener">,
   report: (direction: ForkTrafficDirection, bytes: number) => void,
 ): void {
   const reportPayload = (direction: ForkTrafficDirection, data: unknown) => {
@@ -81,7 +83,7 @@ export function observeForkSocketTraffic(
 }
 
 export function observeForkRemoteSocketTraffic(
-  socket: Pick<WebSocket, "send" | "readyState" | "addEventListener">,
+  socket: Pick<WebSocketLike, "send" | "readyState" | "addEventListener">,
   target: { readonly _tag: string; readonly environmentId: string },
   report?: ForkSocketTrafficReporter,
 ): void {

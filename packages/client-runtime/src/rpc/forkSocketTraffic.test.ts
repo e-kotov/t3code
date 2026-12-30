@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import type { WebSocketEvent, WebSocketLike } from "effect/socket/Socket";
 import {
   createForkTrafficCounter,
   formatForkTrafficBytes,
@@ -6,14 +7,27 @@ import {
   socketPayloadBytes,
 } from "./forkSocketTraffic.ts";
 
-class TestSocket extends EventTarget {
+class TestSocket implements Pick<WebSocketLike, "send" | "readyState" | "addEventListener"> {
+  private readonly messageListeners = new Set<(event: WebSocketEvent) => void>();
+
+  addEventListener(
+    type: "open" | "message" | "error" | "close",
+    listener: (event: WebSocketEvent) => void,
+  ) {
+    if (type === "message") this.messageListeners.add(listener);
+  }
+
+  emitMessage(data: unknown) {
+    for (const listener of this.messageListeners) listener({ type: "message", data });
+  }
+
   readyState = 1;
   sent = 0;
   attempts = 0;
   fail = false;
   readonly error = new Error("send failed");
 
-  send(_data: Parameters<WebSocket["send"]>[0]): void {
+  send(_data: Parameters<WebSocketLike["send"]>[0]): void {
     this.attempts++;
     if (this.fail) throw this.error;
     this.sent++;
@@ -41,21 +55,21 @@ describe("desktop WebSocket traffic", () => {
     const second = new TestSocket();
     const disabled = new TestSocket();
     const primary = new TestSocket();
-    observeForkRemoteSocketTraffic(first as unknown as WebSocket, target, traffic.record);
-    observeForkRemoteSocketTraffic(reconnect as unknown as WebSocket, target, traffic.record);
+    observeForkRemoteSocketTraffic(first, target, traffic.record);
+    observeForkRemoteSocketTraffic(reconnect, target, traffic.record);
     observeForkRemoteSocketTraffic(
-      second as unknown as WebSocket,
+      second,
       { _tag: "RelayConnectionTarget", environmentId: "remote-b" },
       traffic.record,
     );
-    observeForkRemoteSocketTraffic(disabled as unknown as WebSocket, target);
+    observeForkRemoteSocketTraffic(disabled, target);
     observeForkRemoteSocketTraffic(
-      primary as unknown as WebSocket,
+      primary,
       { _tag: "PrimaryConnectionTarget", environmentId: "local" },
       traffic.record,
     );
 
-    first.dispatchEvent(new MessageEvent("message", { data: "é😀" }));
+    first.emitMessage("é😀");
     first.send("abc");
     first.readyState = 3;
     first.send("ignored");
@@ -63,14 +77,14 @@ describe("desktop WebSocket traffic", () => {
     first.fail = true;
     expect(() => first.send("failed")).toThrow("send failed");
 
-    reconnect.dispatchEvent(new MessageEvent("message", { data: new Blob([new Uint8Array(5)]) }));
+    reconnect.emitMessage(new Blob([new Uint8Array(5)]));
     reconnect.send(new Uint8Array(2));
-    second.dispatchEvent(new MessageEvent("message", { data: new ArrayBuffer(4) }));
+    second.emitMessage(new ArrayBuffer(4));
     second.send("😀");
     disabled.send("ignored");
-    disabled.dispatchEvent(new MessageEvent("message", { data: "ignored" }));
+    disabled.emitMessage("ignored");
     primary.send("ignored");
-    primary.dispatchEvent(new MessageEvent("message", { data: "ignored" }));
+    primary.emitMessage("ignored");
 
     expect(first.sent).toBe(2);
     expect(reconnect.sent).toBe(1);
@@ -91,7 +105,7 @@ describe("desktop WebSocket traffic", () => {
     const socket = new TestSocket();
     const calls: string[] = [];
     observeForkRemoteSocketTraffic(
-      socket as unknown as WebSocket,
+      socket,
       { _tag: "BearerConnectionTarget", environmentId: "remote" },
       (_environmentId, direction) => {
         calls.push(direction);
@@ -100,9 +114,7 @@ describe("desktop WebSocket traffic", () => {
     );
     expect(() => socket.send("hello")).not.toThrow();
     expect(socket.sent).toBe(1);
-    expect(() =>
-      socket.dispatchEvent(new MessageEvent("message", { data: "hello" })),
-    ).not.toThrow();
+    expect(() => socket.emitMessage("hello")).not.toThrow();
     expect(calls).toEqual(["sent", "received"]);
     socket.fail = true;
     let failure: unknown;
@@ -122,7 +134,7 @@ describe("desktop WebSocket traffic", () => {
     Object.defineProperty(socket, "send", { value: socket.send, writable: false });
     expect(() =>
       observeForkRemoteSocketTraffic(
-        socket as unknown as WebSocket,
+        socket,
         { _tag: "BearerConnectionTarget", environmentId: "remote" },
         () => {
           throw new Error("broken reporter");

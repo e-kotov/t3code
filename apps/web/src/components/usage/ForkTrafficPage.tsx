@@ -6,12 +6,20 @@ import {
 } from "@t3tools/client-runtime/fork-socket-traffic";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { T, useGT, useLocale, useMessages } from "gt-react";
-import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useEffectEvent,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { environmentCatalog } from "../../connection/catalog";
-import { forkTrafficCounter } from "../../connection/forkTraffic";
+import { forkDesktopTrafficAvailable, forkTrafficCounter } from "../../connection/forkTraffic";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { AppRouteModalClose } from "../AppRouteModal";
 import { ScrollArea } from "../ui/scroll-area";
@@ -19,16 +27,18 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { METRIC_OPTIONS, resolveUsageShortcut, type UsageMetric } from "./usageShortcuts";
 
+/** Presentation capability; transport measurement remains independently desktop-gated. */
+export const ForkTrafficCapability = createContext(forkDesktopTrafficAvailable);
+
 /** Switches pane ownership, so Traffic never mounts the server usage readers. */
 export function ForkUsageTrafficSwitch({
-  desktop,
   renderMetrics,
   renderTraffic,
 }: {
-  readonly desktop: boolean;
   readonly renderMetrics: (openTraffic: (() => void) | undefined) => ReactNode;
   readonly renderTraffic: (closeTraffic: () => void) => ReactNode;
 }) {
+  const desktop = use(ForkTrafficCapability);
   const [traffic, setTraffic] = useState(false);
   return desktop && traffic
     ? renderTraffic(() => setTraffic(false))
@@ -39,8 +49,11 @@ function TrafficValue({ bytes }: { readonly bytes: bigint }) {
   const locale = useLocale();
   const exact = new Intl.NumberFormat(locale).format(bytes);
   return (
-    <span className="tabular-nums" title={`${exact} B`}>
-      {formatForkTrafficBytes(bytes, locale)}
+    <span className="inline-flex flex-col tabular-nums">
+      <span>{formatForkTrafficBytes(bytes, locale)}</span>
+      {bytes >= 1024n ? (
+        <span className="text-xs font-normal text-muted-foreground">{exact} B</span>
+      ) : null}
     </span>
   );
 }

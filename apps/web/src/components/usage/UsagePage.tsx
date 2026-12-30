@@ -122,7 +122,6 @@ import {
   type UsagePagePreferences,
 } from "./usagePagePreferences";
 import { ForkTrafficPage, ForkUsageTrafficSwitch } from "./ForkTrafficPage";
-import { forkDesktopTrafficAvailable } from "../../connection/forkTraffic";
 
 function isUsageMetric(value: string | null | undefined): value is UsageMetric {
   return METRIC_OPTIONS.some((option) => option.value === value);
@@ -199,7 +198,6 @@ export function UsagePage() {
   return (
     <AppRouteModal label={gt`Usage`} actionsRef={modalActionsRef}>
       <ForkUsageTrafficSwitch
-        desktop={forkDesktopTrafficAvailable}
         renderTraffic={(closeTraffic) => (
           <ForkTrafficPage
             modalActionsRef={modalActionsRef}
@@ -548,7 +546,7 @@ function UsageMetricsPage({
             </SelectPopup>
           </Select>
         )}
-        <Select
+        <Select<UsageMetric | "traffic">
           value={metric}
           onValueChange={(value) => {
             if (value === "traffic") onOpenTraffic?.();

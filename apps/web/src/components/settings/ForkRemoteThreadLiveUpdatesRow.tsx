@@ -1,13 +1,13 @@
 import { useGT } from "gt-react";
 
-import { isElectron } from "~/env";
 import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 export function ForkRemoteThreadLiveUpdatesRow() {
-  return isElectron ? <RemoteThreadLiveUpdatesControl /> : null;
+  if (typeof window === "undefined" || window.desktopBridge === undefined) return null;
+  return <RemoteThreadLiveUpdatesControl />;
 }
 
 function RemoteThreadLiveUpdatesControl() {

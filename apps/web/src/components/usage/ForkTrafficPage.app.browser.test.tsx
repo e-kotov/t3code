@@ -1,109 +1,160 @@
 import { createMemoryHistory } from "@tanstack/react-router";
+import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { USAGE_CONTRACT_VERSION, type UsageSummaryInput } from "@t3tools/contracts/usage";
-import type * as Context from "effect/Context";
+import { USAGE_CONTRACT_VERSION, UsageSummaryInput } from "@t3tools/contracts/usage";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { AppRoot } from "~/AppRoot";
-import "~/components/ChatView";
+import { makeFakeHost } from "../../../../../packages/client-runtime/testkit/FakeHost";
 import "~/index.css";
-import { __setClientSettingsForTests } from "~/hooks/useSettings";
-import { getRouter } from "~/router";
-import {
-  CODEX_PROVIDER,
-  ENVIRONMENT_ID,
-  answerRpc,
-  installFakeEnvironment,
-  threadWithHistory,
-  type FakeDriver,
-} from "../../../test/fakeEnvironment";
-import { act, render } from "../../../test/render";
-import { forkTrafficCounter } from "../../connection/forkTraffic";
-
-vi.mock(
-  "../../../../../packages/client-runtime/src/connection/driver.ts",
-  async (importOriginal) => {
-    const [actual, { fakeDriver }, Layer] = await Promise.all([
-      importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
-      import("../../../test/fakeEnvironment"),
-      import("effect/Layer"),
-    ]);
-    return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
-  },
-);
-
-// Emulate just the desktop Traffic capability, not Electron IPC or any real machine.
-vi.mock(import("../../connection/forkTraffic"), async (original) => ({
-  ...(await original()),
-  forkDesktopTrafficAvailable: true,
-}));
+import { render, stubGlobal } from "../../../test/render";
 
 it("opens Traffic from the Usage route without starting usage or limits reads in that pane", async () => {
-  const thread = threadWithHistory("traffic-route", 1);
-  using _environment = installFakeEnvironment([thread], { providers: [CODEX_PROVIDER] });
-  const readUsage = vi.fn((input: UsageSummaryInput) =>
-    Effect.succeed({
-      contractVersion: USAGE_CONTRACT_VERSION,
-      readAt: "2026-11-13T16:00:00Z",
-      timeZone: input.timeZone,
-      sinceDay: input.sinceDay,
-      untilDay: input.untilDay,
-      buckets: [],
-      sources: [],
-      pricing: {
-        status: "unavailable" as const,
-        source: "fixture",
-        fetchedAt: null,
-        knownModels: 0,
+  const scope = await Effect.runPromise(Scope.make());
+  await using _hostScope = {
+    [Symbol.asyncDispose]: () => Effect.runPromise(Scope.close(scope, Exit.void)),
+  };
+  const host = await Effect.runPromise(
+    makeFakeHost({
+      environmentId: EnvironmentId.make("traffic-fixture"),
+      httpBaseUrl: window.location.origin,
+    }).pipe(Scope.provide(scope)),
+  );
+  host.setSessionOverride({
+    authenticated: true,
+    scopes: AuthStandardClientScopes,
+    sessionMethod: "browser-session-cookie",
+  });
+  const shell = {
+    schemaVersion: 1,
+    snapshotSequence: 0,
+    threads: [],
+    archivedThreads: [],
+    projects: [],
+  };
+  host.setRpcHandler(
+    ORCHESTRATION_V2_WS_METHODS.subscribeShell,
+    ({ socket, request, interrupted }) =>
+      Effect.sync(() =>
+        socket.sendChunk(request.id, [
+          { kind: "snapshot", snapshot: shell },
+          { kind: "synchronized" },
+        ]),
+      ).pipe(Effect.andThen(Deferred.await(interrupted))),
+  );
+  const pricing = {
+    status: "unavailable",
+    source: "fixture",
+    fetchedAt: null,
+    knownModels: 0,
+  };
+  let usageReads = 0;
+  let limitsReads = 0;
+  let ratesReads = 0;
+  host.setRpcHandler(WS_METHODS.serverGetUsageSummary, ({ socket, request }) =>
+    Effect.sync(() => {
+      usageReads++;
+      const input = Schema.decodeUnknownSync(UsageSummaryInput)(request.payload);
+      socket.sendExitSuccess(request.id, {
+        contractVersion: USAGE_CONTRACT_VERSION,
+        readAt: "2026-11-13T16:00:00Z",
+        timeZone: input.timeZone,
+        sinceDay: input.sinceDay,
+        untilDay: input.untilDay,
+        buckets: [],
+        sources: [],
+        pricing,
+        scanDurationMs: 0,
+      });
+    }),
+  );
+  host.setRpcHandler(WS_METHODS.serverRefreshProviders, ({ socket, request }) =>
+    Effect.sync(() => {
+      const input = request.payload;
+      if (
+        typeof input === "object" &&
+        input !== null &&
+        "limitsOnly" in input &&
+        input.limitsOnly === true
+      ) {
+        limitsReads++;
+      }
+      socket.sendExitSuccess(request.id, { providers: [] });
+    }),
+  );
+  host.setRpcHandler(WS_METHODS.serverRefreshUsageRates, ({ socket, request }) =>
+    Effect.sync(() => {
+      ratesReads++;
+      socket.sendExitSuccess(request.id, pricing);
+    }),
+  );
+
+  // Only external network boundaries are replaced. Bootstrap, transport, RPC clients,
+  // routing, and the mounted usage readers all use their real production implementation.
+  const originalFetch = globalThis.fetch;
+  using _fetch = stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (url.origin !== window.location.origin) {
+      return Promise.reject(new TypeError("Unexpected external request in Traffic fixture"));
+    }
+    if (/^\/(api|oauth|\.well-known)\//.test(url.pathname)) {
+      return host.handleFetch(url, init ?? {});
+    }
+    return originalFetch(input, init);
+  });
+  using _webSocket = stubGlobal(
+    "WebSocket",
+    Object.assign(
+      function (url: string | URL) {
+        const endpoint = new URL(String(url));
+        if (endpoint.origin !== new URL(host.wsBaseUrl).origin) {
+          throw new TypeError("Unexpected socket in Traffic fixture");
+        }
+        return host.openSocket(endpoint.toString());
       },
-      scanDurationMs: 0,
-    }),
+      { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 },
+    ),
   );
-  const readLimits = vi.fn();
-  const readRates = vi.fn(() =>
-    Effect.succeed({
-      status: "unavailable" as const,
-      source: "fixture",
-      fetchedAt: null,
-      knownModels: 0,
-    }),
-  );
-  using _rates = answerRpc(WS_METHODS.serverRefreshUsageRates, readRates);
-  using _usage = answerRpc(WS_METHODS.serverGetUsageSummary, readUsage);
-  using _limits = answerRpc(
-    WS_METHODS.serverRefreshProviders,
-    (input: { readonly limitsOnly?: boolean }) => {
-      if (input.limitsOnly) readLimits();
-      return Effect.succeed({ providers: [CODEX_PROVIDER] });
-    },
-  );
+
+  const { AppRoot } = await import("~/AppRoot");
+  const { __setClientSettingsForTests } = await import("~/hooks/useSettings");
+  const { getRouter } = await import("~/router");
+  const { ForkTrafficCapability } = await import("./ForkTrafficPage");
+  const { forkTrafficCounter } = await import("../../connection/forkTraffic");
+  const { saveUsagePagePreferences } = await import("./usagePagePreferences");
+  saveUsagePagePreferences({ metric: "limits", windowDays: 30 });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   await page.viewport(1440, 1000);
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
+  const router = getRouter(createMemoryHistory({ initialEntries: ["/usage"] }));
   await router.load();
-  await using app = await render(<AppRoot router={router} />, { router: false });
-  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
-
-  await act(() => router.navigate({ to: "/usage" }));
+  await using _app = await render(
+    <ForkTrafficCapability value={true}>
+      <AppRoot router={router} />
+    </ForkTrafficCapability>,
+    { router: false },
+  );
   await expect.element(page.getByRole("button", { name: "Traffic", exact: true })).toBeVisible();
   await vi.waitFor(() => {
-    expect(readUsage).toHaveBeenCalled();
-    expect(readLimits).toHaveBeenCalled();
+    expect(usageReads).toBeGreaterThan(0);
+    expect(limitsReads).toBeGreaterThan(0);
   });
   await expect
     .element(page.getByRole("button", { name: "Refresh limits" }))
     .not.toHaveAttribute("aria-busy", "true");
-  const usageBefore = readUsage.mock.calls.length;
-  const limitsBefore = readLimits.mock.calls.length;
-  const ratesBefore = readRates.mock.calls.length;
+  const usageBefore = usageReads;
+  const limitsBefore = limitsReads;
+  const ratesBefore = ratesReads;
 
   await page.getByRole("button", { name: "Traffic", exact: true }).click();
   await expect.element(page.getByRole("heading", { name: "Traffic", exact: true })).toBeVisible();
@@ -115,9 +166,9 @@ it("opens Traffic from the Usage route without starting usage or limits reads in
   await expect
     .element(page.getByRole("rowheader", { name: "traffic-remote-fixture" }))
     .toBeVisible();
-  expect(readUsage.mock.calls.length).toBe(usageBefore);
-  expect(readLimits.mock.calls.length).toBe(limitsBefore);
-  expect(readRates.mock.calls.length).toBe(ratesBefore);
+  expect(usageReads).toBe(usageBefore);
+  expect(limitsReads).toBe(limitsBefore);
+  expect(ratesReads).toBe(ratesBefore);
 
   await page.getByRole("button", { name: "Tokens", exact: true }).click();
   await expect
@@ -126,8 +177,8 @@ it("opens Traffic from the Usage route without starting usage or limits reads in
   await expect.element(page.getByRole("button", { name: "Refresh usage" })).toBeEnabled();
   await page.getByRole("button", { name: "Refresh usage" }).click();
   await vi.waitFor(() => {
-    expect(readRates.mock.calls.length).toBeGreaterThan(ratesBefore);
-    expect(readUsage.mock.calls.length).toBeGreaterThan(usageBefore);
+    expect(ratesReads).toBeGreaterThan(ratesBefore);
+    expect(usageReads).toBeGreaterThan(usageBefore);
   });
   expect(router.state.location.pathname).toBe("/usage");
 });

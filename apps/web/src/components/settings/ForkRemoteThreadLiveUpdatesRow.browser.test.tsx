@@ -1,40 +1,13 @@
+import { RegistryContext } from "@effect/atom-react";
 import type { ClientSettings } from "@t3tools/contracts/settings";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
 
-vi.mock(import("~/env"), async (original) => ({
-  ...(await original()),
-  isElectron: true,
-}));
-// The setting is device-local. Keep the unrelated server lock/clear hooks inert, while
-// using the real client-settings snapshot, hydration, persistence and SettingsRow/Switch.
-vi.mock(import("~/hooks/useSettings"), async (original) => ({
-  ...(await original()),
-  usePrimarySettingsAvailable: () => false,
-}));
-vi.mock(import("~/state/environments"), async (original) => ({
-  ...(await original()),
-  usePrimaryEnvironmentId: () => null,
-  usePrimaryEnvironment: () => null,
-}));
-vi.mock(import("~/state/session"), async (original) => ({
-  ...(await original()),
-  useEnvironmentScope: () => false,
-  useEnvironmentsWithScope: () => new Set(),
-}));
-vi.mock(import("~/state/entities"), async (original) => ({
-  ...(await original()),
-  useServerConfigs: () => new Map(),
-}));
-vi.mock(import("./useScopedSettings"), async (original) => ({
-  ...(await original()),
-  useClearScopedSettings: () => () => undefined,
-  useClearProjectOverrides: () => () => undefined,
-}));
-
+import { environmentCatalog } from "~/connection/catalog";
 import {
   __resetClientSettingsPersistenceForTests,
   ensureClientSettingsHydrated,
@@ -53,17 +26,33 @@ it("defaults off, saves and reloads the device's opt-in, then saves off again", 
       persistence.writes.push(persistence.saved);
     },
   });
+  const registry = AtomRegistry.make({
+    initialValues: [
+      [
+        environmentCatalog.catalogValueAtom,
+        { isReady: true, entries: new Map() },
+        { skipInitialRun: true },
+      ],
+    ],
+  });
+  using _registry = { [Symbol.dispose]: () => registry.dispose() };
+  using _catalog = { [Symbol.dispose]: registry.mount(environmentCatalog.catalogValueAtom) };
   __resetClientSettingsPersistenceForTests();
   using _settings = {
     [Symbol.dispose]: () => __resetClientSettingsPersistenceForTests(),
   };
   await ensureClientSettingsHydrated();
 
-  await using screen = await render(<ForkRemoteThreadLiveUpdatesRow />);
+  await using screen = await render(
+    <RegistryContext.Provider value={registry}>
+      <ForkRemoteThreadLiveUpdatesRow />
+    </RegistryContext.Provider>,
+  );
   const toggle = screen.getByRole("switch", { name: "Live updates from remote threads" });
   await expect.element(toggle).not.toBeChecked();
   await expect.element(screen.getByText(/Uses more network data and memory/)).toBeVisible();
   expect(persistence.writes).toEqual([]);
+  expect(registry.getNodes().has(environmentCatalog.catalogAtom)).toBe(false);
 
   await userEvent.click(toggle);
   await expect.element(toggle).toBeChecked();
@@ -76,7 +65,11 @@ it("defaults off, saves and reloads the device's opt-in, then saves off again", 
   await screen.unmount();
   __resetClientSettingsPersistenceForTests();
   await ensureClientSettingsHydrated();
-  await using reloaded = await render(<ForkRemoteThreadLiveUpdatesRow />);
+  await using reloaded = await render(
+    <RegistryContext.Provider value={registry}>
+      <ForkRemoteThreadLiveUpdatesRow />
+    </RegistryContext.Provider>,
+  );
   const restored = reloaded.getByRole("switch", { name: "Live updates from remote threads" });
   await expect.element(restored).toBeChecked();
   expect(persistence.writes).toHaveLength(1);
@@ -89,4 +82,5 @@ it("defaults off, saves and reloads the device's opt-in, then saves off again", 
       false,
     ]),
   );
+  expect(registry.getNodes().has(environmentCatalog.catalogAtom)).toBe(false);
 });

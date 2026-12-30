@@ -1,7 +1,11 @@
 import "~/index.css";
 import { expect, it, vi } from "vite-plus/test";
 import { render } from "../../../test/render";
-import { ForkTrafficSummary, ForkUsageTrafficSwitch } from "./ForkTrafficPage";
+import {
+  ForkTrafficCapability,
+  ForkTrafficSummary,
+  ForkUsageTrafficSwitch,
+} from "./ForkTrafficPage";
 
 it("mounts the traffic pane only on desktop and unmounts the metrics reader while it is open", async () => {
   const metrics = vi.fn((openTraffic: (() => void) | undefined) => (
@@ -20,7 +24,9 @@ it("mounts the traffic pane only on desktop and unmounts the metrics reader whil
     </button>
   ));
   const view = (desktop: boolean) => (
-    <ForkUsageTrafficSwitch desktop={desktop} renderMetrics={metrics} renderTraffic={traffic} />
+    <ForkTrafficCapability value={desktop}>
+      <ForkUsageTrafficSwitch renderMetrics={metrics} renderTraffic={traffic} />
+    </ForkTrafficCapability>
   );
   await using screen = await render(view(false));
   await expect.element(screen.getByText("Usage reader")).toBeVisible();
@@ -56,6 +62,7 @@ it("shows per-environment received and sent data and inclusive totals with scope
   await expect.element(screen.getByText(/HTTP, TLS, network and OS overhead/)).toBeVisible();
   const lab = screen.getByRole("row", { name: /Lab server/ });
   await expect.element(lab.getByText("2 KiB", { exact: true })).toBeVisible();
+  await expect.element(lab.getByText("2,048 B", { exact: true })).toBeVisible();
   await expect.element(lab.getByText("1 KiB", { exact: true })).toBeVisible();
   await expect.element(lab.getByText("3 KiB", { exact: true })).toBeVisible();
   await expect.element(screen.getByRole("rowheader", { name: "b", exact: true })).toBeVisible();
