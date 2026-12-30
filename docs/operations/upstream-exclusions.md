@@ -92,12 +92,12 @@ Affected paths:
 
 The pinned upstream commit is a genuine merge parent. Each of the 287 commits was replayed on the fork tree and decided as a unit, so no commit is left half applied by accident:
 
-| Decision | Commits |
-| --- | --- |
-| Integrated without changes to upstream's edit | 149 |
-| Integrated with an adaptation, listed below | 25 |
-| Already in the fork as a reviewed port; the fork version is kept | 56 |
-| **Excluded**, listed below | 57 |
+| Decision                                                         | Commits |
+| ---------------------------------------------------------------- | ------- |
+| Integrated without changes to upstream's edit                    | 149     |
+| Integrated with an adaptation, listed below                      | 25      |
+| Already in the fork as a reviewed port; the fork version is kept | 56      |
+| **Excluded**, listed below                                       | 57      |
 
 `.github` and `.vite-hooks` are identical to the fork. Exclusions from range 1 still apply. Where an exclusion says that a fix is missing, the original bug can still occur in the fork.
 

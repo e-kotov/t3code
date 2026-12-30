@@ -1771,6 +1771,18 @@ function feedWakeFoldTargets(
   );
 }
 
+function deriveFeedWakeFoldTargets(
+  feed: ReadonlyArray<ThreadFeedEntry>,
+  separateWakes: ReadonlySet<RunId>,
+  foldBackgroundUpdates: boolean,
+) {
+  const { groupsByRunId } = groupFeedEntriesByRun(feed, separateWakes, foldBackgroundUpdates);
+  return feedWakeFoldTargets(
+    groupsByRunId,
+    deriveFeedFoldRetainedAssistantIds(groupsByRunId, finalAnswerIds(feed), foldBackgroundUpdates),
+  );
+}
+
 function feedRunGroupIsStreaming(group: FeedRunGroup): boolean {
   return group.entries.some((entry) => entry.type === "message" && entry.message.streaming);
 }
@@ -1857,16 +1869,20 @@ export function deriveThreadFeedRunFolds(
   runlessWorkActive: boolean,
   resolve: M,
   retainedAnswerIds: ReadonlySet<string> | undefined,
-  foldTargets: ReadonlyMap<RunId, RunId>,
+  foldTargets: ReadonlyMap<RunId, RunId> | undefined,
   foldAgents: boolean,
   cutOffRun: CutOffRun | undefined,
   foldBackgroundUpdates: boolean,
 ): ReadonlyMap<string, ThreadFeedRunFold> {
+  const separateWakes = separateSubagentWakeRunIds(latestRun);
+  // A caller without the feed's own targets gets the same ones here.
+  const targets =
+    foldTargets ?? deriveFeedWakeFoldTargets(feed, separateWakes, foldBackgroundUpdates);
   const { groupsByRunId, runlessKey, wakeEntryIds } = groupFeedEntriesByRun(
     feed,
-    separateSubagentWakeRunIds(latestRun),
+    separateWakes,
     foldBackgroundUpdates,
-    foldTargets,
+    targets,
   );
   const answerIds =
     retainedAnswerIds ??

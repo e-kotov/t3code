@@ -1194,7 +1194,7 @@ function EditableFileSurface({
             startLine: entry.startLine,
             endLine: entry.endLine,
             text: entry.text,
-            contents: editedText,
+            contents: editor.getEditState()?.document ?? nextContents,
           }),
         );
       }
