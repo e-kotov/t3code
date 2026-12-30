@@ -1,16 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   formatForkTrafficBytes,
+  sortForkTrafficEnvironments,
   type ForkTrafficBytes,
   type ForkTrafficSnapshot,
 } from "@t3tools/client-runtime/fork-socket-traffic";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import {
   createContext,
   use,
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -21,14 +24,33 @@ import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { environmentCatalog } from "../../connection/catalog";
 import { forkDesktopTrafficAvailable, forkTrafficCounter } from "../../connection/forkTraffic";
 import { primaryServerKeybindingsAtom } from "../../state/server";
+import { usePrimarySettings } from "../../hooks/useSettings";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { AppRouteModalClose } from "../AppRouteModal";
 import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { METRIC_OPTIONS, resolveUsageShortcut, type UsageMetric } from "./usageShortcuts";
+import {
+  readUsagePagePreferences,
+  saveUsagePagePreferences,
+  type UsagePagePreferences,
+} from "./usagePagePreferences";
 
 /** Presentation capability; transport measurement remains independently desktop-gated. */
 export const ForkTrafficCapability = createContext(forkDesktopTrafficAvailable);
+
+type UsagePreferenceState = readonly [
+  UsagePagePreferences,
+  (preferences: UsagePagePreferences) => void,
+];
+const ForkUsagePreferences = createContext<UsagePreferenceState | null>(null);
+
+export function useForkUsagePrefs(): UsagePreferenceState {
+  const state = use(ForkUsagePreferences);
+  if (state === null) throw new Error("Usage preferences require the Usage page");
+  return state;
+}
 
 /** Switches pane ownership, so Traffic never mounts the server usage readers. */
 export function ForkUsageTrafficSwitch({
@@ -36,13 +58,45 @@ export function ForkUsageTrafficSwitch({
   renderTraffic,
 }: {
   readonly renderMetrics: (openTraffic: (() => void) | undefined) => ReactNode;
-  readonly renderTraffic: (closeTraffic: () => void) => ReactNode;
+  readonly renderTraffic: (onMetric: (metric: UsageMetric) => void) => ReactNode;
 }) {
   const desktop = use(ForkTrafficCapability);
   const [traffic, setTraffic] = useState(false);
-  return desktop && traffic
-    ? renderTraffic(() => setTraffic(false))
-    : renderMetrics(desktop ? () => setTraffic(true) : undefined);
+  const [preferences, setPreferences] = useState(readUsagePagePreferences);
+  const currentPreferences = useRef(preferences);
+  const rememberPreferences = (next: UsagePagePreferences) => {
+    currentPreferences.current = next;
+    setPreferences(next);
+  };
+  const returnToMetric = (metric: UsageMetric) => {
+    const next = { ...currentPreferences.current, metric };
+    rememberPreferences(next);
+    saveUsagePagePreferences(next);
+    setTraffic(false);
+  };
+  // The pane switch survives either pane's unmount, even when persistence fails.
+  return (
+    <ForkUsagePreferences value={[preferences, rememberPreferences]}>
+      {desktop && traffic
+        ? renderTraffic(returnToMetric)
+        : renderMetrics(desktop ? () => setTraffic(true) : undefined)}
+    </ForkUsagePreferences>
+  );
+}
+
+export function ForkUsageTrafficPage({
+  actionsRef,
+  renderMetrics,
+}: {
+  readonly actionsRef: RefObject<DialogPrimitive.Root.Actions | null>;
+  readonly renderMetrics: (openTraffic: (() => void) | undefined) => ReactNode;
+}) {
+  return (
+    <ForkUsageTrafficSwitch
+      renderMetrics={renderMetrics}
+      renderTraffic={(onMetric) => <ForkTrafficPage actionsRef={actionsRef} onMetric={onMetric} />}
+    />
+  );
 }
 
 function TrafficValue({ bytes }: { readonly bytes: bigint }) {
@@ -80,21 +134,15 @@ function TrafficRow({ name, bytes }: { readonly name: string; readonly bytes: Fo
 export function ForkTrafficSummary({
   snapshot,
   environmentLabels,
+  timestampFormat,
 }: {
   readonly snapshot: ForkTrafficSnapshot;
   readonly environmentLabels: ReadonlyMap<string, string>;
+  readonly timestampFormat: TimestampFormat;
 }) {
   const gt = useGT();
-  const locale = useLocale();
-  const since = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(snapshot.since);
-  const rows = [...snapshot.environments].sort((a, b) => {
-    const left = a.sent + a.received;
-    const right = b.sent + b.received;
-    return left === right ? a.environmentId.localeCompare(b.environmentId) : left > right ? -1 : 1;
-  });
+  const since = formatDateTimeTimestamp(new Date(snapshot.since).toISOString(), timestampFormat);
+  const rows = sortForkTrafficEnvironments(snapshot.environments);
   return (
     <section className="space-y-5">
       <div className="space-y-2">
@@ -181,17 +229,18 @@ export function ForkTrafficSummary({
   );
 }
 
-export function ForkTrafficPage({
+function ForkTrafficPage({
   onMetric,
-  modalActionsRef,
+  actionsRef,
 }: {
   readonly onMetric: (metric: UsageMetric) => void;
-  readonly modalActionsRef: RefObject<DialogPrimitive.Root.Actions | null>;
+  readonly actionsRef: RefObject<DialogPrimitive.Root.Actions | null>;
 }) {
   const gt = useGT();
   const m = useMessages();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const [snapshot, setSnapshot] = useState(forkTrafficCounter.snapshot);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sample local totals only while this page is mounted, not for each WebSocket frame
   useEffect(() => {
@@ -212,7 +261,7 @@ export function ForkTrafficPage({
     if (command === "usage.open") {
       event.preventDefault();
       event.stopPropagation();
-      modalActionsRef.current?.close();
+      actionsRef.current?.close();
       return;
     }
     const option = METRIC_OPTIONS.find((candidate) => candidate.command === command);
@@ -254,11 +303,17 @@ export function ForkTrafficPage({
         </ToggleGroup>
         <AppRouteModalClose />
       </header>
-      <ScrollArea className="min-h-0 flex-1" observeContent>
-        <WorkspacePageContainer width="wide">
-          <ForkTrafficSummary snapshot={snapshot} environmentLabels={environmentLabels} />
-        </WorkspacePageContainer>
-      </ScrollArea>
+      <div className="min-h-0 min-w-0 flex-1">
+        <ScrollArea observeContent>
+          <WorkspacePageContainer width="wide">
+            <ForkTrafficSummary
+              snapshot={snapshot}
+              environmentLabels={environmentLabels}
+              timestampFormat={timestampFormat}
+            />
+          </WorkspacePageContainer>
+        </ScrollArea>
+      </div>
     </div>
   );
 }

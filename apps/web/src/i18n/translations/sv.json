@@ -11887,7 +11887,7 @@
   "5adbe01453656c71": "Användningsperiod",
   "8751a5e7387b6e20": "Användningsmått",
   "7218cdf77f761947": "Datatrafik",
-  "d64bcd6be2d27cf1": "RPC-WebSockets nyttolast i byte för miljöer utanför den primära anslutningen före komprimering och efter dekomprimering. Skickade byte har lämnats till socketen, men leveransen har inte bekräftats. HTTP, TLS, nätverks- och operativsystemsoverhead samt andra fönster räknas inte med.",
+  "d64bcd6be2d27cf1": "RPC-WebSockets nyttolast i byte för miljöer utanför den primära anslutningen före komprimering och efter dekomprimering. Skickade byte har lämnats till socketen, men leveransen har inte bekräftats. All HTTP-trafik, TLS-, nätverks- och operativsystemsoverhead samt trafik från andra fönster räknas inte med.",
   "ccc307621f7943c6": "Mottaget",
   "13bf9789a6242ea3": "Skickat",
   "5261e23d30fab800": "Uppdatera gränser",

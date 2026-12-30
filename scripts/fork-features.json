@@ -787,6 +787,7 @@
       "summary": "desktop opt-in live updates for running threads on authenticated remote machines",
       "tests": [
         "apps/web/src/state/threads.test.ts",
+        "packages/client-runtime/src/state/forkRemoteThreadLiveUpdates.test.ts",
         "packages/contracts/src/settings.test.ts",
         "apps/web/src/components/settings/settingsSearch.test.ts",
         "apps/web/src/components/settings/ForkRemoteThreadLiveUpdatesRow.browser.test.tsx",

@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { it } from "@effect/vitest";
 import { expect, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { makeFakeHost } from "../../../../../packages/client-runtime/testkit/FakeHost";
 import "~/index.css";
@@ -133,11 +133,13 @@ it.live(
         const { getRouter } = await import("~/router");
         const { ForkTrafficCapability } = await import("./ForkTrafficPage");
         const { forkTrafficCounter } = await import("../../connection/forkTraffic");
+        const { formatDateTimeTimestamp } = await import("../../timestampFormat");
         const { saveUsagePagePreferences } = await import("./usagePagePreferences");
         saveUsagePagePreferences({ metric: "limits", windowDays: 30 });
         __setClientSettingsForTests({
           ...DEFAULT_CLIENT_SETTINGS,
           onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+          timestampFormat: "24-hour",
         });
         await page.viewport(1440, 1000);
         const router = getRouter(createMemoryHistory({ initialEntries: ["/usage"] }));
@@ -170,6 +172,13 @@ it.live(
           .element(page.getByRole("button", { name: "Refresh limits" }))
           .not.toBeInTheDocument();
         expect(router.state.location.pathname).toBe("/usage");
+        const since = formatDateTimeTimestamp(
+          new Date(forkTrafficCounter.snapshot().since).toISOString(),
+          "24-hour",
+        );
+        await expect
+          .element(page.getByText(`This desktop window since ${since}.`, { exact: true }))
+          .toBeVisible();
         forkTrafficCounter.record("traffic-remote-fixture", "received", 2048);
         await expect
           .element(page.getByRole("rowheader", { name: "traffic-remote-fixture" }))
@@ -189,6 +198,66 @@ it.live(
           expect(usageReads).toBeGreaterThan(usageBefore);
         });
         expect(router.state.location.pathname).toBe("/usage");
+
+        // A failed preference write must not undo in-memory choices on a pane switch.
+        const storageKey = "t3code:usage-page-preferences:v1";
+        const stored = window.localStorage.getItem(storageKey);
+        const originalSetItem = Storage.prototype.setItem;
+        let rejectedWrites = 0;
+        using _reject = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+          this: Storage,
+          key,
+          value,
+        ) {
+          if (key === storageKey) {
+            rejectedWrites++;
+            throw new DOMException("Fixture refuses preference writes", "QuotaExceededError");
+          }
+          originalSetItem.call(this, key, value);
+        });
+        await page.getByRole("button", { name: "Cost", exact: true }).click();
+        await page.getByRole("button", { name: "7 days", exact: true }).click();
+        await page.getByRole("button", { name: "All providers", exact: true }).click();
+        await page.getByRole("menuitemcheckbox", { name: "Codex", exact: true }).click();
+        await userEvent.keyboard("{Escape}");
+        await expect
+          .element(page.getByRole("button", { name: "7 days", exact: true }))
+          .toHaveAttribute("aria-pressed", "true");
+        await page.getByRole("button", { name: "Traffic", exact: true }).click();
+        await expect
+          .element(page.getByRole("heading", { name: "Traffic", exact: true }))
+          .toBeVisible();
+        for (let index = 0; index < 32; index++) {
+          forkTrafficCounter.record(`scroll-fixture-${index}`, "received", 1);
+        }
+        await expect
+          .element(page.getByRole("rowheader", { name: "scroll-fixture-31" }))
+          .toBeInTheDocument();
+        const table = page
+          .getByRole("rowheader", { name: "scroll-fixture-31" })
+          .element()
+          .closest("table")!;
+        const viewport = table.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+        expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+        viewport.scrollTop = viewport.scrollHeight;
+        expect(viewport.scrollTop).toBeGreaterThan(0);
+
+        await page.getByRole("button", { name: "Limits", exact: true }).click();
+        await expect.element(page.getByRole("button", { name: "Refresh limits" })).toBeVisible();
+        await expect
+          .element(page.getByRole("button", { name: "Limits", exact: true }))
+          .toHaveAttribute("aria-pressed", "true");
+        await page.getByRole("button", { name: "Cost", exact: true }).click();
+        await expect
+          .element(page.getByRole("button", { name: "7 days", exact: true }))
+          .toHaveAttribute("aria-pressed", "true");
+        await page.getByRole("button", { name: /^\d+ providers$/ }).click();
+        await expect
+          .element(page.getByRole("menuitemcheckbox", { name: "Codex", exact: true }))
+          .toHaveAttribute("aria-checked", "false");
+        await userEvent.keyboard("{Escape}");
+        expect(rejectedWrites).toBeGreaterThanOrEqual(4);
+        expect(window.localStorage.getItem(storageKey)).toBe(stored);
       });
     }),
 );

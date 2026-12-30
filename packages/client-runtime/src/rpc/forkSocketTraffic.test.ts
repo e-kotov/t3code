@@ -5,6 +5,7 @@ import {
   formatForkTrafficBytes,
   observeForkRemoteSocketTraffic,
   socketPayloadBytes,
+  sortForkTrafficEnvironments,
 } from "./forkSocketTraffic.ts";
 
 class TestSocket implements Pick<Socket.WebSocketLike, "send" | "readyState" | "addEventListener"> {
@@ -164,6 +165,23 @@ describe("desktop WebSocket traffic", () => {
       other: { received: 5n, sent: 7n },
       total: { received: 18n, sent: 10n },
     });
+  });
+
+  it("orders exact totals beyond safe integers and breaks ties without changing the snapshot", () => {
+    const huge = BigInt(Number.MAX_SAFE_INTEGER);
+    const rows = [
+      { environmentId: "z", received: huge, sent: 1n },
+      { environmentId: "small", received: 2n, sent: 1n },
+      { environmentId: "a", received: 1n, sent: huge },
+      { environmentId: "first", received: huge, sent: 2n },
+    ];
+    expect(sortForkTrafficEnvironments(rows).map((row) => row.environmentId)).toEqual([
+      "first",
+      "a",
+      "z",
+      "small",
+    ]);
+    expect(rows.map((row) => row.environmentId)).toEqual(["z", "small", "a", "first"]);
   });
 
   it("uses explicit binary units for payload bytes", () => {

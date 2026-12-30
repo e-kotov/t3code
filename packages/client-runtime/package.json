@@ -319,6 +319,7 @@
     "./state/machine-group-collapse": "./src/state/machineGroupCollapse.ts",
     "./scheduled-task-search": "./src/scheduledTaskSearch.ts",
     "./state/fork-thread-quota": "./src/state/forkThreadQuota.ts",
+    "./state/fork-remote-thread-live-updates": "./src/state/forkRemoteThreadLiveUpdates.ts",
     "./state/fork-in-progress-reply-timestamp": "./src/state/forkInProgressReplyTimestamp.ts",
     "./state/thread-tree": "./src/state/threadTree.ts"
   },

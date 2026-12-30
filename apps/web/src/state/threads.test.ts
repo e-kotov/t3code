@@ -8,6 +8,7 @@ import {
   type EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
+import { createRemoteKeepAliveEnvironmentIdsAtom } from "@t3tools/client-runtime/state/fork-remote-thread-live-updates";
 import { AuthOrchestrationReadScope, type AuthSessionState } from "@t3tools/contracts/auth";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
@@ -44,7 +45,6 @@ import {
   createRunningThreadKeepAliveAtom,
   localKeepAliveEnvironmentIds,
 } from "./threads";
-import { createRemoteKeepAliveEnvironmentIdsAtom } from "./forkRemoteThreadLiveUpdates";
 
 const LOCAL = EnvironmentId.make("local");
 const WSL = EnvironmentId.make("local-wsl");

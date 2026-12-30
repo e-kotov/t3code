@@ -5,6 +5,7 @@ import {
   enabledEnvironmentIds,
 } from "@t3tools/client-runtime/state/connections";
 import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
+import { createRemoteKeepAliveEnvironmentIdsAtom } from "@t3tools/client-runtime/state/fork-remote-thread-live-updates";
 import {
   createEnvironmentThreadDetailAtoms,
   createEnvironmentThreadShellAtoms,
@@ -36,7 +37,6 @@ import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
 import { environmentSession } from "./session";
-import { createRemoteKeepAliveEnvironmentIdsAtom } from "./forkRemoteThreadLiveUpdates";
 
 export const threadFamilies = createThreadFamilyAtoms(
   connectionAtomRuntime,
@@ -235,7 +235,6 @@ export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   stateAtom: environmentThreads.stateAtom,
 });
 
-// Mounted independently of local keep-alive only by the desktop's explicit opt-in.
 export const remoteRunningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   environmentIdsAtom: createRemoteKeepAliveEnvironmentIdsAtom({
     catalogValueAtom: environmentCatalog.catalogValueAtom,

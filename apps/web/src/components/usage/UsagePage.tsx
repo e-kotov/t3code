@@ -116,12 +116,8 @@ import {
   providersWithUsage,
   rankProvidersByMetric,
 } from "./usageProviders";
-import {
-  readUsagePagePreferences,
-  saveUsagePagePreferences,
-  type UsagePagePreferences,
-} from "./usagePagePreferences";
-import { ForkTrafficPage, ForkUsageTrafficSwitch } from "./ForkTrafficPage";
+import { saveUsagePagePreferences, type UsagePagePreferences } from "./usagePagePreferences";
+import { ForkUsageTrafficPage, useForkUsagePrefs } from "./ForkTrafficPage";
 
 function isUsageMetric(value: string | null | undefined): value is UsageMetric {
   return METRIC_OPTIONS.some((option) => option.value === value);
@@ -197,16 +193,8 @@ export function UsagePage() {
     useState<ReadonlySet<EnvironmentId> | null>(null);
   return (
     <AppRouteModal label={gt`Usage`} actionsRef={modalActionsRef}>
-      <ForkUsageTrafficSwitch
-        renderTraffic={(closeTraffic) => (
-          <ForkTrafficPage
-            modalActionsRef={modalActionsRef}
-            onMetric={(metric) => {
-              saveUsagePagePreferences({ ...readUsagePagePreferences(), metric });
-              closeTraffic();
-            }}
-          />
-        )}
+      <ForkUsageTrafficPage
+        actionsRef={modalActionsRef}
         renderMetrics={(onOpenTraffic) => (
           <UsageMetricsPage
             modalActionsRef={modalActionsRef}
@@ -231,7 +219,7 @@ function UsageMetricsPage({
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly setSelectedEnvironmentIds: (ids: ReadonlySet<EnvironmentId> | null) => void;
 }) {
-  const [preferences, setPreferences] = useState(readUsagePagePreferences);
+  const [preferences, setPreferences] = useForkUsagePrefs();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hour12 = usePrimarySettings((settings) => resolveHour12(settings.timestampFormat));
   const gt = useGT();

@@ -12149,7 +12149,7 @@
   "5adbe01453656c71": "Periodo de uso",
   "8751a5e7387b6e20": "Métrica de uso",
   "7218cdf77f761947": "Tráfico",
-  "d64bcd6be2d27cf1": "Bytes de carga útil de WebSocket RPC de los entornos distintos de la conexión principal, antes de la compresión y después de la descompresión. Los bytes enviados se entregaron al socket, pero no se ha confirmado su recepción. No se contabilizan HTTP, TLS, la sobrecarga de red y del sistema operativo ni otras ventanas.",
+  "d64bcd6be2d27cf1": "Bytes de carga útil de WebSocket RPC de los entornos distintos de la conexión principal, antes de la compresión y después de la descompresión. Los bytes enviados se entregaron al socket, pero no se ha confirmado su recepción. No se contabiliza ningún tráfico HTTP, ni la sobrecarga de TLS, de red y del sistema operativo, ni el tráfico de otras ventanas.",
   "ccc307621f7943c6": "Recibidos",
   "13bf9789a6242ea3": "Enviados",
   "5261e23d30fab800": "Actualizar límites",

@@ -12397,7 +12397,7 @@
   "5adbe01453656c71": "Nutzungszeitraum",
   "8751a5e7387b6e20": "Nutzungsmetrik",
   "7218cdf77f761947": "Datenverkehr",
-  "d64bcd6be2d27cf1": "RPC-WebSocket-Nutzdaten für Umgebungen außerhalb der primären Verbindung, vor der Komprimierung und nach der Dekomprimierung. Gesendete Bytes wurden an den Socket übergeben; ihre Zustellung ist nicht bestätigt. HTTP-, TLS-, Netzwerk- und Betriebssystem-Overhead sowie andere Fenster werden nicht erfasst.",
+  "d64bcd6be2d27cf1": "RPC-WebSocket-Nutzdaten für Umgebungen außerhalb der primären Verbindung, vor der Komprimierung und nach der Dekomprimierung. Gesendete Bytes wurden an den Socket übergeben; ihre Zustellung ist nicht bestätigt. Der gesamte HTTP-Datenverkehr, TLS-, Netzwerk- und Betriebssystem-Overhead sowie der Datenverkehr anderer Fenster werden nicht erfasst.",
   "ccc307621f7943c6": "Empfangen",
   "13bf9789a6242ea3": "Gesendet",
   "5261e23d30fab800": "Limits aktualisieren",

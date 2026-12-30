@@ -129,6 +129,15 @@ export function createForkTrafficCounter(since: number, maxEnvironments = MAX_EN
   };
 }
 
+/** Rows are ordered by exact total bytes, then environment ID, without mutating the snapshot. */
+export function sortForkTrafficEnvironments(environments: ForkTrafficSnapshot["environments"]) {
+  return environments.toSorted((a, b) => {
+    const left = a.sent + a.received;
+    const right = b.sent + b.received;
+    return left === right ? a.environmentId.localeCompare(b.environmentId) : left > right ? -1 : 1;
+  });
+}
+
 export function formatForkTrafficBytes(bytes: bigint, locale: string): string {
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   let unitIndex = 0;

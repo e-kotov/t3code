@@ -12105,7 +12105,7 @@
   "5adbe01453656c71": "Período de uso",
   "8751a5e7387b6e20": "Métrica de uso",
   "7218cdf77f761947": "Tráfego",
-  "d64bcd6be2d27cf1": "Bytes da carga útil RPC via WebSocket dos ambientes fora da conexão principal, antes da compressão e após a descompressão. Os bytes enviados foram entregues ao socket, sem confirmação de recebimento. Não são contabilizados HTTP, TLS, sobrecarga de rede e do sistema operacional nem outras janelas.",
+  "d64bcd6be2d27cf1": "Bytes da carga útil RPC via WebSocket dos ambientes fora da conexão principal, antes da compressão e após a descompressão. Os bytes enviados foram entregues ao socket, sem confirmação de recebimento. Não são contabilizados o tráfego HTTP, a sobrecarga de TLS, de rede e do sistema operacional nem o tráfego de outras janelas.",
   "ccc307621f7943c6": "Recebidos",
   "13bf9789a6242ea3": "Enviados",
   "5261e23d30fab800": "Atualizar limites",

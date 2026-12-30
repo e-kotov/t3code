@@ -1,9 +1,3 @@
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import {
-  type EnvironmentCatalogState,
-  enabledEnvironmentIds,
-} from "@t3tools/client-runtime/state/connections";
-import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
 import {
   AuthOrchestrationReadScope,
   type AuthSessionState,
@@ -12,6 +6,10 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+
+import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
+import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
+import { arrayElementsEqual } from "./entities.ts";
 
 /** Only explicitly authenticated, connected remote environments may keep hidden detail streams. */
 export function createRemoteKeepAliveEnvironmentIdsAtom<E>(input: {
@@ -50,5 +48,5 @@ export function createRemoteKeepAliveEnvironmentIdsAtom<E>(input: {
     if (arrayElementsEqual(previous, next)) return previous;
     previous = next;
     return next;
-  }).pipe(Atom.withLabel("web-remote-keep-alive-environment-ids"));
+  }).pipe(Atom.withLabel("remote-keep-alive-environment-ids"));
 }
