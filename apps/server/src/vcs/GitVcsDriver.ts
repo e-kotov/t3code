@@ -4252,7 +4252,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           const batchResult = yield* execute({
             operation: "GitVcsDriver.checkpoints.deleteCheckpointRefs",
             cwd: input.cwd,
-            args: [...updateRef, "--stdin", "-z"],
+            // Remove a symbolic checkpoint itself, never its branch/tag target.
+            args: [...updateRef, "--no-deref", "--stdin", "-z"],
             stdin: chunk.map((ref) => `delete ${ref}\0\0`).join(""),
             allowNonZeroExit: true,
           });
@@ -4264,7 +4265,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
                 execute({
                   operation: "GitVcsDriver.checkpoints.deleteCheckpointRefs",
                   cwd: input.cwd,
-                  args: [...updateRef, "-d", checkpointRef],
+                  args: [...updateRef, "--no-deref", "-d", checkpointRef],
                   allowNonZeroExit: true,
                 }),
               { discard: true },

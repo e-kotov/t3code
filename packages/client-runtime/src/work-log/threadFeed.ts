@@ -2486,6 +2486,11 @@ export function hiddenFoldRunId(
   display: ThreadFeedFoldDisplay & Pick<ThreadFeedDisplay, "cutOffRun">,
   resolve: M = mSource,
 ): RunId | null {
+  // Pending steers show below the folds and start no response yet.
+  feed = feed.slice(
+    0,
+    feed.findLastIndex((entry) => entry.type !== "message" || !isPendingSteer(entry.message)) + 1,
+  );
   const { groupsByRunId } = groupFeedEntriesByRun(feed, separateSubagentWakeRunIds(latestRun));
   const retained = deriveFeedFoldRetainedAssistantIds(groupsByRunId, finalAnswerIds(feed), false);
   const shown = feed.flatMap((entry) => {

@@ -291,7 +291,10 @@ export interface CheckpointServiceV2Shape {
     readonly targets: ReadonlyArray<CheckpointRestoreTarget>;
     /** Every folder of the thread with checkpoints of its own; a restore leaves the others' alone. */
     readonly scopes: ReadonlyArray<Pick<OrchestrationV2CheckpointScope, "id" | "cwd">>;
-    /** Retries of one request share its first snapshot; another request takes its own. */
+    /**
+     * Retries of one request share its first snapshot; another request takes its own. Pass it
+     * always: rewinds without one count as the same request. Only tests omit it.
+     */
     readonly requestId?: CommandId;
   }) => Effect.Effect<void, CheckpointServiceV2Error>;
   readonly deleteStaleRefs: (input: {

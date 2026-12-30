@@ -3223,13 +3223,15 @@ const make = Effect.gen(function* () {
         }
         yield* CheckpointCaptureIndex.removeForScopes(fs, path, commonDir, prefixes);
         const refs = ownedRefs.filter((ref) => {
-          const ordinalStart = ref.lastIndexOf("/") + 1;
+          const nameStart = ref.lastIndexOf("/") + 1;
+          const prefix = ref.slice(0, nameStart);
+          const name = ref.slice(nameStart);
+          if (!prefixes.has(prefix)) return false;
+          if (scopeIdByPrefix.has(prefix) && !prefix.endsWith("/ordinal/"))
+            return PRE_REWIND_REF_NAME.test(name);
           return (
-            prefixes.has(ref.slice(0, ordinalStart)) &&
-            (/^(0|[1-9]\d*)$/.test(ref.slice(ordinalStart)) ||
-              (scopeIdByPrefix.has(ref.slice(0, ordinalStart)) &&
-                (/^[1-9]\d*-(?:refused-)?start$/.test(ref.slice(ordinalStart)) ||
-                  PRE_REWIND_REF_NAME.test(ref.slice(ordinalStart)))))
+            /^(0|[1-9]\d*)$/.test(name) ||
+            (scopeIdByPrefix.has(prefix) && /^[1-9]\d*-(?:refused-)?start$/.test(name))
           );
         });
         if (refs.length > 0) {

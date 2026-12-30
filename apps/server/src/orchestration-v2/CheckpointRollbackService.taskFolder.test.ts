@@ -684,6 +684,7 @@ it.live("a failed rewind keeps edits made after an earlier rewind that could not
 
       yield* write(file, "newer edit");
       yield* write(newer, "newer file");
+      yield* fileSystem.utimes(newer, 1, 1);
       const written = (yield* fileSystem.stat(newer)).mtime;
       thread.onRollbackThread(() => write(lastLock, ""));
       yield* thread.rewind(1, CommandId.make("command:rewind:second")).pipe(Effect.flip);

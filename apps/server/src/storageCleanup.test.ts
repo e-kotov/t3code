@@ -872,9 +872,13 @@ describe("checkpoint ref cleanup", () => {
         const deleted = yield* addThread("deleted", { deleted: true });
         yield* addThread("imported-deleted", { deleted: true, legacyOnly: true });
         const active = yield* addThread("active");
+        // Only rewind snapshots sit beside a scope's ordinals, so another name there is not ours.
+        const beside = deleted.at(-3)!.replace(/pre-rewind$/, "5");
+        yield* command(repo, ["update-ref", beside, "HEAD"]);
         const retained = [
           ...active,
           ...(yield* addThread("archived", { archived: true })),
+          beside,
           legacyCheckpointRef("unknown-owner", 0),
         ];
         const fs = yield* FileSystem.FileSystem;
