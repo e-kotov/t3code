@@ -1,14 +1,17 @@
 import { StrictMode } from "react";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, NodeId, PlanId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { PopoverCreateHandle } from "../ui/popover";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
+import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import { shouldTypeToFocusComposer } from "./composerFocusRedirect";
+import "~/index.css";
 
 vi.mock(import("~/state/query"), async (original) => ({
   ...(await original()),
@@ -113,4 +116,53 @@ it("reopens after a normal close", async () => {
   await expect.element(page.getByText("Details for thread-b")).not.toBeInTheDocument();
   await setOpen(true);
   await expect.element(page.getByText("Details for thread-b")).toBeVisible();
+});
+
+it("pages expanded agent tasks with Space instead of redirecting text to the composer", async () => {
+  const typed: string[] = [];
+  const redirect = (event: KeyboardEvent) => {
+    if (!shouldTypeToFocusComposer(event)) return;
+    event.preventDefault();
+    typed.push(event.key);
+  };
+  await using screen = await render(
+    <ThreadDetailsTasks
+      compact={false}
+      plan={{
+        id: PlanId.make("todo-plan"),
+        threadId: threadB.threadId,
+        runId: null,
+        nodeId: NodeId.make("todo-node"),
+        kind: "todo_list",
+        status: "active",
+        steps: Array.from({ length: 30 }, (_, i) => ({
+          id: String(i),
+          text: `Task ${i + 1}`,
+          status: "pending" as const,
+        })),
+      }}
+    />,
+  );
+  await screen.getByRole("button", { name: /Expand tasks/ }).click();
+  window.addEventListener("keydown", redirect, true);
+  using _redirect = {
+    [Symbol.dispose]: () => window.removeEventListener("keydown", redirect, true),
+  };
+  const scroller = screen.container.querySelector<HTMLElement>("[data-thread-details-task-list]")!;
+  await userEvent.click(screen.getByText("Task 1", { exact: true }));
+  expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+  expect(scroller.contains(document.activeElement)).toBe(true);
+  const settled = new Promise<void>((resolve) =>
+    scroller.addEventListener("scrollend", () => resolve(), { once: true }),
+  );
+  await userEvent.keyboard(" ");
+  expect(typed).toEqual([]);
+  await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0));
+  await settled;
+  const paged = scroller.scrollTop;
+  expect(paged).toBeGreaterThan(0);
+  await userEvent.keyboard("{Shift>} {/Shift}");
+  await vi.waitFor(() => expect(scroller.scrollTop).toBeLessThan(paged));
+  await userEvent.keyboard("a");
+  expect(typed).toEqual(["a"]);
 });
