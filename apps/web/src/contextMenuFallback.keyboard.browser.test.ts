@@ -79,3 +79,16 @@ it("activates the focused action with Space or Enter", async () => {
   press("Enter");
   await expect(third).resolves.toBe("rename");
 });
+
+it("suppresses the context menu event released over the keyboard-opened menu", async () => {
+  using fixture = setup();
+  const result = showContextMenuFallback(items);
+  const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  document.activeElement!.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  expect(isContextMenuOpen()).toBe(true);
+  expect(label()).toBe("Rename");
+  press("Escape");
+  expect(document.activeElement).toBe(fixture.origin);
+  await expect(result).resolves.toBeNull();
+});

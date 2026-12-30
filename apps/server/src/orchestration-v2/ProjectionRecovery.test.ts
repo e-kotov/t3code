@@ -1090,6 +1090,81 @@ it.effect("includes shared sessions and provider-owned background rosters in rec
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect.each([
+  ["startup", "antigravity", "codex"],
+  ["shutdown", "antigravity", "codex"],
+  ["startup", "codex", "antigravity"],
+  ["shutdown", "codex", "antigravity"],
+] as const)(
+  "%s settles stale %s without replacing current %s",
+  ([trigger, previousDriver, currentDriver]) =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const recovery = yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService;
+      const now = yield* DateTime.now;
+      const threadId = yield* createThread(`stale-provider:${trigger}`);
+      const previousId = ProviderThreadId.make(`provider-thread:${trigger}:previous`);
+      const currentId = ProviderThreadId.make(`provider-thread:${trigger}:current`);
+      for (const [id, name, status] of [
+        [previousId, previousDriver, "active"],
+        [currentId, currentDriver, "idle"],
+      ] as const) {
+        yield* projections.apply({
+          id: EventId.make(`event:${id}`),
+          type: "provider-thread.updated",
+          threadId,
+          driver: ProviderDriverKind.make(name),
+          providerInstanceId: ProviderInstanceId.make(name),
+          occurredAt: now,
+          payload: {
+            id,
+            appThreadId: threadId,
+            ownerNodeId: null,
+            driver: ProviderDriverKind.make(name),
+            providerInstanceId: ProviderInstanceId.make(name),
+            providerSessionId: null,
+            nativeThreadRef: null,
+            nativeConversationHeadRef: null,
+            status,
+            firstRunOrdinal: null,
+            lastRunOrdinal: null,
+            handoffIds: [],
+            forkedFrom: null,
+            createdAt: now,
+            updatedAt: now,
+            pendingBackgroundTasks: [],
+          },
+        });
+      }
+
+      const before = yield* projections.getThreadProjection(threadId);
+      assert.equal(before.thread.activeProviderThreadId, currentId);
+      yield* TestClock.adjust("1 second");
+      yield* recovery.reconcile(trigger);
+
+      const recovered = yield* projections.getThreadProjection(threadId);
+      assert.equal(recovered.providerThreads.find(({ id }) => id === previousId)?.status, "idle");
+      assert.equal(recovered.thread.activeProviderThreadId, currentId);
+      assert.deepEqual(recovered.thread.updatedAt, before.thread.updatedAt);
+      assert.deepEqual(
+        (yield* projections.getThreadShell(threadId))?.updatedAt,
+        before.thread.updatedAt,
+      );
+
+      const eventStore = yield* EventStore.EventStoreV2;
+      const events = yield* eventStore.read({ threadId }).pipe(Stream.runCollect);
+      assert.equal(events.length, 1);
+      assert.equal(events[0]?.event.cleanup, true);
+      const replayed = events.reduce(
+        (projection, { event }) => ProjectionStore.applyToProjection(projection, event),
+        before,
+      );
+      assert.equal(replayed.thread.activeProviderThreadId, currentId);
+      assert.deepEqual(replayed.thread.updatedAt, before.thread.updatedAt);
+      assert.equal(replayed.providerThreads.find(({ id }) => id === previousId)?.status, "idle");
+    }).pipe(Effect.provide(layerRecoveryTest)),
+);
+
 it.effect("bounds streaming recovery reads by candidate runs and preserves message ordering", () =>
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;

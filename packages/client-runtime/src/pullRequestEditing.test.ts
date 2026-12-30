@@ -11,6 +11,7 @@ import {
   canEditPullRequestChangeRequest,
   canEditPullRequestComment,
   descriptionDraftInForce,
+  isPullRequestEditValueValid,
   settleDescriptionSave,
   startDescriptionSave,
   type DescriptionDraft,
@@ -152,6 +153,19 @@ describe("canEditPullRequestComment", () => {
         comment({ canEdit: true }),
       ),
     ).toBe(false);
+  });
+});
+
+describe("isPullRequestEditValueValid", () => {
+  it.each([
+    ["title", " ", false],
+    ["comment", "", false],
+    ["comment", " \t\n", false],
+    ["comment", " a comment ", true],
+    ["title", "A title", true],
+    ["body", "", true],
+  ] as const)("validates %s edits", (field, value, valid) => {
+    expect(isPullRequestEditValueValid(field, value)).toBe(valid);
   });
 });
 
