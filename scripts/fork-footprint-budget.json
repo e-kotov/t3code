@@ -850,7 +850,7 @@
     "apps/web/src/components/ChatView.logic.ts": 10,
     "apps/web/src/components/ChatView.tsx": 68,
     "apps/web/src/components/CommandPalette.browser.test.tsx": 41,
-    "apps/web/src/components/CommandPalette.composition.browser.test.tsx": 55,
+    "apps/web/src/components/CommandPalette.composition.browser.test.tsx": 76,
     "apps/web/src/components/CommandPalette.logic.test.ts": 41,
     "apps/web/src/components/CommandPalette.logic.ts": 1,
     "apps/web/src/components/CommandPalette.tsx": 107,

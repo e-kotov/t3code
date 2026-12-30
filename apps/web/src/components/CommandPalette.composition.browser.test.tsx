@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -34,6 +34,7 @@ const scopes = vi.hoisted(() => ({
   moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
   createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
   startProjectClone: vi.fn(),
+  suggestAppAccess: vi.fn(async () => undefined),
   openDraft: vi.fn<(projectRef?: ReturnType<typeof scopeProjectRef>) => Promise<void>>(),
   addProject:
     vi.fn<
@@ -57,6 +58,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
     _tag: "Success",
     value: { projectId: ProjectId.make("project-cloned") },
   });
+  scopes.suggestAppAccess.mockClear();
   scopes.openDraft.mockReset().mockResolvedValue(undefined);
   scopes.addProject.mockReset().mockResolvedValue({
     _tag: "Success",
@@ -70,6 +72,9 @@ vi.mock("@effect/atom-react", async (original) => ({
   ...(await original<typeof import("@effect/atom-react")>()),
   useAtomValue: (atom: unknown) =>
     atom === primaryServerKeybindingsAtom ? DEFAULT_RESOLVED_KEYBINDINGS : [],
+}));
+vi.mock("./sourceControlAppAccessToast", () => ({
+  suggestAppAccessForRemote: scopes.suggestAppAccess,
 }));
 vi.mock("./ProjectFavicon", async (original) => ({
   ...(await original<typeof import("./ProjectFavicon")>()),
@@ -132,7 +137,7 @@ vi.mock("../state/environments", async (original) => ({
         entry: { target: { _tag: "PrimaryConnectionTarget" } },
         serverConfig: {
           environment: { platform: { os: "linux" }, capabilities: { projectCloneTracking: true } },
-          settings: { addProjectBaseDirectory: "/workspace/" },
+          settings: { ...DEFAULT_SERVER_SETTINGS, addProjectBaseDirectory: "/workspace/" },
           newProjectsRoot: "/workspace/",
           providers: [],
         },
@@ -146,7 +151,7 @@ vi.mock("../state/environments", async (original) => ({
               entry: { target: { _tag: "BearerConnectionTarget", connectionId: "saved:remote" } },
               serverConfig: {
                 environment: { platform: { os: "linux" }, capabilities: {} },
-                settings: { addProjectBaseDirectory: "/remote/" },
+                settings: { ...DEFAULT_SERVER_SETTINGS, addProjectBaseDirectory: "/remote/" },
                 providers: scopes.remoteProviders,
               },
             },
@@ -256,14 +261,24 @@ it("does not clone the suggested destination until a fresh Enter after the repos
   );
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(scopes.startProjectClone).toHaveBeenCalledTimes(1));
-  expect(scopes.startProjectClone).toHaveBeenCalledWith(
-    expect.objectContaining({
-      environmentId,
-      input: expect.objectContaining({
-        remoteUrl: "https://github.com/acme/demo.git",
-        destinationPath: "/workspace/demo",
-      }),
-    }),
+  expect(scopes.startProjectClone).toHaveBeenCalledWith({
+    environmentId,
+    input: {
+      projectId: expect.any(String),
+      title: "demo",
+      createdAt: expect.any(String),
+      remoteUrl: "https://github.com/acme/demo.git",
+      destinationPath: "/workspace/demo",
+    },
+  });
+  expect(scopes.suggestAppAccess).toHaveBeenCalledTimes(1);
+  expect(scopes.suggestAppAccess).toHaveBeenCalledWith(
+    environmentId,
+    "https://github.com/acme/demo.git",
+  );
+  await vi.waitFor(() => expect(scopes.openDraft).toHaveBeenCalledTimes(1));
+  expect(scopes.openDraft).toHaveBeenCalledWith(
+    scopeProjectRef(environmentId, ProjectId.make("project-cloned")),
   );
   expect(scopes.addProject).not.toHaveBeenCalled();
 });
