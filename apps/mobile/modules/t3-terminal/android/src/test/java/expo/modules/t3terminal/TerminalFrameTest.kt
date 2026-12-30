@@ -11,7 +11,8 @@ import org.junit.Test
 
 class TerminalFrameTest {
   private fun encode(cells: List<ByteArray>): ByteArray {
-    val buffer = ByteBuffer.allocate(32 + cells.sumOf { 12 + it.size }).order(ByteOrder.LITTLE_ENDIAN)
+    val buffer =
+      ByteBuffer.allocate(32 + cells.sumOf { 12 + it.size }).order(ByteOrder.LITTLE_ENDIAN)
     buffer.putInt(0x54563354)
     buffer.putShort(1)
     buffer.putShort(cells.size.toShort())
@@ -75,7 +76,10 @@ class TerminalFrameTest {
     val encoded = encode(listOf(byteArrayOf(0x41), "🙂".toByteArray(Charsets.UTF_8)))
     assertNotNull(TerminalFrame.decode(encoded))
     for (length in 0 until encoded.size) {
-      assertNull("accepted truncated frame at $length bytes", TerminalFrame.decode(encoded.copyOf(length)))
+      assertNull(
+        "accepted truncated frame at $length bytes",
+        TerminalFrame.decode(encoded.copyOf(length))
+      )
     }
   }
 }
