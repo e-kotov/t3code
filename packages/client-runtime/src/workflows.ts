@@ -1071,6 +1071,7 @@ export function workflowOneLine(text: string): string {
   let fence: string | null = null;
   let fenceQuoteDepth = 0;
   let indented: string | undefined;
+  let alertFallback: string | undefined;
   const lines = text.split(/\r\n?|\n/);
   const line =
     lines
@@ -1117,8 +1118,10 @@ export function workflowOneLine(text: string): string {
               !/^(?: {4}| {0,3}\t| {0,3}(?:-{3,}|_{3,}|\*{3,}|\x60{3,}|~{3,}))/.test(next) &&
               !/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(next) &&
               !GITHUB_ALERT_MARKER.test(next.replace(/^ {0,3}|[ \t]+$/g, ""))
-            )
+            ) {
+              alertFallback = content.trim();
               return false;
+            }
           }
           return true;
         }
@@ -1145,7 +1148,11 @@ export function workflowOneLine(text: string): string {
   // Code is still a placeholder here, so its punctuation never ends the sentence.
   const end = /(?<!(?:^|\s)["'“‘])[.!?]["'”’]?(?=\s|$)|[。！？]["'”’）」』]?/.exec(plain);
   const sentence = end === null ? plain : plain.slice(0, end.index + end[0].length);
-  return sentence.replace(/\0(\d+)\0/g, (match, index: string) => code[Number(index)] ?? match);
+  const summary = sentence.replace(
+    /\0(\d+)\0/g,
+    (match, index: string) => code[Number(index)] ?? match,
+  );
+  return alertFallback !== undefined && summary.trim() === "" ? alertFallback : summary;
 }
 
 /**

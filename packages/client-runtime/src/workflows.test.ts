@@ -446,6 +446,9 @@ describe("readWorkflowQuestion", () => {
 describe("workflowOneLine", () => {
   it.each([
     ["> [!NOTE]\n> Fixed the bug. More.", "Fixed the bug."],
+    ["> [!NOTE]\n> ![](https://example.test/screenshot.png)\n> Fixed the bug.", "[!NOTE]"],
+    ["> [!NOTE]\n> ![  ](https://example.test/screenshot.png)", "[!NOTE]"],
+    ["> [!NOTE]\n> ![Screenshot](https://example.test/screenshot.png)", "Screenshot"],
     ["> [!WARNING] \r\n> 这个错误已修复。测试通过。", "这个错误已修复。"],
     ["> [!TIP]\n> - Use this option.", "Use this option."],
     ["## Report\n\n> [!CAUTION]\n> Check this.", "Check this."],

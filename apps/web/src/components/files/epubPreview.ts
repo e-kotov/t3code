@@ -1168,8 +1168,9 @@ export async function openEpub(archive: JSZip) {
           }
           // Like writing-mode, vector-effect is a fixed presentation value, never a URL.
           if (key === "vector-effect") {
-            if (["none", "non-scaling-stroke"].includes(value.toLowerCase()))
-              result += attr(key, value);
+            const keyword = trimAsciiWhitespace(value);
+            if (["none", "non-scaling-stroke"].includes(keyword.toLowerCase()))
+              result += attr(key, keyword);
             continue;
           }
           result += attr(key, value.includes("url(") ? await cssUrls(value, base) : value);
