@@ -1492,7 +1492,7 @@
     "packages/shared/src/keybindings.ts": 1,
     "packages/shared/src/markdownClipboard.ts": 42,
     "packages/shared/src/markdownLinks.ts": 80,
-    "packages/shared/src/model.test.ts": 70,
+    "packages/shared/src/model.test.ts": 71,
     "packages/shared/src/model.ts": 30,
     "packages/shared/src/nodeSqliteClient.test.ts": 1,
     "packages/shared/src/nodeSqliteClient.ts": 74,

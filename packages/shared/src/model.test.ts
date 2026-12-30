@@ -180,6 +180,7 @@ describe("getProviderOptionCurrentValue", () => {
       getProviderOptionCurrentValue(descriptor, selection, {
         ...reported,
         instanceId: ProviderInstanceId.make("opencode_other"),
+        options: [{ id: "variant", value: "high" }],
       }),
     ).toBe(DEFAULT_VARIANT_CHOICE_ID);
     expect(
