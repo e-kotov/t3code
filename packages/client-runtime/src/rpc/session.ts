@@ -67,7 +67,9 @@ import { environmentMismatchError } from "../connection/errors.ts";
 import { recordServerClock } from "../clock.ts";
 import * as Persistence from "../platform/persistence.ts";
 import {
+  createForkSocketAttribution,
   observeForkRemoteSocketTraffic,
+  type ForkTrafficAttribution,
   type ForkSocketTrafficReporter,
 } from "./forkSocketTraffic.ts";
 
@@ -335,11 +337,16 @@ export interface RpcSessionOptions {
   readonly pingTimeout?: Duration.Input;
   readonly onInitialConfig?: () => void;
   readonly onForkSocketTraffic?: ForkSocketTrafficReporter;
+  readonly forkTrafficAttribution?: ForkTrafficAttribution;
 }
 
 export type ServerConfigSubscriptionDefaults = Omit<
   RpcSessionOptions,
-  "pingInterval" | "pingTimeout" | "onInitialConfig" | "onForkSocketTraffic"
+  | "pingInterval"
+  | "pingTimeout"
+  | "onInitialConfig"
+  | "onForkSocketTraffic"
+  | "forkTrafficAttribution"
 >;
 
 /** Config subscription options the connection's sessions were opened with. */
@@ -582,6 +589,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
       onDisconnect: Effect.suspend(() => {
         byteWindowedRequests.clear();
         ackedChunksByRequest.clear();
+        trafficAttribution?.disable();
         return Deferred.fail(disconnected, socketFailure());
       }).pipe(Effect.asVoid),
     });
@@ -590,9 +598,23 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     let inboundFrames = 0;
     const awaitingReply = yield* Latch.make();
     const optionsTraffic = options.onForkSocketTraffic;
+    const trafficAttribution =
+      optionsTraffic &&
+      options.forkTrafficAttribution &&
+      connection.target._tag !== "PrimaryConnectionTarget"
+        ? createForkSocketAttribution(
+            connection.target.environmentId,
+            options.forkTrafficAttribution,
+          )
+        : undefined;
     const countingWebSocketConstructor: typeof webSocketConstructor = (url, options) => {
       const socket = webSocketConstructor(url, options);
-      observeForkRemoteSocketTraffic(socket, connection.target, optionsTraffic);
+      observeForkRemoteSocketTraffic(
+        socket,
+        connection.target,
+        optionsTraffic,
+        trafficAttribution?.received,
+      );
       socket.addEventListener("message", () => {
         inboundFrames += 1;
         awaitingReply.closeUnsafe();
@@ -717,7 +739,40 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
       Layer.provide(
         Layer.mergeAll(
           layerSocket,
-          RpcSerialization.layerJson,
+          trafficAttribution === undefined
+            ? RpcSerialization.layerJson
+            : Layer.succeed(RpcSerialization.RpcSerialization, {
+                ...RpcSerialization.json,
+                makeUnsafe: (options) => {
+                  const parser = RpcSerialization.json.makeUnsafe(options);
+                  return {
+                    encode: (message) => {
+                      const encoded = parser.encode(message);
+                      try {
+                        if (encoded !== undefined) trafficAttribution.encoded(message);
+                      } catch {
+                        trafficAttribution.disable();
+                      }
+                      return encoded;
+                    },
+                    decode: (data) => {
+                      let messages: ReadonlyArray<unknown>;
+                      try {
+                        messages = parser.decode(data);
+                      } catch (error) {
+                        trafficAttribution.disable();
+                        throw error;
+                      }
+                      try {
+                        trafficAttribution.decoded(data, messages);
+                      } catch {
+                        trafficAttribution.disable();
+                      }
+                      return messages;
+                    },
+                  };
+                },
+              }),
           Layer.succeed(RpcClient.ConnectionHooks, hooks),
         ),
       ),

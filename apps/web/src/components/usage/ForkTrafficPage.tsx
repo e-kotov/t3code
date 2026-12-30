@@ -3,6 +3,7 @@ import {
   formatForkTrafficBytes,
   sortForkTrafficEnvironments,
   type ForkTrafficBytes,
+  type ForkTrafficReceived,
   type ForkTrafficSnapshot,
 } from "@t3tools/client-runtime/fork-socket-traffic";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
@@ -106,7 +107,15 @@ function TrafficValue({ bytes }: { readonly bytes: bigint }) {
   );
 }
 
-function TrafficRow({ name, bytes }: { readonly name: string; readonly bytes: ForkTrafficBytes }) {
+function TrafficRow({
+  name,
+  bytes,
+  breakdown,
+}: {
+  readonly name: string;
+  readonly bytes: ForkTrafficBytes;
+  readonly breakdown: ForkTrafficReceived;
+}) {
   return (
     <tr className="border-t">
       <th scope="row" className="py-2 pe-4 text-start font-normal break-all">
@@ -118,9 +127,16 @@ function TrafficRow({ name, bytes }: { readonly name: string; readonly bytes: Fo
       <td className="py-2 pe-4 text-end">
         <TrafficValue bytes={bytes.sent} />
       </td>
-      <td className="py-2 text-end">
+      <td className="py-2 pe-4 text-end">
         <TrafficValue bytes={bytes.received + bytes.sent} />
       </td>
+      {(
+        ["onDemand", "backgroundOnly", "prefetch", "otherRpc", "unclassified", "http"] as const
+      ).map((category) => (
+        <td key={category} className="py-2 pe-4 text-end">
+          <TrafficValue bytes={breakdown[category]} />
+        </td>
+      ))}
     </tr>
   );
 }
@@ -137,6 +153,9 @@ export function ForkTrafficSummary({
   const gt = useGT();
   const since = formatDateTimeTimestamp(new Date(snapshot.since).toISOString(), timestampFormat);
   const rows = sortForkTrafficEnvironments(snapshot.environments);
+  const receivedByEnvironment = new Map(
+    snapshot.received.environments.map((entry) => [entry.environmentId, entry]),
+  );
   return (
     <section className="space-y-5">
       <div className="space-y-2">
@@ -148,10 +167,11 @@ export function ForkTrafficSummary({
         </p>
         <p className="text-sm text-muted-foreground">
           <T>
-            RPC WebSocket payload bytes for environments other than the primary connection, before
-            compression and after decompression. Sent bytes are submitted to the socket, not
-            confirmed delivered. HTTP, TLS, network and OS overhead, and other windows are not
-            counted.
+            For environments other than the primary connection: RPC WebSocket payload bytes before
+            compression and after decompression, plus completed, consumed thread HTTP snapshot and
+            history response bodies after decompression. Sent bytes are submitted to the socket, not
+            confirmed delivered, and are not classified. Other HTTP, media, partial or redirected
+            HTTP responses, TLS, network and OS overhead, and other windows are not counted.
           </T>
         </p>
       </div>
@@ -166,7 +186,7 @@ export function ForkTrafficSummary({
         </div>
         <div className="rounded-lg border p-4">
           <p className="text-sm text-muted-foreground">
-            <T>Sent</T>
+            <T>Sent (unclassified)</T>
           </p>
           <p className="mt-1 text-2xl font-semibold">
             <TrafficValue bytes={snapshot.total.sent} />
@@ -181,13 +201,20 @@ export function ForkTrafficSummary({
           </p>
         </div>
       </div>
+      <p className="text-sm text-muted-foreground">
+        <T>
+          Received breakdown: thread data loaded on request or shared by an ordinary reader, live
+          updates held only by keep-alive, other thread prefetch, other RPC, and mixed or
+          unclassified data. HTTP is a subset of received, not an additional total.
+        </T>
+      </p>
       {rows.length === 0 && snapshot.other.received + snapshot.other.sent === 0n ? (
         <p className="text-sm text-muted-foreground">
-          <T>No WebSocket traffic from other environments has been recorded in this window yet.</T>
+          <T>No measured traffic from other environments has been recorded in this window yet.</T>
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table aria-label={gt`Traffic by environment`} className="w-full text-sm">
             <thead>
               <tr className="text-muted-foreground">
                 <th scope="col" className="pb-2 pe-4 text-start">
@@ -197,25 +224,58 @@ export function ForkTrafficSummary({
                   <T>Received</T>
                 </th>
                 <th scope="col" className="pb-2 pe-4 text-end">
-                  <T>Sent</T>
+                  <T>Sent (unclassified)</T>
+                </th>
+                <th scope="col" className="pb-2 pe-4 text-end">
+                  <T>Total</T>
+                </th>
+                <th scope="col" className="pb-2 pe-4 text-end">
+                  <T>Thread data on request / shared</T>
+                </th>
+                <th scope="col" className="pb-2 pe-4 text-end">
+                  <T>Background-only live updates</T>
+                </th>
+                <th scope="col" className="pb-2 pe-4 text-end">
+                  <T>Other thread prefetch</T>
+                </th>
+                <th scope="col" className="pb-2 pe-4 text-end">
+                  <T>Other RPC</T>
+                </th>
+                <th scope="col" className="pb-2 pe-4 text-end">
+                  <T>Mixed / unclassified</T>
                 </th>
                 <th scope="col" className="pb-2 text-end">
-                  <T>Total</T>
+                  <T>Of received: HTTP</T>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((entry) => (
-                <TrafficRow
-                  key={entry.environmentId}
-                  name={environmentLabels.get(entry.environmentId) ?? entry.environmentId}
-                  bytes={entry}
-                />
-              ))}
+              {rows.map((entry) => {
+                const breakdown = receivedByEnvironment.get(entry.environmentId);
+                return breakdown === undefined ? null : (
+                  <TrafficRow
+                    key={entry.environmentId}
+                    name={environmentLabels.get(entry.environmentId) ?? entry.environmentId}
+                    bytes={entry}
+                    breakdown={breakdown}
+                  />
+                );
+              })}
               {snapshot.other.received + snapshot.other.sent > 0n ? (
-                <TrafficRow name={gt`Other environments`} bytes={snapshot.other} />
+                <TrafficRow
+                  name={gt`Other environments`}
+                  bytes={snapshot.other}
+                  breakdown={snapshot.received.other}
+                />
               ) : null}
             </tbody>
+            <tfoot>
+              <TrafficRow
+                name={gt`All environments`}
+                bytes={snapshot.total}
+                breakdown={snapshot.received.total}
+              />
+            </tfoot>
           </table>
         </div>
       )}

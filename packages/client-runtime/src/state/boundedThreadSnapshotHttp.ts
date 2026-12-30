@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 
+import { ForkTrafficHttpPrefetch } from "../rpc/forkSocketTraffic.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
@@ -47,6 +48,10 @@ export const fetchEnvironmentBoundedThreadSnapshot = Effect.fn(
     ...input,
     group: "orchestration",
     method: "GET",
+    forkTrafficThread: {
+      threadId: input.threadId,
+      kind: (yield* ForkTrafficHttpPrefetch) ? "prefetch" : "snapshot",
+    },
     url: (urls) => urls.threadBoundedSnapshot(endpoint),
     timeoutMs: input.timeoutMs ?? DEFAULT_BOUNDED_THREAD_SNAPSHOT_TIMEOUT_MS,
     request: ({ client, headers }) =>
