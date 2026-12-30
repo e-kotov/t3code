@@ -90,14 +90,14 @@ Affected paths:
 
 [Upstream range](https://github.com/pingdotgg/t3code/compare/8ad898c201b540d5adf0752abb0eec4991eea5ba...53072ba5caa4bc6790d02789a43d9601a81a3164)
 
-The pinned upstream commit is a genuine merge parent. Each of the 287 commits was replayed on the fork tree and decided as a unit, so no commit is left half applied by accident:
+The pinned upstream commit is a genuine merge parent. Each of the 287 commits was replayed on the fork tree and decided as a unit:
 
 | Decision                                                         | Commits |
 | ---------------------------------------------------------------- | ------- |
-| Integrated without changes to upstream's edit                    | 149     |
-| Integrated with an adaptation, listed below                      | 25      |
+| Integrated without changes to upstream's edit                    | 145     |
+| Integrated with an adaptation, listed below                      | 30      |
 | Already in the fork as a reviewed port; the fork version is kept | 56      |
-| **Excluded**, listed below                                       | 57      |
+| **Excluded**, listed below                                       | 56      |
 
 `.github` and `.vite-hooks` are identical to the fork. Exclusions from range 1 still apply. Where an exclusion says that a fix is missing, the original bug can still occur in the fork.
 
@@ -484,9 +484,9 @@ Affected paths:
 
 #### [0977bafd](https://github.com/pingdotgg/t3code/commit/0977bafdd01f507a06f7035eebf6cccaf664bda6) ([#68696](https://github.com/pingdotgg/t3code/pull/68696)) — fix(server): Revert files too keeps files the turn stopped ignoring
 
-- **Omitted:** Keeping files the turn stopped ignoring when "Revert files too" is used. It extends ignored-file tracking the fork holds.
-- **Retained:** the fork's checkpoint restore.
-- **Revisit:** **Possible file loss area.** Port with the ignored-file base and test tracked, ignored and newly unignored files in a real repository.
+- **Omitted:** Keeping files the turn stopped ignoring when "Revert files too" is used. It extends ignored-file tracking the fork holds. **Known file loss:** a file that was ignored when the checkpoint was taken is not in that checkpoint. If the turn then changes the ignore rule and stages the file, the restore deletes it, because it is in the index and not in the target. A successful rewind also removes its temporary snapshot, so the file cannot be recovered from T3 Code. The fork had this gap before this merge.
+- **Retained:** the fork's checkpoint restore, without ignored-file protection.
+- **Revisit:** **First priority of the excluded fixes.** Port with the ignored-file base. Test staged and unstaged files under root, nested and self-ignoring rules in a real repository.
 
 Affected paths:
 
@@ -700,26 +700,6 @@ Affected paths:
 - `apps/server/src/mcp/toolkits/core.test.ts`
 - `apps/server/src/mcp/toolkits/html/handlers.ts`
 - `docs/internals/08_product-analytics.md`
-
-</details>
-
-#### [107963d8](https://github.com/pingdotgg/t3code/commit/107963d815c76975b0ba31e9d41aa909984ba6a2) ([#69085](https://github.com/pingdotgg/t3code/pull/69085)) — fix(server): a failed rewind no longer overwrites edits made after an earlier failed one
-
-- **Omitted:** Keeping edits made after an earlier failed rewind.
-- **Retained:** the fork's checkpoint restore, which restores all repositories in scope. **The upstream bug may also exist here**.
-- **Revisit:** **Possible file loss area.** Reproduce in the fork first, then port with multi-repository tests.
-
-<details><summary>9 affected paths</summary>
-
-- `apps/server/src/checkpointing/CheckpointStore.ts`
-- `apps/server/src/orchestration-v2/CheckpointRollbackService.taskFolder.test.ts`
-- `apps/server/src/orchestration-v2/CheckpointRollbackService.ts`
-- `apps/server/src/orchestration-v2/CheckpointService.ts`
-- `apps/server/src/orchestration-v2/EffectWorker.ts`
-- `apps/server/src/vcs/GitVcsDriver.ts`
-- `apps/server/src/vcs/VcsDriver.ts`
-- `apps/server/src/vcs/checkpointCaptureIndex.ts`
-- `apps/server/testkit/CheckpointFixtures.ts`
 
 </details>
 
@@ -993,9 +973,9 @@ Affected paths:
 
 #### [ccdcd1b2](https://github.com/pingdotgg/t3code/commit/ccdcd1b266929b7e496c04d682275c64fd987cd4) ([#69217](https://github.com/pingdotgg/t3code/pull/69217)) — fix(mobile-nitro): preferences and unsent attachments survive the OS clearing the cache
 
-- **Omitted:** Moving Nitro preferences and unsent attachments out of the OS-clearable cache. **Until ported, the OS can still clear them**.
-- **Retained:** existing storage.
-- **Revisit:** Port the native storage interface together with migration of existing files; test upgrade, cache clearing and drafts on Android and iOS.
+- **Omitted:** Moving Nitro preferences, unsent attachments, composer drafts and the outbox out of the OS-clearable cache. **Known loss:** drafts and queued messages, including their text, are stored through the cache API. If the OS clears the cache before a queued chat reaches the server, the whole unsent chat is lost. The fork had this gap before this merge.
+- **Retained:** existing cache storage for preferences, attachments, drafts and the outbox.
+- **Revisit:** Port the native storage interface together with migration of existing drafts, queued messages, attachments and preferences; test upgrade, cache clearing and offline sending on Android and iOS.
 
 <details><summary>14 affected paths</summary>
 
@@ -1366,7 +1346,7 @@ Affected paths:
 - [ba8da9ca](https://github.com/pingdotgg/t3code/commit/ba8da9ca05b4ffb0642ca83de83030b87a717f03) ([#68705](https://github.com/pingdotgg/t3code/pull/68705)) — fix(mobile-nitro): picking a base branch in New Chat clears the pull request checkout: also keeps the fork's reference worktree in the draft.
 - [3dd4e409](https://github.com/pingdotgg/t3code/commit/3dd4e40911398886d7893213c51bb1fd80d5ef4e) ([#67339](https://github.com/pingdotgg/t3code/pull/67339)) — fix(server): keep PRs linked when agents leave a thread open: context budget recomputed for the fork text.
 - [ca66edeb](https://github.com/pingdotgg/t3code/commit/ca66edeb4b077b3ac9bee5c4ae75bab50231c6b1) ([#69023](https://github.com/pingdotgg/t3code/pull/69023)) — fix(opencode): tool calls stay in their thread when a model repeats call IDs: fork test updated to the new call ID.
-- [c95e5695](https://github.com/pingdotgg/t3code/commit/c95e56959a2ffdb4aca4db96b6a0b989f0a65ef0) ([#65994](https://github.com/pingdotgg/t3code/pull/65994)) — fix(mobile): saving a video on Android no longer fails when you leave the app: manifest keeps the fork's services; **the CI path filter and Nitro workflow edits are excluded**.
+- [c95e5695](https://github.com/pingdotgg/t3code/commit/c95e56959a2ffdb4aca4db96b6a0b989f0a65ef0) ([#65994](https://github.com/pingdotgg/t3code/pull/65994)) — fix(mobile): saving a video on Android no longer fails when you leave the app: manifest keeps the fork's services; **the edits to `.github/scripts/ci-changes.cjs` and `.github/workflows/mobile-nitro-cd.yml` are excluded**. Nitro now compiles `apps/mobile/modules/t3-native-controls/android/src/main/java/com/t3tools/media/` through a link, but the path filter in `fork-nitro-android.yml` does not list that folder. Until it does, start that workflow by hand for a change that only touches those files.
 - [813231d3](https://github.com/pingdotgg/t3code/commit/813231d37cb55ad472d171206eaa201f175b9973) ([#65974](https://github.com/pingdotgg/t3code/pull/65974)) — feat(mobile): Cmd+Option+O opens Arrange threads: kept beside the fork's shared-draft chooser.
 - [edfaf010](https://github.com/pingdotgg/t3code/commit/edfaf0103da478655746a6cfa63ad30ebb79c785) ([#45121](https://github.com/pingdotgg/t3code/pull/45121)) — feat(mobile): stop a thread dev server from the terminal menu: added to the fork's header menu composer.
 - [f3f063cd](https://github.com/pingdotgg/t3code/commit/f3f063cdea7ae45593c291f5f6dc792457c19ec6) ([#69071](https://github.com/pingdotgg/t3code/pull/69071)) — fix(server): a restart note names the interrupted command, not stopped work: new test kept; an older held test stays out.
@@ -1381,6 +1361,11 @@ Affected paths:
 - [b0681368](https://github.com/pingdotgg/t3code/commit/b068136810c61c5f62b8d91d1fbe9a5b8d76e850) ([#69038](https://github.com/pingdotgg/t3code/pull/69038)) — fix(mobile): iOS Issues filters stay visible after the list refreshes: without the held returning-app state.
 - [1b49281b](https://github.com/pingdotgg/t3code/commit/1b49281bfcd0758f5cd6d9bf81af77818f51ed70) ([#69176](https://github.com/pingdotgg/t3code/pull/69176)) — fix(client-runtime): close completed subscription spans cleanly instead of failing with Cause/Done: without the held restart trigger.
 - [53072ba5](https://github.com/pingdotgg/t3code/commit/53072ba5caa4bc6790d02789a43d9601a81a3164) ([#69267](https://github.com/pingdotgg/t3code/pull/69267)) — fix(web): hiding GitHub accounts also hides the "Authenticated as" account: keeps the fork's saved rule hosts.
+- [cc6afecb](https://github.com/pingdotgg/t3code/commit/cc6afecba5de48972f6e7f42570a7387afea224f) ([#68814](https://github.com/pingdotgg/t3code/pull/68814)) — fix(chat): keep subagent completion notices and work with each reply: the fork's mobile citation lookup derives the same fold targets.
+- [1bf55570](https://github.com/pingdotgg/t3code/commit/1bf5557092cc9d6d5b3719b78a115b11f2e0d7d7) ([#64944](https://github.com/pingdotgg/t3code/pull/64944)) — fix(desktop): Windows thread notifications expire like other toasts and still open their thread: brings the side chat tracking it reads from [#67305](https://github.com/pingdotgg/t3code/pull/67305), which was in the history without its code.
+- [15dfb9d2](https://github.com/pingdotgg/t3code/commit/15dfb9d27ca9d52fdb4353fa473b896ae754767a) ([#68947](https://github.com/pingdotgg/t3code/pull/68947)) — perf(web): refresh pending file comments without splitting the file on every edit: falls back to the file text when the editor has no document.
+- [a048d2ee](https://github.com/pingdotgg/t3code/commit/a048d2ee8ac6b6a9ade6a7b1bd84d1357e6bea9b) ([#69021](https://github.com/pingdotgg/t3code/pull/69021)) — fix(server): a parent hears of a question its linked task left open: an unrecorded follow-up reports the same message without the excluded analytics stage.
+- [107963d8](https://github.com/pingdotgg/t3code/commit/107963d815c76975b0ba31e9d41aa909984ba6a2) ([#69085](https://github.com/pingdotgg/t3code/pull/69085)) — fix(server): a failed rewind no longer overwrites edits made after an earlier failed one: restores all repositories in scope, as the fork did.
 
 ### Already in the fork
 
