@@ -19,6 +19,7 @@ import { selectOnlySettingsEnvironment } from "./EnvironmentPicker.tsx";
 import { ProvidersSection, RoutesSection, ServerUpdateSection } from "./EnvironmentSections.tsx";
 import { SharedThreadsSection } from "./SharedThreadsSection.tsx";
 import { ConnectionEnvironmentRow, setEnvironmentPinned } from "./EnvironmentRows.tsx";
+import { ForkLinkedEnvironmentsSection } from "./ForkLinkedEnvironmentsSection.tsx";
 
 /** apps/mobile's environment detail page: connection, routes, T3 Code updates and providers. */
 export function EnvironmentScreen() {
@@ -97,6 +98,7 @@ export function EnvironmentScreen() {
           }}
         />
       </GroupedSection>
+      {connected ? <ForkLinkedEnvironmentsSection environmentId={environmentId} /> : null}
       {connected ? <SharedThreadsSection environmentId={environmentId} /> : null}
       {outdated ? (
         <ServerUpdateSection environmentId={environmentId} connected={connected} outdated />

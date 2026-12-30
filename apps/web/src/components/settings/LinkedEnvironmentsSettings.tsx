@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
   linkBackBlockLabel,
   linkBatchFailureLabel,
@@ -18,17 +18,31 @@ import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
   squashAtomCommandFailure,
+  environmentSessionGenerationAtom,
 } from "@t3tools/client-runtime/state/runtime";
+import { forgetPeerLinkNotice } from "@t3tools/client-runtime/fork-peer-link-forget";
+import {
+  linkRelationshipKey,
+  manualLinkSourceState,
+} from "@t3tools/client-runtime/fork-mobile-link-management";
+import {
+  sameManualLinkSource,
+  usableManualLinkSource,
+} from "@t3tools/client-runtime/fork-mobile-link-form";
 import { peerLinkHealth, type PeerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { PlusIcon } from "lucide-react";
 import { getMessages, T, useGT, useMessages, Var, plural, part } from "gt-react";
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { textDirection } from "../../textDirection";
 
 import { requestConfirmDialog } from "~/confirmDialog";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { connectionAtomRuntime } from "~/connection/runtime";
+import { environmentPresentations } from "~/state/presentation";
 import { useEnvironment } from "~/state/environments";
 import { mintPairingCodeOn } from "~/state/peerPairingCode";
 import {
@@ -40,6 +54,7 @@ import {
 import { useEnvironments } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import {
+  environmentSession,
   useEnvironmentScope,
   useEnvironmentScopeDenied,
   usePreparedConnection,
@@ -759,31 +774,74 @@ export function peerLinkStatusText(health: PeerLinkHealth, gt: ReturnType<typeof
 /** Forgets `link` from `environmentId` after the user confirms. */
 export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSummary) {
   const gt = useGT();
+  const m = useMessages();
+  const listAtom = peerLinkEnvironment.list({ environmentId, input: {} });
+  const refresh = useAtomRefresh(listAtom);
+  type ForgetScope = { environmentId: EnvironmentId; relationship: string };
+  const [pending, setPending] = useState<ForgetScope | null>(null);
+  const relationship = linkRelationshipKey(link);
+  const busy = pending?.environmentId === environmentId && pending.relationship === relationship;
+  const scope = useRef<ForgetScope | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- limits the external peer-list atom refresh to its mounted source and invalidates pending confirmations on unmount
+  useLayoutEffect(() => {
+    scope.current = { environmentId, relationship };
+    return () => {
+      scope.current = null;
+    };
+  }, [environmentId, relationship]);
   const unlink = useAtomCommand(peerLinkEnvironment.unlink, { label: UNLINK_COMMAND_LABEL });
-  const [busy, setBusy] = useState(false);
   const forget = async () => {
+    const captured = scope.current;
+    const readSource = () => {
+      const session = appAtomRegistry.get(environmentSession.sessionStateAtom(environmentId));
+      const transport = appAtomRegistry.get(environmentSession.transportSessionAtom(environmentId));
+      return manualLinkSourceState({
+        presentation: appAtomRegistry.get(environmentPresentations.presentationAtom(environmentId)),
+        session: AsyncResult.isSuccess(session) && !session.waiting ? session.value : null,
+        transport: AsyncResult.isSuccess(transport) ? Option.getOrNull(transport.value) : null,
+        generation: appAtomRegistry.get(
+          environmentSessionGenerationAtom(connectionAtomRuntime, environmentId),
+        ),
+      });
+    };
+    const confirmedSource = readSource();
+    if (
+      captured === null ||
+      captured.environmentId !== environmentId ||
+      !usableManualLinkSource(confirmedSource)
+    )
+      return;
     const confirmed = await (requestConfirmDialog(
       gt`Forget ${{ label: link.label }}? Agents here stop working there, and their session on ${{ label: link.label }} ends too if it answers.`,
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
-    if (!confirmed) return;
-    setBusy(true);
+    if (
+      !confirmed ||
+      scope.current !== captured ||
+      !sameManualLinkSource(confirmedSource, readSource()) ||
+      !appAtomRegistry.get(peerLinkEnvironment.unlink.permissionAtom(environmentId))
+    )
+      return;
+    const currentLinks = appAtomRegistry.get(listAtom);
+    if (
+      currentLinks._tag !== "Success" ||
+      currentLinks.waiting ||
+      !currentLinks.value.links.some((current) => linkRelationshipKey(current) === relationship)
+    )
+      return;
+    setPending(captured);
     const result = await unlink({ environmentId, input: { environmentId: link.environmentId } });
-    setBusy(false);
-    if (result._tag === "Success") {
-      if (result.value.removed && result.value.endedThere !== true) {
-        toastManager.add({
-          type: "warning",
-          title: gt`${{ label: link.label }} did not answer`,
-          description: gt`Revoke "T3 Code · …" in ${{ label: link.label }}'s Sharing & access to end the session there too.`,
-        });
-      }
-    } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(
-        gt`Could not forget the link`,
-        atomCommandFailureMessage(result, await getMessages()),
-      );
-    }
+    setPending((current) => (current === captured ? null : current));
+    // The row may already have unmounted after a successful list refresh. Keep the
+    // user-started operation notice visible only while its original session can read it.
+    if (!sameManualLinkSource(confirmedSource, readSource())) return;
+    if (scope.current === captured && result._tag !== "Success") refresh();
+    const notice = forgetPeerLinkNotice(
+      result._tag === "Success" ? result.value : null,
+      link.label,
+      m,
+    );
+    if (notice) toastManager.add({ type: "warning", ...notice });
   };
   return { busy, forget };
 }
