@@ -286,6 +286,9 @@ export interface CheckpointServiceV2Shape {
    * Restores a thread's folders together. Every snapshot is checked before a folder changes and
    * each folder is snapshotted first, so a restore that fails puts back the ones already
    * restored: a rewind changes all of them or none.
+   *
+   * Snapshots that earlier failed rewinds left may be the only copy of someone's edits. Run
+   * `discardOlderSnapshots` once this rewind is recorded, never before.
    */
   readonly restore: (input: {
     readonly targets: ReadonlyArray<CheckpointRestoreTarget>;
@@ -296,7 +299,10 @@ export interface CheckpointServiceV2Shape {
      * always: rewinds without one count as the same request. Only tests omit it.
      */
     readonly requestId?: CommandId;
-  }) => Effect.Effect<void, CheckpointServiceV2Error>;
+  }) => Effect.Effect<
+    { readonly discardOlderSnapshots: Effect.Effect<void> },
+    CheckpointServiceV2Error
+  >;
   readonly deleteStaleRefs: (input: {
     readonly scope: OrchestrationV2CheckpointScope;
     readonly checkpoints: ReadonlyArray<OrchestrationV2Checkpoint>;
@@ -327,7 +333,7 @@ const refKey = Effect.fnUntraced(function* (id: string) {
 });
 
 /** The last segment of a rewind's snapshot ref: one per request, or the one older servers shared. */
-export const PRE_REWIND_REF_NAME = /^pre-rewind(?:-[\da-f]{32})?$/;
+const PRE_REWIND_REF_NAME = /^pre-rewind(?:-[\da-f]{32})?$/;
 
 const scopeRef = Effect.fnUntraced(function* (scopeId: CheckpointScopeId, name: string) {
   const scopeKey = yield* refKey(scopeId);
@@ -1169,10 +1175,20 @@ export const layer: Layer.Layer<
           readonly cwd: string;
           readonly checkpointRef: CheckpointRef;
         }> = [];
-        // Left by earlier rewinds that failed; kept until one succeeds.
+        // Left by earlier rewinds that failed; kept until one is recorded.
         const olderRefs: typeof preRewindRefs = [];
         // A snapshot that could not be put back is the only copy of the folder's pre-rewind state.
         const unrecovered = new Set<string>();
+        const deleteRefs = (refs: typeof preRewindRefs) =>
+          Effect.forEach(
+            refs,
+            ({ cwd, checkpointRef }) =>
+              withWorkspaceLock(
+                cwd,
+                checkpointStore.deleteCheckpointRefs({ cwd, checkpointRefs: [checkpointRef] }),
+              ).pipe(Effect.ignore),
+            { concurrency: restoreConcurrency, discard: true },
+          );
         const preRewindName =
           input.requestId === undefined
             ? "pre-rewind"
@@ -1214,7 +1230,10 @@ export const layer: Layer.Layer<
                   PRE_REWIND_REF_NAME.test(left.checkpointRef.slice(scopePrefix.length)),
                 );
                 // One this rewind's failed attempt left is still the only copy of how the folder was.
-                const kept = leftovers.some((left) => left.checkpointRef === preRewindRef);
+                const kept = yield* checkpointStore.hasCheckpointRef({
+                  cwd: folder.cwd,
+                  checkpointRef: preRewindRef,
+                });
                 for (const { checkpointRef } of leftovers) {
                   if (checkpointRef !== preRewindRef) {
                     olderRefs.push({ cwd: folder.cwd, checkpointRef });
@@ -1261,7 +1280,6 @@ export const layer: Layer.Layer<
             ).pipe(Effect.catch((cause) => Effect.flip(restoreTargetFailed(target, cause)))),
           { concurrency: restoreConcurrency, discard: true },
         ).pipe(
-          Effect.tap(() => Effect.sync(() => preRewindRefs.push(...olderRefs))),
           Effect.onError(() =>
             Effect.forEach(
               snapshots.toReversed(),
@@ -1292,18 +1310,13 @@ export const layer: Layer.Layer<
           ),
           Effect.ensuring(
             Effect.suspend(() =>
-              Effect.forEach(
+              deleteRefs(
                 preRewindRefs.filter(({ checkpointRef }) => !unrecovered.has(checkpointRef)),
-                ({ cwd, checkpointRef }) =>
-                  withWorkspaceLock(
-                    cwd,
-                    checkpointStore.deleteCheckpointRefs({ cwd, checkpointRefs: [checkpointRef] }),
-                  ).pipe(Effect.ignore),
-                { concurrency: restoreConcurrency, discard: true },
               ),
             ),
           ),
         );
+        return { discardOlderSnapshots: deleteRefs(olderRefs) };
       },
       Effect.scoped,
     );

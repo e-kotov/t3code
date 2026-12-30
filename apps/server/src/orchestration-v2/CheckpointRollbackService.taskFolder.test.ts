@@ -17,6 +17,7 @@ import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestratio
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -66,6 +67,7 @@ interface Options {
 interface State extends TaskFoldersTestState {
   readonly committed: Array<OrchestrationV2DomainEvent>;
   onRollbackThread?: () => Effect.Effect<void>;
+  onRecord?: () => Effect.Effect<void>;
 }
 
 const layerFor = (state: State) => {
@@ -148,7 +150,8 @@ const layerFor = (state: State) => {
             ),
           ),
         write: (input) =>
-          realSink.write(input).pipe(
+          Effect.suspend(() => state.onRecord?.() ?? Effect.void).pipe(
+            Effect.andThen(realSink.write(input)),
             Effect.tap(() =>
               Effect.sync(() => {
                 committed.splice(0, committed.length, ...input.events);
@@ -446,6 +449,9 @@ const taskFolderThread = Effect.fn(function* (state: State, options: Options) {
     onRollbackThread: (hook: () => Effect.Effect<void>) => {
       state.onRollbackThread = hook;
     },
+    onRecord: (hook: () => Effect.Effect<void>) => {
+      state.onRecord = hook;
+    },
     recorded,
     records,
     apply,
@@ -693,7 +699,7 @@ it.live("a failed rewind keeps edits made after an earlier rewind that could not
 
       assert.deepEqual(yield* Effect.all([read(file), read(newer)]), ["newer edit", "newer file"]);
 
-      // The first attempt's snapshot stays until a rewind succeeds.
+      // The first attempt's snapshot stays until a rewind is recorded.
       const preRewindFiles = thread
         .run(first, "for-each-ref", "--format=%(refname)", "refs/t3")
         .pipe(
@@ -703,7 +709,13 @@ it.live("a failed rewind keeps edits made after an earlier rewind that could not
       assert.deepEqual(yield* preRewindFiles, ["2"]);
       yield* fileSystem.remove(lastLock);
       thread.onRollbackThread(() => Effect.void);
-      yield* thread.rewind(1, CommandId.make("command:rewind:third"));
+      const third = CommandId.make("command:rewind:third");
+      thread.onRecord(() => Effect.die("not recorded"));
+      assert.isTrue(Exit.isFailure(yield* thread.rewind(1, third).pipe(Effect.exit)));
+      assert.equal(yield* read(file), "1");
+      assert.deepEqual(yield* preRewindFiles, ["2"]);
+      thread.onRecord(() => Effect.void);
+      yield* thread.rewind(1, third);
       assert.deepEqual(yield* Effect.all([read(file), read(newer)]), ["1", null]);
       assert.deepEqual(yield* preRewindFiles, []);
     }),
@@ -711,7 +723,9 @@ it.live("a failed rewind keeps edits made after an earlier rewind that could not
 );
 
 /** A repository's file, and the snapshots kept of it, after two rewinds failed. */
-const fileAfterSecondFailure = (firstByOlderServer: boolean) =>
+const fileAfterSecondFailure = (
+  firstSnapshot: "this request's" | "older server's" | "unreadable",
+) =>
   withThread({ projectIsRepository: true }, (thread) =>
     Effect.gen(function* () {
       const { path, write, read, fileSystem, taskFolder } = thread;
@@ -733,18 +747,25 @@ const fileAfterSecondFailure = (firstByOlderServer: boolean) =>
       const requestId = CommandId.make("command:rewind:retried");
       thread.onRollbackThread(() => write(firstLock, ""));
       // Older servers named the snapshot without the request, as a rewind without an id does.
-      yield* thread.rewind(1, firstByOlderServer ? undefined : requestId).pipe(Effect.flip);
+      const firstRequest = firstSnapshot === "older server's" ? undefined : requestId;
+      yield* thread.rewind(1, firstRequest).pipe(Effect.flip);
       yield* fileSystem.remove(firstLock);
+      const snapshots = thread
+        .run(first, "for-each-ref", "--format=%(refname)", "refs/t3")
+        .pipe(Effect.map((refs) => refs.split("\n").filter((ref) => ref.includes("/pre-rewind"))));
+      if (firstSnapshot === "unreadable") {
+        // Git still lists the ref, but no commit can be read from it.
+        const blob = yield* thread.run(first, "hash-object", "-w", "a.txt");
+        for (const ref of yield* snapshots) yield* thread.run(first, "update-ref", ref, blob);
+      }
 
       // Stands in for a folder the first attempt left partly restored.
       yield* write(file, "partly restored");
       thread.onRollbackThread(() => write(lastLock, ""));
       yield* thread.rewind(1, requestId).pipe(Effect.flip);
 
-      const refs = yield* thread.run(first, "for-each-ref", "--format=%(refname)", "refs/t3");
-      const kept = yield* Effect.forEach(
-        refs.split("\n").filter((ref) => ref.includes("/pre-rewind")),
-        (ref) => thread.run(first, "show", `${ref}:a.txt`),
+      const kept = yield* Effect.forEach(yield* snapshots, (ref) =>
+        thread.run(first, "show", firstSnapshot === "unreadable" ? ref : `${ref}:a.txt`),
       );
       return { contents: yield* read(file), kept };
     }),
@@ -752,14 +773,26 @@ const fileAfterSecondFailure = (firstByOlderServer: boolean) =>
 
 it.live("a retried rewind puts back the files from before its first attempt", () =>
   Effect.gen(function* () {
-    assert.deepEqual(yield* fileAfterSecondFailure(false), { contents: "2", kept: [] });
+    assert.deepEqual(yield* fileAfterSecondFailure("this request's"), {
+      contents: "2",
+      kept: [],
+    });
+  }),
+);
+
+it.live("a retried rewind changes no files when its first snapshot is unreadable", () =>
+  Effect.gen(function* () {
+    assert.deepEqual(yield* fileAfterSecondFailure("unreadable"), {
+      contents: "partly restored",
+      kept: ["2"],
+    });
   }),
 );
 
 // The older server's snapshot does not say which request took it, so it may predate newer edits.
 it.live("a rewind keeps an older server's snapshot without putting it back", () =>
   Effect.gen(function* () {
-    assert.deepEqual(yield* fileAfterSecondFailure(true), {
+    assert.deepEqual(yield* fileAfterSecondFailure("older server's"), {
       contents: "partly restored",
       kept: ["2"],
     });

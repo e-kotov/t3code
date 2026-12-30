@@ -833,10 +833,6 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
         created_at: timestamp,
         payload_json: JSON.stringify({ cwd: worktree }),
       })}`;
-    const scopeRoot = (yield* checkpointRefForScopeOrdinal({
-      scopeId,
-      ordinalWithinScope: 0,
-    })).slice(0, -"ordinal/0".length);
     const refs: string[] = options.legacyOnly
       ? [legacyCheckpointRef(id, 0)]
       : [
@@ -844,8 +840,6 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
           yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 1 }),
           `${yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 2 })}-start`,
           `${yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 3 })}-refused-start`,
-          `${scopeRoot}pre-rewind`,
-          `${scopeRoot}pre-rewind-${"0a".repeat(16)}`,
           legacyCheckpointRef(id, 0),
         ];
     for (const ref of refs) yield* command(repo, ["update-ref", ref, "HEAD"]);
@@ -872,13 +866,9 @@ describe("checkpoint ref cleanup", () => {
         const deleted = yield* addThread("deleted", { deleted: true });
         yield* addThread("imported-deleted", { deleted: true, legacyOnly: true });
         const active = yield* addThread("active");
-        // Only rewind snapshots sit beside a scope's ordinals, so another name there is not ours.
-        const beside = deleted.at(-3)!.replace(/pre-rewind$/, "5");
-        yield* command(repo, ["update-ref", beside, "HEAD"]);
         const retained = [
           ...active,
           ...(yield* addThread("archived", { archived: true })),
-          beside,
           legacyCheckpointRef("unknown-owner", 0),
         ];
         const fs = yield* FileSystem.FileSystem;

@@ -513,13 +513,13 @@ export const layer: Layer.Layer<
               providerThreadTurns,
               restoreFiles,
             });
-      if (restoreFiles) {
-        yield* checkpoints.restore({
-          targets: restoreTargets,
-          scopes: [scope, ...repositories],
-          ...(input.requestId === undefined ? {} : { requestId: input.requestId }),
-        });
-      }
+      const restored = restoreFiles
+        ? yield* checkpoints.restore({
+            targets: restoreTargets,
+            scopes: [scope, ...repositories],
+            ...(input.requestId === undefined ? {} : { requestId: input.requestId }),
+          })
+        : null;
       // Lock against full-row thread writes that could restore the old native session after rollback.
       const committed = yield* threadCommands.withLock(
         input.threadId,
@@ -706,8 +706,9 @@ export const layer: Layer.Layer<
             thread: committed.thread,
             ordinals: committed.runsToRollback.map((run) => run.ordinal),
           }),
+          restored?.discardOlderSnapshots ?? Effect.void,
         ],
-        { concurrency: 2, discard: true },
+        { concurrency: 3, discard: true },
       );
     }, Effect.scoped);
 

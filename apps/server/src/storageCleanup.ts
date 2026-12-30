@@ -57,10 +57,7 @@ import * as EventSink from "./orchestration-v2/EventSink.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
-import {
-  checkpointRefForScopeOrdinal,
-  PRE_REWIND_REF_NAME,
-} from "./orchestration-v2/CheckpointService.ts";
+import { checkpointRefForScopeOrdinal } from "./orchestration-v2/CheckpointService.ts";
 import { providerThreadLogPath } from "./provider/EventNdjsonLogger.ts";
 import * as PendingSettleScripts from "./orchestration-v2/PendingSettleScripts.ts";
 import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
@@ -3112,9 +3109,7 @@ const make = Effect.gen(function* () {
             ordinalWithinScope: 0,
           })).slice(0, -1),
         );
-        // A rewind that could not be undone leaves its snapshot beside the scope's ordinals.
-        prefixes.push(prefixes[1]!.slice(0, -"ordinal/".length));
-        for (const prefix of prefixes.slice(1)) scopeIdByPrefix.set(prefix, row.scopeId);
+        scopeIdByPrefix.set(prefixes[1]!, row.scopeId);
         ownerByScope.set(row.scopeId, row);
         if (row.cwd !== null && !isWslSharePath(row.cwd)) {
           const scopeCwd = path.resolve(row.cwd);
@@ -3223,15 +3218,12 @@ const make = Effect.gen(function* () {
         }
         yield* CheckpointCaptureIndex.removeForScopes(fs, path, commonDir, prefixes);
         const refs = ownedRefs.filter((ref) => {
-          const nameStart = ref.lastIndexOf("/") + 1;
-          const prefix = ref.slice(0, nameStart);
-          const name = ref.slice(nameStart);
-          if (!prefixes.has(prefix)) return false;
-          if (scopeIdByPrefix.has(prefix) && !prefix.endsWith("/ordinal/"))
-            return PRE_REWIND_REF_NAME.test(name);
+          const ordinalStart = ref.lastIndexOf("/") + 1;
           return (
-            /^(0|[1-9]\d*)$/.test(name) ||
-            (scopeIdByPrefix.has(prefix) && /^[1-9]\d*-(?:refused-)?start$/.test(name))
+            prefixes.has(ref.slice(0, ordinalStart)) &&
+            (/^(0|[1-9]\d*)$/.test(ref.slice(ordinalStart)) ||
+              (scopeIdByPrefix.has(ref.slice(0, ordinalStart)) &&
+                /^[1-9]\d*-(?:refused-)?start$/.test(ref.slice(ordinalStart))))
           );
         });
         if (refs.length > 0) {
