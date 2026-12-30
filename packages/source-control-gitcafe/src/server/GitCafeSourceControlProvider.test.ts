@@ -214,7 +214,7 @@ describe("GitCafeSourceControlProvider", () => {
               title: "Change",
               state: "open",
               draft: false,
-              sourceBranch: "feature",
+              sourceBranch: "feature\u00a0",
               targetBranch: "main\u00a0",
               headOid: null,
               updatedAt: null,
@@ -254,6 +254,7 @@ describe("GitCafeSourceControlProvider", () => {
         ...(context === undefined ? {} : { context }),
       });
       assert.strictEqual(pull.baseRefName, "main\u00a0");
+      assert.strictEqual(pull.headRefName, "feature\u00a0");
     }).pipe(
       Effect.provide(
         Layer.merge(GitCafeApi.layer, NoFiles).pipe(

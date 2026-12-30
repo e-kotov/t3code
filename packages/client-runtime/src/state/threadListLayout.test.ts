@@ -84,6 +84,30 @@ it("swaps Snooze into full swipe without promoting the second button when snooze
 });
 
 describe("buildThreadListItems", () => {
+  it("keeps unpinned members of a pinned group unpinned in search", () => {
+    const group = { id: "group-a", name: "Alpha" };
+    const threads = [
+      { ...pinned!, title: "needle pinned", pinnedAt: NOW, group },
+      { ...active!, title: "needle unpinned", group, projectId: pinned!.projectId },
+    ];
+    const partition = partitionThreadList({ threads, now: NOW });
+    expect(partition.pinnedThreads.map((thread) => thread.id)).toEqual(
+      expect.arrayContaining(threads.map((thread) => thread.id)),
+    );
+    const layout = buildThreadListItems({
+      threads,
+      environmentId: null,
+      searchQuery: "needle",
+      now: NOW,
+    });
+    expect(new Map(layout.items.map((item) => [item.thread.id, item.pinned]))).toEqual(
+      new Map([
+        [pinned!.id, true],
+        [active!.id, false],
+      ]),
+    );
+  });
+
   it("starts each shelf where its rows begin and keeps the open thread under a collapsed one", () => {
     const threads = [
       { ...settledOther!, settledOverride: "settled" as const },
