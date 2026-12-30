@@ -12,6 +12,8 @@ import {
   modelSelectionsEqual,
   pickModelSelection,
   withImplicitFastModeDefault,
+  DEFAULT_VARIANT_CHOICE_ID,
+  getProviderOptionCurrentValue,
 } from "./model.ts";
 
 const codexCaps: ModelCapabilities = createModelCapabilities({
@@ -119,6 +121,75 @@ describe("descriptor helpers", () => {
       instanceId: "codex",
       model: "gpt-5.4",
     });
+  });
+});
+
+describe("getProviderOptionCurrentValue", () => {
+  it("selects the catalog's Default choice when OpenCode reports its default variant", () => {
+    const selection = {
+      instanceId: ProviderInstanceId.make("opencode"),
+      model: "opencode/deepseek-v4.1-flash-free",
+    };
+    expect(
+      getProviderOptionCurrentValue(
+        {
+          id: "variant",
+          label: "Reasoning",
+          type: "select",
+          options: [
+            { id: DEFAULT_VARIANT_CHOICE_ID, label: "Default" },
+            { id: "low", label: "Low" },
+            { id: "high", label: "High" },
+          ],
+          currentValue: DEFAULT_VARIANT_CHOICE_ID,
+        },
+        selection,
+        { ...selection, options: [{ id: "variant", value: "default" }] },
+      ),
+    ).toBe(DEFAULT_VARIANT_CHOICE_ID);
+  });
+
+  it("keeps literal provider variants and ignores reports for another selection", () => {
+    const selection = {
+      instanceId: ProviderInstanceId.make("opencode"),
+      model: "model",
+    };
+    const reported = { ...selection, options: [{ id: "variant", value: "default" }] };
+    const descriptor = {
+      id: "variant",
+      label: "Reasoning",
+      type: "select",
+      options: [
+        { id: DEFAULT_VARIANT_CHOICE_ID, label: "Default" },
+        { id: "high", label: "High" },
+      ],
+      currentValue: DEFAULT_VARIANT_CHOICE_ID,
+    } as const;
+
+    expect(
+      getProviderOptionCurrentValue(
+        {
+          ...descriptor,
+          options: [...descriptor.options, { id: "default", label: "Provider default" }],
+        },
+        selection,
+        reported,
+      ),
+    ).toBe("default");
+    expect(
+      getProviderOptionCurrentValue(descriptor, selection, {
+        ...reported,
+        instanceId: ProviderInstanceId.make("opencode_other"),
+        options: [{ id: "variant", value: "high" }],
+      }),
+    ).toBe(DEFAULT_VARIANT_CHOICE_ID);
+    expect(
+      getProviderOptionCurrentValue(
+        { ...descriptor, currentValue: "high" },
+        { ...selection, options: [{ id: "variant", value: "high" }] },
+        reported,
+      ),
+    ).toBe("high");
   });
 });
 
