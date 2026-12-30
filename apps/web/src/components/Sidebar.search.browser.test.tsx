@@ -139,6 +139,42 @@ it("reopens and clears recent searches", async () => {
   await expect.element(recent).not.toBeInTheDocument();
 });
 
+it("keeps the search focused during held Escape and respects composition", async () => {
+  const { app, search, recent } = await openSearchApp();
+  await using _app = app;
+  await userEvent.fill(search, "search-first");
+  const input = search.element() as HTMLInputElement;
+  expect(input.type).toBe("text");
+  expect(input.enterKeyHint).toBe("search");
+  const bubbled = vi.fn();
+  document.addEventListener("keydown", bubbled);
+  const escape = (init: KeyboardEventInit) =>
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init }),
+    );
+  try {
+    expect(escape({ isComposing: true })).toBe(true);
+    expect(escape({ keyCode: 229 })).toBe(true);
+    expect(escape({ shiftKey: true })).toBe(true);
+    expect(bubbled).not.toHaveBeenCalled();
+    await expect.element(search).toHaveValue("search-first");
+    await expect.element(search).toHaveFocus();
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(search).toHaveValue("");
+    await expect.element(recent.getByRole("option", { name: "search-first" })).toBeVisible();
+    expect(escape({ repeat: true })).toBe(false);
+    expect(bubbled).not.toHaveBeenCalled();
+    await expect.element(search).toHaveFocus();
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(recent).not.toBeInTheDocument();
+    await expect.element(search).not.toHaveFocus();
+  } finally {
+    document.removeEventListener("keydown", bubbled);
+  }
+});
+
 it("shares recent searches across tabs and keeps them for the session when storage is full", async () => {
   const { app, router, search, results, recent, clearHistory } = await openSearchApp();
   await using _app = app;

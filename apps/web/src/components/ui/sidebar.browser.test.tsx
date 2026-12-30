@@ -1,10 +1,10 @@
 import { page, userEvent } from "vite-plus/test/browser";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 
 import { render } from "../../../test/render";
-import { SidebarProvider, SidebarTrigger, useSidebar } from "./sidebar";
+import { SidebarInput, SidebarProvider, SidebarTrigger, useSidebar } from "./sidebar";
 
 function SidebarLayoutProbe() {
   return <p>{useSidebar().isMobile ? "Narrow layout" : "Wide layout"}</p>;
@@ -58,4 +58,19 @@ it("does not reopen the narrow sidebar after the window was widened", async () =
   await page.viewport(504, 892);
   await expect.element(screen.getByText("Narrow layout")).toBeVisible();
   await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
+});
+
+it("uses the base input font size on narrow screens without enlarging desktop search", async () => {
+  await page.viewport(390, 844);
+  await using screen = await render(<SidebarInput nativeInput aria-label="Sidebar search" />, {
+    router: false /* no routes involved */,
+  });
+  const input = screen.getByRole("textbox", { name: "Sidebar search" });
+  const fontSize = () => parseFloat(getComputedStyle(input.element()).fontSize);
+  const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  await vi.waitFor(() => expect(fontSize()).toBe(rootFontSize));
+  await page.viewport(700, 844);
+  await vi.waitFor(() => expect(fontSize()).toBe(rootFontSize));
+  await page.viewport(1280, 800);
+  await vi.waitFor(() => expect(fontSize()).toBeLessThan(rootFontSize));
 });
