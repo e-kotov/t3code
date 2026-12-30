@@ -130,7 +130,12 @@ it("keeps the native selection and undo through preview without bypassing save p
 
   await userEvent.click(button(screen, "Preview"));
   expect(screen.container.querySelector("textarea")).toBe(textarea);
-  await expect.element(screen.getByText("X description", { exact: true })).toBeVisible();
+  const previewParagraphs =
+    screen.container.querySelectorAll<HTMLElement>("[data-image-gallery] p");
+  expect(previewParagraphs).toHaveLength(1);
+  const previewParagraph = previewParagraphs[0]!;
+  expect(previewParagraph.textContent).toBe("X description");
+  await expect.element(page.elementLocator(previewParagraph)).toBeVisible();
   expect(textarea.closest("[hidden]")).not.toBeNull();
   await grant(false);
   expect(button(screen, "Save").disabled).toBe(true);

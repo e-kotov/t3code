@@ -1021,7 +1021,7 @@
     "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx": 6,
     "apps/web/src/components/pullRequest/PullRequestGuideTab.browser.test.tsx": 29,
     "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx": 25,
-    "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.browser.test.tsx": 61,
+    "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.browser.test.tsx": 66,
     "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.tsx": 22,
     "apps/web/src/components/pullRequest/PullRequestMarkdownTextarea.tsx": 11,
     "apps/web/src/components/pullRequest/PullRequestSummaryTab.browser.test.tsx": 51,
