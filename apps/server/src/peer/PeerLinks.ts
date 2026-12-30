@@ -14,6 +14,7 @@ import {
   type PeerLinkName,
   type PeerLinkSummary,
   PeerLinkError,
+  PeerLinkCleanupId,
 } from "@t3tools/contracts/peerLink";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
@@ -54,6 +55,7 @@ const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
 
 /** The redirect registered for a link. Nothing ever listens there: the code comes back in the response. */
 const LINK_REDIRECT_URI = "http://127.0.0.1/t3code-peer-link";
+const isPeerLinkCleanupId = Schema.is(PeerLinkCleanupId);
 /**
  * How long a peer's descriptor or MCP handshake may take before a route counts
  * as unreachable. A tailnet or relayed route to a machine that is waking up takes longer.
@@ -125,9 +127,15 @@ export class PeerLinks extends Context.Service<
       environmentId: EnvironmentId,
     ) => Effect.Effect<Option.Option<PeerLink>, PeerLinkError>;
     /** Forgets the link here, then asks the peer to end the link's session. */
-    readonly unlink: (
-      environmentId: EnvironmentId,
-    ) => Effect.Effect<{ readonly removed: boolean; readonly endedThere: boolean }, PeerLinkError>;
+    readonly unlink: (environmentId: EnvironmentId) => Effect.Effect<
+      {
+        readonly removed: boolean;
+        readonly endedThere: boolean;
+        readonly localSecretRemoved?: false;
+        readonly localSecretCleanupId?: string;
+      },
+      PeerLinkError
+    >;
     /** An address that answers as the linked peer, with its token, ready to call. */
     readonly resolve: (
       environmentId: EnvironmentId,
@@ -776,6 +784,8 @@ const make = Effect.gen(function* () {
         RETURNING secret_name, urls_json
       `.pipe(Effect.catch(failStorage));
       let endedThere = false;
+      let localSecretRemoved = true;
+      let localSecretCleanupId: string | undefined;
       for (const row of deleted) {
         // Unreadable only skips the revocation; the secret is still removed below.
         const token = yield* secrets
@@ -787,7 +797,11 @@ const make = Effect.gen(function* () {
               ),
             ),
           );
-        yield* secrets.remove(row.secret_name).pipe(Effect.catch(failStorage));
+        const removeLocal = secrets.remove(row.secret_name).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+        const removedInitially = yield* removeLocal;
         if (Option.isSome(token)) {
           endedThere = yield* revokeAtPeer(
             environmentId,
@@ -795,9 +809,26 @@ const make = Effect.gen(function* () {
             new TextDecoder().decode(token.value),
           );
         }
+        // Retry only the immutable, now-unreferenced local secret. A failed cleanup must not prevent the original revocation attempt.
+        if (!removedInitially && !(yield* removeLocal)) {
+          localSecretRemoved = false;
+          // Recovery does not depend on logs. Only return the immutable generated name, never token or path.
+          if (isPeerLinkCleanupId(row.secret_name)) localSecretCleanupId = row.secret_name;
+          yield* Effect.logWarning(
+            "Unlinked peer credential cleanup failed; remove the orphaned secret locally",
+            { secretName: row.secret_name },
+          );
+        }
       }
-      return { removed: deleted.length > 0, endedThere };
+      return {
+        removed: deleted.length > 0,
+        endedThere,
+        ...(localSecretRemoved ? {} : { localSecretRemoved: false as const }),
+        ...(localSecretCleanupId === undefined ? {} : { localSecretCleanupId }),
+      };
     },
+    // Once Forget deletes its row, cancellation must not leave the original credential or peer session behind.
+    Effect.uninterruptible,
   );
 
   const resolve: PeerLinks["Service"]["resolve"] = Effect.fn("PeerLinks.resolve")(

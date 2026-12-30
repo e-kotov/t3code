@@ -48,6 +48,7 @@ import {
   supportsEnvironmentUpdate,
 } from "./environment-maintenance";
 import { environmentReleaseCheckAtom, releaseCheckValue } from "./environmentUpdateCheck";
+import { ForkLinkedEnvironmentsSection } from "./ForkLinkedEnvironmentsSection";
 
 export function SettingsEnvironmentDetailRouteScreen({
   route,
@@ -271,6 +272,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 onPress={() => navigation.navigate("SettingsAccess", { scope: environmentId })}
               />
             </SettingsSection>
+            {connected ? <ForkLinkedEnvironmentsSection environmentId={environmentId} /> : null}
             {connected ? <SharedThreadsSection environmentId={environmentId} /> : null}
             {outdated ? (
               <OutdatedServerUpdateSection
