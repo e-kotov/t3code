@@ -896,7 +896,7 @@
     "apps/web/src/components/chat/ProviderModelPicker.tsx": 214,
     "apps/web/src/components/chat/RightPanelSurfaceContent.tsx": 3,
     "apps/web/src/components/chat/ThreadActivityAnnouncer.tsx": 1,
-    "apps/web/src/components/chat/ThreadDetailsCard.browser.test.tsx": 56,
+    "apps/web/src/components/chat/ThreadDetailsCard.browser.test.tsx": 57,
     "apps/web/src/components/chat/ThreadDetailsPanel.tsx": 8,
     "apps/web/src/components/chat/ThreadDetailsTasks.tsx": 1,
     "apps/web/src/components/chat/ThreadDetailsUsage.logic.ts": 8,

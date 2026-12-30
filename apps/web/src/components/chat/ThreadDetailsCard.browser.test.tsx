@@ -149,7 +149,8 @@ it("pages expanded agent tasks with Space instead of redirecting text to the com
     [Symbol.dispose]: () => window.removeEventListener("keydown", redirect, true),
   };
   const scroller = screen.container.querySelector<HTMLElement>("[data-thread-details-task-list]")!;
-  await userEvent.click(screen.getByText("Task 1", { exact: true }));
+  await vi.waitFor(() => expect(scroller.querySelectorAll("li")).toHaveLength(30));
+  await userEvent.click(screen.getByText(/Task 1$/));
   expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
   expect(scroller.contains(document.activeElement)).toBe(true);
   const settled = new Promise<void>((resolve) =>
