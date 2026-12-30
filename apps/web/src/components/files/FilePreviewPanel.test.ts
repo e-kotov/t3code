@@ -2174,7 +2174,7 @@ describe("document preview contents", () => {
       )
       .file(
         "a.xhtml",
-        `<html xmlns="http://www.w3.org/1999/xhtml"><body><div writing-mode="vertical-rl" vector-effect="non-scaling-stroke">HTML</div><svg xmlns="http://www.w3.org/2000/svg"><text writing-mode="tb-rl">Visio</text><text writing-mode="vertical-rl">Modern</text><text writing-mode="url(https://example.invalid/track)">Remote</text><text writing-mode="url(local.png)">Local</text><text writing-mode="vertical-rl&quot; onload=&quot;alert(1)">Quote</text><text writing-mode="vertical-rl;fill:red" onload="alert(1)">Declaration</text><path d="M0,0 L10,10" vector-effect="non-scaling-stroke"/><text vector-effect="none">Vector none</text><text vector-effect=" non-scaling-stroke ">Vector spaced</text><text vector-effect="&#9;none&#10;">Vector ASCII</text><text vector-effect="&#160;none&#160;">Vector NBSP</text><text vector-effect="url(https://example.invalid/vector)">Vector remote</text><text vector-effect="url(local.png)">Vector local</text><text vector-effect="none&quot; onload=&quot;alert(1)">Vector quote</text><text vector-effect="non-scaling-size">Vector invalid</text><script>alert(1)</script><foreignObject><p>Foreign</p></foreignObject></svg></body></html>`,
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><div writing-mode="vertical-rl" vector-effect="non-scaling-stroke">HTML</div><svg xmlns="http://www.w3.org/2000/svg"><text writing-mode="tb-rl">Visio</text><text writing-mode="vertical-rl">Modern</text><text writing-mode="url(https://example.invalid/track)">Remote</text><text writing-mode="url(local.png)">Local</text><text writing-mode="vertical-rl&quot; onload=&quot;alert(1)">Quote</text><text writing-mode="vertical-rl;fill:red" onload="alert(1)">Declaration</text><path d="M0,0 L10,10" vector-effect="non-scaling-stroke"/><text vector-effect="none">Vector none</text><text vector-effect=" non-scaling-stroke ">Vector spaced</text><text vector-effect="&#9;none&#10;">Vector ASCII</text><text vector-effect="&#160;none&#160;">Vector NBSP</text><text vector-effect="url(https://example.invalid/vector)">Vector remote</text><text vector-effect="url(local.png)">Vector local</text><text vector-effect="none&quot; onload=&quot;alert(1)">Vector quote</text><text vector-effect="non-scaling-size">Vector invalid</text><script>alert(1)</script><foreignObject><p onclick="alert(1)">Foreign</p><script>alert(1)</script><iframe src="https://example.invalid/frame"></iframe><img src="https://example.invalid/track.png" onerror="alert(1)"/></foreignObject></svg></body></html>`,
       )
       .file(
         "drawing.svg",
@@ -2203,8 +2203,10 @@ describe("document preview contents", () => {
     expect(inline.html).toContain(
       "<text>Remote</text><text>Local</text><text>Quote</text><text>Declaration</text>",
     );
-    expect(inline.html).toContain("<foreignObject><p>Foreign</p></foreignObject>");
-    expect(inline.html).not.toMatch(/example\.invalid|local\.png|alert|onload|<script/);
+    expect(inline.html).toContain("<foreignObject><p>Foreign</p>");
+    expect(inline.html).not.toMatch(
+      /example\.invalid|local\.png|alert|onload|onclick|onerror|<script|<iframe/,
+    );
     expect(inline.assets).toEqual([]);
     const standalone = await book.page(1);
     expect(standalone.html).toContain(

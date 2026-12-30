@@ -2,6 +2,13 @@
 
 This ledger records selective, history-preserving upstream integrations in this fork. An upstream commit in the history does not necessarily mean every behavior in that commit is present. For each range, keep the integrated behavior and remaining exclusions separate; revisit excluded behavior with the listed compatibility and regression checks. Do not assume a later merge will restore an excluded change.
 
+**This ledger starts at range 1.** Upstream commits merged before it can also be in the history without their code, and there is no complete list of those. Reviews of range 2 found these:
+
+- [7744a151](https://github.com/pingdotgg/t3code/commit/7744a151320) ([#66428](https://github.com/pingdotgg/t3code/pull/66428)): OpenCode's own subagents do not receive T3 Code's session instructions. Port with the OpenCode adapter tests.
+- [b5ba3125](https://github.com/pingdotgg/t3code/commit/b5ba3125616) ([#67794](https://github.com/pingdotgg/t3code/pull/67794)): file comment ranges are not kept through every edit. Port with the file preview browser tests.
+- [2376f031](https://github.com/pingdotgg/t3code/commit/2376f0310e1) ([#67521](https://github.com/pingdotgg/t3code/pull/67521)): model mentions in curly quotes do not become chips. Port with the excluded model mention commits in range 2.
+- [52dbe342](https://github.com/pingdotgg/t3code/commit/52dbe3421eb) ([#67305](https://github.com/pingdotgg/t3code/pull/67305)): was missing; ported with range 2.
+
 ## Range 1: 303b66fa…8ad898c2 (8 upstream commits)
 
 [Upstream range](https://github.com/pingdotgg/t3code/compare/303b66fa46aba42881d661a0ced8818b8c08dcdb...8ad898c201b540d5adf0752abb0eec4991eea5ba)
@@ -484,7 +491,7 @@ Affected paths:
 
 #### [0977bafd](https://github.com/pingdotgg/t3code/commit/0977bafdd01f507a06f7035eebf6cccaf664bda6) ([#68696](https://github.com/pingdotgg/t3code/pull/68696)) — fix(server): Revert files too keeps files the turn stopped ignoring
 
-- **Omitted:** Keeping files the turn stopped ignoring when "Revert files too" is used. It extends ignored-file tracking the fork holds. **Known file loss:** a file that was ignored when the checkpoint was taken is not in that checkpoint. If the turn then changes the ignore rule and stages the file, the restore deletes it, because it is in the index and not in the target. A successful rewind also removes its temporary snapshot, so the file cannot be recovered from T3 Code. The fork had this gap before this merge.
+- **Omitted:** Keeping files the turn stopped ignoring when "Revert files too" is used. It extends ignored-file tracking the fork holds. **Known file loss:** a file that was ignored when the checkpoint was taken is not in that checkpoint. If the turn then changes the ignore rule and stages the file, the restore deletes it, because it is in the index and not in the target. A successful rewind also removes its temporary snapshot, so the file cannot be recovered from T3 Code. A turn that adds an untracked nested `.gitignore` which stops ignoring a file causes the same loss: the clean step removes both. The fork had this gap before this merge.
 - **Retained:** the fork's checkpoint restore, without ignored-file protection.
 - **Revisit:** **First priority of the excluded fixes.** Port with the ignored-file base. Test staged and unstaged files under root, nested and self-ignoring rules in a real repository.
 
@@ -495,7 +502,7 @@ Affected paths:
 
 #### [d162d2b4](https://github.com/pingdotgg/t3code/commit/d162d2b47b5fcc405cb5aea78ade8af5dca27faf) ([#67352](https://github.com/pingdotgg/t3code/pull/67352)) — fix(connect): LAN and Tailscale connections survive a T3 Connect outage
 
-- **Omitted:** Host-issued session renewal for up to a day during a T3 Connect outage.
+- **Omitted:** Host-issued session renewal for up to a day during a T3 Connect outage. Without it, a device signed in through T3 Connect loses LAN and Tailscale access too when its session expires during an outage.
 - **Retained:** sessions renew only through the relay, so unlinking takes effect when the current session ends.
 - **Revisit:** **Widens who may issue sessions: needs its own security review.** Test unlink, sign-out and revocation during an outage.
 
@@ -1367,7 +1374,7 @@ Affected paths:
 - [a048d2ee](https://github.com/pingdotgg/t3code/commit/a048d2ee8ac6b6a9ade6a7b1bd84d1357e6bea9b) ([#69021](https://github.com/pingdotgg/t3code/pull/69021)) — fix(server): a parent hears of a question its linked task left open: an unrecorded follow-up reports the same message without the excluded analytics stage.
 - [107963d8](https://github.com/pingdotgg/t3code/commit/107963d815c76975b0ba31e9d41aa909984ba6a2) ([#69085](https://github.com/pingdotgg/t3code/pull/69085)) — fix(server): a failed rewind no longer overwrites edits made after an earlier failed one: restores all repositories in scope, as the fork did.
 - [b35dd3ba](https://github.com/pingdotgg/t3code/commit/b35dd3bafdf6917868d540e9796d590a718f7832) ([#69130](https://github.com/pingdotgg/t3code/pull/69130)) — fix(web): EPUB previews show the labels in Mermaid flowcharts: the fork's older EPUB test now expects sanitized label HTML; its script, handler and URL checks are unchanged.
-- [9c8aba7a](https://github.com/pingdotgg/t3code/commit/9c8aba7aeeb8cc76719a5568a23d958875d61180) ([#69244](https://github.com/pingdotgg/t3code/pull/69244)) — fix(web): timeline minimap previews show a known model mention as its slug: a mention inside curly quotes stays as written, because the matcher changes for model mentions are excluded.
+- [9c8aba7a](https://github.com/pingdotgg/t3code/commit/9c8aba7aeeb8cc76719a5568a23d958875d61180) ([#69244](https://github.com/pingdotgg/t3code/pull/69244)) — fix(web): timeline minimap previews show a known model mention as its slug: a mention inside curly quotes stays as written, because the fork lacks [#67521](https://github.com/pingdotgg/t3code/pull/67521).
 
 ### Already in the fork
 

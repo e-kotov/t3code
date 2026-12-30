@@ -1180,7 +1180,7 @@
     "apps/web/src/components/files/FileBrowserPanel.tsx": 95,
     "apps/web/src/components/files/FilePreviewDialog.tsx": 2,
     "apps/web/src/components/files/FilePreviewPanel.browser.test.tsx": 501,
-    "apps/web/src/components/files/FilePreviewPanel.test.ts": 483,
+    "apps/web/src/components/files/FilePreviewPanel.test.ts": 485,
     "apps/web/src/components/files/FilePreviewPanel.tsx": 269,
     "apps/web/src/components/files/PdfViewer.browser.test.tsx": 108,
     "apps/web/src/components/files/PdfViewer.tsx": 41,
