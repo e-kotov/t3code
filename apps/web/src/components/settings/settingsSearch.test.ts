@@ -81,6 +81,19 @@ describe("searchSettings", () => {
     }
   });
 
+  it("finds the existing voice cleanup instructions by title, synonym, and locale", () => {
+    for (const query of ["Cleanup instructions", "Custom cleanup instructions"]) {
+      expect(searchSettings(query)).toContainEqual(
+        expect.objectContaining({ id: "speech-cleanup-instructions", to: "/settings/voice" }),
+      );
+    }
+    const translate = (message: string | Msg) =>
+      mSource(message) === "Cleanup instructions" ? "Bereinigungsanweisungen" : mSource(message);
+    expect(searchSettings("Bereinigungsanweisungen", undefined, translate)).toContainEqual(
+      expect.objectContaining({ id: "speech-cleanup-instructions", to: "/settings/voice" }),
+    );
+  });
+
   it.each([
     ["sidebar", "settle-navigation"],
     ["interface", "typing-with-selection"],
@@ -88,6 +101,21 @@ describe("searchSettings", () => {
   ])("includes fork settings under %s", (query, id) => {
     expect(searchSettings(query).map((item) => item.id)).toContain(id);
   });
+
+  it.each(["Energiesparen", "バッテリーセーバー", "Экономия заряда"])(
+    "finds Background activity by its localized Battery saver option: %s",
+    (label) => {
+      const translate = (message: string | Msg) =>
+        mSource(message) === "Battery saver" ? label : mSource(message);
+      expect(searchSettings(label, undefined, translate)).toContainEqual(
+        expect.objectContaining({
+          id: "background-activity",
+          to: "/settings/maintenance",
+          scope: "environment-defaults",
+        }),
+      );
+    },
+  );
 
   it("finds settings by the section heading they sit under", () => {
     const ids = (query: string) => searchSettings(query).map((item) => item.id);

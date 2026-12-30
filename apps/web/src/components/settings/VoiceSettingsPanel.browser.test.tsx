@@ -18,6 +18,7 @@ import {
   useEnvironmentSpeechInput,
   useVoiceTranscriptionDestination,
 } from "../../speech/useEnvironmentSpeechInput";
+import { chooseTranscriptCleanup, useCleanupGrant } from "../../speech/voiceConsent";
 import { useEnvironmentScope } from "../../state/session";
 import { toastManager } from "../ui/toast";
 import {
@@ -28,6 +29,7 @@ import {
 import { VoiceSettingsPanel } from "./VoiceSettingsPanel";
 
 vi.mock(import("../../speech/useEnvironmentSpeechInput"), { spy: true });
+vi.mock(import("../../speech/voiceConsent"), { spy: true });
 vi.mock(import("../../state/session"), { spy: true });
 vi.mock(import("./SettingsScopeContext"), { spy: true });
 
@@ -716,4 +718,172 @@ it("keeps Refresh microphones live while a project is selected", async () => {
   const refresh = screen.getByRole("button", { name: "Refresh microphones" });
   await expect.element(refresh).toBeInTheDocument();
   expect(refresh.element().closest("[inert]")).toBeNull();
+});
+
+it.each(["loaded", "failed", "after navigating away"] as const)(
+  "only focuses cleanup instructions for the current search (%s)",
+  async (outcome) => {
+    const target = new PrimaryConnectionTarget({
+      environmentId: EnvironmentId.make("voice-cleanup-search"),
+      label: "Local test",
+      httpBaseUrl: window.location.origin,
+      wsBaseUrl: "ws://localhost",
+    });
+    const prepared = { ...target, target, socketUrl: target.wsBaseUrl, httpAuthorization: null };
+    const statusRequested = deferred<void>();
+    const statusResponse = deferred<Response>();
+    const initialPrompt = getClientSettings().speechPostProcessingPrompt;
+    using consent = vi.mocked(chooseTranscriptCleanup).mockImplementation(() => undefined);
+    consent.mockClear();
+    using _devices = vi.spyOn(navigator.mediaDevices, "enumerateDevices").mockResolvedValue([]);
+    const fetch = globalThis.fetch;
+    using _grant = vi.mocked(useCleanupGrant).mockReturnValue("test-cleanup-grant");
+    using _destination = vi.mocked(useVoiceTranscriptionDestination).mockReturnValue({
+      environmentId: target.environmentId,
+      label: target.label,
+      grantId: "test",
+      prepared,
+    });
+    const writes: string[] = [];
+    using _network = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input, window.location.href);
+      if (url.pathname.startsWith("/api/voice/")) {
+        const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+        if (method !== "GET") {
+          writes.push(url.pathname);
+          return Promise.resolve(new Response(null, { status: 405 }));
+        }
+      }
+      if (url.pathname === "/api/voice/status") {
+        statusRequested.resolve();
+        return statusResponse.promise;
+      }
+      if (url.pathname === "/api/voice/models")
+        return Promise.resolve(Response.json({ models: [] }));
+      return fetch(input, init);
+    });
+    await using screen = await render(
+      <SettingsScopeProvider search={{}} onChange={() => {}}>
+        <VoiceSettingsPanel />
+      </SettingsScopeProvider>,
+      { router: "/#speech-cleanup-instructions" },
+    );
+    await statusRequested.promise;
+    await expect
+      .element(screen.getByRole("combobox", { name: "Cleanup instructions" }))
+      .toBeVisible();
+    expect(screen.container.querySelector("#speech-cleanup-instructions")).toBeNull();
+    expect(screen.router?.state.location.hash.replace(/^#/, "")).toBe(
+      "speech-cleanup-instructions",
+    );
+
+    if (outcome === "after navigating away") {
+      await screen.router!.navigate({ hash: "voice-transcription-destination" });
+      await vi.waitFor(() => {
+        expect(screen.router?.state.location.hash).toBe("");
+        expect(document.activeElement?.id).toBe("voice-transcription-destination");
+      });
+    }
+    statusResponse.resolve(
+      outcome !== "failed"
+        ? Response.json({
+            supported: true,
+            state: "ready",
+            modelId: "test",
+            model: "Test model",
+            size: 100,
+            supportsStreaming: true,
+            supportsTranslation: false,
+            acceleration: "auto",
+            modelUnloadTimeout: "never",
+            gpuDevices: [],
+            benchmarkTier: "cpu",
+          } satisfies EnvironmentSpeechStatus)
+        : new Response(null, { status: 503 }),
+    );
+    await vi.waitFor(() => {
+      expect(screen.container.querySelector("#speech-cleanup-instructions")).not.toBeNull();
+      expect(screen.router?.state.location.hash).toBe("");
+      expect(document.activeElement?.id).toBe(
+        outcome === "after navigating away"
+          ? "voice-transcription-destination"
+          : "speech-cleanup-instructions",
+      );
+    });
+    if (
+      outcome !== "after navigating away" &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      expect(
+        screen.container
+          .querySelector("#speech-cleanup-instructions")
+          ?.classList.contains("settings-search-target-pulse"),
+      ).toBe(true);
+    }
+    expect(writes).toEqual([]);
+    expect(consent).not.toHaveBeenCalled();
+    expect(getClientSettings().speechPostProcessingPrompt).toEqual(initialPrompt);
+  },
+);
+
+it("takes a cleanup instructions search to the disabled cleanup switch without granting it", async () => {
+  using _grant = vi.mocked(useCleanupGrant).mockReturnValue(null);
+  using _destination = vi.mocked(useVoiceTranscriptionDestination).mockReturnValue({
+    environmentId: null,
+    label: null,
+    grantId: null,
+    prepared: null,
+  });
+  const initialPrompt = getClientSettings().speechPostProcessingPrompt;
+  using consent = vi.mocked(chooseTranscriptCleanup).mockImplementation(() => undefined);
+  consent.mockClear();
+  using _devices = vi.spyOn(navigator.mediaDevices, "enumerateDevices").mockResolvedValue([]);
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <VoiceSettingsPanel />
+    </SettingsScopeProvider>,
+    { router: "/#speech-cleanup-instructions" },
+  );
+  await vi.waitFor(() => {
+    expect(screen.router?.state.location.hash).toBe("");
+    expect(document.activeElement?.id).toBe("speech-post-processing");
+  });
+  await expect
+    .element(screen.getByRole("switch", { name: "Clean up transcripts" }))
+    .not.toBeChecked();
+  expect(screen.container.querySelector("#speech-cleanup-instructions")).toBeNull();
+  expect(consent).not.toHaveBeenCalled();
+  expect(getClientSettings().speechPostProcessingPrompt).toEqual(initialPrompt);
+});
+
+it("finds the existing cleanup instructions without enabling device settings in a project", async () => {
+  using _grant = vi.mocked(useCleanupGrant).mockReturnValue("test-cleanup-grant");
+  using _destination = vi.mocked(useVoiceTranscriptionDestination).mockReturnValue({
+    environmentId: null,
+    label: null,
+    grantId: null,
+    prepared: null,
+  });
+  using _scope = vi.mocked(useOptionalSettingsScope).mockImplementation(() => {
+    const context = useSettingsScope();
+    return { ...context, scope: { ...context.scope, kind: "project" } as typeof context.scope };
+  });
+  const initialPrompt = getClientSettings().speechPostProcessingPrompt;
+  using consent = vi.mocked(chooseTranscriptCleanup).mockImplementation(() => undefined);
+  consent.mockClear();
+  using _devices = vi.spyOn(navigator.mediaDevices, "enumerateDevices").mockResolvedValue([]);
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <VoiceSettingsPanel />
+    </SettingsScopeProvider>,
+    { router: "/#speech-cleanup-instructions" },
+  );
+  await vi.waitFor(() => {
+    expect(screen.router?.state.location.hash).toBe("");
+    expect(document.activeElement?.id).toBe("speech-cleanup-instructions");
+  });
+  const instructions = screen.getByRole("combobox", { name: "Cleanup instructions" });
+  expect(instructions.element().closest("[inert]")).not.toBeNull();
+  expect(consent).not.toHaveBeenCalled();
+  expect(getClientSettings().speechPostProcessingPrompt).toEqual(initialPrompt);
 });

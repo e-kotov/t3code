@@ -399,6 +399,20 @@ export function AssistantCitationChip({
         <Popover
           open={commentEditor.open && !voiceSetupOpen}
           onOpenChange={(open, eventDetails) => {
+            if (
+              !open &&
+              eventDetails.reason === "escape-key" &&
+              (eventDetails.event.isComposing ||
+                eventDetails.event.keyCode === 229 ||
+                eventDetails.event.repeat ||
+                eventDetails.event.metaKey ||
+                eventDetails.event.ctrlKey ||
+                eventDetails.event.altKey ||
+                eventDetails.event.shiftKey)
+            ) {
+              eventDetails.cancel();
+              return;
+            }
             if (!open && !settleDraftOnClose(eventDetails.reason)) {
               eventDetails.cancel();
               return;

@@ -41,4 +41,14 @@ describe("resolveMarkdownLinkPresentation", () => {
       path: "package.json",
     });
   });
+
+  it.each([
+    ["file:///tmp/typeface.ttf", "/tmp/typeface.ttf", "font"],
+    ["file:///tmp/typeface.OTF", "/tmp/typeface.OTF", "font"],
+    ["file:///tmp/photo.tif", "/tmp/photo.tif", "image"],
+    ["file:///tmp/photo.TIFF#L4", "/tmp/photo.TIFF", "image"],
+    ["file:///tmp/font.ttf.zip", "/tmp/font.ttf.zip", "zip"],
+  ] as const)("shows the file icon for %s without changing its target", (href, path, icon) => {
+    expect(resolveMarkdownLinkPresentation(href)).toMatchObject({ kind: "file", path, icon });
+  });
 });

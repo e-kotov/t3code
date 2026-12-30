@@ -5844,6 +5844,101 @@ describe("CodexAdapter background commands, Stop containment & MCP apps", () => 
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect.each([
+    { context: "released", close: "once" },
+    { context: "persistent", close: "once" },
+    { context: "released", close: "twice" },
+    { context: "persistent", close: "twice" },
+    { context: "released", close: "unrelated" },
+    { context: "persistent", close: "unrelated" },
+  ] as const)(
+    "routes a cancelled command's late completion only before its native thread closes ($context, $close)",
+    ({ context, close }) =>
+      Effect.gen(function* () {
+        const {
+          harness,
+          thread,
+          controller,
+          nativeThreadId,
+          continuationRequests,
+          continuationSignal,
+          hasPendingBackgroundWork,
+        } = yield* openCodexHarness({
+          scenario: `codex-bg-cancelled-thread-closed-${context}-${close}`,
+          client: {
+            onTurnStart: ({ threadId, turnId, controller }) =>
+              Effect.gen(function* () {
+                yield* controller.emitCommand({
+                  threadId,
+                  turnId,
+                  id: "bg-cmd",
+                  command: BG_COMMAND,
+                  processId: "4242",
+                  status: "inProgress",
+                });
+                if (context === "persistent") {
+                  yield* controller.emitItem({
+                    phase: "started",
+                    threadId,
+                    turnId,
+                    item: {
+                      type: "dynamicToolCall",
+                      id: "persistent-monitor",
+                      namespace: "grok",
+                      tool: "monitor",
+                      status: "inProgress",
+                      arguments: { persistent: true, command: "tail -f" },
+                    },
+                  });
+                }
+                yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+              }),
+          },
+        });
+        yield* thread.turn("Start bg.");
+        yield* harness.awaitEventOf(
+          "turn_item.updated",
+          (e) =>
+            e.turnItem.type === "command_execution" &&
+            e.turnItem.nativeItemRef?.nativeId === "bg-cmd" &&
+            e.turnItem.status === "cancelled",
+        );
+        // Wait for the cancellation's terminalization permit before inspecting its tracking state.
+        yield* controller.emitNotification("thread/closed", { threadId: "unrelated-thread" });
+        assert.equal(yield* hasPendingBackgroundWork, context === "persistent");
+        const threadId = nativeThreadId();
+        if (close !== "unrelated") {
+          yield* controller.emitNotification("thread/closed", { threadId });
+        }
+        if (close === "twice") {
+          yield* controller.emitNotification("thread/closed", { threadId });
+        }
+        yield* controller.emitCommand({
+          threadId,
+          turnId: "fake-codex-turn-1",
+          id: "bg-cmd",
+          command: BG_COMMAND,
+          processId: "4242",
+          status: "completed",
+          aggregatedOutput: "CODEX_BG_WAKE_DONE\n",
+        });
+        if (close === "unrelated") {
+          yield* Queue.take(continuationSignal);
+          yield* harness.awaitEventOf(
+            "turn_item.updated",
+            (e) =>
+              e.turnItem.type === "command_execution" &&
+              e.turnItem.nativeItemRef?.nativeId === "bg-cmd" &&
+              e.turnItem.status === "completed",
+          );
+          yield* controller.emitNotification("thread/closed", { threadId });
+          assert.lengthOf(continuationRequests, 1);
+        } else {
+          assert.isEmpty(continuationRequests);
+        }
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("keeps commands interrupted after native thread closure and waits on awaitClosed", () =>
     Effect.gen(function* () {
       const releaseClose = yield* Deferred.make<void>();

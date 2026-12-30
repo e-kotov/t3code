@@ -115,6 +115,60 @@ describe("parseDiffFileRevisions", () => {
 
     assert.deepStrictEqual([...revisions], [["with space.txt", "6178079"]]);
   });
+
+  it("keeps revisions and paths across huge hunks and files without hunks", () => {
+    const binary = patchOf(
+      "diff --git a/image.bin b/image.bin",
+      "index 1111111..2222222 100644",
+      "GIT binary patch",
+      "literal 1",
+      "IcmZPo000310RR91",
+    );
+    const large = patchOf(
+      "diff --git a/with space.txt b/with space.txt",
+      "index 3333333..4444444 100644",
+      "--- a/with space.txt\t",
+      "+++ b/with space.txt\t",
+      "@@ -1 +1,2 @@",
+      "--- a/not/a/real/path",
+      `+${"x".repeat(1024 * 1024)}`,
+      "+diff --git a/not/a/real/file b/not/a/real/file",
+      "@@ -20 +21 @@",
+      "-index 5555555..6666666",
+      "+++ b/not/a/real/path",
+    );
+    const modeOnly = patchOf(
+      "diff --git a/script.sh b/script.sh",
+      "old mode 100644",
+      "new mode 100755",
+    );
+    const removed = patchOf(
+      "diff --git a/gone.md b/gone.md",
+      "deleted file mode 100644",
+      "index 7777777..0000000",
+      "--- a/gone.md",
+      "+++ /dev/null",
+      "@@ -1 +0,0 @@",
+      "-gone",
+    );
+    const patch = binary + large + modeOnly + removed;
+    assert.deepStrictEqual(
+      [...parseDiffFileRevisions(patch)],
+      [
+        ["image.bin", "2222222"],
+        ["with space.txt", "4444444"],
+        ["gone.md", "0000000"],
+      ],
+    );
+    assert.deepStrictEqual(parseDiffFilePaths(patch), [
+      { oldPath: "image.bin", newPath: "image.bin" },
+      { oldPath: "with space.txt", newPath: "with space.txt" },
+      { oldPath: "script.sh", newPath: "script.sh" },
+      { oldPath: "gone.md", newPath: null },
+    ]);
+    assert.strictEqual(diffFileSection(patch, "with space.txt"), large);
+    assert.strictEqual(diffFileSection(patch, "gone.md"), removed);
+  });
 });
 
 describe("parseDiffFilePaths", () => {
@@ -126,6 +180,8 @@ describe("parseDiffFilePaths", () => {
         "+++ b/src/a.ts",
         "@@ -1 +1 @@",
         "--- a/not/a/header.ts",
+        "@@ -20 +20 @@",
+        "+++ b/not/a/header.ts",
         "diff --git a/added.md b/added.md",
         "new file mode 100644",
         "--- /dev/null",
