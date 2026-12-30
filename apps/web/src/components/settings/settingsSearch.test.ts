@@ -7,6 +7,7 @@ import {
   isSettingsSearchScopeAvailable,
   searchSettings,
   SETTINGS_NAV_LABELS,
+  SETTINGS_SEARCH_ITEMS,
   SETTINGS_SECTION_LABELS,
   type SettingsSearchItem,
 } from "./settingsSearch";
@@ -79,6 +80,16 @@ describe("searchSettings", () => {
         scope: "environment-defaults",
       });
     }
+  });
+
+  it("registers live remote thread updates as a desktop-only Labs preference", () => {
+    expect(SETTINGS_SEARCH_ITEMS).toContainEqual(
+      expect.objectContaining({
+        id: "remote-thread-live-updates",
+        to: "/settings/labs",
+        desktopOnly: true,
+      }),
+    );
   });
 
   it("finds the existing voice cleanup instructions by title, synonym, and locale", () => {

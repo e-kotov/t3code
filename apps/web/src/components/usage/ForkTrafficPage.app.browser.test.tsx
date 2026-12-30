@@ -1,0 +1,264 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { USAGE_CONTRACT_VERSION, UsageSummaryInput } from "@t3tools/contracts/usage";
+import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { it } from "@effect/vitest";
+import { expect, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import { makeFakeHost } from "../../../../../packages/client-runtime/testkit/FakeHost";
+import "~/index.css";
+import { render, stubGlobal } from "../../../test/render";
+
+const decodeUsageSummaryInput = Schema.decodeUnknownEffect(UsageSummaryInput);
+
+it.live(
+  "opens Traffic from the Usage route without starting usage or limits reads in that pane",
+  () =>
+    Effect.gen(function* () {
+      const host = yield* makeFakeHost({
+        environmentId: EnvironmentId.make("traffic-fixture"),
+        httpBaseUrl: window.location.origin,
+      });
+      host.setSessionOverride({
+        authenticated: true,
+        scopes: AuthStandardClientScopes,
+        sessionMethod: "browser-session-cookie",
+      });
+      const shell = {
+        schemaVersion: 1,
+        snapshotSequence: 0,
+        threads: [],
+        archivedThreads: [],
+        projects: [],
+      };
+      host.setHttpHandler("/api/orchestration/shell", () => Effect.succeed(Response.json(shell)));
+      host.setHttpHandler("/api/observability/v1/traces", () => Effect.succeed(Response.json({})));
+      host.setRpcHandler(
+        ORCHESTRATION_V2_WS_METHODS.subscribeShell,
+        ({ socket, request, interrupted }) =>
+          Effect.sync(() =>
+            socket.sendChunk(request.id, [
+              { kind: "snapshot", snapshot: shell },
+              { kind: "synchronized" },
+            ]),
+          ).pipe(Effect.andThen(Deferred.await(interrupted))),
+      );
+      const pricing = {
+        status: "unavailable",
+        source: "fixture",
+        fetchedAt: null,
+        knownModels: 0,
+      };
+      let usageReads = 0;
+      let limitsReads = 0;
+      let ratesReads = 0;
+      host.setRpcHandler(WS_METHODS.serverGetUsageSummary, ({ socket, request }) =>
+        Effect.gen(function* () {
+          const input = yield* decodeUsageSummaryInput(request.payload).pipe(Effect.orDie);
+          usageReads++;
+          socket.sendExitSuccess(request.id, {
+            contractVersion: USAGE_CONTRACT_VERSION,
+            readAt: "2026-11-13T16:00:00Z",
+            timeZone: input.timeZone,
+            sinceDay: input.sinceDay,
+            untilDay: input.untilDay,
+            buckets: [],
+            sources: [],
+            pricing,
+            scanDurationMs: 0,
+          });
+        }),
+      );
+      host.setRpcHandler(WS_METHODS.serverRefreshProviders, ({ socket, request }) =>
+        Effect.sync(() => {
+          const input = request.payload;
+          if (
+            typeof input === "object" &&
+            input !== null &&
+            "limitsOnly" in input &&
+            input.limitsOnly === true
+          ) {
+            limitsReads++;
+          }
+          socket.sendExitSuccess(request.id, { providers: [] });
+        }),
+      );
+      host.setRpcHandler(WS_METHODS.serverRefreshUsageRates, ({ socket, request }) =>
+        Effect.sync(() => {
+          ratesReads++;
+          socket.sendExitSuccess(request.id, pricing);
+        }),
+      );
+
+      yield* Effect.promise(async () => {
+        // Only external network boundaries are replaced. Bootstrap, transport, RPC clients,
+        // routing, and the mounted usage readers all use their real production implementation.
+        const originalFetch = globalThis.fetch;
+        using _fetch = stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = new URL(
+            input instanceof Request ? input.url : String(input),
+            window.location.href,
+          );
+          if (url.origin !== window.location.origin) {
+            return Promise.reject(new TypeError("Unexpected external request in Traffic fixture"));
+          }
+          if (/^\/(api|oauth|\.well-known)\//.test(url.pathname)) {
+            return host.handleFetch(url, init ?? {});
+          }
+          return originalFetch(input, init);
+        });
+        using _webSocket = stubGlobal(
+          "WebSocket",
+          Object.assign(
+            function (url: string | URL) {
+              const endpoint = new URL(String(url));
+              if (endpoint.origin !== new URL(host.wsBaseUrl).origin) {
+                throw new TypeError("Unexpected socket in Traffic fixture");
+              }
+              return host.openSocket(endpoint.toString());
+            },
+            { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 },
+          ),
+        );
+
+        const { AppRoot } = await import("~/AppRoot");
+        const { __setClientSettingsForTests } = await import("~/hooks/useSettings");
+        const { getRouter } = await import("~/router");
+        const { ForkTrafficCapability } = await import("./ForkTrafficPage");
+        const { forkTrafficCounter } = await import("../../connection/forkTraffic");
+        const { formatDateTimeTimestamp } = await import("../../timestampFormat");
+        const { saveUsagePagePreferences } = await import("./usagePagePreferences");
+        saveUsagePagePreferences({ metric: "limits", windowDays: 30 });
+        __setClientSettingsForTests({
+          ...DEFAULT_CLIENT_SETTINGS,
+          onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+          timestampFormat: "24-hour",
+        });
+        await page.viewport(1440, 1000);
+        const router = getRouter(createMemoryHistory({ initialEntries: ["/usage"] }));
+        await router.load();
+        await using _app = await render(
+          <ForkTrafficCapability value={true}>
+            <AppRoot router={router} />
+          </ForkTrafficCapability>,
+          { router: false },
+        );
+        await expect
+          .element(page.getByRole("button", { name: "Traffic", exact: true }))
+          .toBeVisible();
+        await vi.waitFor(() => {
+          expect(usageReads).toBeGreaterThan(0);
+          expect(limitsReads).toBeGreaterThan(0);
+        });
+        await expect
+          .element(page.getByRole("button", { name: "Refresh limits" }))
+          .not.toHaveAttribute("aria-busy", "true");
+        const usageBefore = usageReads;
+        const limitsBefore = limitsReads;
+        const ratesBefore = ratesReads;
+
+        await page.getByRole("button", { name: "Traffic", exact: true }).click();
+        await expect
+          .element(page.getByRole("heading", { name: "Traffic", exact: true }))
+          .toBeVisible();
+        await expect
+          .element(page.getByRole("button", { name: "Refresh limits" }))
+          .not.toBeInTheDocument();
+        expect(router.state.location.pathname).toBe("/usage");
+        const since = formatDateTimeTimestamp(
+          DateTime.formatIso(DateTime.makeUnsafe(forkTrafficCounter.snapshot().since)),
+          "24-hour",
+        );
+        await expect
+          .element(page.getByText(`This desktop window since ${since}.`, { exact: true }))
+          .toBeVisible();
+        forkTrafficCounter.record("traffic-remote-fixture", "received", 2048);
+        await expect
+          .element(page.getByRole("rowheader", { name: "traffic-remote-fixture" }))
+          .toBeVisible();
+        expect(usageReads).toBe(usageBefore);
+        expect(limitsReads).toBe(limitsBefore);
+        expect(ratesReads).toBe(ratesBefore);
+
+        await page.getByRole("button", { name: "Tokens", exact: true }).click();
+        await expect
+          .element(page.getByRole("heading", { name: "Traffic", exact: true }))
+          .not.toBeInTheDocument();
+        await expect.element(page.getByRole("button", { name: "Refresh usage" })).toBeEnabled();
+        await page.getByRole("button", { name: "Refresh usage" }).click();
+        await vi.waitFor(() => {
+          expect(ratesReads).toBeGreaterThan(ratesBefore);
+          expect(usageReads).toBeGreaterThan(usageBefore);
+        });
+        expect(router.state.location.pathname).toBe("/usage");
+
+        // A failed preference write must not undo in-memory choices on a pane switch.
+        const storageKey = "t3code:usage-page-preferences:v1";
+        const stored = window.localStorage.getItem(storageKey);
+        const originalSetItem = Storage.prototype.setItem;
+        let rejectedWrites = 0;
+        using _reject = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+          this: Storage,
+          key,
+          value,
+        ) {
+          if (key === storageKey) {
+            rejectedWrites++;
+            throw new DOMException("Fixture refuses preference writes", "QuotaExceededError");
+          }
+          originalSetItem.call(this, key, value);
+        });
+        await page.getByRole("button", { name: "Cost", exact: true }).click();
+        await page.getByRole("button", { name: "7 days", exact: true }).click();
+        await page.getByRole("button", { name: "All providers", exact: true }).click();
+        await page.getByRole("menuitemcheckbox", { name: "Codex", exact: true }).click();
+        await userEvent.keyboard("{Escape}");
+        await expect
+          .element(page.getByRole("button", { name: "7 days", exact: true }))
+          .toHaveAttribute("aria-pressed", "true");
+        await page.getByRole("button", { name: "Traffic", exact: true }).click();
+        await expect
+          .element(page.getByRole("heading", { name: "Traffic", exact: true }))
+          .toBeVisible();
+        for (let index = 0; index < 32; index++) {
+          forkTrafficCounter.record(`scroll-fixture-${index}`, "received", 1);
+        }
+        await expect
+          .element(page.getByRole("rowheader", { name: "scroll-fixture-31" }))
+          .toBeInTheDocument();
+        const table = page
+          .getByRole("rowheader", { name: "scroll-fixture-31" })
+          .element()
+          .closest("table")!;
+        const viewport = table.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+        expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+        viewport.scrollTop = viewport.scrollHeight;
+        expect(viewport.scrollTop).toBeGreaterThan(0);
+
+        await page.getByRole("button", { name: "Limits", exact: true }).click();
+        await expect.element(page.getByRole("button", { name: "Refresh limits" })).toBeVisible();
+        await expect
+          .element(page.getByRole("button", { name: "Limits", exact: true }))
+          .toHaveAttribute("aria-pressed", "true");
+        await page.getByRole("button", { name: "Cost", exact: true }).click();
+        await expect
+          .element(page.getByRole("button", { name: "7 days", exact: true }))
+          .toHaveAttribute("aria-pressed", "true");
+        await page.getByRole("button", { name: /^\d+ providers$/ }).click();
+        await expect
+          .element(page.getByRole("menuitemcheckbox", { name: "Codex", exact: true }))
+          .toHaveAttribute("aria-checked", "false");
+        await userEvent.keyboard("{Escape}");
+        expect(rejectedWrites).toBeGreaterThanOrEqual(4);
+        expect(window.localStorage.getItem(storageKey)).toBe(stored);
+      });
+    }),
+);

@@ -118,6 +118,17 @@
       ]
     },
     {
+      "id": "desktop-traffic",
+      "group": "Usage and quotas",
+      "summary": "local desktop window RPC WebSocket payload traffic totals for environments other than the primary connection",
+      "tests": [
+        "packages/client-runtime/src/rpc/forkSocketTraffic.test.ts",
+        "packages/client-runtime/stories/ForkSocketTraffic.story.ts",
+        "apps/web/src/components/usage/ForkTrafficPage.browser.test.tsx",
+        "apps/web/src/components/usage/ForkTrafficPage.app.browser.test.tsx"
+      ]
+    },
+    {
       "id": "slurm",
       "group": "Machines and HPC",
       "summary": "Slurm job status and time left in the header and filter menu",
@@ -768,6 +779,19 @@
       "readme": false,
       "tests": [
         "apps/mobile/modules/t3-terminal/android/src/test/java/expo/modules/t3terminal/TerminalFrameTest.kt"
+      ]
+    },
+    {
+      "id": "remote-thread-live-updates",
+      "group": "Machines and HPC",
+      "summary": "desktop opt-in live updates for running threads on authenticated remote machines",
+      "tests": [
+        "apps/web/src/state/threads.test.ts",
+        "packages/client-runtime/src/state/forkRemoteThreadLiveUpdates.test.ts",
+        "packages/contracts/src/settings.test.ts",
+        "apps/web/src/components/settings/settingsSearch.test.ts",
+        "apps/web/src/components/settings/ForkRemoteThreadLiveUpdatesRow.browser.test.tsx",
+        "apps/web/src/components/settings/ForkRemoteThreadLiveUpdatesRow.web.browser.test.tsx"
       ]
     }
   ]
