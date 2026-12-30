@@ -833,6 +833,10 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
         created_at: timestamp,
         payload_json: JSON.stringify({ cwd: worktree }),
       })}`;
+    const scopeRoot = (yield* checkpointRefForScopeOrdinal({
+      scopeId,
+      ordinalWithinScope: 0,
+    })).slice(0, -"ordinal/0".length);
     const refs: string[] = options.legacyOnly
       ? [legacyCheckpointRef(id, 0)]
       : [
@@ -840,6 +844,8 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
           yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 1 }),
           `${yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 2 })}-start`,
           `${yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 3 })}-refused-start`,
+          `${scopeRoot}pre-rewind`,
+          `${scopeRoot}pre-rewind-${"0a".repeat(16)}`,
           legacyCheckpointRef(id, 0),
         ];
     for (const ref of refs) yield* command(repo, ["update-ref", ref, "HEAD"]);

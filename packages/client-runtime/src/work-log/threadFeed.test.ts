@@ -38,6 +38,7 @@ import {
   createThreadFeedCache,
   feedReplyIsInProgress,
   deriveThreadFeedPresentation,
+  hiddenFoldRunId,
   messageFoldRunId,
   threadFeedEntryMatchesSource,
   type ThreadFeedCache,
@@ -566,6 +567,34 @@ it("folds settled subagent wakes into the response that launched them", () => {
       display,
     ).some((entry) => entry.id === "watch-update"),
   ).toBe(true);
+
+  // A hidden tool from another run sits before the second wake, so only the shown rows are adjacent.
+  const mixed = feedFor([
+    inRun("other", { ...command(at(15)), ...base("other-tool", at(15), 8) }),
+  ]);
+  const display = { toolCallVisibility: "hideAll", revealedMessageId: null } as const;
+  const shownIds = (expanded: ReadonlySet<RunId>) =>
+    deriveThreadFeedPresentation(
+      mixed,
+      latestRun("completed"),
+      expanded,
+      new Set(),
+      null,
+      false,
+      undefined,
+      display,
+    ).map((entry) => entry.id);
+  const visible = shownIds(new Set());
+  const hidden = mixed.filter(
+    (entry) =>
+      entry.type === "message" && entry.message.role === "assistant" && !visible.includes(entry.id),
+  );
+  expect(hidden.map((entry) => entry.id)).toEqual(["launched", "ack-a"]);
+  for (const { id } of hidden) {
+    const fold = hiddenFoldRunId(mixed, id, latestRun("completed"), false, display);
+    expect(fold).not.toBeNull();
+    expect(shownIds(new Set([fold!]))).toContain(id);
+  }
 });
 
 it("keeps a long answer visible when a delegated task wakes the run after it", () => {

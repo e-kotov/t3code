@@ -25,10 +25,9 @@ import {
 } from "../../lib/assistantCitationNavigation";
 import { assistantCitationSourceStep } from "../../lib/assistantCitationMessage";
 import {
-  deriveThreadFeedRunFolds,
+  hiddenFoldRunId,
   messageFoldRunId,
   type ThreadFeedFoldDisplay,
-  settleSupersededReasoning,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
   type ThreadFeedDisplay,
@@ -136,33 +135,16 @@ Your saved quote is unchanged.`,
             input.display,
           );
         }
-        const retained = input.feed.filter(
-          (entry) =>
-            entry.type !== "run-fold" &&
-            entry.type !== "work-toggle" &&
-            entry.type !== "thinking" &&
-            entry.type !== "viewed-images",
-        );
-        const sourceFeed = retained.map((entry, index) =>
-          settleSupersededReasoning(entry, index === retained.length - 1),
-        );
         const isWorking =
           input.activeWorkStartedAt !== null && input.latestRun?.status !== "preparing";
-        const folds = deriveThreadFeedRunFolds(
-          sourceFeed,
+        return hiddenFoldRunId(
+          input.feed,
+          entryId,
           input.latestRun,
           isWorking && input.runlessWorkActive,
+          { ...input.display, hasSubagents: input.foldAgents, cutOffRun: input.cutOffRun },
           m,
-          undefined,
-          undefined,
-          input.foldAgents,
-          input.cutOffRun,
-          false,
         );
-        for (const fold of folds.values()) {
-          if (fold.hiddenEntryIds.has(entryId)) return fold.runId;
-        }
-        return null;
       },
       citation: request.citation,
       feed: input.feed,

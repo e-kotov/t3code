@@ -1771,18 +1771,6 @@ function feedWakeFoldTargets(
   );
 }
 
-function deriveFeedWakeFoldTargets(
-  feed: ReadonlyArray<ThreadFeedEntry>,
-  separateWakes: ReadonlySet<RunId>,
-  foldBackgroundUpdates: boolean,
-) {
-  const { groupsByRunId } = groupFeedEntriesByRun(feed, separateWakes, foldBackgroundUpdates);
-  return feedWakeFoldTargets(
-    groupsByRunId,
-    deriveFeedFoldRetainedAssistantIds(groupsByRunId, finalAnswerIds(feed), foldBackgroundUpdates),
-  );
-}
-
 function feedRunGroupIsStreaming(group: FeedRunGroup): boolean {
   return group.entries.some((entry) => entry.type === "message" && entry.message.streaming);
 }
@@ -1863,26 +1851,22 @@ function isTerminalFeedMessage(entry: ThreadFeedEntry): boolean {
   return entry.type === "message" && !isAsyncFeedMessage(entry.message);
 }
 
-export function deriveThreadFeedRunFolds(
+function deriveThreadFeedRunFolds(
   feed: ReadonlyArray<ThreadFeedEntry>,
   latestRun: ThreadFeedLatestRun | null,
   runlessWorkActive: boolean,
   resolve: M,
   retainedAnswerIds: ReadonlySet<string> | undefined,
-  foldTargets: ReadonlyMap<RunId, RunId> | undefined,
+  foldTargets: ReadonlyMap<RunId, RunId>,
   foldAgents: boolean,
   cutOffRun: CutOffRun | undefined,
   foldBackgroundUpdates: boolean,
 ): ReadonlyMap<string, ThreadFeedRunFold> {
-  const separateWakes = separateSubagentWakeRunIds(latestRun);
-  // A caller without the feed's own targets gets the same ones here.
-  const targets =
-    foldTargets ?? deriveFeedWakeFoldTargets(feed, separateWakes, foldBackgroundUpdates);
   const { groupsByRunId, runlessKey, wakeEntryIds } = groupFeedEntriesByRun(
     feed,
-    separateWakes,
+    separateSubagentWakeRunIds(latestRun),
     foldBackgroundUpdates,
-    targets,
+    foldTargets,
   );
   const answerIds =
     retainedAnswerIds ??
@@ -2084,7 +2068,7 @@ export function deriveThreadFeedRunFolds(
 const supersededReasoningGroups = new WeakMap<ThreadFeedActivityGroup, ThreadFeedActivityGroup>();
 const trailingReasoningGroups = new WeakMap<ThreadFeedActivityGroup, ThreadFeedActivityGroup>();
 
-export function settleSupersededReasoning(
+function settleSupersededReasoning(
   entry: Exclude<
     ThreadFeedEntry,
     { readonly type: "run-fold" | "work-toggle" | "thinking" | "viewed-images" }
@@ -2489,6 +2473,46 @@ const DEFAULT_THREAD_FEED_DISPLAY: ThreadFeedDisplay = {
   toolCallVisibility: "showAll",
   revealedMessageId: null,
 };
+
+/**
+ * The fold that hides an entry while background updates do not fold. Groups the feed as
+ * `deriveThreadFeedPresentation` does: hidden tools count for the wakes, not for the folds.
+ */
+export function hiddenFoldRunId(
+  feed: ReadonlyArray<ThreadFeedEntry>,
+  entryId: string,
+  latestRun: ThreadFeedLatestRun | null,
+  runlessWorkActive: boolean,
+  display: ThreadFeedFoldDisplay & Pick<ThreadFeedDisplay, "cutOffRun">,
+  resolve: M = mSource,
+): RunId | null {
+  const { groupsByRunId } = groupFeedEntriesByRun(feed, separateSubagentWakeRunIds(latestRun));
+  const retained = deriveFeedFoldRetainedAssistantIds(groupsByRunId, finalAnswerIds(feed), false);
+  const shown = feed.flatMap((entry) => {
+    if (
+      entry.type === "run-fold" ||
+      entry.type === "work-toggle" ||
+      entry.type === "thinking" ||
+      entry.type === "viewed-images"
+    )
+      return [];
+    // Zen shows no folds, so nothing it hides changes the one to open.
+    return (display.toolCallVisibility === "zen" ? entry : shownFeedEntry(entry, display)) ?? [];
+  });
+  const folds = deriveThreadFeedRunFolds(
+    shown.map((entry, index) => settleSupersededReasoning(entry, index === shown.length - 1)),
+    latestRun,
+    runlessWorkActive,
+    resolve,
+    retained,
+    feedWakeFoldTargets(groupsByRunId, retained),
+    display.hasSubagents === true,
+    display.cutOffRun,
+    false,
+  );
+  for (const fold of folds.values()) if (fold.hiddenEntryIds.has(entryId)) return fold.runId;
+  return null;
+}
 
 /** Zen has no fold to open, so it keeps the updates it always showed. */
 function foldsBackgroundUpdates(display: ThreadFeedFoldDisplay): boolean {

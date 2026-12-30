@@ -293,8 +293,6 @@ export interface CheckpointServiceV2Shape {
     readonly scopes: ReadonlyArray<Pick<OrchestrationV2CheckpointScope, "id" | "cwd">>;
     /** Retries of one request share its first snapshot; another request takes its own. */
     readonly requestId?: CommandId;
-    /** When the request was made. Tells whether an older server already began this rewind. */
-    readonly requestedAt?: DateTime.Utc;
   }) => Effect.Effect<void, CheckpointServiceV2Error>;
   readonly deleteStaleRefs: (input: {
     readonly scope: OrchestrationV2CheckpointScope;
@@ -324,6 +322,9 @@ const refKey = Effect.fnUntraced(function* (id: string) {
     .pipe(Effect.orDie);
   return Hex.encode(digest).slice(0, 32);
 });
+
+/** The last segment of a rewind's snapshot ref: one per request, or the one older servers shared. */
+export const PRE_REWIND_REF_NAME = /^pre-rewind(?:-[\da-f]{32})?$/;
 
 const scopeRef = Effect.fnUntraced(function* (scopeId: CheckpointScopeId, name: string) {
   const scopeKey = yield* refKey(scopeId);
@@ -1169,10 +1170,6 @@ export const layer: Layer.Layer<
         const olderRefs: typeof preRewindRefs = [];
         // A snapshot that could not be put back is the only copy of the folder's pre-rewind state.
         const unrecovered = new Set<string>();
-        const requestedAtSeconds =
-          input.requestedAt === undefined
-            ? Infinity
-            : Math.floor(DateTime.toEpochMillis(input.requestedAt) / 1000);
         const preRewindName =
           input.requestId === undefined
             ? "pre-rewind"
@@ -1201,25 +1198,18 @@ export const layer: Layer.Layer<
                   cwd: target.scope.cwd,
                   ...(excludePaths === undefined ? {} : { excludePaths }),
                 };
-                const requestRef = yield* scopeRef(target.scope.id, preRewindName).pipe(
+                const preRewindRef = yield* scopeRef(target.scope.id, preRewindName).pipe(
                   Effect.provideService(Digest.Digest, crypto),
                 );
-                const sharedRef = CheckpointRef.make(
-                  `${requestRef.slice(0, requestRef.lastIndexOf("/"))}/pre-rewind`,
-                );
-                const leftovers = yield* checkpointStore.listCheckpointRefs({
+                // Older servers gave every request the same ref, so one found here may be another
+                // request's. It is never put back: that could overwrite newer edits.
+                const scopePrefix = preRewindRef.slice(0, preRewindRef.lastIndexOf("/") + 1);
+                const leftovers = (yield* checkpointStore.listCheckpointRefs({
                   cwd: folder.cwd,
-                  prefix: sharedRef,
-                });
-                // Older servers gave every request the same ref. One taken since this request was
-                // made is its own, from before the server was updated and replayed it.
-                const preRewindRef = leftovers.some(
-                  (left) =>
-                    left.checkpointRef === sharedRef &&
-                    left.committedAtSeconds >= requestedAtSeconds,
-                )
-                  ? sharedRef
-                  : requestRef;
+                  prefix: `${scopePrefix}pre-rewind`,
+                })).filter((left) =>
+                  PRE_REWIND_REF_NAME.test(left.checkpointRef.slice(scopePrefix.length)),
+                );
                 // One this rewind's failed attempt left is still the only copy of how the folder was.
                 const kept = leftovers.some((left) => left.checkpointRef === preRewindRef);
                 for (const { checkpointRef } of leftovers) {
