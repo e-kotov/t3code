@@ -130,13 +130,13 @@ import {
   uploadTooLargeMessage,
 } from "@t3tools/client-runtime/state/attachments";
 import { observeResize } from "~/lib/observeResize";
+import { isEditableFocused } from "~/lib/editableFocus";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import {
   reportBrowserProxyFailure,
   reportBrowserProxyNavigationError,
 } from "~/browser/browserProxyFailure";
-import { isEditableFocused } from "~/lib/editableFocus";
-import { useOwnerWindow } from "~/lib/ownerWindow";
-import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 type SavedCaptureArtifact = Pick<
   DesktopPreviewScreenshotArtifact | SavedBrowserRecording,
@@ -1036,6 +1036,8 @@ export function PreviewView({
   const desktopSlotShown = Boolean(
     runtimeTabId && snapshot && !isServerTab && !showEmptyState && previewBridge,
   );
+  const pageUnavailable =
+    showEmptyState || isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents);
   const pageOverlays = (
     <>
       {runtimeTabId &&
@@ -1090,17 +1092,15 @@ export function PreviewView({
         onSubmit={(next) => void handleSubmitUrl(next)}
         onOpenInBrowser={tabId && url ? handleOpenInBrowser : undefined}
         onCapture={desktopGuestVisible && tabId && !isServerTab ? handleCapture : undefined}
-        captureDisabled={recordingRuntimeTabId === null && (!desktopOverlay || isUnreachable)}
+        captureDisabled={recordingRuntimeTabId === null && pageUnavailable}
         recording={recordingRuntimeTabId !== null}
         onPictureInPicture={
           tabId && (isServerTab || desktopGuestVisible) ? handlePictureInPicture : undefined
         }
-        pictureInPictureDisabled={
-          showEmptyState || isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents)
-        }
+        pictureInPictureDisabled={pageUnavailable}
         onPickElement={desktopGuestVisible && tabId && !isServerTab ? handlePickElement : undefined}
         pickActive={pickActive}
-        pickDisabled={!tabId || isUnreachable}
+        pickDisabled={!pickActive && pageUnavailable}
         pickDisabledReason={
           isUnreachable
             ? gt`Page didn't load. Pick is unavailable until the page renders`

@@ -11,7 +11,7 @@ import {
   threadTitleDeadline,
 } from "@t3tools/client-runtime/state/thread-list";
 import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -44,6 +44,7 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
+import { useThreadServersMenu } from "./useThreadServersMenu";
 
 export function ThreadHeader(props: {
   readonly thread?: EnvironmentThreadShell;
@@ -70,6 +71,13 @@ export function ThreadHeader(props: {
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
+  const serversMenu = useThreadServersMenu(
+    {
+      environmentId,
+      threadId: ThreadId.make(props.gitControls.threadId),
+    },
+    terminalMenu !== null,
+  );
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const thread = !denied && serverConfig ? props.thread : undefined;
@@ -185,7 +193,14 @@ export function ThreadHeader(props: {
     gitMenu && props.activityMenu
       ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
       : (gitMenu ?? props.activityMenu);
-  const menus = composeThreadHeaderMenus(threadMenu, terminalMenu, props.headerMenu, Platform.OS);
+  const menus = composeThreadHeaderMenus(
+    threadMenu,
+    terminalMenu && serversMenu
+      ? { ...terminalMenu, items: [...terminalMenu.items, serversMenu] }
+      : terminalMenu,
+    props.headerMenu,
+    Platform.OS,
+  );
 
   const bar = (
     <AppBar

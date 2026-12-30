@@ -8,6 +8,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
   <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
   <queries><package android:name="com.termux" /></queries>
 
@@ -25,6 +26,7 @@
     android:usesCleartextTraffic="true">
     <activity
       android:name=".MainActivity"
+      android:configChanges="keyboard|keyboardHidden|navigation"
       android:enableOnBackInvokedCallback="true"
       android:exported="true"
       android:launchMode="singleTask"
@@ -75,6 +77,11 @@
         <action android:name="com.google.firebase.MESSAGING_EVENT" />
       </intent-filter>
     </service>
+
+    <service
+      android:name="com.t3tools.media.BackgroundDownloadJob"
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
 
     <service
       android:name="expo.modules.t3agentnotifications.DirectNotificationService"

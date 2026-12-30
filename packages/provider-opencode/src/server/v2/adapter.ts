@@ -226,6 +226,8 @@ interface ActiveTurn {
   unsent: boolean;
   /** T3's own prompt. Messages delivered before it make the turn start earlier in history. */
   promptId: string | undefined;
+  /** OpenCode queued `promptId`, so it runs even if its request is cut off. */
+  promptQueued: boolean;
   /** Neither the prompt nor an earlier message of this turn is known to be in history yet. */
   awaitingFirstMessage: boolean;
   /** `ThreadState.starts` when a bare `/goal` began on an idle session. */
@@ -238,13 +240,12 @@ interface ActiveTurn {
   readonly takenSentMessages: Map<string, string | null>;
   heldEnd: (TurnTerminal & { readonly marker?: ExecutionMarker }) | undefined;
   awaitingStart: boolean;
-  /** Scope child tool IDs because model-generated IDs can repeat parent IDs. */
+  /** Prefixes tool IDs, which some models repeat in other turns, threads and subagents. */
   readonly scope: string;
   usedSubagents: boolean;
 }
 
 interface SubagentCall {
-  readonly toolId: string;
   readonly nativeId: string;
   readonly state: ThreadState;
   readonly turn: ActiveTurn;
@@ -331,6 +332,8 @@ interface ThreadState {
   unsettledStarted: boolean;
   /** Execution starts seen; lets a check that awaited OpenCode notice a run that began meanwhile. */
   starts: number;
+  /** Sends cut off before OpenCode queued them, by ID. True once it queued one after its turn ended. */
+  readonly abortedSends: Map<string, boolean>;
   /** Where OpenCode runs the session. The agent can move it away from the thread's own cwd. */
   directory: string;
   /** The event stream was down and may have missed a move. */
@@ -586,6 +589,7 @@ const formQuestions = (
     if ((field.when?.length ?? 0) > 0) return { unsupported: "a field that depends on another" };
     const header = text(field.title, `Question ${index + 1}`);
     const minItems = field.type === "multiselect" ? (field.minItems ?? 0) : 0;
+    const maxItems = field.type === "multiselect" ? (field.maxItems ?? 0) : 0;
     const options = (field.options ?? []).map((option) => {
       const label = text(option.label, text(option.value, "Option"));
       return { label, description: text(option.description, label), value: option.value };
@@ -599,6 +603,7 @@ const formQuestions = (
       allowCustomAnswer: field.custom === true || options.length === 0,
       ...(field.required === true || minItems > 0 ? { required: true } : {}),
       ...(minItems > 1 ? { minSelections: minItems } : {}),
+      ...(maxItems > 0 && maxItems < options.length ? { maxSelections: maxItems } : {}),
     });
   }
   return { questions };
@@ -1138,6 +1143,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       unsettled: false,
       unsettledStarted: false,
       starts: 0,
+      abortedSends: new Map(),
       directory,
       directoryInvalidation: undefined,
       agent: "build",
@@ -2046,6 +2052,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       stopRequests: 0,
       unsent: false,
       promptId: undefined,
+      promptQueued: false,
       awaitingFirstMessage: false,
       goalShowStarts: undefined,
       steers: new Map(),
@@ -2730,7 +2737,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       call.status = status;
       call.completedAt = yield* DateTime.now;
       if (result !== undefined) call.result = result;
-      call.state.calls.delete(call.toolId);
+      call.state.calls.delete(call.nativeId);
       const child = call.child;
       if (child !== undefined) {
         for (const nested of Array.from(child.calls.values())) {
@@ -2784,7 +2791,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           runtimePolicy: subagent.call.turn.input.runtimePolicy,
         },
         providerTurn,
-        { scope: `${child.sessionId}:`, awaitingStart: false },
+        { scope: `${nativeTurnId}:tool:`, awaitingStart: false },
       );
       turn.before = subagent.queued;
       subagent.queued = undefined;
@@ -3513,7 +3520,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
     ) {
       const nativeId = `${turn.scope}${toolId}`;
       const call: SubagentCall = {
-        toolId,
         nativeId,
         state,
         turn,
@@ -3533,7 +3539,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         completedAt: null,
       };
       turn.usedSubagents = true;
-      state.calls.set(toolId, call);
+      state.calls.set(nativeId, call);
       yield* emitSubagent(call);
     });
 
@@ -3573,7 +3579,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           turn.startedAt.set(event.data.id, yield* DateTime.now);
           return yield* emitTool(state, turn, event.data.id, "running");
         case "session.tool.called": {
-          const call = state.calls.get(event.data.id);
+          const call = state.calls.get(`${turn.scope}${event.data.id}`);
           if (call !== undefined) {
             const { input } = event.data;
             call.prompt = stringField(input, "prompt") ?? call.prompt;
@@ -3601,13 +3607,13 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             else if (started) tool.canBackground = true;
             if (started) yield* backgroundForSteers(state, turn);
           }
-          const call = state.calls.get(event.data.id);
+          const call = state.calls.get(`${turn.scope}${event.data.id}`);
           const childId = stringField(event.data.metadata, "sessionID");
           if (call !== undefined && childId !== undefined) yield* attachChild(call, childId);
           return;
         }
         case "session.tool.success": {
-          const call = state.calls.get(event.data.id);
+          const call = state.calls.get(`${turn.scope}${event.data.id}`);
           if (call !== undefined) {
             const childId = stringField(event.data.metadata, "sessionID");
             if (childId !== undefined) yield* attachChild(call, childId);
@@ -3690,7 +3696,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         }
         case "session.tool.failed": {
           const aborted = event.data.error.type === "aborted";
-          const call = state.calls.get(event.data.id);
+          const call = state.calls.get(`${turn.scope}${event.data.id}`);
           if (call !== undefined) {
             return yield* settleCall(
               call,
@@ -4510,6 +4516,16 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           yield* emitSubagent(call);
         }
       }
+      if (event.type === "session.inbox.enqueued") {
+        if (state.active?.promptId === event.data.inboxID) {
+          state.active.promptQueued = true;
+          state.active.unsent = false;
+          // Requests arrive in order closely enough that an older cut-off send is not still on its way.
+          state.abortedSends.clear();
+        } else if (state.abortedSends.has(event.data.inboxID)) {
+          state.abortedSends.set(event.data.inboxID, true);
+        }
+      }
       if (
         event.type === "session.inbox.enqueued" &&
         state.subagent !== undefined &&
@@ -4526,6 +4542,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       if (event.type === "session.inbox.cancelled" || event.type === "session.inbox.delivered") {
         const report = state.reports.get(event.data.inboxID);
         state.reports.delete(event.data.inboxID);
+        if (event.type === "session.inbox.cancelled") state.abortedSends.delete(event.data.inboxID);
         const external = state.externalPrompts.get(event.data.inboxID);
         state.externalPrompts.delete(event.data.inboxID);
         const turn = state.active;
@@ -4588,6 +4605,24 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       }
       const started =
         event.type === "session.execution.started" || event.type === "unreadable.execution.started";
+      const stoppedSends = started
+        ? [...state.abortedSends].filter(([, queued]) => queued).map(([id]) => id)
+        : [];
+      if (stoppedSends.length > 0) {
+        for (const id of stoppedSends) state.abortedSends.delete(id);
+        // Stop already ended this prompt's turn, so its run is stopped instead of offered as a continuation.
+        if (state.active === undefined) {
+          markUnsettled(state);
+          yield* client.session
+            .interrupt({ sessionID: Session.ID.make(state.sessionId) })
+            .pipe(
+              Effect.timeout(INTERRUPT_TIMEOUT),
+              Effect.ignore({ log: true }),
+              Effect.forkIn(sessionScope),
+            );
+          return;
+        }
+      }
       if (state.subagent !== undefined && state.active === undefined && started) {
         if ((yield* takeReports(state)).stopped) {
           // Interrupting this wake also sends a cancellation report to the next parent.
@@ -5957,7 +5992,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         startedAt,
         completedAt: null,
       };
-      const turn = makeTurn(turnInput, providerTurn, { scope: "", awaitingStart });
+      const turn = makeTurn(turnInput, providerTurn, {
+        scope: `${turnInput.attemptId}:`,
+        awaitingStart,
+      });
       if (!isContinuation(turnInput)) {
         turn.promptId = nativeId;
         turn.awaitingFirstMessage = true;
@@ -6194,6 +6232,14 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           state.active === turn ? finishTurn(state, { status: "completed" }) : Effect.void,
         ),
       );
+      // A cancelled start aborts the request, which usually never arrives and so starts nothing Stop could end.
+      const cutOff = Effect.onInterrupt(() =>
+        Effect.sync(() => {
+          if (state.active !== turn || turn.unsent || turn.promptQueued) return;
+          turn.unsent = true;
+          state.abortedSends.set(id, false);
+        }),
+      );
       const text = (turnInput.bareCommand?.text ?? turnInput.message.text).trim();
       const bare =
         turnInput.bareCommand !== undefined || turnInput.message.attachments.length === 0;
@@ -6201,12 +6247,12 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       if (goalCommand?.type === "show") {
         if (!sending()) return;
         if (!busy.has(sessionId)) turn.goalShowStarts = state.starts;
-        yield* readGoal(state);
+        yield* readGoal(state).pipe(cutOff);
         return yield* finishControl;
       }
       if (bare && text === "/compact") {
         if (!sending()) return;
-        return yield* client.session.compact({ sessionID, id }).pipe(Effect.asVoid);
+        return yield* client.session.compact({ sessionID, id }).pipe(Effect.asVoid, cutOff);
       }
       const location = { directory: turnInput.runtimePolicy.cwd ?? host.paths.cwd };
       const command = bare ? commandOf(text) : undefined;
@@ -6245,6 +6291,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                   error._tag === "CommandExecutionError" && error.message === "No goal is set.",
                 () => Effect.void,
               ),
+              cutOff,
             );
             return yield* finishControl;
           }
@@ -6372,7 +6419,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           });
           recordAppNotes(state.deliveredAppNotes, appNotes);
         }),
-      );
+      ).pipe(cutOff);
     });
 
     const runtime: ProviderAdapter.ProviderAdapterSessionRuntime = {
