@@ -569,10 +569,8 @@ it("folds settled subagent wakes into the response that launched them", () => {
   ).toBe(true);
 
   // A hidden tool from another run sits before the second wake, so only the shown rows are adjacent.
-  const mixed = feedFor([
-    inRun("other", { ...command(at(15)), ...base("other-tool", at(15), 8) }),
-  ]);
-  const display = { toolCallVisibility: "hideAll", revealedMessageId: null } as const;
+  const mixed = feedFor([inRun("other", { ...command(at(15)), ...base("other-tool", at(15), 8) })]);
+  const hideTools = { toolCallVisibility: "hideAll", revealedMessageId: null } as const;
   const shownIds = (expanded: ReadonlySet<RunId>) =>
     deriveThreadFeedPresentation(
       mixed,
@@ -582,7 +580,7 @@ it("folds settled subagent wakes into the response that launched them", () => {
       null,
       false,
       undefined,
-      display,
+      hideTools,
     ).map((entry) => entry.id);
   const visible = shownIds(new Set());
   const hidden = mixed.filter(
@@ -591,7 +589,7 @@ it("folds settled subagent wakes into the response that launched them", () => {
   );
   expect(hidden.map((entry) => entry.id)).toEqual(["launched", "ack-a"]);
   for (const { id } of hidden) {
-    const fold = hiddenFoldRunId(mixed, id, latestRun("completed"), false, display);
+    const fold = hiddenFoldRunId(mixed, id, latestRun("completed"), false, hideTools);
     expect(fold).not.toBeNull();
     expect(shownIds(new Set([fold!]))).toContain(id);
   }

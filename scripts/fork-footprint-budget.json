@@ -1714,7 +1714,7 @@
     "packages/client-runtime/src/withheldDiffFile.ts": 16,
     "packages/client-runtime/src/work-log/commandLabel.test.ts": 1,
     "packages/client-runtime/src/work-log/presentation.test.ts": 44,
-    "packages/client-runtime/src/work-log/threadFeed.test.ts": 80,
+    "packages/client-runtime/src/work-log/threadFeed.test.ts": 78,
     "packages/client-runtime/src/work-log/threadFeed.ts": 63,
     "packages/client-runtime/src/workflows.test.ts": 41,
     "packages/client-runtime/src/workflows.ts": 66,
