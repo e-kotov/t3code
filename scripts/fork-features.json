@@ -749,6 +749,15 @@
       "summary": "retained account and repository rules",
       "readme": false,
       "tests": ["apps/web/src/components/settings/SourceControlAccountSettings.logic.test.ts"]
+    },
+    {
+      "id": "mobile-terminal-frame-parity",
+      "group": "Mobile",
+      "summary": "Android terminal cells preserve UTF-8 bytes and frame boundaries while reusing ASCII strings",
+      "readme": false,
+      "tests": [
+        "apps/mobile/modules/t3-terminal/android/src/test/java/expo/modules/t3terminal/TerminalFrameTest.kt"
+      ]
     }
   ]
 }
