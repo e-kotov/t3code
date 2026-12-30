@@ -139,6 +139,82 @@ it("reopens and clears recent searches", async () => {
   await expect.element(recent).not.toBeInTheDocument();
 });
 
+it("keeps the search focused during held Escape and respects composition", async () => {
+  const { app, search, recent } = await openSearchApp();
+  await using _app = app;
+  await userEvent.fill(search, "search-first");
+  const input = search.element() as HTMLInputElement;
+  expect(input.type).toBe("text");
+  expect(input.enterKeyHint).toBe("search");
+  const bubbled = vi.fn();
+  document.addEventListener("keydown", bubbled);
+  const escape = (init: KeyboardEventInit) =>
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init }),
+    );
+  try {
+    expect(escape({ isComposing: true })).toBe(true);
+    expect(escape({ keyCode: 229 })).toBe(true);
+    expect(escape({ shiftKey: true })).toBe(true);
+    expect(bubbled).not.toHaveBeenCalled();
+    await expect.element(search).toHaveValue("search-first");
+    await expect.element(search).toHaveFocus();
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(search).toHaveValue("");
+    await expect.element(recent.getByRole("option", { name: "search-first" })).toBeVisible();
+    expect(escape({ repeat: true })).toBe(false);
+    expect(bubbled).not.toHaveBeenCalled();
+    await expect.element(search).toHaveFocus();
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(recent).not.toBeInTheDocument();
+    await expect.element(search).not.toHaveFocus();
+  } finally {
+    document.removeEventListener("keydown", bubbled);
+  }
+});
+
+it("keeps an empty search's narrow sidebar open on modified Escape", async () => {
+  const { app } = await openSearchApp();
+  await using _app = app;
+  await page.viewport(504, 892);
+  const toggle = page.getByRole("button", { name: "Toggle main sidebar", exact: true });
+  await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  const sheet = page.getByRole("dialog", { name: "Threads", exact: true });
+  await expect.element(sheet).toBeVisible();
+  const sheetElement = sheet.element();
+  const search = sheet.getByRole("combobox", { name: "Search threads" });
+  const recent = sheet.getByRole("listbox", { name: "Recent searches" });
+  await search.click();
+  await expect.element(search).toHaveValue("");
+  await expect.element(recent).not.toBeInTheDocument();
+
+  const bubbled = vi.fn();
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") bubbled(event);
+  };
+  document.addEventListener("keydown", onKeyDown);
+  try {
+    await userEvent.keyboard("{Shift>}{Escape}{/Shift}");
+    expect(bubbled).not.toHaveBeenCalled();
+    await expect.element(sheet).toBeVisible();
+    await expect.element(search).toHaveFocus();
+    await expect.element(search).toHaveValue("");
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect.element(sheet).not.toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(!sheetElement.isConnected || sheetElement.hasAttribute("hidden")).toBe(true);
+      expect(sheetElement.contains(document.activeElement)).toBe(false);
+    });
+  } finally {
+    document.removeEventListener("keydown", onKeyDown);
+  }
+});
+
 it("shares recent searches across tabs and keeps them for the session when storage is full", async () => {
   const { app, router, search, results, recent, clearHistory } = await openSearchApp();
   await using _app = app;
