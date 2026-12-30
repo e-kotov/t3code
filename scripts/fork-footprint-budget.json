@@ -861,7 +861,7 @@
     "apps/server/src/policy/fixtures/current.json": 18,
     "apps/server/src/policy/managedSettings.ts": 18,
     "apps/server/src/preview/Manager.ts": 5,
-    "apps/server/src/preview/ServerBrowser.test.ts": 119,
+    "apps/server/src/preview/ServerBrowser.test.ts": 116,
     "apps/server/src/preview/ServerBrowser.ts": 95,
     "apps/server/src/preview/ServerBrowserContexts.ts": 11,
     "apps/server/src/preview/previewClipboard.raw.js": 9,
