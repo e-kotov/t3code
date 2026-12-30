@@ -282,6 +282,31 @@ describe("GitHub repository page URLs", () => {
     },
   );
 
+  it("recognizes the contribute page through the strict repository parser", () => {
+    expect(repositoryUrl("https://github.com/acme/repo/contribute?x=1#top")).toBe(
+      "https://github.com/acme/repo",
+    );
+    expect(
+      definition.repositoryUrlFromPage(
+        new URL("https://code.example.test:8443/acme/repo/contribute"),
+        true,
+      ),
+    ).toBe("https://code.example.test:8443/acme/repo");
+    for (const url of [
+      "https://github.com/Contribute/repo/contribute",
+      "https://github.com/%63ontribute/repo/contribute",
+      "https://github.com/a%2Fb/repo/contribute",
+      "https://github.com/acme/r%23po/contribute",
+      "https://github.com/acme/repo%2edot/contribute",
+      "https://github.com/acme/%2e%2e/contribute",
+      "https://github.com/acme/repo/contribute-extra",
+      "https://github-com.example.test/acme/repo/contribute",
+      "https://code.example.test/acme/repo/contribute",
+    ]) {
+      expect(repositoryUrl(url), url).toBeNull();
+    }
+  });
+
   it("normalizes repository pages and bare URLs while leaving reserved and unknown paths alone", () => {
     expect(repositoryUrl("https://github.com/o/r?tab=readme-ov-file#readme")).toBe(
       "https://github.com/o/r",

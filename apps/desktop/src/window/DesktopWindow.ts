@@ -111,6 +111,7 @@ const TITLEBAR_DARK_SYMBOL_COLOR = "#f8fafc";
 const MAIN_WINDOW_BOUNDS_PERSIST_DEBOUNCE_MS = 500;
 // Wide enough for the right panel to sit beside the chat instead of opening as a sheet.
 const THREAD_POPOUT_SIZE = { width: 1080, height: 800 } as const;
+const THREAD_POPOUT_CASCADE_PX = 28;
 const DEVELOPMENT_LOAD_RETRY_DELAYS_MS = [100, 250, 500, 1_000, 2_000] as const;
 const RENDERER_RECOVERY_RELOAD_DELAY_MS = 500;
 const RENDERER_RECOVERY_MAX_ATTEMPTS = 3;
@@ -254,6 +255,45 @@ function normalBoundsOnWindowDisplay(
     width,
     height,
   };
+}
+
+// Keep newly opened pop-outs from completely hiding a smaller existing pop-out.
+function cascadedPopoutBounds(
+  bounds: DisplayBounds,
+  openPopouts: readonly DisplayBounds[],
+  workArea: DisplayBounds,
+): DisplayBounds {
+  if (
+    bounds.width > workArea.width ||
+    bounds.height > workArea.height ||
+    !windowFitsWithinDisplay(bounds, workArea)
+  ) {
+    return bounds;
+  }
+  let { x, y } = bounds;
+  const coversPopout = () =>
+    openPopouts.some(
+      (open) =>
+        (Math.abs(open.x - x) < THREAD_POPOUT_CASCADE_PX &&
+          Math.abs(open.y - y) < THREAD_POPOUT_CASCADE_PX) ||
+        (open.x >= x &&
+          open.y >= y &&
+          open.x + open.width <= x + bounds.width &&
+          open.y + open.height <= y + bounds.height),
+    );
+  const tried = new Set<string>();
+  // The cascade is best effort; never spend unbounded time in a native window callback.
+  for (let step = 0; step < 256; step++) {
+    if (!coversPopout()) return { ...bounds, x, y };
+    const position = `${x},${y}`;
+    if (tried.has(position)) return bounds;
+    tried.add(position);
+    x += THREAD_POPOUT_CASCADE_PX;
+    y += THREAD_POPOUT_CASCADE_PX;
+    if (x + bounds.width > workArea.x + workArea.width) x = workArea.x;
+    if (y + bounds.height > workArea.y + workArea.height) y = workArea.y;
+  }
+  return bounds;
 }
 
 function readDisplayBoundsOrEmpty(): readonly (DisplayBounds & Pick<Electron.Display, "id">)[] {
@@ -1012,6 +1052,21 @@ export const make = Effect.gen(function* () {
       },
     });
     window.webContents.on("did-create-window", (popout, { frameName }) => {
+      // Geometry is optional: a display or an older pop-out can disappear during creation.
+      try {
+        if (threadPopouts.size > 0 && !popout.isFullScreen() && !popout.isMaximized()) {
+          const bounds = popout.getBounds();
+          const workArea = Electron.screen.getDisplayMatching(bounds).workArea;
+          const openBounds = Array.from(threadPopouts.values())
+            .filter((open) => open !== popout && !open.isDestroyed())
+            .map((open) => open.getBounds())
+            .filter((open) => overlapArea(open, workArea) > 0);
+          const cascaded = cascadedPopoutBounds(bounds, openBounds, workArea);
+          if (!windowBoundsEqual(cascaded, bounds)) popout.setBounds(cascaded);
+        }
+      } catch {
+        // Keep the original bounds and continue all existing pop-out setup.
+      }
       threadPopouts.set(frameName, popout);
       // The app runs in this window's page. A covered or minimized page stops its frames,
       // timers and resize observers, which would freeze every pop-out it draws.

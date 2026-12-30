@@ -170,6 +170,34 @@ function rtfDecoder(label: string): RtfDecoder {
   };
 }
 
+// Mac Japanese and Mac Simplified Chinese use a lone A0 as a no-break space.
+// Keep A0 inside a multibyte character, and leave all other code pages unchanged.
+function macAsianRtfDecoder(label: string): RtfDecoder {
+  const decoder = rtfDecoder(label);
+  const startsPair = (byte: number) =>
+    label === "gbk"
+      ? byte >= 0x81 && byte <= 0xfe
+      : (byte >= 0x81 && byte <= 0x9f) || (byte >= 0xe0 && byte <= 0xfc);
+  const endsPair = (byte: number) =>
+    byte >= 0x40 && byte !== 0x7f && byte <= (label === "gbk" ? 0xfe : 0xfc);
+  return {
+    decode: (bytes) => {
+      let text = "";
+      let start = 0;
+      for (let i = 0; i < bytes.length; i++) {
+        const byte = bytes[i]!;
+        if (byte === 0xa0) {
+          text += `${decoder.decode(bytes.subarray(start, i))}\u00a0`;
+          start = i + 1;
+        } else if (startsPair(byte) && i + 1 < bytes.length && endsPair(bytes[i + 1]!)) {
+          i++;
+        }
+      }
+      return text + decoder.decode(bytes.subarray(start));
+    },
+  };
+}
+
 export function rtfFontDecoder(charset: number) {
   const label = FONT_CODE_PAGES.get(charset);
   return label ? rtfDecoder(label) : undefined;
@@ -180,7 +208,8 @@ export function rtfCodePageDecoder(value: number): RtfDecoder | undefined {
   if (value === 850) return dosMultilingualDecoder;
   const label =
     RTF_CODE_PAGES.get(value) ?? (value >= 1250 && value <= 1258 ? `windows-${value}` : undefined);
-  return label ? rtfDecoder(label) : undefined;
+  if (!label) return;
+  return value === 10001 || value === 10008 ? macAsianRtfDecoder(label) : rtfDecoder(label);
 }
 
 export interface RtfCharacterStyle {
