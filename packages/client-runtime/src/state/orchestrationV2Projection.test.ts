@@ -980,6 +980,48 @@ describe("provider-thread.updated", () => {
       payload: providerThread("provider-thread-next"),
     } as OrchestrationV2DomainEvent);
     expect(next?.thread.activeProviderThreadId).toBe(ProviderThreadId.make("provider-thread-next"));
+
+    const recovered = applyOrchestrationV2ProjectionEvent(next, {
+      id: "event-previous-thread-cleanup",
+      type: "provider-thread.updated",
+      threadId,
+      occurredAt: now,
+      cleanup: true,
+      payload: providerThread("provider-thread-previous", { status: "idle" }),
+    } as OrchestrationV2DomainEvent);
+    expect(recovered?.providerThreads.map((thread) => thread.status)).toEqual(["idle", "active"]);
+    expect(recovered?.thread.activeProviderThreadId).toBe(
+      ProviderThreadId.make("provider-thread-next"),
+    );
+  });
+
+  it("does not select a provider during cleanup, even when no provider is active", () => {
+    const cleaned = applyOrchestrationV2ProjectionEvent(emptyProjection, {
+      id: "event-cleanup-no-active",
+      type: "provider-thread.updated",
+      threadId,
+      occurredAt: now,
+      cleanup: true,
+      payload: providerThread("provider-thread-old", { status: "idle" }),
+    } as OrchestrationV2DomainEvent);
+    expect(cleaned?.thread.activeProviderThreadId).toBeNull();
+    expect(cleaned?.thread.updatedAt).toEqual(emptyProjection.thread.updatedAt);
+    expect(cleaned?.providerThreads[0]?.status).toBe("idle");
+
+    const active = apply(providerThread("provider-thread-current"));
+    const settled = applyOrchestrationV2ProjectionEvent(active, {
+      id: "event-cleanup-current",
+      type: "provider-thread.updated",
+      threadId,
+      occurredAt: now,
+      cleanup: true,
+      payload: providerThread("provider-thread-current", { status: "idle" }),
+    } as OrchestrationV2DomainEvent);
+    expect(settled?.thread.activeProviderThreadId).toBe(
+      ProviderThreadId.make("provider-thread-current"),
+    );
+    expect(settled?.thread.updatedAt).toEqual(active?.thread.updatedAt);
+    expect(settled?.providerThreads[0]?.status).toBe("idle");
   });
 
   it("keeps the active provider thread for queued placeholders and other threads", () => {
