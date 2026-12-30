@@ -212,6 +212,61 @@ describe("DevicePanel thread switches", () => {
 });
 
 describe("DevicePanel stopping devices", () => {
+  it("puts running devices first across platforms while keeping an equal device ID host-scoped", async () => {
+    setup();
+    const stopped = { ...phone, id: "shared", name: "Z Stopped iOS" } as const;
+    const running = {
+      ...phone,
+      hostId: "remote",
+      id: "shared",
+      name: "A Running Android",
+      platform: "android",
+      booted: true,
+    } as const;
+    const physical = {
+      ...phone,
+      id: "usb",
+      name: "B Physical iOS",
+      booted: true,
+      physical: true,
+    } as const;
+    currentState = {
+      ...deviceState,
+      hosts: [
+        ...deviceState.hosts,
+        {
+          ...deviceState.hosts[0]!,
+          id: "remote",
+          kind: "ssh",
+          label: "Remote",
+          platforms: [{ platform: "android", available: true }],
+        },
+      ],
+      hostStatuses: { ...deviceState.hostStatuses, remote: { status: "ready" } },
+      devices: [stopped, physical, running],
+    };
+    mocks.shutdown.mockResolvedValue(opened);
+    await using screen = await render(devicePanel(threadA), { container });
+    const headings = [...container.querySelectorAll("h3")].map((heading) => heading.textContent);
+    expect(headings.indexOf("Running")).toBeGreaterThanOrEqual(0);
+    expect(headings.indexOf("Running")).toBeLessThan(headings.indexOf("iOS Simulators"));
+    await expect.element(screen.getByRole("button", { name: "Start Z Stopped iOS" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Stop B Physical iOS" }))
+      .not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Stop A Running Android" }).click();
+    await vi.waitFor(() =>
+      expect(mocks.shutdown.mock.calls).toEqual([
+        [
+          {
+            environmentId: threadA.environmentId,
+            input: { hostId: "remote", deviceId: "shared", platform: "android" },
+          },
+        ],
+      ]),
+    );
+  });
+
   const tablet = { ...phone, id: "tablet", name: "Tablet", booted: true } as const;
   const usbPhone = {
     ...phone,
