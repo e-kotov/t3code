@@ -102,6 +102,74 @@ it("picks an option with Alt+1 from the answer box while keeping bare digits typ
   await expect.element(optionButton.getByText(/^1$/)).toBeVisible();
 });
 
+it.each(["stash", "open menu", "closing dialog"] as const)(
+  "does not answer while an unrelated %s owns the window's keys",
+  async (layer) => {
+    const onToggleOption = vi.fn(() => true);
+    const view = (open: boolean) => (
+      <>
+        <button type="button" aria-label="Outside" />
+        <div contentEditable data-testid="composer-editor" role="textbox" aria-label="Answer" />
+        {layer === "stash" ? (
+          open && <div data-composer-stash-drawer="true" />
+        ) : layer === "open menu" ? (
+          <div data-slot="menu-popup" data-open={open ? "" : undefined} />
+        ) : (
+          <div data-slot="dialog-popup" data-ending-style={open ? "" : undefined} />
+        )}
+        {panel(onToggleOption)}
+      </>
+    );
+    await using screen = await render(view(true));
+    await expect.element(screen.getByText("Incremental")).toBeVisible();
+    const pressShortcuts = async () => {
+      screen.getByLabelText("Outside").element().focus();
+      await userEvent.keyboard("1");
+      screen.getByLabelText("Answer").element().focus();
+      await userEvent.keyboard("{Alt>}1{/Alt}");
+    };
+
+    await pressShortcuts();
+    expect(onToggleOption).not.toHaveBeenCalled();
+    await screen.rerender(view(false));
+    await pressShortcuts();
+    expect(onToggleOption.mock.calls).toEqual([
+      ["question", "Incremental"],
+      ["question", "Incremental"],
+    ]);
+  },
+);
+
+it("does not interpret a digit confirming IME composition as a question answer", async () => {
+  const onToggleOption = vi.fn(() => true);
+  await using screen = await render(
+    <>
+      <button type="button" aria-label="Outside" />
+      {panel(onToggleOption)}
+    </>,
+  );
+  await expect.element(screen.getByText("Incremental")).toBeVisible();
+  const target = screen.getByLabelText("Outside").element();
+  target.focus();
+  for (const composition of [
+    { isComposing: true, keyCode: 49 },
+    { isComposing: false, keyCode: 229 },
+  ]) {
+    const event = new KeyboardEvent("keydown", {
+      ...composition,
+      key: "1",
+      code: "Digit1",
+      bubbles: true,
+      cancelable: true,
+    });
+    target.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  }
+  expect(onToggleOption).not.toHaveBeenCalled();
+  await userEvent.keyboard("1");
+  expect(onToggleOption).toHaveBeenCalledExactlyOnceWith("question", "Incremental");
+});
+
 it.each<{ focus: string; html: string; nested?: boolean; typed: string; toggles: boolean }>([
   {
     focus: "a file editor",

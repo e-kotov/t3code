@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { WebSocketEvent, WebSocketLike } from "effect/socket/Socket";
+import type * as Socket from "effect/socket/Socket";
 import {
   createForkTrafficCounter,
   formatForkTrafficBytes,
@@ -7,12 +7,12 @@ import {
   socketPayloadBytes,
 } from "./forkSocketTraffic.ts";
 
-class TestSocket implements Pick<WebSocketLike, "send" | "readyState" | "addEventListener"> {
-  private readonly messageListeners = new Set<(event: WebSocketEvent) => void>();
+class TestSocket implements Pick<Socket.WebSocketLike, "send" | "readyState" | "addEventListener"> {
+  private readonly messageListeners = new Set<(event: Socket.WebSocketEvent) => void>();
 
   addEventListener(
     type: "open" | "message" | "error" | "close",
-    listener: (event: WebSocketEvent) => void,
+    listener: (event: Socket.WebSocketEvent) => void,
   ) {
     if (type === "message") this.messageListeners.add(listener);
   }
@@ -27,7 +27,7 @@ class TestSocket implements Pick<WebSocketLike, "send" | "readyState" | "addEven
   fail = false;
   readonly error = new Error("send failed");
 
-  send(_data: Parameters<WebSocketLike["send"]>[0]): void {
+  send(_data: Parameters<Socket.WebSocketLike["send"]>[0]): void {
     this.attempts++;
     if (this.fail) throw this.error;
     this.sent++;

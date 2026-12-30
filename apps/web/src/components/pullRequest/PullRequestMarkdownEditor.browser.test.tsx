@@ -117,6 +117,63 @@ it("keeps an edited draft through revocation and saves it after access returns w
   expect(onSave).toHaveBeenCalledExactlyOnceWith("Keep these unsaved edits");
 });
 
+it("keeps the native selection and undo through preview without bypassing save permission", async () => {
+  setup();
+  permissions.allowed.add(secondary);
+  await using screen = await openEditor();
+  const textarea = screen.container.querySelector("textarea")!;
+  textarea.focus();
+  textarea.setSelectionRange(0, 8);
+  await userEvent.keyboard("X");
+  expect(textarea.value).toBe("X description");
+  textarea.setSelectionRange(2, 6);
+
+  await userEvent.click(button(screen, "Preview"));
+  expect(screen.container.querySelector("textarea")).toBe(textarea);
+  const previewParagraphs =
+    screen.container.querySelectorAll<HTMLElement>("[data-image-gallery] p");
+  expect(previewParagraphs).toHaveLength(1);
+  const previewParagraph = previewParagraphs[0]!;
+  expect(previewParagraph.textContent).toBe("X description");
+  await expect.element(page.elementLocator(previewParagraph)).toBeVisible();
+  expect(textarea.closest("[hidden]")).not.toBeNull();
+  await grant(false);
+  expect(button(screen, "Save").disabled).toBe(true);
+  await clickSave(screen);
+  expect(onSave).not.toHaveBeenCalled();
+
+  await userEvent.click(button(screen, "Write"));
+  expect(screen.container.querySelector("textarea")).toBe(textarea);
+  expect(textarea.ownerDocument.activeElement).toBe(textarea);
+  expect(textarea.selectionStart).toBe(2);
+  expect(textarea.selectionEnd).toBe(6);
+  const modifier = /Mac/i.test(navigator.platform) ? "Meta" : "Control";
+  await userEvent.keyboard(`{${modifier}>}z{/${modifier}}`);
+  expect(textarea.value).toBe("Original description");
+  expect(onSave).not.toHaveBeenCalled();
+  expect(onCancel).not.toHaveBeenCalled();
+  await grant(true);
+  await clickSave(screen);
+  expect(onSave).toHaveBeenCalledExactlyOnceWith("Original description");
+});
+
+it("closes a scoped mention list while the editor is hidden in preview", async () => {
+  setup();
+  permissions.allowed.add(secondary);
+  await using screen = await openEditor({ value: "" });
+  const textarea = screen.container.querySelector("textarea")!;
+  await userEvent.type(textarea, "Thanks @ju");
+  await expect.element(page.getByRole("option", { name: /julius/ })).toBeVisible();
+  await userEvent.click(button(screen, "Preview"));
+  await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
+  expect(textarea.getAttribute("aria-expanded")).toBeNull();
+  await userEvent.click(button(screen, "Write"));
+  expect(textarea.ownerDocument.activeElement).toBe(textarea);
+  expect(textarea.value).toBe("Thanks @ju");
+  expect(onSave).not.toHaveBeenCalled();
+  expect(onCancel).not.toHaveBeenCalled();
+});
+
 it("completes @mentions, also in parentheses, and !references on Enter, and Escape closes the list until the next keystroke", async () => {
   setup();
   permissions.allowed.add(secondary);
