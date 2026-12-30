@@ -39,6 +39,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { resolveBackgroundThreadRequest } from "../components/backgroundThreadAnnouncement";
 import { desktopLocalConnectionId } from "../connection/desktopLocal";
+import {
+  createForkTrafficOrdinaryStateAtom,
+  forkTrafficAttribution,
+  forkTrafficKeepAliveReader,
+} from "../connection/forkTraffic";
 import { makeThreadProjectionFixture } from "../test-fixtures";
 import {
   createLocalKeepAliveEnvironmentIdsAtom,
@@ -537,4 +542,57 @@ describe("createRunningThreadKeepAliveAtom", () => {
       requestId: "req-input",
     });
   });
+});
+
+it("observes actual ordinary and keep-alive mounts without creating a second detail atom", () => {
+  const tasks: Array<() => void> = [];
+  const registry = AtomRegistry.make({
+    scheduleTask: (task) => {
+      tasks.push(task);
+      return () => {};
+    },
+  });
+  const flush = () => {
+    for (let task = tasks.shift(); task !== undefined; task = tasks.shift()) task();
+  };
+  const id = ThreadId.make("traffic-lifecycle");
+  const environment = EnvironmentId.make("traffic-lifecycle-remote");
+  const ids = Atom.make<ReadonlyArray<EnvironmentId>>([environment]).pipe(Atom.keepAlive);
+  const threads = Atom.make<ReadonlyArray<Pick<OrchestrationV2ThreadShell, "id" | "status">>>([
+    shell(id, "running"),
+  ]).pipe(Atom.keepAlive);
+  const raw = Atom.make(detail(id, "running")).pipe(Atom.setIdleTTL(0));
+  const ordinary = createForkTrafficOrdinaryStateAtom(() => raw);
+  const keepAlive = createRunningThreadKeepAliveAtom({
+    environmentIdsAtom: ids,
+    threadsAtom: () => threads,
+    stateAtom: () => raw,
+    observeKeepAlive: forkTrafficKeepAliveReader,
+  });
+  try {
+    const stopBackground = registry.mount(keepAlive);
+    flush();
+    expect(registry.getNodes().has(raw)).toBe(true);
+    expect(forkTrafficAttribution.classifyThread(environment, id)).toBe("backgroundOnly");
+    const stopForeground = registry.mount(ordinary(environment, id));
+    flush();
+    expect(registry.getNodes().has(raw)).toBe(true);
+    expect(forkTrafficAttribution.classifyThread(environment, id)).toBe("onDemand");
+    const generation = forkTrafficAttribution.version();
+    registry.set(raw, detail(id, "running"));
+    flush();
+    expect(forkTrafficAttribution.classifyThread(environment, id)).toBe("onDemand");
+    expect(forkTrafficAttribution.version()).toBe(generation);
+    expect(registry.getNodes().has(raw)).toBe(true);
+    stopForeground();
+    flush();
+    expect(registry.getNodes().has(raw)).toBe(true);
+    expect(forkTrafficAttribution.classifyThread(environment, id)).toBe("backgroundOnly");
+    stopBackground();
+    flush();
+    expect(registry.getNodes().has(raw)).toBe(false);
+    expect(forkTrafficAttribution.classifyThread(environment, id)).toBe("unclassified");
+  } finally {
+    registry.dispose();
+  }
 });

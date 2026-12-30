@@ -1,3 +1,4 @@
+import { createRemoteKeepAliveEnvironmentIdsAtom } from "@t3tools/client-runtime/state/fork-remote-thread-live-updates";
 import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -5,7 +6,6 @@ import {
   enabledEnvironmentIds,
 } from "@t3tools/client-runtime/state/connections";
 import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
-import { createRemoteKeepAliveEnvironmentIdsAtom } from "@t3tools/client-runtime/state/fork-remote-thread-live-updates";
 import {
   createEnvironmentThreadDetailAtoms,
   createEnvironmentThreadShellAtoms,
@@ -37,6 +37,11 @@ import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
 import { environmentSession } from "./session";
+import {
+  forkDesktopTrafficAvailable,
+  createForkTrafficOrdinaryStateAtom,
+  forkTrafficKeepAliveReader,
+} from "../connection/forkTraffic";
 
 export const threadFamilies = createThreadFamilyAtoms(
   connectionAtomRuntime,
@@ -52,9 +57,11 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
   environmentShell.commandHistoryAtom,
 );
 const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRuntime);
-export const environmentThreadStateAtom = environmentThreads.stateAtom;
+export const environmentThreadStateAtom = forkDesktopTrafficAvailable
+  ? createForkTrafficOrdinaryStateAtom(environmentThreads.stateAtom)
+  : environmentThreads.stateAtom;
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
-  environmentThreads.stateAtom,
+  environmentThreadStateAtom,
 );
 
 // The host can finish a message's run before its dispatch reply arrives. An ended run proves the
@@ -112,7 +119,7 @@ export function useEnvironmentThread(
 ): EnvironmentThreadState {
   const result = useAtomValue(
     environmentId !== null && threadId !== null
-      ? environmentThreads.stateAtom(environmentId, threadId)
+      ? environmentThreadStateAtom(environmentId, threadId)
       : EMPTY_THREAD_STATE_ATOM,
   );
   const state = AsyncResult.getOrElse(result, () => EMPTY_ENVIRONMENT_THREAD_STATE);
@@ -194,6 +201,7 @@ export function createRunningThreadKeepAliveAtom<E>(input: {
     environmentId: EnvironmentId,
     threadId: ThreadId,
   ) => Atom.Atom<AsyncResult.AsyncResult<EnvironmentThreadState, E>>;
+  readonly observeKeepAlive?: (environmentId: EnvironmentId, threadId: ThreadId) => Atom.Atom<void>;
 }) {
   const runningThreadIdsAtom = Atom.family((environmentId: EnvironmentId) => {
     let previous: ReadonlyArray<ThreadId> = [];
@@ -222,7 +230,10 @@ export function createRunningThreadKeepAliveAtom<E>(input: {
           if (isDetailDone(state)) get.refreshSelf();
         });
       }
-      for (const threadId of threadIds) get.mount(input.stateAtom(environmentId, threadId));
+      for (const threadId of threadIds) {
+        if (input.observeKeepAlive) get(input.observeKeepAlive(environmentId, threadId));
+        get.mount(input.stateAtom(environmentId, threadId));
+      }
       kept.set(environmentId, threadIds);
     }
     return kept;
@@ -233,6 +244,7 @@ export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   environmentIdsAtom: createLocalKeepAliveEnvironmentIdsAtom(environmentCatalog.catalogValueAtom),
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
   stateAtom: environmentThreads.stateAtom,
+  ...(forkDesktopTrafficAvailable ? { observeKeepAlive: forkTrafficKeepAliveReader } : {}),
 });
 
 export const remoteRunningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
@@ -244,6 +256,7 @@ export const remoteRunningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom
   }),
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
   stateAtom: environmentThreads.stateAtom,
+  ...(forkDesktopTrafficAvailable ? { observeKeepAlive: forkTrafficKeepAliveReader } : {}),
 });
 
 /** Saves each listed thread's latest page as it stops working, whatever screen shows. */

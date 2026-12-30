@@ -13,6 +13,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import type * as HttpMethod from "effect/http/HttpMethod";
 
+import { ForkTrafficHttpRequest } from "../rpc/forkSocketTraffic.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection, PreparedHttpAuthorization } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
@@ -184,6 +185,10 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
   /** Extra fetch options, such as refusing redirects for credentialed audio uploads. */
   readonly requestInit?: RequestInit;
   readonly group: Group;
+  readonly forkTrafficThread?: {
+    readonly threadId: string;
+    readonly kind: "snapshot" | "history" | "prefetch";
+  };
   readonly request: (input: {
     readonly client: Effect.Success<ReturnType<typeof makeEnvironmentHttpApiGroupClient<Group>>>;
     readonly headers: EnvironmentHttpAuthHeaders;
@@ -286,14 +291,26 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
         input.signer,
       );
       requestInFlight = true;
+      const request = withEnvironmentRequestInit(
+        authorization,
+        input.requestInit,
+        input.request({ client, headers }),
+      );
+      const trafficRequest =
+        input.forkTrafficThread === undefined ||
+        input.prepared.target._tag === "PrimaryConnectionTarget"
+          ? request
+          : request.pipe(
+              Effect.provideService(ForkTrafficHttpRequest, {
+                environmentId: input.prepared.environmentId,
+                url: requestUrl,
+                ...input.forkTrafficThread,
+              }),
+            );
       const result = yield* executeEnvironmentHttpRequest(
         requestUrl,
         input.timeoutMs,
-        withEnvironmentRequestInit(
-          authorization,
-          input.requestInit,
-          input.request({ client, headers }),
-        ),
+        trafficRequest,
       ).pipe(Effect.result);
       requestInFlight = false;
 
