@@ -92,7 +92,8 @@ export function ThreadDetailsTasks({
       <ul
         data-thread-details-task-list
         aria-keyshortcuts="Space Shift+Space"
-        className="relative flex max-h-48 flex-col overflow-y-auto text-xs"
+        tabIndex={expanded ? 0 : undefined}
+        className="relative flex max-h-48 flex-col overflow-y-auto text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       >
         {!expanded && !current ? (
           <li className="px-2.5 py-1 text-muted-foreground/60">{gt`All done`}</li>

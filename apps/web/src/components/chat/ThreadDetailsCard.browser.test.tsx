@@ -150,6 +150,10 @@ it("pages expanded agent tasks with Space instead of redirecting text to the com
   };
   const scroller = screen.container.querySelector<HTMLElement>("[data-thread-details-task-list]")!;
   await vi.waitFor(() => expect(scroller.querySelectorAll("li")).toHaveLength(30));
+  await userEvent.keyboard("{Tab}");
+  expect(document.activeElement).toBe(scroller);
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(document.activeElement?.getAttribute("aria-expanded")).toBe("true");
   await userEvent.click(screen.getByText(/Task 1$/));
   expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
   expect(scroller.contains(document.activeElement)).toBe(true);
@@ -166,4 +170,6 @@ it("pages expanded agent tasks with Space instead of redirecting text to the com
   await vi.waitFor(() => expect(scroller.scrollTop).toBeLessThan(paged));
   await userEvent.keyboard("a");
   expect(typed).toEqual(["a"]);
+  await screen.getByRole("button", { name: /Collapse tasks/ }).click();
+  await vi.waitFor(() => expect(scroller.hasAttribute("tabindex")).toBe(false));
 });
