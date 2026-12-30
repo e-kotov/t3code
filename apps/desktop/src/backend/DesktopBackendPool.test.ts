@@ -133,8 +133,9 @@ function layerPool(
     readonly onReady?: Effect.Effect<void>;
     readonly backend?: Effect.Success<ReturnType<typeof makeFakeBackendProcess>>;
     readonly onErrorBox?: (title: string, content: string) => Effect.Effect<void>;
+    readonly onQuit?: Effect.Effect<void>;
   } = {},
-): Layer.Layer<DesktopBackendPool.DesktopBackendPool> {
+): Layer.Layer<DesktopBackendPool.DesktopBackendPool | DesktopAppSettings.DesktopAppSettings> {
   return DesktopBackendPool.layer.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
@@ -216,8 +217,8 @@ function layerPool(
           showMessageBoxSync: () => Effect.die("unexpected message box"),
           showErrorBox: options.onErrorBox ?? (() => Effect.void),
         } satisfies ElectronDialog.ElectronDialog["Service"]),
-        options.onErrorBox
-          ? Layer.mock(ElectronApp.ElectronApp, { quit: Effect.void })
+        options.onErrorBox || options.onQuit
+          ? Layer.mock(ElectronApp.ElectronApp, { quit: options.onQuit ?? Effect.void })
           : ElectronApp.layer,
         Layer.succeed(DesktopWindow.DesktopWindow, {
           createMain: Effect.die("unexpected window create"),
@@ -385,6 +386,79 @@ describe("DesktopBackendPool", () => {
           yield* Deferred.await(fixture.markerRemoved);
           assert.deepEqual(fixture.removed, [markerPath]);
         }).pipe(Effect.provide(fixture.layer));
+      }),
+  );
+
+  it.effect(
+    "a late local exit 78 points to the existing next-launch recovery without acting on an owner",
+    () =>
+      Effect.gen(function* () {
+        const quit = yield* Deferred.make<void>();
+        const errors: string[] = [];
+        let quits = 0;
+        let spawned = 0;
+        yield* Effect.gen(function* () {
+          const pool = yield* DesktopBackendPool.DesktopBackendPool;
+          const settings = yield* DesktopAppSettings.DesktopAppSettings;
+          const before = yield* settings.get;
+          const primary = yield* pool.primary;
+          yield* primary.start;
+          yield* Deferred.await(quit);
+          yield* TestClock.adjust("1 minute");
+
+          assert.equal(spawned, 1);
+          assert.equal(quits, 1);
+          assert.equal(errors.length, 1);
+          assert.include(errors[0]!, "Reopen T3 Code");
+          assert.include(errors[0]!, "Turn off and open");
+          assert.include(errors[0]!, "If that prompt does not appear");
+          assert.include(errors[0]!, '--base-dir "/test-home"');
+          assert.equal((yield* primary.snapshot).desiredRunning, false);
+          assert.equal((yield* primary.snapshot).restartScheduled, false);
+          assert.deepEqual(yield* settings.get, before);
+        }).pipe(
+          Effect.provide(
+            layerPool(Ref.makeUnsafe("Local"), {
+              config: runningConfig,
+              fileSystem: {
+                exists: () => Effect.succeed(true),
+                readFileString: (file) => Effect.die(`unexpected owner read: ${file}`),
+                writeFileString: (file) => Effect.die(`unexpected write: ${file}`),
+              },
+              spawner: ChildProcessSpawner.make(() =>
+                Effect.sync(() => {
+                  spawned += 1;
+                  return ChildProcessSpawner.makeHandle({
+                    pid: ChildProcessSpawner.ProcessId(123),
+                    stdout: Stream.empty,
+                    stderr: Stream.empty,
+                    all: Stream.empty,
+                    exitCode: Effect.succeed(
+                      ChildProcessSpawner.ExitCode(SERVER_EXIT_CODE_STATE_DIR_OWNED),
+                    ),
+                    exitStatus: Effect.succeed({
+                      _tag: "Exited",
+                      code: ChildProcessSpawner.ExitCode(SERVER_EXIT_CODE_STATE_DIR_OWNED),
+                    }),
+                    isRunning: Effect.succeed(false),
+                    kill: () => Effect.die("unexpected backend signal"),
+                    stdin: Sink.drain,
+                    getInputFd: () => Sink.drain,
+                    getOutputFd: () => Stream.empty,
+                    unref: Effect.succeed(Effect.void),
+                  });
+                }),
+              ),
+              onErrorBox: (_title, content) =>
+                Effect.sync(() => {
+                  errors.push(content);
+                }),
+              onQuit: Effect.sync(() => {
+                quits += 1;
+              }).pipe(Effect.andThen(Deferred.succeed(quit, undefined)), Effect.asVoid),
+            }),
+          ),
+        );
       }),
   );
 

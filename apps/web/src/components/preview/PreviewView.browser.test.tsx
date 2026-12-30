@@ -410,6 +410,26 @@ describe("PreviewView", () => {
     await expect.element(local).toBeEnabled();
   });
 
+  it.each(["desktop", "server"] as const)(
+    "offers Open in system browser only when the %s tab has a URL",
+    async (runtime) => {
+      setup();
+      mocks.idleDesktopTab = runtime === "desktop";
+      mocks.idleDesktopOverlay = runtime === "desktop";
+      mocks.idleServerTab = runtime === "server";
+      await using screen = await render(view());
+      const external = page.getByRole("button", { name: "Open in system browser" });
+      await expect.element(external).not.toBeInTheDocument();
+
+      mocks.idleDesktopTab = false;
+      mocks.idleDesktopOverlay = false;
+      mocks.idleServerTab = false;
+      mocks.streamedServerTab = runtime === "server";
+      await screen.rerender(view());
+      await expect.element(external).toBeInTheDocument();
+    },
+  );
+
   it("disables Float preview over chat on an idle server tab until a page loads", async () => {
     setup();
     mocks.idleServerTab = true;

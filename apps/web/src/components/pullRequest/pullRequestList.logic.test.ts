@@ -391,24 +391,27 @@ describe("merging the environments' own listings", () => {
     expect(merged?.entries.map((row) => row.number)).toEqual([5, 2, 4, 1, 3]);
   });
 
-  it.each([false])("merges worktree batches without duplicate rows (reversed: %s)", (reverse) => {
-    const older = entry({
-      projectId: "worktree-1" as ProjectId,
-      number: 4,
-      updatedAt: "2026-07-01T00:00:00Z",
-    });
-    const newer = entry({
-      projectId: "worktree-101" as ProjectId,
-      number: 4,
-      updatedAt: "2026-07-02T00:00:00Z",
-    });
-    const rows = reverse ? [newer, older] : [older, newer];
-    const merged = mergePullRequestLists([
-      ...rows.map((row) => [ENV_1, answer({ entries: [row] })] as const),
-      [ENV_2, answer({ entries: [older] })],
-    ]);
-    expect(merged?.entries).toEqual([{ ...newer, environmentId: ENV_1 }]);
-  });
+  it.each([false, true])(
+    "merges worktree batches without duplicate rows (reversed: %s)",
+    (reverse) => {
+      const older = entry({
+        projectId: "worktree-1" as ProjectId,
+        number: 4,
+        updatedAt: "2026-07-01T00:00:00Z",
+      });
+      const newer = entry({
+        projectId: "worktree-101" as ProjectId,
+        number: 4,
+        updatedAt: "2026-07-01T00:00:00.500Z",
+      });
+      const rows = reverse ? [newer, older] : [older, newer];
+      const merged = mergePullRequestLists([
+        ...rows.map((row) => [ENV_1, answer({ entries: [row] })] as const),
+        [ENV_2, answer({ entries: [{ ...older, updatedAt: "2026-07-02T00:00:00Z" }] })],
+      ]);
+      expect(merged?.entries).toEqual([{ ...newer, environmentId: ENV_1 }]);
+    },
+  );
 
   it("tells a continuation answered with the cursors it asked with from one that moved on", () => {
     const asked = { [ENV_1]: { "github.com acme/docs": "a", "github.com acme/web": "b" } };

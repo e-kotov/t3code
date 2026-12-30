@@ -444,6 +444,31 @@ describe("readWorkflowQuestion", () => {
 });
 
 describe("workflowOneLine", () => {
+  it.each([
+    ["> [!NOTE]\n> Fixed the bug. More.", "Fixed the bug."],
+    ["> [!NOTE]\n> ![](https://example.test/screenshot.png)\n> Fixed the bug.", "[!NOTE]"],
+    ["> [!NOTE]\n> ![  ](https://example.test/screenshot.png)", "[!NOTE]"],
+    ["> [!NOTE]\n> ![Screenshot](https://example.test/screenshot.png)", "Screenshot"],
+    ["> [!WARNING] \r\n> 这个错误已修复。测试通过。", "这个错误已修复。"],
+    ["> [!TIP]\n> - Use this option.", "Use this option."],
+    ["## Report\n\n> [!CAUTION]\n> Check this.", "Check this."],
+    ["> [!NOTE]", "[!NOTE]"],
+    ["> [!NOTE]\noutside.", "[!NOTE]"],
+    ["> > [!NOTE]\n> > Nested.", "[!NOTE]"],
+    ["> \\[!NOTE]\n> Literal.", "\\[!NOTE]"],
+    ["[!NOTE]\n> Quoted.", "[!NOTE]"],
+    ["> [!NOTE]\n> ## Heading\n> More.", "[!NOTE]"],
+    ["> [!NOTE]\n> ```\n> code\n> ```", "[!NOTE]"],
+    ["> [!NOTE]\n> ---\n> Later.", "[!NOTE]"],
+    ["> [!NOTE]\n> > Nested.", "[!NOTE]"],
+    ["> [!NOTE]\n> ", "[!NOTE]"],
+    ["> [!NOTE]\n> [!TIP]\n> Text.", "[!NOTE]"],
+    ["```md\n> [!NOTE]\n> text\n```\nVisible.", "Visible."],
+    ["> [!NOTE] inline\n> More.", "[!NOTE] inline"],
+  ])("summarizes alert prose without discarding literal markers: %s", (source, expected) => {
+    expect(workflowOneLine(source)).toBe(expected);
+  });
+
   it("reads a reply's first sentence as plain words", () => {
     expect(workflowOneLine("## Done\n\nI added `clamp` next to **sum**. Tests pass.")).toBe(
       "I added clamp next to sum.",

@@ -197,7 +197,7 @@ describe("document preview contents", () => {
   it("decodes rich text formatting and Unicode without showing hidden destinations", () => {
     const result = openRtf(
       bytes(
-        String.raw`{\rtf1\ansi{\fonttbl{\f0 Hidden font;}}Hello \b bold\b0\par Unicode: \u945?{\*\unknown hidden\_\emspace\zwj}{\bkmkstart AAAC}{\bkmkend AAAC}{\field{\*\fldinst HYPERLINK "https://example.com"}{\fldrslt visible}}}`,
+        String.raw`{\rtf1\ansi{\fonttbl{\f0 Hidden font;}}Hello \b bold\b0\par Unicode: \u945?{\*\unknown hidden\_\emspace\zwj}{\comment begin body{\b hidden}}{\bkmkstart AAAC}{\bkmkend AAAC}{\field{\*\fldinst HYPERLINK "https://example.com"}{\fldrslt visible}}}`,
       ),
     );
     expect(result.type).toBe("document");
@@ -435,8 +435,8 @@ describe("document preview contents", () => {
     ).toBe(
       "<p data-rtf-whitespace>Colour Grün, size Large, cached <strong>New</strong>, hidden end<br></p>",
     );
-    const box = (state: string) =>
-      String.raw`{\field{\*\fldinst FORMCHECKBOX {\*\formfield{\fftype1${state}}}}{\fldrslt }}`;
+    const box = (state: string, result = "") =>
+      String.raw`{\field{\*\fldinst FORMCHECKBOX {\*\formfield{\fftype1${state}}}}{\fldrslt ${result}}}`;
     expect(
       html(
         [
@@ -446,6 +446,8 @@ describe("document preview contents", () => {
         ].join(", "),
       ),
     ).toBe("<p data-rtf-whitespace>Paid ☒, sent ☐, default ☒☐<br></p>");
+    const nestedComment = String.raw`{\comment {\field{\*\fldinst SYMBOL 109}{\fldrslt x}}}`;
+    expect(html(box(String.raw`\ffres1`, nestedComment))).toBe("<p data-rtf-whitespace>☒<br></p>");
     // A damaged length in the cached result is reported, as it is outside a drop-down field.
     expect(() => html(field(String.raw`\ffres0{\*\ffl Red}`, String.raw`\bin-6 `))).toThrow(
       expect.objectContaining({ code: "rtf-binary-data" }),
@@ -2008,7 +2010,7 @@ describe("document preview contents", () => {
     expect(html).toContain('<text baseline-shift="sub">2</text>');
   });
 
-  it("keeps SVG writing modes in EPUB drawings without processing malformed attributes", async () => {
+  it("keeps SVG writing modes and vector effects in EPUB drawings without processing malformed attributes", async () => {
     const archive = new JSZip()
       .file(
         "META-INF/container.xml",
@@ -2020,7 +2022,7 @@ describe("document preview contents", () => {
       )
       .file(
         "a.xhtml",
-        `<html xmlns="http://www.w3.org/1999/xhtml"><body><div writing-mode="vertical-rl">HTML</div><svg xmlns="http://www.w3.org/2000/svg"><text writing-mode="tb-rl">Visio</text><text writing-mode="vertical-rl">Modern</text><text writing-mode="url(https://example.invalid/track)">Remote</text><text writing-mode="url(local.png)">Local</text><text writing-mode="vertical-rl&quot; onload=&quot;alert(1)">Quote</text><text writing-mode="vertical-rl;fill:red" onload="alert(1)">Declaration</text><script>alert(1)</script><foreignObject><p>Foreign</p></foreignObject></svg></body></html>`,
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><div writing-mode="vertical-rl" vector-effect="non-scaling-stroke">HTML</div><svg xmlns="http://www.w3.org/2000/svg"><text writing-mode="tb-rl">Visio</text><text writing-mode="vertical-rl">Modern</text><text writing-mode="url(https://example.invalid/track)">Remote</text><text writing-mode="url(local.png)">Local</text><text writing-mode="vertical-rl&quot; onload=&quot;alert(1)">Quote</text><text writing-mode="vertical-rl;fill:red" onload="alert(1)">Declaration</text><path d="M0,0 L10,10" vector-effect="non-scaling-stroke"/><text vector-effect="none">Vector none</text><text vector-effect=" non-scaling-stroke ">Vector spaced</text><text vector-effect="&#9;none&#10;">Vector ASCII</text><text vector-effect="&#160;none&#160;">Vector NBSP</text><text vector-effect="url(https://example.invalid/vector)">Vector remote</text><text vector-effect="url(local.png)">Vector local</text><text vector-effect="none&quot; onload=&quot;alert(1)">Vector quote</text><text vector-effect="non-scaling-size">Vector invalid</text><script>alert(1)</script><foreignObject><p>Foreign</p></foreignObject></svg></body></html>`,
       )
       .file(
         "drawing.svg",
@@ -2038,6 +2040,14 @@ describe("document preview contents", () => {
     expect(inline.html).toContain('<text writing-mode="tb-rl">Visio</text>');
     expect(inline.html).toContain('<text writing-mode="vertical-rl">Modern</text>');
     expect(inline.html).toContain("<div>HTML</div>");
+    expect(inline.html).toMatch(/<path [^>]*vector-effect="non-scaling-stroke"/);
+    expect(inline.html).toContain('<text vector-effect="none">Vector none</text>');
+    expect(inline.html).toContain('<text vector-effect="non-scaling-stroke">Vector spaced</text>');
+    expect(inline.html).toContain('<text vector-effect="none">Vector ASCII</text>');
+    expect(inline.html).toContain("<text>Vector NBSP</text>");
+    expect(inline.html).toContain(
+      "<text>Vector remote</text><text>Vector local</text><text>Vector quote</text><text>Vector invalid</text>",
+    );
     expect(inline.html).toContain(
       "<text>Remote</text><text>Local</text><text>Quote</text><text>Declaration</text>",
     );

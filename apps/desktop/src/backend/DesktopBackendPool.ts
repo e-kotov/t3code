@@ -12,7 +12,6 @@ import * as Exit from "effect/Exit";
 import * as FiberHandle from "effect/FiberHandle";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -158,9 +157,6 @@ export const layer = Layer.effect(
     // Parent instance scopes to the pool so shutdown runs stop finalizers before the OS kills backends.
     const layerScope = yield* Scope.Scope;
     const factoryContext = yield* Effect.context<BackendInstanceFactoryRequirements>();
-    const homeOwnerContext = yield* Effect.context<
-      FileSystem.FileSystem | Path.Path | DesktopEnvironment.DesktopEnvironment
-    >();
 
     const updateMarkerPath = environment.path.join(
       environment.baseDir,
@@ -288,9 +284,11 @@ export const layer = Layer.effect(
       onStateDirOwned: (run) =>
         // A WSL primary owns the distro's home, so the desktop home's owner record says nothing about it.
         (run.runningDistro === undefined
-          ? DesktopHomeOwner.readLiveHomeOwner().pipe(
-              Effect.map((owner) => DesktopHomeOwner.homeOwnedMessage(owner, environment.baseDir)),
-              Effect.provideContext(homeOwnerContext),
+          ? Effect.succeed(
+              // Exit 78 also covers an older service without the ownership lock. The runtime
+              // record alone cannot prove who owns this home. The existing startup prompt on
+              // the next launch handles a service that is still running.
+              `${m(msg`Reopen T3 Code. If it offers to turn off the local environment, choose ${{ action: m(msg("Turn off and open")) }}. The background service keeps running, and you can connect to it in Settings → Environments. If that prompt does not appear and the home remains unavailable, use the recovery instructions below.`)}\n\n${DesktopHomeOwner.unknownHomeOwnerMessage(environment.baseDir)}`,
             )
           : Effect.succeed(DesktopHomeOwner.unknownHomeOwnerMessage(run.wslT3Home ?? null))
         ).pipe(

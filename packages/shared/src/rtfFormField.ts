@@ -54,14 +54,19 @@ export function rtfFormFieldChoices(source: string) {
     // an ignorable destination such as a bookmark. Stopping at a nested field keeps the scans of
     // a run of fields linear.
     let ignoredFrom: number | undefined;
+    let commentFrom: number | undefined;
     for (let match; depth >= 0 && (match = next());) {
       if (match[0] === "{") depth++;
       else if (match[0] === "}") {
         if (--depth < (ignoredFrom ?? 0)) ignoredFrom = undefined;
+        if (depth < (commentFrom ?? 0)) commentFrom = undefined;
       } else if (match[0] === "\\*") {
         RTF_KEPT_STARRED.lastIndex = token.lastIndex;
         if (!RTF_KEPT_STARRED.test(source)) ignoredFrom ??= depth;
-      } else if (match[1] === "fldinst") return;
+      } else if (match[1] === "comment") {
+        ignoredFrom ??= depth;
+        commentFrom ??= depth;
+      } else if (match[1] === "fldinst" && commentFrom === undefined) return;
       else if (
         ignoredFrom === undefined &&
         (match[1] === undefined || match[1] === "u" || RTF_NAMED_CHARACTER.test(match[1]))

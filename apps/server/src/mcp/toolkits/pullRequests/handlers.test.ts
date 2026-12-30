@@ -59,7 +59,44 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
 import * as PullRequestsHandlers from "./handlers.ts";
+import { shortenStatusComment } from "./shortenStatusComment.ts";
 import { PullRequestsToolkit } from "./tools.ts";
+
+describe("shortenStatusComment", () => {
+  const collapsed = `<details class="open" open-x="1" title= open><summary>Log</summary>${"x".repeat(500)}</details>`;
+  const marker = `[Log: ${collapsed.length} characters left out, read with fullTextCursor]`;
+
+  it.each([
+    '<details open="">',
+    '<details open="false">',
+    '<details title="a\n>b" open>',
+    "<details title='a\n>b' OPEN>",
+  ])("keeps a visible block whose open attribute is boolean: %s", (tag) => {
+    const body = `${tag}\nVisible\n\n${collapsed}\n</details>`;
+    expect(shortenStatusComment(body)).toBe(body.replace(collapsed, marker));
+  });
+
+  it("keeps collapsed parents collapsed and never treats code or comments as opening tags", () => {
+    const inner = `<details open><summary>Inner</summary>${"x".repeat(500)}</details>`;
+    const outer = `<details><summary>Outer</summary>${inner}</details>`;
+    expect(shortenStatusComment(outer)).toBe(
+      `[Outer: ${outer.length} characters left out, read with fullTextCursor]`,
+    );
+    for (const prefix of ["`<details open>`", "```html\n<details open>\n```"]) {
+      expect(shortenStatusComment(`${prefix}\n${collapsed}`)).toBe(`${prefix}\n${marker}`);
+    }
+    expect(shortenStatusComment(`<!-- <details open> -->\n${collapsed}`)).toBe(marker);
+  });
+
+  it("leaves malformed, oversized and minimally shortened comments intact", () => {
+    for (const body of [
+      `<details title="oops>${"x".repeat(500)}</details>\n${collapsed}`,
+      `<details title="${"x".repeat(17_000)}" open>Visible</details>\n${collapsed}`,
+      "<details><summary>Small</summary>x</details>",
+    ])
+      expect(shortenStatusComment(body)).toBe(body);
+  });
+});
 
 const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
@@ -1088,6 +1125,41 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         });
         expect(match.artifacts?.items).toEqual([{ ...reports[0], body }]);
         expect(pages).toEqual([1, 2, 1, 2]);
+      }),
+    );
+
+    it.effect("keeps a bot's open details blocks and shortens the collapsed ones in them", () =>
+      Effect.gen(function* () {
+        const collapsed = `<details class="open" open-x="1" title= open><summary>Log</summary>${"x".repeat(500)}</details>`;
+        const body = ['<details class="files" open>', '<details title="1 < 2\n > 0" open>']
+          .map((tag) => `${tag}\nNeeds approval: **pkg/proxy/OWNERS**\n\n${collapsed}\n</details>`)
+          .join("\n\n");
+        const harness = yield* makeHarness({
+          thread: branchThread,
+          pullRequests: {
+            detail: () => Effect.succeed(detail),
+            activity: () =>
+              Effect.succeed({
+                ...activity,
+                comments: [
+                  {
+                    id: "status",
+                    kind: "issue-comment",
+                    author: { login: "prow", name: null, avatarUrl: null, isBot: true },
+                    body,
+                    createdAt: "2026-07-01T00:00:00Z",
+                    url: null,
+                    path: null,
+                    reviewState: null,
+                  },
+                ],
+                commentCount: 1,
+              }),
+          },
+        });
+        const read = yield* harness.call("pull_request_read", { include: ["comments"] });
+        const marker = `[Log: ${collapsed.length} characters left out, read with fullTextCursor]`;
+        expect(read.conversation?.comments?.[0]?.body).toBe(body.replaceAll(collapsed, marker));
       }),
     );
 
