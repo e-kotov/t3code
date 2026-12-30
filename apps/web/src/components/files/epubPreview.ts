@@ -122,7 +122,7 @@ const formAttrs = [
 const svgAttrs = (
   "x y x1 x2 y1 y2 cx cy r rx ry dx dy width height viewBox preserveAspectRatio transform d points " +
   "fill fill-rule fill-opacity paint-order stroke stroke-width stroke-opacity stroke-dasharray stroke-dashoffset " +
-  "stroke-linecap stroke-linejoin stroke-miterlimit opacity display visibility overflow color font-size " +
+  "stroke-linecap stroke-linejoin stroke-miterlimit vector-effect opacity display visibility overflow color font-size " +
   "font-family font-weight font-style font-variant text-anchor textLength lengthAdjust dominant-baseline baseline-shift writing-mode letter-spacing word-spacing text-decoration rotate " +
   "gradientUnits gradientTransform spreadMethod fx fy fr offset stop-color stop-opacity clip-path " +
   "clip-rule clipPathUnits mask maskUnits maskContentUnits patternUnits patternContentUnits patternTransform startOffset " +
@@ -1164,6 +1164,12 @@ export async function openEpub(archive: JSZip) {
           // SVG writing-mode is an enumerated presentation attribute, never a resource URL.
           if (key === "writing-mode") {
             if (svgWritingModes.has(value.toLowerCase())) result += attr(key, value);
+            continue;
+          }
+          // Like writing-mode, vector-effect is a fixed presentation value, never a URL.
+          if (key === "vector-effect") {
+            if (["none", "non-scaling-stroke"].includes(value.toLowerCase()))
+              result += attr(key, value);
             continue;
           }
           result += attr(key, value.includes("url(") ? await cssUrls(value, base) : value);

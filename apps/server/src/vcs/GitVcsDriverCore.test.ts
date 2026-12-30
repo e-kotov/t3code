@@ -11471,6 +11471,71 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
+    it.effect(
+      "fetches an exact worktree base without changing normal submodule fetch behavior",
+      () =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const submodule = yield* makeTmpDir("git-submodule-");
+          yield* initRepoWithCommit(submodule);
+          const writer = yield* makeTmpDir();
+          const { initialBranch } = yield* initRepoWithCommit(writer);
+          yield* git(writer, ["submodule", "add", NodeURL.pathToFileURL(submodule).href, "shared"]);
+          yield* git(writer, ["commit", "-m", "add submodule"]);
+          const localHead = yield* git(writer, ["rev-parse", "HEAD"]);
+          const remote = yield* makeTmpDir("git-remote-");
+          yield* git(remote, ["clone", "--bare", writer, "."]);
+
+          // Neither consumer has the next superproject commit or its missing submodule object.
+          const cwd = yield* makeTmpDir();
+          const generic = yield* makeTmpDir();
+          for (const consumer of [cwd, generic]) {
+            yield* git(consumer, ["clone", remote, "."]);
+            yield* git(consumer, ["submodule", "update", "--init"]);
+            yield* git(consumer, ["config", "fetch.recurseSubmodules", "on-demand"]);
+            yield* git(path.join(consumer, "shared"), [
+              "cat-file",
+              "-e",
+              `${localHead}^{commit}`,
+            ]).pipe(Effect.flip);
+          }
+          const beforeIndex = yield* git(cwd, ["write-tree"]);
+          const beforeStatus = yield* git(cwd, ["status", "--porcelain"]);
+          yield* git(writer, ["update-index", "--cacheinfo", `160000,${localHead},shared`]);
+          yield* git(writer, ["commit", "-m", "move submodule to a missing object"]);
+          const remoteHead = yield* git(writer, ["rev-parse", "HEAD"]);
+          yield* git(writer, [
+            "push",
+            remote,
+            `HEAD:refs/heads/${initialBranch}`,
+            "HEAD:refs/heads/unrelated",
+          ]);
+
+          const driver = yield* GitVcsDriver.GitVcsDriver;
+          // A normal scoped fetch must continue honoring repository recursion settings.
+          const failure = yield* driver
+            .fetchRemote({ cwd: generic, remoteName: "origin", refName: initialBranch })
+            .pipe(Effect.flip);
+          assert.equal(failure._tag, "GitCommandError");
+          assert.equal(
+            yield* git(generic, ["rev-parse", `refs/remotes/origin/${initialBranch}`]),
+            remoteHead,
+          );
+          assert.equal(yield* git(generic, ["rev-parse", "HEAD"]), localHead);
+
+          assert.deepEqual(yield* driver.fetchWorktreeBaseCommit({ cwd, refName: initialBranch }), {
+            commitSha: remoteHead,
+            remoteRefName: `origin/${initialBranch}`,
+          });
+          assert.equal(yield* git(cwd, ["rev-parse", "HEAD"]), localHead);
+          assert.equal(yield* git(cwd, ["write-tree"]), beforeIndex);
+          assert.equal(yield* git(cwd, ["status", "--porcelain"]), beforeStatus);
+          yield* git(cwd, ["show-ref", "--verify", "refs/remotes/origin/unrelated"]).pipe(
+            Effect.flip,
+          );
+        }).pipe(withGitFileProtocol),
+    );
+
     it.effect("fetches the selected worktree base for Changes", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();

@@ -21,6 +21,8 @@ describe("RTF drop-down form fields", () => {
 
   it("leaves a field alone when it caches result text", () => {
     expect(shown(String.raw`\ffres1`, String.raw`{\b  }{\*\bkmkstart colour}`)).toBe("Green");
+    expect(shown(String.raw`\ffres1`, String.raw`{\comment hidden {\b words}}`)).toBe("Green");
+    expect(shown(String.raw`\ffres1`, String.raw`{\comment hidden}Cached`)).toBeUndefined();
     for (const result of [
       "Green",
       String.raw`{\b \'fc}`,
@@ -59,4 +61,6 @@ it("shows only valid check box states and preserves cached results", () => {
   ])
     expect(box(choice)).toBeUndefined();
   expect(box(String.raw`\ffres1`, "cached")).toBeUndefined();
+  expect(box(String.raw`\ffres1`, String.raw`{\comment invisible}`)).toBe("☒");
+  expect(box(String.raw`\ffres1`, String.raw`{\comment invisible}cached`)).toBeUndefined();
 });

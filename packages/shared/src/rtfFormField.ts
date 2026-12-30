@@ -61,7 +61,8 @@ export function rtfFormFieldChoices(source: string) {
       } else if (match[0] === "\\*") {
         RTF_KEPT_STARRED.lastIndex = token.lastIndex;
         if (!RTF_KEPT_STARRED.test(source)) ignoredFrom ??= depth;
-      } else if (match[1] === "fldinst") return;
+      } else if (match[1] === "comment") ignoredFrom ??= depth;
+      else if (match[1] === "fldinst") return;
       else if (
         ignoredFrom === undefined &&
         (match[1] === undefined || match[1] === "u" || RTF_NAMED_CHARACTER.test(match[1]))

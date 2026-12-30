@@ -11758,7 +11758,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       );
     });
 
-  const fetchRemote = Effect.fn("fetchRemote")(function* (input: GitVcsDriver.GitFetchRemoteInput) {
+  const fetchRemote = Effect.fn("fetchRemote")(function* (
+    input: GitVcsDriver.GitFetchRemoteInput,
+    purpose?: "worktree-base",
+  ) {
     const args = ["fetch", "--quiet", "--", input.remoteName];
     const options = {
       env: yield* upstreamRefreshEnvironment,
@@ -11838,6 +11841,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     const scopedArgs = [
       "fetch",
       "--quiet",
+      // Resolving a worktree base only needs the exact superproject commit.
+      ...(purpose === "worktree-base" ? ["--no-recurse-submodules"] : []),
       "--no-tags",
       "--",
       input.remoteName,
@@ -11932,7 +11937,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       const { remoteName, branchName } = target;
       const remoteRefName = `${remoteName}/${branchName}`;
       // A missing remote branch can leave a stale tracking ref; never resolve it.
-      if (!(yield* fetchRemote({ cwd: input.cwd, remoteName, refName: remoteRefName }))) {
+      if (
+        !(yield* fetchRemote(
+          { cwd: input.cwd, remoteName, refName: remoteRefName },
+          "worktree-base",
+        ))
+      ) {
         return null;
       }
       const resolved = yield* executeGit(

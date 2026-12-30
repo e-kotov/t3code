@@ -16,6 +16,7 @@ import {
   type WorkflowStep,
   type WorkflowSummary,
 } from "@t3tools/contracts/workflow";
+import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { markdownLinkDestinationScanner } from "@t3tools/shared/markdownLinks";
@@ -1070,10 +1071,10 @@ export function workflowOneLine(text: string): string {
   let fence: string | null = null;
   let fenceQuoteDepth = 0;
   let indented: string | undefined;
+  const lines = text.split(/\r\n?|\n/);
   const line =
-    text
-      .split(/\r\n?|\n/)
-      .find((candidate) => {
+    lines
+      .find((candidate, index) => {
         const quote = /^(?: {0,3}>[ \t]?)+/.exec(candidate)?.[0] ?? "";
         const quoteDepth = quote.replace(/[^>]/g, "").length;
         const content = candidate.slice(quote.length);
@@ -1101,7 +1102,26 @@ export function workflowOneLine(text: string): string {
           /^[ \t]*\|/.test(candidate)
         )
           return false;
-        if (!/^(?: {4}| {0,3}\t)/.test(content)) return true;
+        if (!/^(?: {4}| {0,3}\t)/.test(content)) {
+          // A top-level alert marker is only a heading for its immediately following prose.
+          // Keep literal, nested, empty and non-alert quotes as before.
+          if (
+            quoteDepth === 1 &&
+            GITHUB_ALERT_MARKER.test(content.replace(/^ {0,3}|[ \t]+$/g, "")) &&
+            !/^ {0,3}>/.test(lines[index - 1] ?? "")
+          ) {
+            const next = /^(?: {0,3}>[ \t]?)(.*)$/.exec(lines[index + 1] ?? "")?.[1];
+            if (
+              next !== undefined &&
+              !/^\s*(?:$|>|#{1,6}(?:[ \t]|$)|\|)/.test(next) &&
+              !/^(?: {4}| {0,3}\t| {0,3}(?:-{3,}|_{3,}|\*{3,}|\x60{3,}|~{3,}))/.test(next) &&
+              !/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(next) &&
+              !GITHUB_ALERT_MARKER.test(next.replace(/^ {0,3}|[ \t]+$/g, ""))
+            )
+              return false;
+          }
+          return true;
+        }
         indented ??= candidate;
         return false;
       })

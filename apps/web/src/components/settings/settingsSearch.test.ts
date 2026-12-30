@@ -117,6 +117,14 @@ describe("searchSettings", () => {
     },
   );
 
+  it("finds the existing Correction cue by its Korean Cleanup label", () => {
+    const translate = (message: string | Msg) =>
+      mSource(message) === "Cleanup" ? "정리" : mSource(message);
+    expect(searchSettings("정리", undefined, translate)).toContainEqual(
+      expect.objectContaining({ id: "speech-correction-word", to: "/settings/voice" }),
+    );
+  });
+
   it("finds settings by the section heading they sit under", () => {
     const ids = (query: string) => searchSettings(query).map((item) => item.id);
     expect(ids("creation")).toEqual(
