@@ -34,6 +34,15 @@ describe("gitHubReferenceAutolinks", () => {
     ).toEqual([]);
   });
 
+  it("does not link dotted path aliases as teams, but keeps ordinary mentions", () => {
+    expect(linked("@components/Button.tsx @foo/bar.css @pytest.mark")).toEqual([]);
+    expect(linked("@team/mobile. (@julius) #12")).toEqual([
+      ["@team/mobile", "https://github.com/orgs/team/teams/mobile", "mention"],
+      ["@julius", "https://github.com/julius", "mention"],
+      ["#12", "https://github.com/team/repo/issues/12", "reference"],
+    ]);
+  });
+
   it("links commits followed by sentence punctuation", () => {
     expect(
       linked("Fixed in abcdef1. (see abcdef2). Fixed in abcdef3... other/project@abcdef7."),

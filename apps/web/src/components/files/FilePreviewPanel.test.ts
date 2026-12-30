@@ -170,6 +170,30 @@ describe("document preview contents", () => {
     expect(html).not.toContain("ONE");
   });
 
+  it("keeps RTF small caps scoped without changing the authored letters", () => {
+    const result = openRtf(
+      bytes(
+        String.raw`{\rtf1\ansi plain {\scaps one & two{\scaps0 lower}restored} after \scaps upper\plain normal}`,
+      ),
+    );
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p data-rtf-whitespace>plain <span data-rtf-small-caps>one &amp; two</span>lower<span data-rtf-small-caps>restored</span> after <span data-rtf-small-caps>upper</span>normal</p>",
+    );
+  });
+
+  it("does not apply RTF small caps to named Symbol fonts or SYMBOL fields", () => {
+    const result = openRtf(
+      bytes(
+        String.raw`{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}{\f1\fcharset2 Symbol;}}\scaps before{\f1 \u-3999?}{\field{\*\fldinst SYMBOL 109 \\f "Symbol" \\s 12}{\fldrslt\f1\fs17}}after}`,
+      ),
+    );
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      "<p data-rtf-whitespace><span data-rtf-small-caps>before</span>\u03b1\u03bc<span data-rtf-small-caps>after</span></p>",
+    );
+  });
+
   it("decodes rich text formatting and Unicode without showing hidden destinations", () => {
     const result = openRtf(
       bytes(
@@ -519,6 +543,63 @@ describe("document preview contents", () => {
       if (result.type !== "document") throw new Error("Expected document");
       expect(result.pages[0]!.html).toBe(`<p data-rtf-whitespace>${text}</p>`);
     }
+  });
+
+  it("uses bounded saved GeoJSON only for a display object label", () => {
+    const label = "<IPython.display.GeoJSON object>";
+    const point = { type: "Point", coordinates: [90.4, 23.8] };
+    const saved = (value: unknown) => ({
+      "text/plain": label,
+      "application/geo+json": value,
+    });
+    const result = openNotebook(
+      bytes(
+        JSON.stringify({
+          nbformat: 4,
+          cells: [
+            {
+              cell_type: "code",
+              source: "",
+              outputs: [
+                { data: saved(point) },
+                { data: saved("a".repeat(256_001)) },
+                { data: saved(Array.from({ length: 70 }).reduce<unknown>((value) => [value], 0)) },
+                {
+                  data: saved({
+                    type: "Feature",
+                    properties: { label: "<script>literal</script>" },
+                    geometry: null,
+                  }),
+                },
+                { data: { ...saved(point), "text/plain": "ordinary text" } },
+                { text: "saved text", data: saved(point) },
+                { output_type: "error", data: saved(point) },
+                { output_type: "stream", data: saved(point) },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(result).toMatchObject({
+      cells: [
+        {
+          outputs: [
+            { kind: "text", text: '{"type":"Point","coordinates":[90.4,23.8]}' },
+            { kind: "text", text: label },
+            { kind: "text", text: label },
+            {
+              kind: "text",
+              text: '{"type":"Feature","properties":{"label":"<script>literal</script>"},"geometry":null}',
+            },
+            { kind: "text", text: "ordinary text" },
+            { kind: "text", text: "saved text" },
+            { kind: "text", text: label },
+            { kind: "text", text: label },
+          ],
+        },
+      ],
+    });
   });
 
   it("reads saved notebook cells and preferred outputs without executing code", () => {

@@ -838,6 +838,9 @@ function notebookOutputText(output: Record<string, unknown>, data: Record<string
   const trimmedPlain = plain.trim();
   const plainIsBlank = !trimmedPlain;
   if (!plainIsBlank && output.text == null && output.output_type !== "stream") {
+    if (trimmedPlain === "<IPython.display.GeoJSON object>" && output.output_type !== "error") {
+      return notebookJsonText(data["application/geo+json"], NOTEBOOK_TEXT_LIMIT) || plain;
+    }
     if (trimmedPlain === "<IPython.core.display.JSON object>" && output.output_type !== "error") {
       return notebookJsonText(data["application/json"], NOTEBOOK_TEXT_LIMIT) || plain;
     }
@@ -1007,6 +1010,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
     underline: false,
     strike: false,
     caps: false,
+    smallCaps: false,
     script: null as "sup" | "sub" | null,
     uc: 1,
     font: 0,
@@ -1117,6 +1121,9 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
     if (state.strike) span = `<s>${span}</s>`;
     // CSS capitals keep the author's letters in the text, and entities such as &amp; intact.
     if (state.caps) span = `<span data-rtf-caps>${span}</span>`;
+    // Small caps would turn a Symbol font's μ into a capital Μ.
+    if (state.smallCaps && !symbolNamedFonts.has(state.font))
+      span = `<span data-rtf-small-caps>${span}</span>`;
     if (state.script) span = `<${state.script}>${span}</${state.script}>`;
     html += span;
     run = "";
@@ -1312,8 +1319,11 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
         } else if (field && !hidden(field)) {
           shownChoice = formFieldChoice(i);
           const glyph = typeof shownChoice === "string" ? shownChoice : rtfSymbolField(source, i);
-          if (glyph) emit(glyph, false);
-          else if (RTF_EMPTY_EQ_FIELD.test(source.slice(i, i + 4096))) {
+          if (glyph) {
+            // A SYMBOL field's glyph is in the Symbol font, whatever font surrounds the field.
+            if (typeof shownChoice !== "string") state.smallCaps = false;
+            emit(glyph, false);
+          } else if (RTF_EMPTY_EQ_FIELD.test(source.slice(i, i + 4096))) {
             startParagraph();
             state.equationStart = html.length;
             state.skip = false;
@@ -1374,6 +1384,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
       else if (word === "ulnone") state.underline = false;
       else if (word === "strike" || word === "striked") state.strike = arg !== 0;
       else if (word === "caps") state.caps = arg !== 0;
+      else if (word === "scaps") state.smallCaps = arg !== 0;
       else if (word === "super") state.script = "sup";
       else if (word === "sub") state.script = "sub";
       else if (word === "nosupersub") state.script = null;
@@ -1408,6 +1419,7 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
           underline: false,
           strike: false,
           caps: false,
+          smallCaps: false,
           script: null,
           font: defaultFont,
         };
