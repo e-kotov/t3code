@@ -62,4 +62,56 @@ describe("sidebar list motion", () => {
     expect(list.getAnimations({ subtree: true }).length).toBeLessThan(20);
     motion.dispose();
   });
+
+  it("replaces only the matching fading row on a rapid group reopen", async () => {
+    await using screen = await render(null);
+    const list = document.createElement("ul");
+    list.style.position = "relative";
+    const scopedRow = (id: string) => {
+      const row = document.createElement("li");
+      row.style.height = "40px";
+      const child = document.createElement("div");
+      child.dataset.sidebarRow = id;
+      row.append(child);
+      return row;
+    };
+    const first = scopedRow("machine-a:thread");
+    const second = scopedRow("machine-b:thread");
+    list.append(first, second);
+    screen.container.append(list);
+    const motion = createSidebarListMotion(list);
+    try {
+      motion.update(false);
+      first.remove();
+      second.remove();
+      motion.update(true);
+      const fading = Array.from(list.children).filter(
+        (row) => row.getAttribute("aria-hidden") === "true",
+      );
+      expect(fading).toHaveLength(2);
+      const [firstClone, secondClone] = fading;
+      const exit = firstClone!.getAnimations()[0]!;
+      exit.pause();
+      exit.currentTime = 75;
+      const opacity = 1 - exit.effect!.getComputedTiming().progress!;
+      expect(opacity).toBeGreaterThan(0);
+      expect(opacity).toBeLessThan(1);
+
+      const returning = scopedRow("machine-a:thread");
+      list.prepend(returning);
+      motion.update(true);
+      expect(firstClone!.isConnected).toBe(false);
+      expect(secondClone!.isConnected).toBe(true);
+      expect(returning.getAnimations()).toHaveLength(1);
+      const entry = returning.getAnimations()[0]!.effect as KeyframeEffect;
+      expect(Number(entry.getKeyframes()[0]!.opacity)).toBeCloseTo(opacity);
+      expect(Array.from(list.children).filter((row) => !row.hasAttribute("aria-hidden"))).toEqual([
+        returning,
+      ]);
+      motion.update(false);
+      expect(Array.from(list.children)).toEqual([returning]);
+    } finally {
+      motion.dispose();
+    }
+  });
 });
