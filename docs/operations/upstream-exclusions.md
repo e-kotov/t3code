@@ -94,8 +94,8 @@ The pinned upstream commit is a genuine merge parent. Each of the 287 commits wa
 
 | Decision                                                         | Commits |
 | ---------------------------------------------------------------- | ------- |
-| Integrated without changes to upstream's edit                    | 145     |
-| Integrated with an adaptation, listed below                      | 30      |
+| Integrated without changes to upstream's edit                    | 143     |
+| Integrated with an adaptation, listed below                      | 32      |
 | Already in the fork as a reviewed port; the fork version is kept | 56      |
 | **Excluded**, listed below                                       | 56      |
 
@@ -1366,6 +1366,8 @@ Affected paths:
 - [15dfb9d2](https://github.com/pingdotgg/t3code/commit/15dfb9d27ca9d52fdb4353fa473b896ae754767a) ([#68947](https://github.com/pingdotgg/t3code/pull/68947)) — perf(web): refresh pending file comments without splitting the file on every edit: falls back to the file text when the editor has no document.
 - [a048d2ee](https://github.com/pingdotgg/t3code/commit/a048d2ee8ac6b6a9ade6a7b1bd84d1357e6bea9b) ([#69021](https://github.com/pingdotgg/t3code/pull/69021)) — fix(server): a parent hears of a question its linked task left open: an unrecorded follow-up reports the same message without the excluded analytics stage.
 - [107963d8](https://github.com/pingdotgg/t3code/commit/107963d815c76975b0ba31e9d41aa909984ba6a2) ([#69085](https://github.com/pingdotgg/t3code/pull/69085)) — fix(server): a failed rewind no longer overwrites edits made after an earlier failed one: restores all repositories in scope, as the fork did.
+- [b35dd3ba](https://github.com/pingdotgg/t3code/commit/b35dd3bafdf6917868d540e9796d590a718f7832) ([#69130](https://github.com/pingdotgg/t3code/pull/69130)) — fix(web): EPUB previews show the labels in Mermaid flowcharts: the fork's older EPUB test now expects sanitized label HTML; its script, handler and URL checks are unchanged.
+- [9c8aba7a](https://github.com/pingdotgg/t3code/commit/9c8aba7aeeb8cc76719a5568a23d958875d61180) ([#69244](https://github.com/pingdotgg/t3code/pull/69244)) — fix(web): timeline minimap previews show a known model mention as its slug: a mention inside curly quotes stays as written, because the matcher changes for model mentions are excluded.
 
 ### Already in the fork
 

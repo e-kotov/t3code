@@ -61,7 +61,8 @@ describe("resolveTimelineMinimapPreview", () => {
     expect(preview?.userText).toBe(
       "Plan for model:codex/o1 Ask gpt_5_4_mini, not model:codex/o1, model:codex/o1 or model:missing/custom, about model:codex/notes.md then o4[1m] Model o3 model:codex/o3",
     );
-    expect(preview?.assistantText).toBe("Ran “o1” and model:codex/o1-extra.");
+    // Messages here show no chip inside curly quotes, so the preview keeps the source text too.
+    expect(preview?.assistantText).toBe("Ran “model:codex/o1” and model:codex/o1-extra.");
     expect(catalogReads).toBe(2);
 
     resolveTimelineMinimapPreview(

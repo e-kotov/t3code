@@ -2203,9 +2203,8 @@ describe("document preview contents", () => {
     expect(inline.html).toContain(
       "<text>Remote</text><text>Local</text><text>Quote</text><text>Declaration</text>",
     );
-    expect(inline.html).not.toMatch(
-      /example\.invalid|local\.png|alert|onload|<script|<foreignObject/,
-    );
+    expect(inline.html).toContain("<foreignObject><p>Foreign</p></foreignObject>");
+    expect(inline.html).not.toMatch(/example\.invalid|local\.png|alert|onload|<script/);
     expect(inline.assets).toEqual([]);
     const standalone = await book.page(1);
     expect(standalone.html).toContain(
