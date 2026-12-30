@@ -845,6 +845,77 @@ it.effect(
     }).pipe(Effect.provide(makeLayer())),
 );
 
+it.effect("waitForThread settles a queued run that starts behind a newer one", () =>
+  Effect.gen(function* () {
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    const sink = yield* EventSink.EventSinkV2;
+    const now = yield* DateTime.now;
+    const thread = makeThread(ThreadId.make("thread:overtaken"), now);
+    const waited = makeRun(thread.id, RunId.make("waited"), now, {
+      ordinal: 2,
+      status: "queued",
+      startedAt: null,
+      completedAt: null,
+    });
+    const newer = makeRun(thread.id, RunId.make("newer"), now, { ordinal: 3 });
+    const promoted = { ...waited, ordinal: 4, status: "running" as const, startedAt: now };
+    const later = makeRun(thread.id, RunId.make("later"), now, {
+      ordinal: 5,
+      status: "queued",
+    });
+    const created = (run: OrchestrationV2Run) => [
+      runEvent(`run:${run.id}`, "run.created", run),
+      messageUpdatedEvent(
+        `message:${run.id}`,
+        makeMessage(thread.id, run.userMessageId, now, { role: "user", runId: run.id }),
+      ),
+    ];
+    yield* sink.write({ events: [threadCreatedEvent("thread", thread), ...created(waited)] });
+    const waiter = yield* threads
+      .waitForThread({
+        threadId: thread.id,
+        projectId: thread.projectId,
+        runId: waited.id,
+        untilDelegatedWorkSettled: true,
+        timeoutMs: 15_000,
+      })
+      .pipe(Effect.forkChild);
+    yield* TestClock.adjust(0);
+    expect(waiter.pollUnsafe()).toBeUndefined();
+
+    yield* sink.write({
+      events: [
+        ...created(newer),
+        runEvent("waited-started", "run.updated", promoted),
+        ...created(later),
+      ],
+    });
+    yield* TestClock.adjust(0);
+    expect(waiter.pollUnsafe()).toBeUndefined();
+
+    yield* sink.write({
+      events: [
+        runEvent("waited-done", "run.updated", {
+          ...promoted,
+          status: "completed",
+          completedAt: now,
+        }),
+      ],
+    });
+
+    const result = yield* Fiber.join(waiter).pipe(
+      Effect.timeoutOption("5 seconds"),
+      TestClock.withLive,
+    );
+    // The later queued message has not started, but is not part of this wait.
+    expect(Option.getOrNull(result)).toMatchObject({
+      timedOut: false,
+      run: { id: waited.id, ordinal: 4, status: "completed" },
+      resultRun: { id: waited.id },
+    });
+  }).pipe(Effect.provide(makeLayer())),
+);
+
 it.effect("waitForThread settles once Stop discards the promoted message's unread steer", () =>
   Effect.gen(function* () {
     const { sink, now, active, steer, wait, sawUnread } = yield* promotedMessage;
