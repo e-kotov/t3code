@@ -1957,7 +1957,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const hasQuery = threadSearchQuery.length > 0;
       const isModified = event.metaKey || event.ctrlKey || event.altKey || event.shiftKey;
       // After a held Escape clears the field, its repeats must not close the sheet or page behind it.
-      if (showThreadList && !hasQuery && (isModified || !event.repeat)) return;
+      if (showThreadList && !hasQuery && !isModified && !event.repeat) return;
       event.stopPropagation();
       if (isModified) return;
       event.preventDefault();

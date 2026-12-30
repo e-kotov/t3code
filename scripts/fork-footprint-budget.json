@@ -879,7 +879,7 @@
     "apps/web/src/components/Sidebar.motion.browser.test.ts": 52,
     "apps/web/src/components/Sidebar.motion.ts": 53,
     "apps/web/src/components/Sidebar.pointer.ts": 10,
-    "apps/web/src/components/Sidebar.search.browser.test.tsx": 40,
+    "apps/web/src/components/Sidebar.search.browser.test.tsx": 75,
     "apps/web/src/components/Sidebar.tsx": 410,
     "apps/web/src/components/ThreadContextChip.tsx": 9,
     "apps/web/src/components/ThreadNotificationCoordinator.badge.browser.test.ts": 134,
