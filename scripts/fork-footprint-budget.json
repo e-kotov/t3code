@@ -1298,7 +1298,7 @@
     "apps/web/src/components/threadActionMenu.logic.ts": 2,
     "apps/web/src/components/ui/closing-positioner.tsx": 15,
     "apps/web/src/components/ui/command.tsx": 26,
-    "apps/web/src/components/ui/dialog.browser.test.tsx": 83,
+    "apps/web/src/components/ui/dialog.browser.test.tsx": 85,
     "apps/web/src/components/ui/dialog.tsx": 6,
     "apps/web/src/components/ui/popover.tsx": 62,
     "apps/web/src/components/ui/scroll-area.tsx": 32,
