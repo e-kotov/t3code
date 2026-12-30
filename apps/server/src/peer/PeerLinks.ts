@@ -827,6 +827,8 @@ const make = Effect.gen(function* () {
         ...(localSecretCleanupId === undefined ? {} : { localSecretCleanupId }),
       };
     },
+    // Once Forget deletes its row, cancellation must not leave the original credential or peer session behind.
+    Effect.uninterruptible,
   );
 
   const resolve: PeerLinks["Service"]["resolve"] = Effect.fn("PeerLinks.resolve")(

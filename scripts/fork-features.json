@@ -358,7 +358,8 @@
       "tests": [
         "packages/client-runtime/src/forkMobileLinkForm.test.ts",
         "packages/client-runtime/src/forkMobileLinkManagement.test.ts",
-        "packages/client-runtime/src/forkPeerLinkForget.test.ts"
+        "packages/client-runtime/src/forkPeerLinkForget.test.ts",
+        "apps/server/src/peer/ForkPeerLinksCleanup.test.ts"
       ]
     },
     {
