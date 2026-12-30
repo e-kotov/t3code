@@ -1,0 +1,251 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  formatForkTrafficBytes,
+  type ForkTrafficBytes,
+  type ForkTrafficSnapshot,
+} from "@t3tools/client-runtime/fork-socket-traffic";
+import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { T, useGT, useLocale, useMessages } from "gt-react";
+import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react";
+
+import { isCommandPaletteOpen } from "../../commandPaletteBus";
+import { isModelPickerOpen } from "../../modelPickerVisibility";
+import { environmentCatalog } from "../../connection/catalog";
+import { forkTrafficCounter } from "../../connection/forkTraffic";
+import { primaryServerKeybindingsAtom } from "../../state/server";
+import { AppRouteModalClose } from "../AppRouteModal";
+import { ScrollArea } from "../ui/scroll-area";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { WorkspacePageContainer } from "../WorkspacePageContainer";
+import { METRIC_OPTIONS, resolveUsageShortcut, type UsageMetric } from "./usageShortcuts";
+
+/** Switches pane ownership, so Traffic never mounts the server usage readers. */
+export function ForkUsageTrafficSwitch({
+  desktop,
+  renderMetrics,
+  renderTraffic,
+}: {
+  readonly desktop: boolean;
+  readonly renderMetrics: (openTraffic: (() => void) | undefined) => ReactNode;
+  readonly renderTraffic: (closeTraffic: () => void) => ReactNode;
+}) {
+  const [traffic, setTraffic] = useState(false);
+  return desktop && traffic
+    ? renderTraffic(() => setTraffic(false))
+    : renderMetrics(desktop ? () => setTraffic(true) : undefined);
+}
+
+function TrafficValue({ bytes }: { readonly bytes: bigint }) {
+  const locale = useLocale();
+  const exact = new Intl.NumberFormat(locale).format(bytes);
+  return (
+    <span className="tabular-nums" title={`${exact} B`}>
+      {formatForkTrafficBytes(bytes, locale)}
+    </span>
+  );
+}
+
+function TrafficRow({ name, bytes }: { readonly name: string; readonly bytes: ForkTrafficBytes }) {
+  return (
+    <tr className="border-t">
+      <th scope="row" className="py-2 pe-4 text-start font-normal break-all">
+        {name}
+      </th>
+      <td className="py-2 pe-4 text-end">
+        <TrafficValue bytes={bytes.received} />
+      </td>
+      <td className="py-2 pe-4 text-end">
+        <TrafficValue bytes={bytes.sent} />
+      </td>
+      <td className="py-2 text-end">
+        <TrafficValue bytes={bytes.received + bytes.sent} />
+      </td>
+    </tr>
+  );
+}
+
+export function ForkTrafficSummary({
+  snapshot,
+  environmentLabels,
+}: {
+  readonly snapshot: ForkTrafficSnapshot;
+  readonly environmentLabels: ReadonlyMap<string, string>;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const since = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(snapshot.since);
+  const rows = [...snapshot.environments].sort((a, b) => {
+    const left = a.sent + a.received;
+    const right = b.sent + b.received;
+    return left === right ? a.environmentId.localeCompare(b.environmentId) : left > right ? -1 : 1;
+  });
+  return (
+    <section className="space-y-5">
+      <div className="space-y-2">
+        <h2 className="text-xl font-semibold">
+          <T>Traffic</T>
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {gt`This desktop window since ${{ since }}.`}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          <T>
+            RPC WebSocket payload bytes for environments other than the primary connection, before
+            compression and after decompression. Sent bytes are submitted to the socket, not
+            confirmed delivered. HTTP, TLS, network and OS overhead, and other windows are not
+            counted.
+          </T>
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-lg border p-4">
+          <p className="text-sm text-muted-foreground">
+            <T>Received</T>
+          </p>
+          <p className="mt-1 text-2xl font-semibold">
+            <TrafficValue bytes={snapshot.total.received} />
+          </p>
+        </div>
+        <div className="rounded-lg border p-4">
+          <p className="text-sm text-muted-foreground">
+            <T>Sent</T>
+          </p>
+          <p className="mt-1 text-2xl font-semibold">
+            <TrafficValue bytes={snapshot.total.sent} />
+          </p>
+        </div>
+        <div className="rounded-lg border p-4">
+          <p className="text-sm text-muted-foreground">
+            <T>Total</T>
+          </p>
+          <p className="mt-1 text-2xl font-semibold">
+            <TrafficValue bytes={snapshot.total.received + snapshot.total.sent} />
+          </p>
+        </div>
+      </div>
+      {rows.length === 0 && snapshot.other.received + snapshot.other.sent === 0n ? (
+        <p className="text-sm text-muted-foreground">
+          <T>No WebSocket traffic from other environments has been recorded in this window yet.</T>
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-muted-foreground">
+                <th scope="col" className="pb-2 pe-4 text-start">
+                  <T>Environment</T>
+                </th>
+                <th scope="col" className="pb-2 pe-4 text-end">
+                  <T>Received</T>
+                </th>
+                <th scope="col" className="pb-2 pe-4 text-end">
+                  <T>Sent</T>
+                </th>
+                <th scope="col" className="pb-2 text-end">
+                  <T>Total</T>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((entry) => (
+                <TrafficRow
+                  key={entry.environmentId}
+                  name={environmentLabels.get(entry.environmentId) ?? entry.environmentId}
+                  bytes={entry}
+                />
+              ))}
+              {snapshot.other.received + snapshot.other.sent > 0n ? (
+                <TrafficRow name={gt`Other environments`} bytes={snapshot.other} />
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function ForkTrafficPage({
+  onMetric,
+  modalActionsRef,
+}: {
+  readonly onMetric: (metric: UsageMetric) => void;
+  readonly modalActionsRef: RefObject<DialogPrimitive.Root.Actions | null>;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  const [snapshot, setSnapshot] = useState(forkTrafficCounter.snapshot);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sample local totals only while this page is mounted, not for each WebSocket frame
+  useEffect(() => {
+    const timerId = window.setInterval(() => setSnapshot(forkTrafficCounter.snapshot()), 1_000);
+    return () => window.clearInterval(timerId);
+  }, []);
+  const onUsageKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.repeat ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      isCommandPaletteOpen() ||
+      isModelPickerOpen()
+    )
+      return;
+    const command = resolveUsageShortcut(event, keybindings);
+    if (command === "usage.open") {
+      event.preventDefault();
+      event.stopPropagation();
+      modalActionsRef.current?.close();
+      return;
+    }
+    const option = METRIC_OPTIONS.find((candidate) => candidate.command === command);
+    if (option === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onMetric(option.value);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- usage route owns keyboard shortcuts while its traffic pane is active
+  useEffect(() => {
+    window.addEventListener("keydown", onUsageKeyDown, true);
+    return () => window.removeEventListener("keydown", onUsageKeyDown, true);
+  }, []);
+  const environmentLabels = new Map<string, string>();
+  for (const [id, entry] of catalog.entries) environmentLabels.set(id, entry.target.label);
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b ps-5 pe-2">
+        <h1 className="me-auto">
+          <T>Usage</T>
+        </h1>
+        <ToggleGroup
+          aria-label={gt`Usage metric`}
+          variant="segmented"
+          value={["traffic"]}
+          onValueChange={(next) => {
+            const option = METRIC_OPTIONS.find((candidate) => candidate.value === next[0]);
+            if (option !== undefined) onMetric(option.value);
+          }}
+        >
+          {METRIC_OPTIONS.map((option) => (
+            <Toggle key={option.value} value={option.value}>
+              {m(option.label)}
+            </Toggle>
+          ))}
+          <Toggle value="traffic">
+            <T>Traffic</T>
+          </Toggle>
+        </ToggleGroup>
+        <AppRouteModalClose />
+      </header>
+      <ScrollArea className="min-h-0 flex-1" observeContent>
+        <WorkspacePageContainer width="wide">
+          <ForkTrafficSummary snapshot={snapshot} environmentLabels={environmentLabels} />
+        </WorkspacePageContainer>
+      </ScrollArea>
+    </div>
+  );
+}

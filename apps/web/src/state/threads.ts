@@ -35,6 +35,8 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
+import { environmentSession } from "./session";
+import { createRemoteKeepAliveEnvironmentIdsAtom } from "./forkRemoteThreadLiveUpdates";
 
 export const threadFamilies = createThreadFamilyAtoms(
   connectionAtomRuntime,
@@ -229,6 +231,18 @@ export function createRunningThreadKeepAliveAtom<E>(input: {
 
 export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   environmentIdsAtom: createLocalKeepAliveEnvironmentIdsAtom(environmentCatalog.catalogValueAtom),
+  threadsAtom: environmentThreadShells.environmentThreadsAtom,
+  stateAtom: environmentThreads.stateAtom,
+});
+
+// Mounted independently of local keep-alive only by the desktop's explicit opt-in.
+export const remoteRunningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
+  environmentIdsAtom: createRemoteKeepAliveEnvironmentIdsAtom({
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    localEnvironmentIds: localKeepAliveEnvironmentIds,
+    connectionPhaseAtom: environmentPresentations.connectionPhaseAtom,
+    sessionStateAtom: environmentSession.sessionStateAtom,
+  }),
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
   stateAtom: environmentThreads.stateAtom,
 });

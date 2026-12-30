@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts/usage";
 import { CircleAlertIcon, ChevronDownIcon, InfoIcon, SlidersHorizontalIcon } from "lucide-react";
 import { T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
-import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
@@ -121,6 +121,8 @@ import {
   saveUsagePagePreferences,
   type UsagePagePreferences,
 } from "./usagePagePreferences";
+import { ForkTrafficPage, ForkUsageTrafficSwitch } from "./ForkTrafficPage";
+import { forkDesktopTrafficAvailable } from "../../connection/forkTraffic";
 
 function isUsageMetric(value: string | null | undefined): value is UsageMetric {
   return METRIC_OPTIONS.some((option) => option.value === value);
@@ -190,6 +192,47 @@ function UsageModelDialogHost({
 }
 
 export function UsagePage() {
+  const gt = useGT();
+  const modalActionsRef = useRef<DialogPrimitive.Root.Actions | null>(null);
+  const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
+    useState<ReadonlySet<EnvironmentId> | null>(null);
+  return (
+    <AppRouteModal label={gt`Usage`} actionsRef={modalActionsRef}>
+      <ForkUsageTrafficSwitch
+        desktop={forkDesktopTrafficAvailable}
+        renderTraffic={(closeTraffic) => (
+          <ForkTrafficPage
+            modalActionsRef={modalActionsRef}
+            onMetric={(metric) => {
+              saveUsagePagePreferences({ ...readUsagePagePreferences(), metric });
+              closeTraffic();
+            }}
+          />
+        )}
+        renderMetrics={(onOpenTraffic) => (
+          <UsageMetricsPage
+            modalActionsRef={modalActionsRef}
+            onOpenTraffic={onOpenTraffic}
+            selectedEnvironmentIds={selectedEnvironmentIds}
+            setSelectedEnvironmentIds={setSelectedEnvironmentIds}
+          />
+        )}
+      />
+    </AppRouteModal>
+  );
+}
+
+function UsageMetricsPage({
+  modalActionsRef,
+  onOpenTraffic,
+  selectedEnvironmentIds,
+  setSelectedEnvironmentIds,
+}: {
+  readonly modalActionsRef: RefObject<DialogPrimitive.Root.Actions | null>;
+  readonly onOpenTraffic: (() => void) | undefined;
+  readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
+  readonly setSelectedEnvironmentIds: (ids: ReadonlySet<EnvironmentId> | null) => void;
+}) {
   const [preferences, setPreferences] = useState(readUsagePagePreferences);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hour12 = usePrimarySettings((settings) => resolveHour12(settings.timestampFormat));
@@ -217,10 +260,7 @@ export function UsagePage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [limitsNow, setLimitsNow] = useState(() => Date.now());
   const refreshingRef = useRef(false);
-  const modalActionsRef = useRef<DialogPrimitive.Root.Actions | null>(null);
   const [priceDialog, setPriceDialog] = useState<{ readonly model?: string } | null>(null);
-  const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
-    useState<ReadonlySet<EnvironmentId> | null>(null);
   const hiddenProviders = new Set(preferences.hiddenProviders);
   const { days: windowDays, window } = windowSelection;
   const isPast24Hours = windowDays === 1;
@@ -458,7 +498,8 @@ export function UsagePage() {
           value={[metric]}
           onValueChange={(next) => {
             const value = next[0];
-            if (isUsageMetric(value)) selectMetric(value);
+            if (value === "traffic") onOpenTraffic?.();
+            else if (isUsageMetric(value)) selectMetric(value);
           }}
         >
           {METRIC_OPTIONS.map((option) => (
@@ -466,6 +507,11 @@ export function UsagePage() {
               {m(option.label)}
             </Toggle>
           ))}
+          {onOpenTraffic ? (
+            <Toggle value="traffic">
+              <T>Traffic</T>
+            </Toggle>
+          ) : null}
         </ToggleGroup>
         <Button
           onClick={refreshWindow}
@@ -505,7 +551,8 @@ export function UsagePage() {
         <Select
           value={metric}
           onValueChange={(value) => {
-            if (isUsageMetric(value)) selectMetric(value);
+            if (value === "traffic") onOpenTraffic?.();
+            else if (isUsageMetric(value)) selectMetric(value);
           }}
         >
           <SelectTrigger
@@ -522,6 +569,11 @@ export function UsagePage() {
                 {m(option.label)}
               </SelectItem>
             ))}
+            {onOpenTraffic ? (
+              <SelectItem value="traffic">
+                <T>Traffic</T>
+              </SelectItem>
+            ) : null}
           </SelectPopup>
         </Select>
         <Button
@@ -539,7 +591,7 @@ export function UsagePage() {
   );
 
   return (
-    <AppRouteModal label={gt`Usage`} actionsRef={modalActionsRef}>
+    <>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="@container/usage-header flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2">
           {topbarContent}
@@ -623,7 +675,7 @@ export function UsagePage() {
           }}
         />
       ) : null}
-    </AppRouteModal>
+    </>
   );
 }
 

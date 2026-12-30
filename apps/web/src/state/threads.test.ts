@@ -5,8 +5,10 @@ import {
   RelayConnectionTarget,
   SshConnectionTarget,
   type ConnectionCatalogEntry,
+  type EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
+import { AuthOrchestrationReadScope, type AuthSessionState } from "@t3tools/contracts/auth";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import {
@@ -42,6 +44,7 @@ import {
   createRunningThreadKeepAliveAtom,
   localKeepAliveEnvironmentIds,
 } from "./threads";
+import { createRemoteKeepAliveEnvironmentIdsAtom } from "./forkRemoteThreadLiveUpdates";
 
 const LOCAL = EnvironmentId.make("local");
 const WSL = EnvironmentId.make("local-wsl");
@@ -222,7 +225,10 @@ function sshEntry(environmentId: EnvironmentId): readonly [EnvironmentId, Connec
   ];
 }
 
-function makeHarness(environmentIdsAtom?: Atom.Atom<ReadonlyArray<EnvironmentId>>) {
+function makeHarness(
+  environmentIdsAtom?: Atom.Atom<ReadonlyArray<EnvironmentId>>,
+  mountInitially = true,
+) {
   const tasks: Array<() => void> = [];
   const registry = AtomRegistry.make({
     scheduleTask: (task) => {
@@ -257,7 +263,7 @@ function makeHarness(environmentIdsAtom?: Atom.Atom<ReadonlyArray<EnvironmentId>
     threadsAtom: threads,
     stateAtom,
   });
-  registry.mount(keepAlive);
+  if (mountInitially) registry.mount(keepAlive);
   return {
     registry,
     environmentIds,
@@ -315,6 +321,110 @@ describe("localKeepAliveEnvironmentIds", () => {
     );
     expect(registry.get(localIdsAtom)).toEqual([LOCAL, WSL]);
     registry.dispose();
+  });
+});
+
+describe("remote running thread keep-alive", () => {
+  it("only mounts opted-in, connected authenticated remote threads and drops held streams on denial", () => {
+    const disabled = EnvironmentId.make("disabled");
+    const unsupported = EnvironmentId.make("unsupported");
+    const catalogAtom = Atom.make(
+      catalogState([
+        primaryEntry(LOCAL),
+        bearerEntry(WSL, desktopLocalConnectionId("wsl-ubuntu"), "http://127.0.0.1:4100"),
+        bearerEntry(REMOTE, "direct-remote", "https://remote.example.com"),
+        relayEntry(RELAY),
+        sshEntry(SSH),
+        bearerEntry(disabled, "disabled", "https://disabled.example.com", { enabled: false }),
+        bearerEntry(unsupported, "unsupported", "https://old.example.com", {
+          unsupportedReason: "Server version mismatch",
+        }),
+      ]),
+    ).pipe(Atom.keepAlive);
+    const phases = Atom.family((_id: EnvironmentId) =>
+      Atom.make<EnvironmentConnectionPhase | undefined>("connected").pipe(Atom.keepAlive),
+    );
+    const allowed: AuthSessionState = {
+      authenticated: true,
+      auth: {
+        policy: "remote-reachable",
+        bootstrapMethods: ["one-time-token"],
+        sessionMethods: ["bearer-access-token"],
+        sessionCookieName: "test",
+      },
+      scopes: [AuthOrchestrationReadScope],
+    };
+    const sessions = Atom.family((_id: EnvironmentId) =>
+      Atom.make<AsyncResult.AsyncResult<AuthSessionState>>(AsyncResult.initial()).pipe(
+        Atom.keepAlive,
+      ),
+    );
+    const remoteIds = createRemoteKeepAliveEnvironmentIdsAtom({
+      catalogValueAtom: catalogAtom,
+      localEnvironmentIds: localKeepAliveEnvironmentIds,
+      connectionPhaseAtom: phases,
+      sessionStateAtom: sessions,
+    });
+    const h = makeHarness(remoteIds, false);
+    for (const id of [LOCAL, WSL, REMOTE, RELAY, SSH, disabled, unsupported]) {
+      h.registry.set(h.threads(id), [shell("active", "running"), shell("idle", "idle")]);
+    }
+    h.registry.set(h.threads(RELAY), [shell("active", "queued")]);
+
+    h.registry.set(sessions(REMOTE), AsyncResult.success(allowed));
+    h.registry.set(sessions(RELAY), AsyncResult.success(allowed));
+    h.registry.set(sessions(SSH), AsyncResult.success({ ...allowed, scopes: [] }));
+    h.registry.set(sessions(LOCAL), AsyncResult.success(allowed));
+    h.registry.set(sessions(WSL), AsyncResult.success(allowed));
+    h.registry.set(sessions(disabled), AsyncResult.success(allowed));
+    h.registry.set(sessions(unsupported), AsyncResult.success(allowed));
+    expect(h.openStreams()).toEqual([]);
+    const unmount = h.registry.mount(h.keepAlive);
+    expect(h.openStreams()).toEqual(["relay:active", "remote:active"]);
+
+    h.registry.set(h.stateAtom(REMOTE, "active"), detail("active", "running"));
+    h.registry.set(h.threads(REMOTE), [shell("active", "idle")]);
+    expect(h.openStreams()).toEqual(["relay:active", "remote:active"]);
+    h.registry.set(sessions(REMOTE), AsyncResult.success({ ...allowed, authenticated: false }));
+    expect(h.openStreams()).toEqual(["relay:active"]);
+
+    h.registry.set(h.stateAtom(RELAY, "active"), detail("active", "running"));
+    h.registry.set(h.threads(RELAY), [shell("active", "idle")]);
+    expect(h.openStreams()).toEqual(["relay:active"]);
+    h.registry.set(phases(RELAY), "connecting");
+    expect(h.openStreams()).toEqual([]);
+
+    h.registry.set(h.threads(REMOTE), [shell("active", "running")]);
+    h.registry.set(sessions(REMOTE), AsyncResult.success(allowed, { waiting: true }));
+    expect(h.openStreams()).toEqual([]);
+    h.registry.set(sessions(REMOTE), AsyncResult.success(allowed));
+    expect(h.openStreams()).toEqual(["remote:active"]);
+    h.registry.set(h.stateAtom(REMOTE, "active"), detail("active", "running"));
+    h.registry.set(h.threads(REMOTE), [shell("active", "idle")]);
+    expect(h.openStreams()).toEqual(["remote:active"]);
+    h.registry.set(sessions(REMOTE), AsyncResult.success({ ...allowed, scopes: [] }));
+    expect(h.openStreams()).toEqual([]);
+    h.registry.set(h.threads(REMOTE), [shell("active", "running")]);
+    h.registry.set(sessions(REMOTE), AsyncResult.success(allowed));
+
+    h.registry.set(
+      sessions(SSH),
+      AsyncResult.success({
+        ...allowed,
+        auth: { ...allowed.auth, policy: "unsafe-no-auth" },
+      }),
+    );
+    expect(h.openStreams()).toEqual(["remote:active"]);
+    h.registry.set(sessions(SSH), AsyncResult.success(allowed));
+    expect(h.openStreams()).toEqual(["remote:active", "ssh:active"]);
+
+    // Disabling the preference unmounts only the background consumer.
+    const foreground = h.registry.mount(h.stateAtom(REMOTE, "active"));
+    unmount();
+    expect(h.openStreams()).toEqual(["remote:active"]);
+    foreground();
+    expect(h.openStreams()).toEqual([]);
+    h.registry.dispose();
   });
 });
 
