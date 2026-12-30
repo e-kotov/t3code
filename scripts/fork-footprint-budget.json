@@ -771,7 +771,7 @@
     "apps/server/src/orchestration-v2/Adapters/CodexAdapter.test.ts": 114,
     "apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts": 29,
     "apps/server/src/orchestration-v2/Adapters/KiroAdapter.testkit.ts": 4,
-    "apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts": 553,
+    "apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts": 547,
     "apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.testkit.ts": 6,
     "apps/server/src/orchestration-v2/Adapters/claudeAutoMemoryRollback.test.ts": 4,
     "apps/server/src/orchestration-v2/Adapters/claudeAutoMemoryRollback.ts": 9,

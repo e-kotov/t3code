@@ -421,11 +421,7 @@ const withInstructions = (
   const at = after < 0 ? first : after + 1;
   return first < 0
     ? entries
-    : [
-        ...entries.slice(0, at),
-        ...instructionsPut(SESSION),
-        ...entries.slice(at),
-      ];
+    : [...entries.slice(0, at), ...instructionsPut(SESSION), ...entries.slice(at)];
 };
 
 const baseProviderThread = (
