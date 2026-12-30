@@ -7,7 +7,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 
-import { afterEach, assert, beforeEach, describe, it } from "@effect/vitest";
+import { afterEach, assert, beforeEach, describe, it, vi } from "@effect/vitest";
 
 import { TEST_FORMATS } from "./usageTestFormats.ts";
 import {
@@ -228,6 +228,116 @@ describe("incomplete compressed transcripts", () => {
     await NodeFSP.writeFile(filePath, bytes);
 
     assert.isNull(await readTranscriptRecords(filePath, TEST_FORMATS.claude));
+  });
+
+  it("takes few reads to reject an archive zero-filled partway through its first block", async () => {
+    const filePath = NodePath.join(dir, "archived.jsonl.zst");
+    await NodeFSP.writeFile(filePath, second.subarray(0, 1024));
+    await NodeFSP.truncate(filePath, 1024 * 1024);
+    const handle = await NodeFSP.open(filePath, "r");
+    using read = vi.spyOn(Object.getPrototypeOf(handle) as NodeFSP.FileHandle, "read");
+    await handle.close();
+
+    assert.isNull(await readTranscriptRecords(filePath, TEST_FORMATS.claude));
+    assert.isBelow(read.mock.calls.length, 50);
+  });
+
+  const withEmptyBlocks = (count: number, last: Buffer) =>
+    Buffer.concat([first.subarray(0, 4), Buffer.from([0, 0x38]), Buffer.alloc(3 * count), last]);
+
+  const lastUsageBlock = () => {
+    const line = Buffer.from(claudeLine(1, 5));
+    const header = Buffer.alloc(3);
+    header.writeUIntLE(line.length * 8 + 1, 0, 3);
+    return Buffer.concat([header, line]);
+  };
+
+  it.each([1363, 1024 + Math.floor((256 * 1024) / 3) + 1, 100_000])(
+    "reads usage after %s empty blocks across skip buffer boundaries",
+    async (count) => {
+      const filePath = NodePath.join(dir, "archived.jsonl.zst");
+      await NodeFSP.writeFile(filePath, withEmptyBlocks(count, lastUsageBlock()));
+
+      const result = await readTranscriptRecords(filePath, TEST_FORMATS.claude);
+      assert.strictEqual(result?.records.length, 1);
+      assert.strictEqual(result?.records[0]?.totals.outputTokens, 5);
+    },
+  );
+
+  it("reads a block header split across the cached header window", async () => {
+    const filePath = NodePath.join(dir, "archived.jsonl.zst");
+    const header = Buffer.alloc(3);
+    const padding = Buffer.alloc(4086, 0x20);
+    header.writeUIntLE(padding.length * 8, 0, 3);
+    await NodeFSP.writeFile(
+      filePath,
+      withEmptyBlocks(0, Buffer.concat([header, padding, lastUsageBlock()])),
+    );
+
+    const result = await readTranscriptRecords(filePath, TEST_FORMATS.claude);
+    assert.strictEqual(result?.records.length, 1);
+    assert.strictEqual(result?.records[0]?.totals.outputTokens, 5);
+  });
+
+  it.each([0, 1, 2])(
+    "rejects a missing or %s-byte final header after empty blocks",
+    async (length) => {
+      const filePath = NodePath.join(dir, "archived.jsonl.zst");
+      await NodeFSP.writeFile(
+        filePath,
+        withEmptyBlocks(100_000, lastUsageBlock().subarray(0, length)),
+      );
+
+      assert.isNull(await readTranscriptRecords(filePath, TEST_FORMATS.claude));
+    },
+  );
+
+  it.each([false, true])(
+    "never reads beyond the captured archive size (incomplete: %s)",
+    async (incomplete) => {
+      const filePath = NodePath.join(dir, "archived.jsonl.zst");
+      const bytes = withEmptyBlocks(100_000, lastUsageBlock());
+      const size = incomplete ? bytes.length - lastUsageBlock().length + 1 : bytes.length;
+      await NodeFSP.writeFile(filePath, bytes.subarray(0, size));
+      const handle = await NodeFSP.open(filePath, "r");
+      const snapshot = await handle.stat({ bigint: true });
+      const prototype = Object.getPrototypeOf(handle) as NodeFSP.FileHandle;
+      await handle.close();
+      // Simulate bytes arriving after the reader captured its size without a racing writer.
+      await NodeFSP.appendFile(filePath, incomplete ? bytes.subarray(size) : first);
+      using stat = vi.spyOn(prototype, "stat").mockResolvedValueOnce(snapshot);
+      using read = vi.spyOn(prototype, "read");
+
+      const result = await readTranscriptRecords(filePath, TEST_FORMATS.claude);
+      assert.isTrue(stat.mock.calls.length > 0);
+      assert.isTrue(read.mock.calls.length > 0);
+      for (const call of read.mock.calls) {
+        const [, , length, position] = call as unknown as [Buffer, number, number, number];
+        assert.isAtMost(position + length, size);
+      }
+      if (incomplete) assert.isNull(result);
+      else assert.strictEqual(result?.records.length, 1);
+    },
+  );
+
+  it.each([500, 1029])("checks cancellation at logical header or skip read %s", async (abortAt) => {
+    const filePath = NodePath.join(dir, "archived.jsonl.zst");
+    await NodeFSP.writeFile(filePath, withEmptyBlocks(100_000, lastUsageBlock()));
+    const controller = new AbortController();
+    const check = controller.signal.throwIfAborted.bind(controller.signal);
+    let checks = 0;
+    using _abort = vi.spyOn(controller.signal, "throwIfAborted").mockImplementation(() => {
+      if (++checks === abortAt) controller.abort();
+      check();
+    });
+
+    assert.isNull(
+      await readTranscriptRecords(filePath, TEST_FORMATS.claude, undefined, {
+        signal: controller.signal,
+      }),
+    );
+    assert.isTrue(controller.signal.aborted);
+    assert.strictEqual(checks, abortAt);
   });
 
   it("reads a complete frame of empty content as no usage", async () => {
