@@ -18,7 +18,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
+import * as Runtime from "effect/Runtime";
 import * as Stream from "effect/Stream";
+import * as CliError from "effect/cli/CliError";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as TestConsole from "effect/testing/TestConsole";
 
@@ -30,6 +32,7 @@ import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -115,6 +118,68 @@ const withProjectService = <A, E>(
 
 const readProjects = (baseDir: string) =>
   withProjectService(baseDir, (projects) => projects.snapshot);
+
+it.effect("reports an offline worktree-container refusal without a stack trace", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const runner = yield* ProcessRunner.ProcessRunner;
+    const temporaryRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-project-refusal-" });
+    const root = yield* fs.realPath(temporaryRoot);
+    const source = NodePath.join(root, "source");
+    const container = NodePath.join(root, "container");
+    const checkout = NodePath.join(container, "develop");
+    const baseDir = NodePath.join(root, "state");
+    const git = Effect.fnUntraced(function* (cwd: string, ...args: ReadonlyArray<string>) {
+      const result = yield* runner.run({
+        command: "git",
+        args: ["-C", cwd, "-c", "user.email=t@t", "-c", "user.name=t", ...args],
+      });
+      assert.equal(result.code, 0, result.stderr);
+    });
+    yield* fs.makeDirectory(source);
+    yield* git(source, "init", "-b", "develop");
+    yield* fs.writeFileString(NodePath.join(source, "README.md"), "fixture\n");
+    yield* git(source, "add", "README.md");
+    yield* git(source, "commit", "-m", "init");
+    yield* fs.makeDirectory(container);
+    yield* git(root, "clone", "--bare", source, NodePath.join(container, ".bare"));
+    yield* fs.writeFileString(NodePath.join(container, ".git"), "gitdir: ./.bare\n");
+    yield* git(container, "worktree", "add", "develop", "develop");
+    yield* git(container, "config", "core.bare", "true");
+
+    const refusal = yield* runCli(["project", "add", container, "--base-dir", baseDir]).pipe(
+      Effect.flip,
+    );
+    const detail = `${container} holds a repository's worktrees but is not a checkout itself. Add one of its worktrees as the project instead.`;
+    assert.instanceOf(refusal, ProjectService.ProjectInvalidError);
+    assert.equal(CliError.getUserMessage(refusal), detail);
+    assert.isFalse(Runtime.getErrorReported(refusal));
+    const errors = (yield* TestConsole.errorLines).map(String);
+    const refusals = errors.filter((line) => line.includes(detail));
+    assert.lengthOf(refusals, 1);
+    assert.notMatch(errors.join("\n"), /(?:^|\n)[ \t]+at /u);
+    assert.deepEqual((yield* readProjects(baseDir)).projects, []);
+
+    yield* runCli(["project", "add", checkout, "--base-dir", baseDir]);
+    assert.deepEqual(
+      (yield* readProjects(baseDir)).projects.map((project) => project.workspaceRoot),
+      [checkout],
+    );
+    const operationFailure = new ProjectService.ProjectOperationError({
+      operation: "read-project",
+      cause: new Error("synthetic operation failure"),
+    });
+    assert.isUndefined(CliError.getUserMessage(operationFailure));
+    assert.isTrue(Runtime.getErrorReported(operationFailure));
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        NodeCrypto.layer,
+        ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)),
+      ),
+    ),
+  ),
+);
 
 it.effect(
   "adds, renames, and removes projects, and tracks folders on add, through the V2 project CLI domain",

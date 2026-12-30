@@ -801,6 +801,12 @@ const SETTINGS_ROWS = [
     ],
   },
   {
+    id: "speech-cleanup-instructions",
+    title: msg("Cleanup instructions"),
+    to: "/settings/voice",
+    searchTerms: [msg("Custom cleanup instructions")],
+  },
+  {
     id: "speech-post-processing-model",
     title: msg("Cleanup model"),
     to: "/settings/voice",
@@ -1125,6 +1131,10 @@ const SETTINGS_ROWS = [
       msg(
         "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
       ),
+      msg("Balanced"),
+      msg("Performance"),
+      msg("Battery saver"),
+      msg({ context: "background activity power profile" })`Advanced`,
     ],
   },
   {
@@ -2052,6 +2062,7 @@ const SETTINGS_SUBSECTIONS = {
       "speech-models",
       "transcription-test",
       "speech-project-dictionary",
+      "speech-cleanup-instructions",
       "speech-post-processing-model",
       "speech-correction-word",
     ],
