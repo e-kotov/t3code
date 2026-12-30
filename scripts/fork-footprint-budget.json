@@ -974,7 +974,7 @@
     "apps/web/src/components/diffs/useCodeViewFileReveal.ts": 24,
     "apps/web/src/components/diffs/useCodeViewScrollRestore.test.ts": 98,
     "apps/web/src/components/diffs/useCodeViewScrollRestore.ts": 11,
-    "apps/web/src/components/files/AttachmentFilePreview.browser.test.tsx": 114,
+    "apps/web/src/components/files/AttachmentFilePreview.browser.test.tsx": 118,
     "apps/web/src/components/files/AttachmentFilePreview.office.browser.test.tsx": 502,
     "apps/web/src/components/files/BrowserDocumentFrame.browser.test.tsx": 2,
     "apps/web/src/components/files/BrowserDocumentFrame.tsx": 42,

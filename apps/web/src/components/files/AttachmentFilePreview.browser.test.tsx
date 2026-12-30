@@ -1110,7 +1110,11 @@ it.each([true, false])(
         const node = screen.container.querySelector<HTMLElement>("[aria-keyshortcuts]")!;
         expect(node).not.toBeNull();
         expect(node.scrollHeight).toBeGreaterThan(node.clientHeight);
-        expect(node.scrollWidth > node.clientWidth).toBe(wide);
+        const table = node.closest<HTMLElement>('[role="table"]')!;
+        expect(table.getAttribute("aria-colcount")).toBe(String(columns));
+        // Horizontal scrolling belongs to the table's parent, not the scaled row viewport.
+        const horizontal = table.parentElement!;
+        expect(horizontal.scrollWidth > horizontal.clientWidth).toBe(wide);
         return node;
       },
       { timeout: 10_000 },
