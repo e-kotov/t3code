@@ -47,6 +47,21 @@ import { type OfficeWorkerResult } from "./officePreviewProtocol";
 import { WORD_LIMITS } from "./officeArchive";
 import { previewFailureText } from "./previewFailureMessages";
 
+it("preserves sanitized RTF small caps without introducing active content", async () => {
+  const { sanitizeDocumentHtml } = await import("./DocumentPages");
+  const { openRtf } = await import("./extendedDocumentPreview");
+  const result = openRtf(new TextEncoder().encode(String.raw`{\rtf1\ansi\scaps one & two}`).buffer);
+  if (result.type !== "document") throw new Error("Expected document");
+  const html = sanitizeDocumentHtml(
+    result.pages[0]!.html +
+      '<script>unsafe</script><img src="data:text/html;base64,PHNjcmlwdD4="><span style="color:red" onclick="unsafe()">plain</span>',
+  );
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  expect(parsed.querySelector("[data-rtf-small-caps]")?.textContent).toBe("one & two");
+  expect(parsed.querySelector("script, img, [style], [onclick]")).toBeNull();
+  expect(parsed.body.textContent).toBe("one & twoplain");
+});
+
 it.each([false, true])(
   "rejects excessive archive entries before JSZip (directories: %s)",
   async (directories) => {
