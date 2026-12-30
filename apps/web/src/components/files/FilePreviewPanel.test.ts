@@ -1302,6 +1302,73 @@ describe("document preview contents", () => {
     );
   });
 
+  it("uses the nearest ODT line type without inventing a decoration or replacing an explicit style", async () => {
+    const ns =
+      'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"';
+    const style = (name: string, parent: string, attrs: string) =>
+      `<style:style style:name="${name}" style:family="text" style:parent-style-name="${parent}"><style:text-properties ${attrs}/></style:style>`;
+    const common = [
+      style("Base", "", 'style:text-underline-style="solid" style:text-line-through-style="solid"'),
+      style("Off", "Base", 'style:text-underline-type="none" style:text-line-through-type="none"'),
+      style(
+        "On",
+        "Off",
+        'style:text-underline-type="single" style:text-line-through-type="double"',
+      ),
+      style("Underline", "Off", 'style:text-underline-type="single"'),
+      style("Strike", "Off", 'style:text-line-through-type="double"'),
+      style(
+        "OffAgain",
+        "On",
+        'style:text-underline-type="none" style:text-line-through-type="none"',
+      ),
+      style(
+        "Explicit",
+        "Off",
+        'style:text-underline-style="solid" style:text-line-through-style="solid" style:text-underline-type="none" style:text-line-through-type="none"',
+      ),
+      style(
+        "ExplicitOff",
+        "Base",
+        'style:text-underline-style="none" style:text-line-through-style="none"',
+      ),
+      style(
+        "TypeOnly",
+        "ExplicitOff",
+        'style:text-underline-type="double" style:text-line-through-type="single"',
+      ),
+      style("CycleA", "CycleB", 'style:text-underline-type="single"'),
+      style("CycleB", "CycleA", 'style:text-line-through-type="double"'),
+    ].join("");
+    const cases = [
+      ["On", "<u><s>On</s></u>"],
+      ["Underline", "<u>Underline</u>"],
+      ["Strike", "<s>Strike</s>"],
+      ["Off", "Off"],
+      ["OffAgain", "OffAgain"],
+      ["Explicit", "<u><s>Explicit</s></u>"],
+      ["TypeOnly", "TypeOnly"],
+      ["CycleA", "CycleA"],
+    ] as const;
+    const paragraphs = cases
+      .map(([name]) => `<text:p><text:span text:style-name="${name}">${name}</text:span></text:p>`)
+      .join("");
+    const archive = new JSZip()
+      .file(
+        "styles.xml",
+        `<office:document-styles ${ns}><office:styles>${common}</office:styles></office:document-styles>`,
+      )
+      .file(
+        "content.xml",
+        `<office:document-content ${ns}><office:body><office:text>${paragraphs}</office:text></office:body></office:document-content>`,
+      );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html).toBe(
+      cases.map(([, html]) => `<p><span>${html}</span></p>`).join(""),
+    );
+  });
+
   it("keeps ODT frame text out of the formatting of its paragraph, also through a link or its own span", async () => {
     const archive = new JSZip().file(
       "content.xml",
