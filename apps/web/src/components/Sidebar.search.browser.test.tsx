@@ -184,6 +184,7 @@ it("keeps an empty search's narrow sidebar open on modified Escape", async () =>
   await toggle.click();
   const sheet = page.getByRole("dialog", { name: "Threads", exact: true });
   await expect.element(sheet).toBeVisible();
+  const sheetElement = sheet.element();
   const search = sheet.getByRole("combobox", { name: "Search threads" });
   const recent = sheet.getByRole("listbox", { name: "Recent searches" });
   await search.click();
@@ -204,7 +205,11 @@ it("keeps an empty search's narrow sidebar open on modified Escape", async () =>
 
     await userEvent.keyboard("{Escape}");
     await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect.element(sheet).not.toBeVisible();
+    await expect.element(sheet).not.toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(!sheetElement.isConnected || sheetElement.hasAttribute("hidden")).toBe(true);
+      expect(sheetElement.contains(document.activeElement)).toBe(false);
+    });
   } finally {
     document.removeEventListener("keydown", onKeyDown);
   }
