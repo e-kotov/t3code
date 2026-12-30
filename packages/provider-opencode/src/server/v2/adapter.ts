@@ -3724,6 +3724,17 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           const tokens = event.data.tokens;
           if (tokens === undefined) return;
           turn.steps += 1;
+          const { input, output, reasoning, cache } = tokens;
+          // A step without a model request reports zeros, which are not the context's size.
+          if (
+            input === 0 &&
+            output === 0 &&
+            reasoning === 0 &&
+            cache.read === 0 &&
+            cache.write === 0
+          ) {
+            return;
+          }
           turn.lastStep = tokens;
           turn.usage.input += tokens.input + tokens.cache.read + tokens.cache.write;
           turn.usage.cached += tokens.cache.read;

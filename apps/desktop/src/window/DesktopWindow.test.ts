@@ -1280,6 +1280,83 @@ describe("DesktopWindow", () => {
     }),
   );
 
+  it.effect("opens a thread pop-out beside the ones already open, inside the work area", () =>
+    Effect.gen(function* () {
+      const fakeWindow = makeFakeBrowserWindow();
+      const layer = layerTest({
+        window: fakeWindow.window,
+        createCount: yield* Ref.make(0),
+        mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
+      });
+
+      yield* Effect.gen(function* () {
+        const desktopWindow = yield* DesktopWindow.DesktopWindow;
+        yield* desktopWindow.handleBackendReady(new URL("http://127.0.0.1:3773"));
+
+        const didCreateWindow = fakeWindow.webContentsListeners.get("did-create-window");
+        if (!didCreateWindow) {
+          return yield* Effect.die("did-create-window listener was not registered");
+        }
+        const getDisplayMatching = vi.mocked(Electron.screen.getDisplayMatching);
+        const display = getDisplayMatching.getMockImplementation()!;
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => getDisplayMatching.mockImplementation(display)),
+        );
+        getDisplayMatching.mockReturnValue({
+          workArea: { x: 0, y: 25, width: 1920, height: 870 },
+        } as Electron.Display);
+
+        const open = (index: number, fullscreen = false) => {
+          const popout = makeFakeBrowserWindow();
+          popout.isFullScreen.mockReturnValue(fullscreen);
+          let bounds = { x: 420, y: 60, width: 1080, height: 800 };
+          popout.getBounds.mockImplementation(() => bounds);
+          popout.setBounds.mockImplementation((next: typeof bounds) => {
+            bounds = next;
+          });
+          didCreateWindow(popout.window, { frameName: `t3-thread-popout:${index}` });
+          return popout;
+        };
+        const position = (popout: ReturnType<typeof open>) => {
+          const { x, y } = popout.getBounds();
+          return { x, y };
+        };
+
+        const first = open(1);
+        const second = open(2);
+        // The third has no room left below, so it starts again from the top.
+        assert.deepEqual([first, second, open(3)].map(position), [
+          { x: 420, y: 60 },
+          { x: 448, y: 88 },
+          { x: 476, y: 25 },
+        ]);
+
+        // Every step to the right of the first would fully cover the smaller second one.
+        first.setBounds({ x: 400, y: 60, width: 1080, height: 800 });
+        second.setBounds({ x: 900, y: 150, width: 620, height: 500 });
+        assert.deepEqual(position(open(4)), { x: 0, y: 81 });
+
+        const fullscreen = open(5, true);
+        assert.equal(fullscreen.setBounds.mock.calls.length, 0);
+        // A vanished window must not prevent the next pop-out from being registered.
+        first.isDestroyed.mockReturnValue(true);
+        fullscreen.isDestroyed.mockReturnValue(true);
+        const destroyedReads = first.getBounds.mock.calls.length;
+        const afterDestroyed = open(6);
+        assert.equal(first.getBounds.mock.calls.length, destroyedReads);
+        assert.isTrue(afterDestroyed.webContentsListeners.has("before-input-event"));
+
+        getDisplayMatching.mockImplementationOnce(() => {
+          throw new Error("display disconnected");
+        });
+        const afterDisplayFailure = open(7);
+        assert.equal(afterDisplayFailure.setBounds.mock.calls.length, 0);
+        assert.isTrue(afterDisplayFailure.webContentsListeners.has("before-input-event"));
+        assert.isTrue(afterDisplayFailure.windowListeners.has("closed"));
+      }).pipe(Effect.provide(layer), Effect.scoped);
+    }),
+  );
+
   it.effect("handles the quit shortcut only from a focused Browser page", () =>
     Effect.gen(function* () {
       const fakeWindow = makeFakeBrowserWindow();

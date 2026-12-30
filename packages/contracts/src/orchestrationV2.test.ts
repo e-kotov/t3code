@@ -17,6 +17,7 @@ import {
 import { ThreadTurnRepositoryDiff } from "./checkpointDiff.ts";
 import {
   latestProviderTurnForAttempt,
+  latestResultCompletedAt,
   repositoryRewindCheckpoint,
   OrchestrationV2CheckpointScopeJson,
   OrchestrationV2ProviderCapabilities,
@@ -51,6 +52,25 @@ const decodeOrchestrationV2ProviderCapabilities = Schema.decodeUnknownSync(
 );
 
 describe("orchestration V2 contracts", () => {
+  it("uses only a known visible result for quiet runs, while keeping legacy absent fields", () => {
+    const latestRunCompletedAt = DateTime.makeUnsafe("2026-04-21T00:00:00.000Z");
+    expect(
+      latestResultCompletedAt({ latestRunQuiet: true, lastResultAt: null, latestRunCompletedAt }),
+    ).toBeNull();
+    expect(
+      latestResultCompletedAt({ latestRunQuiet: true, lastResultAt: now, latestRunCompletedAt }),
+    ).toBe(now);
+    expect(latestResultCompletedAt({ latestRunQuiet: true, latestRunCompletedAt })).toBe(
+      latestRunCompletedAt,
+    );
+    expect(
+      latestResultCompletedAt({ latestRunQuiet: false, lastResultAt: now, latestRunCompletedAt }),
+    ).toBe(latestRunCompletedAt);
+    expect(latestResultCompletedAt({ latestRunCompletedAt })).toBe(latestRunCompletedAt);
+    expect(latestResultCompletedAt({ latestRunQuiet: true, lastResultAt: null })).toBeNull();
+    expect(latestResultCompletedAt({})).toBeNull();
+  });
+
   it("preserves trailing spaces in picked repository paths", () => {
     const codec = Schema.toCodecJson(OrchestrationV2ThreadLaunchWorkspaceStrategy);
     const decode = Schema.decodeUnknownSync(codec);

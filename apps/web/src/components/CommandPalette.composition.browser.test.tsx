@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -33,6 +33,8 @@ const scopes = vi.hoisted(() => ({
   browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
   moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
   createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
+  startProjectClone: vi.fn(),
+  suggestAppAccess: vi.fn(async () => undefined),
   openDraft: vi.fn<(projectRef?: ReturnType<typeof scopeProjectRef>) => Promise<void>>(),
   addProject:
     vi.fn<
@@ -52,6 +54,11 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.browse.mockClear();
   scopes.moveWorkspace.mockClear();
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
+  scopes.startProjectClone.mockReset().mockResolvedValue({
+    _tag: "Success",
+    value: { projectId: ProjectId.make("project-cloned") },
+  });
+  scopes.suggestAppAccess.mockClear();
   scopes.openDraft.mockReset().mockResolvedValue(undefined);
   scopes.addProject.mockReset().mockResolvedValue({
     _tag: "Success",
@@ -65,6 +72,9 @@ vi.mock("@effect/atom-react", async (original) => ({
   ...(await original<typeof import("@effect/atom-react")>()),
   useAtomValue: (atom: unknown) =>
     atom === primaryServerKeybindingsAtom ? DEFAULT_RESOLVED_KEYBINDINGS : [],
+}));
+vi.mock("./sourceControlAppAccessToast", () => ({
+  suggestAppAccessForRemote: scopes.suggestAppAccess,
 }));
 vi.mock("./ProjectFavicon", async (original) => ({
   ...(await original<typeof import("./ProjectFavicon")>()),
@@ -107,7 +117,9 @@ vi.mock("../state/use-atom-command", () => ({
         ? scopes.addProject
         : command === projectEnvironment.moveThreadWorkspace
           ? scopes.moveWorkspace
-          : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+          : command === sourceControlEnvironment.startProjectClone
+            ? scopes.startProjectClone
+            : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   // Doubles as the add-project folder scan, which finds nothing to track.
@@ -125,7 +137,7 @@ vi.mock("../state/environments", async (original) => ({
         entry: { target: { _tag: "PrimaryConnectionTarget" } },
         serverConfig: {
           environment: { platform: { os: "linux" }, capabilities: { projectCloneTracking: true } },
-          settings: { addProjectBaseDirectory: "/workspace/" },
+          settings: { ...DEFAULT_SERVER_SETTINGS, addProjectBaseDirectory: "/workspace/" },
           newProjectsRoot: "/workspace/",
           providers: [],
         },
@@ -139,7 +151,7 @@ vi.mock("../state/environments", async (original) => ({
               entry: { target: { _tag: "BearerConnectionTarget", connectionId: "saved:remote" } },
               serverConfig: {
                 environment: { platform: { os: "linux" }, capabilities: {} },
-                settings: { addProjectBaseDirectory: "/remote/" },
+                settings: { ...DEFAULT_SERVER_SETTINGS, addProjectBaseDirectory: "/remote/" },
                 providers: scopes.remoteProviders,
               },
             },
@@ -214,6 +226,62 @@ async function submitProjectAdd(source: string, input: string, draftId?: DraftId
 }
 
 const environmentId = EnvironmentId.make("local");
+
+it("does not clone the suggested destination until a fresh Enter after the repository step", async () => {
+  setup();
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await submitProjectAdd("Git URL", "https://github.com/acme/demo.git");
+  const field = page.getByRole("combobox");
+  await expect.element(field).toHaveValue("/workspace/demo");
+  expect(scopes.startProjectClone).not.toHaveBeenCalled();
+
+  for (const composition of [
+    { repeat: true, isComposing: false, keyCode: 13, prevented: true },
+    { repeat: false, isComposing: true, keyCode: 13, prevented: false },
+    { repeat: false, isComposing: false, keyCode: 229, prevented: false },
+  ]) {
+    const { prevented, ...init } = composition;
+    const event = new KeyboardEvent("keydown", {
+      ...init,
+      key: "Enter",
+      code: "Enter",
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(() => field.element().dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(prevented);
+    expect(scopes.startProjectClone).not.toHaveBeenCalled();
+    expect(scopes.addProject).not.toHaveBeenCalled();
+    expect(scopes.openDraft).not.toHaveBeenCalled();
+    await expect.element(field).toHaveValue("/workspace/demo");
+  }
+
+  await act(() =>
+    field.element().dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true })),
+  );
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(scopes.startProjectClone).toHaveBeenCalledTimes(1));
+  expect(scopes.startProjectClone).toHaveBeenCalledWith({
+    environmentId,
+    input: {
+      projectId: expect.any(String),
+      title: "demo",
+      createdAt: expect.any(String),
+      remoteUrl: "https://github.com/acme/demo.git",
+      destinationPath: "/workspace/demo",
+    },
+  });
+  expect(scopes.suggestAppAccess).toHaveBeenCalledTimes(1);
+  expect(scopes.suggestAppAccess).toHaveBeenCalledWith(
+    environmentId,
+    "https://github.com/acme/demo.git",
+  );
+  await vi.waitFor(() => expect(scopes.openDraft).toHaveBeenCalledTimes(1));
+  expect(scopes.openDraft).toHaveBeenCalledWith(
+    scopeProjectRef(environmentId, ProjectId.make("project-cloned")),
+  );
+  expect(scopes.addProject).not.toHaveBeenCalled();
+});
 
 it("rejects a picked POSIX folder whose name ends in a space instead of adding its sibling", async () => {
   setup();
