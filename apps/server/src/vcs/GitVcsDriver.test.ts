@@ -2392,6 +2392,14 @@ it.effect("restores and deletes checkpoints inside populated submodules", () =>
       );
     }
     yield* driver.checkpoints.deleteCheckpointRefs({ cwd: root, checkpointRefs: [copyRef] });
+    // A symbolic checkpoint goes without the branch it names.
+    yield* git(root, ["update-ref", "refs/heads/kept", "HEAD"]);
+    yield* git(root, ["symbolic-ref", copyRef, "refs/heads/kept"]);
+    yield* driver.checkpoints.deleteCheckpointRefs({ cwd: root, checkpointRefs: [copyRef] });
+    assert.strictEqual(
+      (yield* git(root, ["rev-parse", "refs/heads/kept"])).stdout,
+      (yield* git(root, ["rev-parse", "HEAD"])).stdout,
+    );
     yield* fileSystem.writeFileString(files[2]!, "edited\n");
     assert.isFalse(yield* copyIfUnchanged);
     assert.isFalse(

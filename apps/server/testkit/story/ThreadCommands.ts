@@ -514,6 +514,19 @@ export const Thread = {
       }),
   }),
 
+  snooze: (threadId: ThreadId, snoozedUntil: string): CommandBuilder => ({
+    _tag: "CommandBuilder",
+    label: `thread.snooze (${snoozedUntil})`,
+    threadId,
+    build: (ctx, tid) =>
+      Effect.succeed({
+        type: "thread.snooze",
+        commandId: ctx.nextCommandId("snooze"),
+        threadId: tid,
+        snoozedUntil,
+      }),
+  }),
+
   /** `as` names the child thread so later steps can address it before its id is known. */
   delegate: (
     parentThreadId: ThreadId,
@@ -582,6 +595,7 @@ export const Thread = {
     index: number,
     remoteResultRunId: RunId,
     result: string,
+    openQuestionRequestIds?: ReadonlyArray<RuntimeRequestId>,
   ): CommandBuilder =>
     delegatedTaskCommand("completeRemote", parentThreadId, index, (ctx, projection, taskId) =>
       Effect.succeed({
@@ -592,6 +606,7 @@ export const Thread = {
         status: "completed" as const,
         result,
         remoteResultRunId,
+        ...(openQuestionRequestIds === undefined ? {} : { openQuestionRequestIds }),
         stoppedThere: "ran-out" as const,
       }),
     ),

@@ -91,7 +91,7 @@ function useSampleChipContent(): ThreadRowItemContent {
     environmentId: SAMPLE_ENVIRONMENT_ID,
     title,
     cacheNode: sampleThreadRowCacheNode(sampleNow),
-    titleClassName: "text-base font-t3-medium text-foreground",
+    titleClassName: "text-base text-foreground",
     project: {
       title: "t3code",
       projectIcon: { kind: "monogram", text: "T3", color: "blue" },

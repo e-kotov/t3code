@@ -1396,11 +1396,11 @@ describe("document preview contents", () => {
     );
   });
 
-  it("continues ODT numbering past markerless nested lists", async () => {
+  it("continues ODT numbering past markerless nested lists and inside them", async () => {
     const ns =
       'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"';
     const style =
-      '<text:list-style style:name="Numbered"><text:list-level-style-number text:level="1" text:start-value="2" style:num-format="1"/><text:list-level-style-number text:level="2" style:num-format="a"/></text:list-style>';
+      '<text:list-style style:name="Numbered"><text:list-level-style-number text:level="1" text:start-value="2" style:num-format="1"/><text:list-level-style-number text:level="2" style:num-format="a"/></text:list-style><text:list-style style:name="Fifth"><text:list-level-style-number text:level="2" text:start-value="5" style:num-format="a"/></text:list-style>';
     const nested =
       "<text:list><text:list-item><text:p>Subitem</text:p></text:list-item></text:list>";
     const archive = new JSZip().file(
@@ -1416,19 +1416,55 @@ describe("document preview contents", () => {
           <text:list-item text:start-value="19">${nested}</text:list-item>
           <text:list-item><text:p>Five</text:p></text:list-item>
         </text:list>
-        <text:list text:style-name="Numbered" text:continue-list="second">
+        <text:list text:style-name="Numbered" text:continue-list="second" xml:id="third">
           <text:list-item><text:p>Six</text:p></text:list-item>
-          <text:list-item text:start-value="7"><text:p>Seven</text:p>${nested}</text:list-item>
+          <text:list-item text:start-value="7"><text:p>Seven</text:p>${nested}
+          </text:list-item>
         </text:list>
-      </office:text></office:body></office:document-content>`.replaceAll(/>\s+</g, "><"),
+        <text:p>Note</text:p>
+        <text:list text:style-name="Numbered" text:continue-numbering="true">
+          <text:list-item>${nested}</text:list-item>
+        </text:list>
+        <text:list text:style-name="Numbered">
+          <text:list-item>${nested}${nested.replace("<text:list", '<text:list text:style-name="Fifth"')}</text:list-item>
+        </text:list>
+        <text:list text:style-name="Numbered" text:continue-list="third">
+          <text:list-item>${nested}</text:list-item>
+          <text:list-item><text:p>Eight</text:p>${nested}</text:list-item>
+        </text:list>
+      </office:text></office:body></office:document-content>`,
     );
     const result = await openDocument(archive, "odt");
     if (result.type !== "document") throw new Error("Expected document");
     const sublist = '<ol type="a"><li><p>Subitem</p></li></ol>';
-    expect(result.pages[0]!.html).toBe(
+    const continuedSublist = (start: number) => sublist.replace("<ol", `<ol start="${start}"`);
+    expect(result.pages[0]!.html.replaceAll(/>\s+</g, "><").trim()).toBe(
       `<ol start="3">${sublist}<li><p>Three</p></li>${sublist}<li><p>Four</p></li></ol>` +
         `<ol start="5">${sublist}<li><p>Five</p></li></ol>` +
-        `<ol start="6"><li><p>Six</p></li><li value="7"><p>Seven</p>${sublist}</li></ol>`,
+        `<ol start="6"><li><p>Six</p></li><li value="7"><p>Seven</p>${sublist}</li></ol><p>Note</p>` +
+        `<ol start="8">${continuedSublist(2)}</ol>` +
+        `<ol start="3">${sublist}${continuedSublist(5)}</ol>` +
+        `<ol start="8">${continuedSublist(3)}<li><p>Eight</p>${sublist}</li></ol>`,
+    );
+  });
+
+  it("starts an ODT sub-list again under a new item when Word marks it as continued", async () => {
+    // Word saves text:continue-numbering="true" on every sub-list, also on the first one of an item.
+    // The list in the text box shares the style and must not reset the count of the item around it.
+    const sublist = (...names: string[]) =>
+      `<text:list text:continue-numbering="true">${names.map((name) => `<text:list-item><text:p>${name}</text:p></text:list-item>`).join("")}</text:list>`;
+    const box =
+      '<draw:frame><draw:text-box><text:list text:style-name="LFO2" text:continue-numbering="true"><text:list-item><text:p>Boxed</text:p></text:list-item></text:list></draw:text-box></draw:frame>';
+    const archive = new JSZip().file(
+      "content.xml",
+      `<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"><office:automatic-styles><text:list-style style:name="LFO2"><text:list-level-style-number text:level="1" style:num-format="1"/><text:list-level-style-number text:level="2" style:num-format="i"/></text:list-style></office:automatic-styles><office:body><office:text><text:list text:style-name="LFO2"><text:list-item><text:p>One</text:p>${sublist("a", "b")}<text:p>Note${box}</text:p>${sublist("c")}</text:list-item><text:list-item><text:p>Two</text:p>${sublist("d")}</text:list-item></text:list><text:p>Break</text:p><text:list text:style-name="LFO2" text:continue-numbering="true"><text:list-item>${sublist("e")}</text:list-item><text:list-item><text:p>Three</text:p>${sublist("f")}</text:list-item></text:list></office:text></office:body></office:document-content>`,
+    );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    expect(result.pages[0]!.html.replace("<ol><li><p>Boxed</p></li></ol>", "")).toBe(
+      '<ol><li><p>One</p><ol type="i"><li><p>a</p></li><li><p>b</p></li></ol><p>Note</p><ol start="3" type="i"><li><p>c</p></li></ol></li>' +
+        '<li><p>Two</p><ol type="i"><li><p>d</p></li></ol></li></ol><p>Break</p>' +
+        '<ol start="3"><ol start="2" type="i"><li><p>e</p></li></ol><li><p>Three</p><ol type="i"><li><p>f</p></li></ol></li></ol>',
     );
   });
 
@@ -2018,6 +2054,46 @@ describe("document preview contents", () => {
     expect((await book.page(1)).title).toBe("Area and π");
   });
 
+  it("keeps the HTML labels Mermaid and draw.io put in an SVG in EPUB pages and pictures", async () => {
+    const label = (html: string) =>
+      `<foreignObject width="120" height="42"><div xmlns="http://www.w3.org/1999/xhtml">${html}</div></foreignObject>`;
+    const flowchart = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 42">${label('<p style="margin: 0">Show <br/>an error</p><script>alert(1)</script>')}${label('<input value="Field"/>')}<switch><foreignObject requiredExtensions="http://ns.adobe.com/AdobeIllustrator/10.0/"/><text>Artwork</text></switch></svg>`;
+    const archive = new JSZip()
+      .file(
+        "META-INF/container.xml",
+        '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
+      )
+      .file(
+        "book.opf",
+        `<package><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="flow.svg" media-type="image/svg+xml"/></manifest><spine><itemref idref="a"/></spine></package>`,
+      )
+      .file("flow.svg", flowchart)
+      .file(
+        "a.xhtml",
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="flow.svg" alt="Flow"/>${flowchart}</body></html>`,
+      );
+    const book = await openEpub(archive);
+    const { html, assets } = await book.page(0);
+    const picture = await (await fetch(assets[0]!)).text();
+    for (const url of assets) URL.revokeObjectURL(url);
+    expect(html).toContain('<div><p style="margin: 0">Show <br>an error</p></div></foreignObject>');
+    // The picture is its own XML document, so its HTML needs a namespace and closed tags.
+    const xhtml = 'xmlns="http://www.w3.org/1999/xhtml"';
+    expect(picture).toContain(
+      `<div ${xhtml}><p style="margin: 0" ${xhtml}>Show <br ${xhtml}/>an error</p></div></foreignObject>`,
+    );
+    // The preview writes a bare "disabled" on form controls, which would break the whole picture.
+    expect(html).toContain('<input value="Field" disabled>');
+    expect(picture).not.toContain("<input");
+    // Illustrator's private data comes before the artwork in a <switch>. Browsers must still skip it.
+    for (const markup of [html, picture]) {
+      expect(markup).toContain(
+        '<switch><foreignObject requiredExtensions="http://ns.adobe.com/AdobeIllustrator/10.0/"></foreignObject><text>Artwork</text></switch>',
+      );
+      expect(markup).not.toContain("alert");
+    }
+  });
+
   it("leaves the metadata, description and style sheet of an inline SVG out of EPUB chapter titles", async () => {
     // Inkscape saves RDF metadata in every SVG, Sketch a description and Illustrator a style sheet;
     // the page shows none of them.
@@ -2098,7 +2174,7 @@ describe("document preview contents", () => {
       )
       .file(
         "a.xhtml",
-        `<html xmlns="http://www.w3.org/1999/xhtml"><body><div writing-mode="vertical-rl" vector-effect="non-scaling-stroke">HTML</div><svg xmlns="http://www.w3.org/2000/svg"><text writing-mode="tb-rl">Visio</text><text writing-mode="vertical-rl">Modern</text><text writing-mode="url(https://example.invalid/track)">Remote</text><text writing-mode="url(local.png)">Local</text><text writing-mode="vertical-rl&quot; onload=&quot;alert(1)">Quote</text><text writing-mode="vertical-rl;fill:red" onload="alert(1)">Declaration</text><path d="M0,0 L10,10" vector-effect="non-scaling-stroke"/><text vector-effect="none">Vector none</text><text vector-effect=" non-scaling-stroke ">Vector spaced</text><text vector-effect="&#9;none&#10;">Vector ASCII</text><text vector-effect="&#160;none&#160;">Vector NBSP</text><text vector-effect="url(https://example.invalid/vector)">Vector remote</text><text vector-effect="url(local.png)">Vector local</text><text vector-effect="none&quot; onload=&quot;alert(1)">Vector quote</text><text vector-effect="non-scaling-size">Vector invalid</text><script>alert(1)</script><foreignObject><p>Foreign</p></foreignObject></svg></body></html>`,
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><div writing-mode="vertical-rl" vector-effect="non-scaling-stroke">HTML</div><svg xmlns="http://www.w3.org/2000/svg"><text writing-mode="tb-rl">Visio</text><text writing-mode="vertical-rl">Modern</text><text writing-mode="url(https://example.invalid/track)">Remote</text><text writing-mode="url(local.png)">Local</text><text writing-mode="vertical-rl&quot; onload=&quot;alert(1)">Quote</text><text writing-mode="vertical-rl;fill:red" onload="alert(1)">Declaration</text><path d="M0,0 L10,10" vector-effect="non-scaling-stroke"/><text vector-effect="none">Vector none</text><text vector-effect=" non-scaling-stroke ">Vector spaced</text><text vector-effect="&#9;none&#10;">Vector ASCII</text><text vector-effect="&#160;none&#160;">Vector NBSP</text><text vector-effect="url(https://example.invalid/vector)">Vector remote</text><text vector-effect="url(local.png)">Vector local</text><text vector-effect="none&quot; onload=&quot;alert(1)">Vector quote</text><text vector-effect="non-scaling-size">Vector invalid</text><script>alert(1)</script><foreignObject><p onclick="alert(1)">Foreign</p><script>alert(1)</script><iframe src="https://example.invalid/frame"></iframe><img src="https://example.invalid/track.png" onerror="alert(1)"/></foreignObject></svg></body></html>`,
       )
       .file(
         "drawing.svg",
@@ -2127,8 +2203,9 @@ describe("document preview contents", () => {
     expect(inline.html).toContain(
       "<text>Remote</text><text>Local</text><text>Quote</text><text>Declaration</text>",
     );
+    expect(inline.html).toContain("<foreignObject><p>Foreign</p>");
     expect(inline.html).not.toMatch(
-      /example\.invalid|local\.png|alert|onload|<script|<foreignObject/,
+      /example\.invalid|local\.png|alert|onload|onclick|onerror|<script|<iframe/,
     );
     expect(inline.assets).toEqual([]);
     const standalone = await book.page(1);

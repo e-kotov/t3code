@@ -380,9 +380,7 @@ it.effect.each(["running", "waiting"])(
           runId,
           restartCancelledBackgroundWork: [
             { kind: "subagent", label: "Sleeper (id agent-1)", id: "item:native", runId },
-            ...(status === "waiting"
-              ? [{ kind: "shell" as const, label: "ls", id: "item:shell", runId }]
-              : []),
+            { kind: "shell", label: "ls", id: "item:shell", runId },
           ],
         },
       ]);
@@ -793,6 +791,7 @@ it.effect.each([
           Layer.mock(ProjectionStore.ProjectionStoreV2)({
             endDeletedThreadProviderWork: Effect.void,
             getRecoveryThreadIds: () => Effect.succeed([threadId]),
+            getRun: () => Effect.undefined,
             getRuntimeRecoveryProjection: () => Effect.succeed(projection),
           }),
           Layer.mock(EventSink.EventSinkV2)({

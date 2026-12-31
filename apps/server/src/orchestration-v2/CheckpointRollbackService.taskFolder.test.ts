@@ -17,6 +17,7 @@ import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestratio
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -66,6 +67,7 @@ interface Options {
 interface State extends TaskFoldersTestState {
   readonly committed: Array<OrchestrationV2DomainEvent>;
   onRollbackThread?: () => Effect.Effect<void>;
+  onRecord?: () => Effect.Effect<void>;
 }
 
 const layerFor = (state: State) => {
@@ -148,7 +150,8 @@ const layerFor = (state: State) => {
             ),
           ),
         write: (input) =>
-          realSink.write(input).pipe(
+          Effect.suspend(() => state.onRecord?.() ?? Effect.void).pipe(
+            Effect.andThen(realSink.write(input)),
             Effect.tap(() =>
               Effect.sync(() => {
                 committed.splice(0, committed.length, ...input.events);
@@ -446,6 +449,9 @@ const taskFolderThread = Effect.fn(function* (state: State, options: Options) {
     onRollbackThread: (hook: () => Effect.Effect<void>) => {
       state.onRollbackThread = hook;
     },
+    onRecord: (hook: () => Effect.Effect<void>) => {
+      state.onRecord = hook;
+    },
     recorded,
     records,
     apply,
@@ -655,6 +661,142 @@ it.live("puts restored folders back when a later folder's restore fails", () =>
       assert.deepEqual(recorded.checkpoints.api, { 0: "ready", 1: "ready", 2: "ready" });
     }),
   ),
+);
+
+it.live("a failed rewind keeps edits made after an earlier rewind that could not be undone", () =>
+  withThread({ projectIsRepository: true }, (thread) =>
+    Effect.gen(function* () {
+      const { path, write, read, fileSystem, taskFolder } = thread;
+      // The second rewind has to restore the first repository before it fails on the last.
+      const first = taskFolder.repositories[0]!.worktreePath;
+      const last = taskFolder.repositories.at(-1)!.worktreePath;
+      const file = path.join(first, "a.txt");
+      const newer = path.join(first, "b.txt");
+      const lockOf = (cwd: string) =>
+        thread
+          .run(cwd, "rev-parse", "--git-path", "index.lock")
+          .pipe(Effect.map((lock) => path.resolve(cwd, lock)));
+      const firstLock = yield* lockOf(first);
+      const lastLock = yield* lockOf(last);
+      const edit = (contents: string) =>
+        Effect.all([write(file, contents), write(path.join(last, "a.txt"), contents)]);
+      yield* thread.turn(1, edit("1"));
+      yield* thread.turn(2, edit("2"));
+      // Locked after preflight, the first can be neither restored nor put back.
+      thread.onRollbackThread(() => write(firstLock, ""));
+      yield* thread.rewind(1, CommandId.make("command:rewind:first")).pipe(Effect.flip);
+      yield* fileSystem.remove(firstLock);
+      assert.equal(yield* read(file), "2");
+
+      yield* write(file, "newer edit");
+      yield* write(newer, "newer file");
+      yield* fileSystem.utimes(newer, 1, 1);
+      const written = (yield* fileSystem.stat(newer)).mtime;
+      thread.onRollbackThread(() => write(lastLock, ""));
+      yield* thread.rewind(1, CommandId.make("command:rewind:second")).pipe(Effect.flip);
+      // Removed by the restore and written again by the recovery, so the rewind reached it.
+      assert.notDeepEqual((yield* fileSystem.stat(newer)).mtime, written);
+
+      assert.deepEqual(yield* Effect.all([read(file), read(newer)]), ["newer edit", "newer file"]);
+
+      // The first attempt's snapshot stays until a rewind is recorded.
+      const preRewindFiles = thread
+        .run(first, "for-each-ref", "--format=%(refname)", "refs/t3")
+        .pipe(
+          Effect.map((refs) => refs.split("\n").filter((ref) => ref.includes("/pre-rewind"))),
+          Effect.flatMap(Effect.forEach((ref) => thread.run(first, "show", `${ref}:a.txt`))),
+        );
+      assert.deepEqual(yield* preRewindFiles, ["2"]);
+      yield* fileSystem.remove(lastLock);
+      thread.onRollbackThread(() => Effect.void);
+      const third = CommandId.make("command:rewind:third");
+      thread.onRecord(() => Effect.die("not recorded"));
+      assert.isTrue(Exit.isFailure(yield* thread.rewind(1, third).pipe(Effect.exit)));
+      assert.equal(yield* read(file), "1");
+      assert.deepEqual(yield* preRewindFiles, ["2"]);
+      thread.onRecord(() => Effect.void);
+      yield* thread.rewind(1, third);
+      assert.deepEqual(yield* Effect.all([read(file), read(newer)]), ["1", null]);
+      assert.deepEqual(yield* preRewindFiles, []);
+    }),
+  ),
+);
+
+/** A repository's file, and the snapshots kept of it, after two rewinds failed. */
+const fileAfterSecondFailure = (
+  firstSnapshot: "this request's" | "older server's" | "unreadable",
+) =>
+  withThread({ projectIsRepository: true }, (thread) =>
+    Effect.gen(function* () {
+      const { path, write, read, fileSystem, taskFolder } = thread;
+      // Repositories restore in the order the task folder lists them, and that order varies. The
+      // second rewind has to reach the first one before it fails on the last.
+      const first = taskFolder.repositories[0]!.worktreePath;
+      const last = taskFolder.repositories.at(-1)!.worktreePath;
+      const file = path.join(first, "a.txt");
+      const lockOf = (cwd: string) =>
+        thread
+          .run(cwd, "rev-parse", "--git-path", "index.lock")
+          .pipe(Effect.map((lock) => path.resolve(cwd, lock)));
+      const firstLock = yield* lockOf(first);
+      const lastLock = yield* lockOf(last);
+      const edit = (contents: string) =>
+        Effect.all([write(file, contents), write(path.join(last, "a.txt"), contents)]);
+      yield* thread.turn(1, edit("1"));
+      yield* thread.turn(2, edit("2"));
+      const requestId = CommandId.make("command:rewind:retried");
+      thread.onRollbackThread(() => write(firstLock, ""));
+      // Older servers named the snapshot without the request, as a rewind without an id does.
+      const firstRequest = firstSnapshot === "older server's" ? undefined : requestId;
+      yield* thread.rewind(1, firstRequest).pipe(Effect.flip);
+      yield* fileSystem.remove(firstLock);
+      const snapshots = thread
+        .run(first, "for-each-ref", "--format=%(refname)", "refs/t3")
+        .pipe(Effect.map((refs) => refs.split("\n").filter((ref) => ref.includes("/pre-rewind"))));
+      if (firstSnapshot === "unreadable") {
+        // Git still lists the ref, but no commit can be read from it.
+        const blob = yield* thread.run(first, "hash-object", "-w", "a.txt");
+        for (const ref of yield* snapshots) yield* thread.run(first, "update-ref", ref, blob);
+      }
+
+      // Stands in for a folder the first attempt left partly restored.
+      yield* write(file, "partly restored");
+      thread.onRollbackThread(() => write(lastLock, ""));
+      yield* thread.rewind(1, requestId).pipe(Effect.flip);
+
+      const kept = yield* Effect.forEach(yield* snapshots, (ref) =>
+        thread.run(first, "show", firstSnapshot === "unreadable" ? ref : `${ref}:a.txt`),
+      );
+      return { contents: yield* read(file), kept };
+    }),
+  );
+
+it.live("a retried rewind puts back the files from before its first attempt", () =>
+  Effect.gen(function* () {
+    assert.deepEqual(yield* fileAfterSecondFailure("this request's"), {
+      contents: "2",
+      kept: [],
+    });
+  }),
+);
+
+it.live("a retried rewind changes no files when its first snapshot is unreadable", () =>
+  Effect.gen(function* () {
+    assert.deepEqual(yield* fileAfterSecondFailure("unreadable"), {
+      contents: "partly restored",
+      kept: ["2"],
+    });
+  }),
+);
+
+// The older server's snapshot does not say which request took it, so it may predate newer edits.
+it.live("a rewind keeps an older server's snapshot without putting it back", () =>
+  Effect.gen(function* () {
+    assert.deepEqual(yield* fileAfterSecondFailure("older server's"), {
+      contents: "partly restored",
+      kept: ["2"],
+    });
+  }),
 );
 
 it.live("restores a task folder storage cleanup removed before rewinding it", () =>

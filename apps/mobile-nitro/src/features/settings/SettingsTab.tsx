@@ -154,6 +154,7 @@ export function SettingsTab() {
       <SettingsStack.Screen
         name="Access"
         component={AccessScreen}
+        getId={() => "Access"}
         options={{ title: m(msg("Sharing & access")) }}
       />
       <SettingsStack.Screen

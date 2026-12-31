@@ -513,9 +513,13 @@ export const layer: Layer.Layer<
               providerThreadTurns,
               restoreFiles,
             });
-      if (restoreFiles) {
-        yield* checkpoints.restore({ targets: restoreTargets, scopes: [scope, ...repositories] });
-      }
+      const restored = restoreFiles
+        ? yield* checkpoints.restore({
+            targets: restoreTargets,
+            scopes: [scope, ...repositories],
+            ...(input.requestId === undefined ? {} : { requestId: input.requestId }),
+          })
+        : null;
       // Lock against full-row thread writes that could restore the old native session after rollback.
       const committed = yield* threadCommands.withLock(
         input.threadId,
@@ -705,6 +709,8 @@ export const layer: Layer.Layer<
         ],
         { concurrency: 2, discard: true },
       );
+      // Not beside the others: both can delete refs in one submodule, and Git's lock fails one.
+      if (restored !== null) yield* restored.discardOlderSnapshots;
     }, Effect.scoped);
 
     return CheckpointRollbackServiceV2.of({
