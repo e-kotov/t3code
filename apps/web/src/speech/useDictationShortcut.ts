@@ -16,6 +16,25 @@ import { getTerminalFocusOwner } from "../lib/terminalFocus";
 import { backgroundVoiceInput } from "./voiceInputSession";
 
 const HOLD_THRESHOLD_MS = 300;
+// Only blocking dialog/sheet layers, not a closed popup or an ordinary menu.
+const MAIN_COMPOSER_MODAL_SELECTOR = [
+  '[role="dialog"][aria-modal="true"]',
+  '[data-slot="alert-dialog-popup"]:is([data-open],[data-ending-style])',
+  '[data-slot="command-dialog-popup"]:is([data-open],[data-ending-style])',
+  '[data-slot="dialog-popup"]:is([data-open],[data-ending-style])',
+  '[data-slot="media-dialog-popup"]:is([data-open],[data-ending-style])',
+  '[data-slot="sidebar"][data-mobile="true"]:is([data-open],[data-ending-style])',
+  '[data-slot="sheet-popup"]:is([data-open],[data-ending-style])',
+].join(",");
+
+function mainComposerCovered(view: Window): boolean {
+  return Array.from(view.document.querySelectorAll(MAIN_COMPOSER_MODAL_SELECTOR)).some(
+    (layer) =>
+      layer.closest('[hidden], [inert], [data-base-ui-inert], [aria-hidden="true"]') === null &&
+      layer.getClientRects().length > 0 &&
+      view.getComputedStyle(layer).visibility === "visible",
+  );
+}
 
 function shouldFinishDictationOnRelease(mode: "auto" | "hold" | "toggle", elapsedMs: number) {
   return mode === "hold" || (mode === "auto" && elapsedMs >= HOLD_THRESHOLD_MS);
@@ -23,6 +42,7 @@ function shouldFinishDictationOnRelease(mode: "auto" | "hold" | "toggle", elapse
 
 type SpeechActions = {
   available: boolean;
+  setup?: { open: boolean };
   state: VoiceInputState;
   start(): Promise<void>;
   stop(): Promise<void>;
@@ -252,6 +272,10 @@ export function useDictationShortcut(input: ShortcutInput) {
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat || (!canStart && speech.state.phase !== "recording")) return;
+      // A dialog covers the main composer (the untargeted editor), except its own voice setup.
+      const { targetRef, ownsFocus } = current.current;
+      const canBeCovered = !targetRef && !ownsFocus && !speech.setup?.open;
+      if (canStart && canBeCovered && mainComposerCovered(view)) return;
       // macOS may omit the previous non-modifier keyup while Command is held.
       endHold();
       holdGeneration += 1;

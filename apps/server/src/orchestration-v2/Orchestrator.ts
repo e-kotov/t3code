@@ -295,7 +295,7 @@ import {
   delegatedTaskProgress,
   delegatedTaskReportRuns,
   monitorUpdateRunIds,
-  subagentThreadTitle,
+  subagentTitleDetail,
 } from "@t3tools/provider-core/server/subagentProjection";
 import {
   forkableSourceRunStatusError,
@@ -5999,19 +5999,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }),
         );
       const blocker = blockingRequestExists
-        ? "is waiting on an approval or question. Answer it before settling."
+        ? "This thread is waiting on an approval or question. Answer it before settling."
         : runningRunExists
-          ? "is still running. Stop it before settling."
+          ? "This thread is still running. Stop it before settling."
           : queuedMessageExists
-            ? "has a queued message. Send it or remove it from the queue before settling."
+            ? "This thread has a queued message. Send it or remove it from the queue before settling."
             : awaitedSessionWorkExists
-              ? "is still running background agents or commands, and settling would end them. Wait for them to finish, or press Stop, then settle."
+              ? "This thread is still running background agents or commands, and settling would end them. Wait for them to finish, open the thread to stop them, or snooze it instead."
               : null;
       if (blocker !== null) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: `Thread ${command.threadId} ${blocker}`,
+          cause: blocker,
         });
       }
 
@@ -12253,12 +12253,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const taskTurnItemId = idAllocator.derive.delegatedTaskTurnItem({
         commandId: command.commandId,
       });
-      const taskTitle = subagentThreadTitle({
-        parentTitle: parentProjection.thread.title,
-        prompt: command.task,
-        ...(command.title === undefined ? {} : { title: command.title }),
-        ordinal: (yield* subagentCount(command.parentThreadId)) + 1,
-      });
+      const taskTitle = subagentTitleDetail(command.task, command.title);
       const childThread: OrchestrationV2AppThread = {
         ...makeSubagentChildThread({
           parentThread: parentProjection.thread,
@@ -12969,12 +12964,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const taskTurnItemId = idAllocator.derive.delegatedTaskTurnItem({
       commandId: command.commandId,
     });
-    const taskTitle = subagentThreadTitle({
-      parentTitle: parentProjection.thread.title,
-      prompt: command.task,
-      ...(command.title === undefined ? {} : { title: command.title }),
-      ordinal: (yield* subagentCount(command.parentThreadId)) + 1,
-    });
+    const taskTitle = subagentTitleDetail(command.task, command.title);
     const common = {
       threadId: command.parentThreadId,
       runId: parentRun.id,
@@ -15468,11 +15458,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ]);
     }
   });
-
-  const subagentCount = (threadId: ThreadId) =>
-    projectionStore
-      .getSubagentCount(threadId)
-      .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
 
   const loadProjectionForCommand = <K extends ProjectionRecordField>(
     command: OrchestrationV2ServerCommand,

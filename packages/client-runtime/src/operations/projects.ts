@@ -19,7 +19,10 @@ import {
   isAbsolutePath,
   isExplicitRelativePath,
   isHostPath,
+  isNetworkPath,
   newProjectFolderName,
+  normalizeProjectPathForDispatch,
+  workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
 import { parseUrl } from "@t3tools/shared/url";
 import { parseGitRemoteHost } from "@t3tools/source-control-core/shared/definition";
@@ -222,10 +225,16 @@ function knownProviderKind(
 export function normalizePastedCloneUrl(input: string, known?: KnownSourceControlHosts): string {
   // Commands with options, a target folder or a local path stay as typed.
   const command = input.trim();
-  const remote =
-    /^(git|gh[ \t]+repo)[ \t]+clone[ \t]+((?:https?:\/\/|ssh:\/\/|git:\/\/|git@)[^\s"'&;|<>`$()\\]+)$/.exec(
+  const candidate =
+    /^(git|gh[ \t]+repo)[ \t]+clone[ \t]+((?:https?:\/\/|ssh:\/\/|git:\/\/|[A-Za-z0-9_][A-Za-z0-9._-]*@)[^\s"'&;|<>`$()\\]+)$/.exec(
       command,
     );
+  // Custom SSH usernames are supported only for actual SCP-like remote URLs.
+  const remote =
+    candidate &&
+    (/^(?:https?|ssh|git):\/\//.test(candidate[2]!) || isScpLikeCloneUrl(candidate[2]!))
+      ? candidate
+      : null;
   // A gh clone URL names GitHub (or a known GitHub Enterprise host), not an arbitrary Git remote.
   const host = remote?.[1] !== "git" && remote?.[2] ? parseGitRemoteHost(remote[2]) : null;
   const githubHost =
@@ -343,12 +352,12 @@ export function getAddProjectInitialQuery(baseDirectory: string | null | undefin
  * so this is the `/`-separated folder the project opens at once cloned ("" when none).
  */
 export function projectSubdirectory(repositoryRoot: string | undefined, workspaceRoot: string) {
-  if (!repositoryRoot) return "";
-  const prefix = repositoryRoot.replace(/[\\/]+$/, "");
-  const rest = workspaceRoot.slice(prefix.length);
-  return workspaceRoot.startsWith(prefix) && /^[\\/]/.test(rest)
-    ? rest.slice(1).replaceAll("\\", "/")
-    : "";
+  // `workspaceRelativeFilePath` only folds case on a forward-slash UNC root when the path uses `\\`.
+  const project = normalizeProjectPathForDispatch(
+    isNetworkPath(workspaceRoot) ? `\\\\${workspaceRoot.slice(2)}` : workspaceRoot,
+  );
+  const relative = workspaceRelativeFilePath(project, repositoryRoot);
+  return relative === null || relative === "." ? "" : relative;
 }
 
 export function getCloneDirectoryName(repositoryOrRemoteUrl: string | null | undefined): string {

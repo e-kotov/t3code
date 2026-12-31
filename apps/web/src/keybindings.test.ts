@@ -12,6 +12,7 @@ import type {
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts/keybindings";
 import {
+  findBarStepFromKey,
   findStepFromShortcut,
   formatShortcutLabel,
   isRichTextBoldShortcut,
@@ -768,6 +769,25 @@ describe("findStepFromShortcut", () => {
     assert.isNull(findStepFromShortcut(event({ key: "g", ctrlKey: true }), "MacIntel"));
     assert.strictEqual(findStepFromShortcut(event({ key: "g", ctrlKey: true }), "Win32"), 1);
     assert.isNull(findStepFromShortcut(event({ key: "g", metaKey: true }), "Win32"));
+  });
+});
+
+describe("findBarStepFromKey", () => {
+  it("leaves Mod+G to the existing global chat shortcut", () => {
+    const input = {} as HTMLInputElement;
+    const event: Partial<KeyboardEvent> = { key: "g", code: "KeyG", ctrlKey: true, target: input };
+    assert.strictEqual(findBarStepFromKey(event as KeyboardEvent, input), null);
+  });
+  it.each([
+    [{}, 1],
+    [{ shiftKey: true }, -1],
+    [{ metaKey: true }, null],
+    [{ ctrlKey: true }, null],
+    [{ altKey: true }, null],
+  ] as const)("handles Enter in the find input with %o", (modifiers, expected) => {
+    const input = {} as HTMLInputElement;
+    const key: Partial<KeyboardEvent> = { key: "Enter", target: input, ...modifiers };
+    assert.strictEqual(findBarStepFromKey(key as KeyboardEvent, input), expected);
   });
 });
 

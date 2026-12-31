@@ -1532,3 +1532,1084 @@ Genuine merge of the pinned range; retain the fork's prior exclusions and local 
 - `packages/contracts/src/ipc.ts`
 
 All other commits in the pinned range are integrated as scoped changes. No change to release workflows, mobile source, quota recovery, or permissions is in this range.
+
+## Range 4 — 40 commits after `0bee2e3f2c97c69f42378a0a1f344b17f18e0871` through `554d7cfc11964e1e21c1a0969101e737d162bb45`
+
+This is a genuine ancestry merge. The following source changes are consciously withheld from the resulting tree, not represented as implemented.
+
+### [2cd61335](https://github.com/pingdotgg/t3code/commit/2cd613357e5323c8d42abb5c95c727c015a2ec08) — fix(server): prevent stuck delegates and unwanted retries after usage limits (#69051)
+
+**Excluded.** Preserve the fork's current usage-limit recovery, account attribution, provider contracts and migration sequence. The owner paused quota-reset work; this 38-path lifecycle change is excluded rather than silently reopening it. Revisit only with explicit authorization and end-to-end account/retry/migration tests.
+
+- `apps/server/src/mcp/OrchestratorMcpService.test.ts`
+- `apps/server/src/mcp/OrchestratorMcpService.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+- `apps/server/src/orchestration-v2/DelegateLaunches.ts`
+- `apps/server/src/orchestration-v2/EffectWorker.test.ts`
+- `apps/server/src/orchestration-v2/LimitRecoveryRequest.ts`
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.test.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.ts`
+- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`
+- `apps/server/src/orchestration-v2/RestartBackgroundNote.ts`
+- `apps/server/src/orchestration-v2/RunExecutionService.ts`
+- `apps/server/src/orchestration-v2/ThreadManagementService.ts`
+- `apps/server/src/orchestration-v2/UsageLimitRecoveryWorker.test.ts`
+- `apps/server/src/orchestration-v2/runtimeLayer.test.ts`
+- `apps/server/src/orchestration-v2/usageLimitRecovery.ts`
+- `apps/server/src/persistence/Migrations.ts`
+- `apps/server/src/persistence/Migrations/192_RunInstanceExecutionOrder.ts`
+- `apps/server/src/provider/ClaudeCapabilitiesProbe.test.ts`
+- `apps/server/src/provider/ClaudeProvider.ts`
+- `apps/server/src/provider/Drivers/ClaudeDriver.ts`
+- `apps/server/src/provider/Drivers/ClaudeHome.ts`
+- `apps/server/src/provider/Drivers/ClaudeSkills.ts`
+- `apps/server/src/provider/ProviderInstanceRegistry.test.ts`
+- `apps/server/src/provider/testing/ProviderInstanceRegistryLive.fixture.mjs`
+- `apps/server/src/usage/UsageLimitSources.ts`
+- `apps/server/stories/DelegatedTasks.story.ts`
+- `docs/user/thread-sidebar.md`
+- `packages/contracts/src/orchestrationV2.ts`
+- `packages/provider-core/src/server/ProviderAdapter.ts`
+- `packages/provider-core/src/server/driver.ts`
+- `packages/provider-core/src/server/managedProvider.ts`
+- `packages/provider-core/src/server/subagentProjection.ts`
+- `packages/provider-core/src/server/usageLimits.ts`
+- `packages/shared/src/orchestrationV2ThreadError.ts`
+- `packages/shared/src/usageLimits.ts`
+
+### [0fbb68de](https://github.com/pingdotgg/t3code/commit/0fbb68de8786ffea3ce452dfac3225545794355e) — fix(client-runtime): prevent adopted resume replacements from hanging (#69361)
+
+**Excluded.** Retain the fork's adopted connection/replacement lifecycle; the upstream resume change depends on an earlier omitted direct/LAN connection flow and conflicts with existing connection stories. Revisit with route-policy and reconnect tests.
+
+- `packages/client-runtime/src/connection/supervisor.ts`
+- `packages/client-runtime/stories/ConnectionLifecycle.story.ts`
+
+### [097aa75a](https://github.com/pingdotgg/t3code/commit/097aa75a4bccfcb40103b59d3fb77261035834e9) — fix(clients): a search result for an early message opens at that message in a recently left thread (#69600)
+
+**Excluded.** The upstream environment-thread search change depends on lifecycle and open-window semantics not present in the retained fork's subscription API. Preserve owner-thread search, existing live updates, traffic accounting and subscription lifetime; revisit with open/close/reconnect and early-result navigation tests.
+
+- `packages/client-runtime/src/state/environmentThreads.ts`
+- `packages/client-runtime/src/state/threads-sync.test.ts`
+
+### [84476889](https://github.com/pingdotgg/t3code/commit/844768897b38e5ec97ff88527dc38a92228f1f95) — perf(claude): live command output no longer searches every checkout's folder (#69597)
+
+**Excluded.** The Claude live-tail directory discovery change conflicts with the fork's adapter and retained output recovery implementation. Revisit with exact account/directory isolation, working directory, tail restart, and stale output tests.
+
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeTaskOutputTail.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeTaskOutputTail.ts`
+
+### [ee93157c](https://github.com/pingdotgg/t3code/commit/ee93157c1437f303c524f0891486a131d5090aee) — fix(copilot): stopping or rewinding a thread clears its background shells (#69366)
+
+**Excluded.** The Copilot shell stop/rewind implementation can proceed with restore while an acknowledged shell is still running: its second check excludes stopped IDs, and empty initial running state skips that check. Preserve the current fork restore/cancellation path pending a late-running shell regression.
+
+- `packages/provider-copilot/src/server/adapter.test.ts`
+- `packages/provider-copilot/src/server/adapter.ts`
+
+### [cf38a83c](https://github.com/pingdotgg/t3code/commit/cf38a83c81afdbf39d8ebae1eea8279feee3c102) — perf(server): queued messages wait less for the last turn's checkpoint on a busy server (#69595)
+
+**Excluded.** Retain checkpoint capture/restore handling rather than accepting a new background checkpoint scheduling path atop the omitted ignored-file and index restore work. Revisit with staging, ignored files and nested repository isolation tests.
+
+- `apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts`
+- `apps/server/src/orchestration-v2/CheckpointService.ts`
+- `apps/server/src/vcs/GitVcsDriver.ts`
+- `apps/server/src/vcs/VcsDriverRegistry.ts`
+- `apps/server/src/vcs/VcsProjectConfig.ts`
+- `apps/server/src/vcs/checkpointCaptureIndex.ts`
+
+### [83352603](https://github.com/pingdotgg/t3code/commit/83352603eee1b54632c78d5641ca3630a121845a) — fix(clients): dictation mic no longer disappears when its machine is offline (#69319)
+
+**Excluded.** The offline dictation UI clears the disabled state whenever destinationDisconnected is true, although that state includes operation permission, project, approval and custom-answer restrictions. Preserve fork availability/permission gates and held native composer state; revisit with a non-actionable offline explanation and native/desktop tests.
+
+- `apps/mobile-nitro/src/features/thread/dictation.ts`
+- `apps/mobile-nitro/src/features/voice/voiceSession.ts`
+- `apps/mobile-nitro/src/state/voice.ts`
+- `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`
+- `apps/mobile/src/features/voice-input/useVoiceInputController.ts`
+- `apps/mobile/src/features/voice-input/voiceDestination.test.ts`
+- `apps/mobile/src/features/voice-input/voiceDestination.ts`
+- `apps/mobile/src/i18n/translations/de.json`
+- `apps/mobile/src/i18n/translations/en.json`
+- `apps/mobile/src/i18n/translations/es.json`
+- `apps/mobile/src/i18n/translations/fr.json`
+- `apps/mobile/src/i18n/translations/ja.json`
+- `apps/mobile/src/i18n/translations/ko.json`
+- `apps/mobile/src/i18n/translations/pl.json`
+- `apps/mobile/src/i18n/translations/pt-BR.json`
+- `apps/mobile/src/i18n/translations/ru.json`
+- `apps/mobile/src/i18n/translations/sv.json`
+- `apps/mobile/src/i18n/translations/zh.json`
+- `apps/web/src/components/chat/AssistantCitationChip.browser.test.tsx`
+- `apps/web/src/components/chat/ChatComposer.tsx`
+- `apps/web/src/components/settings/VoiceSettingsPanel.tsx`
+- `apps/web/src/i18n/translations/de.json`
+- `apps/web/src/i18n/translations/en.json`
+- `apps/web/src/i18n/translations/es.json`
+- `apps/web/src/i18n/translations/fr.json`
+- `apps/web/src/i18n/translations/ja.json`
+- `apps/web/src/i18n/translations/ko.json`
+- `apps/web/src/i18n/translations/pl.json`
+- `apps/web/src/i18n/translations/pt-BR.json`
+- `apps/web/src/i18n/translations/ru.json`
+- `apps/web/src/i18n/translations/sv.json`
+- `apps/web/src/i18n/translations/zh.json`
+- `apps/web/src/speech/useEnvironmentSpeechInput.browser.test.tsx`
+- `apps/web/src/speech/useEnvironmentSpeechInput.ts`
+- `packages/client-runtime/src/voice-input/destination.ts`
+- `packages/client-runtime/src/voice-input/index.ts`
+
+### [7df3dd79](https://github.com/pingdotgg/t3code/commit/7df3dd79a1ae673be440de9a9e76f9917c4c5149) — fix(connect): phones reconnect over the LAN while the internet is down (#69572)
+
+**Excluded.** The Connect LAN fallback would introduce token persistence, route and permission lifecycle changes atop previously omitted direct/LAN connection work. Preserve existing authentication and connection behavior pending complete reconnect/revocation tests.
+
+- `apps/mobile-nitro/src/connection/storage.ts`
+- `apps/mobile/src/connection/storage.ts`
+- `apps/web/src/connection/storage.ts`
+- `packages/client-runtime/src/authorization/service.ts`
+- `packages/client-runtime/src/authorization/tokenStore.ts`
+- `packages/client-runtime/src/platform/storageDocument.test.ts`
+- `packages/client-runtime/src/platform/storageDocument.ts`
+- `packages/client-runtime/stories/Authorization.story.ts`
+- `packages/client-runtime/testkit/FakePlatform.ts`
+- `packages/client-runtime/testkit/story/Connection.ts`
+
+### [f44dc266](https://github.com/pingdotgg/t3code/commit/f44dc266bebe6c2a4387581b5699002aa0a004e8) — docs(agents): tell agents to protect speed, running work and simple UI (#65229)
+
+**Excluded.** Retain fork-owned agent/review instructions and trust policy rather than importing upstream instruction changes into this sync.
+
+- `.coderabbit.config.ts`
+- `.github/pull_request_template.md`
+- `AGENTS.md`
+
+### [65195cd5](https://github.com/pingdotgg/t3code/commit/65195cd505c79df5a010fcf5871de7a9f557584c) — fix(antigravity): /compact no longer hangs while a background command runs (#69607)
+
+**Excluded.** The Antigravity background-shell compaction change conflicts with previously retained provider outcome and timeout tests. Revisit with exact adapter lifecycle proof; do not broaden account/quota recovery.
+
+- `apps/server/src/orchestration-v2/Adapters/AntigravityAdapter.test.ts`
+- `apps/server/src/provider/acp/AntigravityChildWork.ts`
+- `apps/server/src/provider/acp/AntigravityTurnOutcome.test.ts`
+- `apps/server/src/provider/acp/AntigravityTurnOutcome.ts`
+
+### [6e9e48cc](https://github.com/pingdotgg/t3code/commit/6e9e48ccb4560914e9bd1013ead8555a9d5b0437) — perf(server): database transactions wait for fewer event loop turns (#69596)
+
+**Excluded.** The worker optimization can silently report a successful read-only transaction after its real COMMIT fails: a read-only database permits TEMP writes, including deferred foreign keys. A disposable Node SQLite fixture reproduced a deferred COMMIT failure and rollback. The new fire-and-forget worker end handler catches and discards that failure. Preserve the existing transaction completion contract pending an explicit failing-commit regression and worker reply/error propagation.
+
+- `apps/server/src/orchestration-v2/EventSink.test.ts`
+- `apps/server/src/orchestration-v2/EventSink.ts`
+- `packages/shared/src/nodeSqliteClient.test.ts`
+- `packages/shared/src/nodeSqliteClient.ts`
+
+### [d26efd84](https://github.com/pingdotgg/t3code/commit/d26efd848911447323d206c9d601be94a5daaac2) — docs: trim five contributor READMEs and correct Nitro setup (#69628)
+
+**Excluded.** Retain the fork's mobile/relay contributor READMEs and setup instructions rather than removing fork release/setup information with upstream documentation trimming.
+
+- `apps/mobile-nitro/README.md`
+- `evals/mcp-tool-use/README.md`
+- `infra/relay/README.md`
+- `packages/client-runtime/README.md`
+- `packages/terminal-ghostty/src/README.md`
+
+### [e5d4c512](https://github.com/pingdotgg/t3code/commit/e5d4c512968872c038b1e53ecfea56a836cf7e12) — fix(providers): a follow-up no longer lists background work that already ended (#69329)
+
+**Excluded.** The provider background-work settled/lost lifecycle depends on previously omitted recovery and replay changes; retain the fork's existing provider behavior pending end-to-end provider tests.
+
+- `apps/server/replays/Muse.replay.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/AcpRegistryAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+- `apps/server/src/orchestration-v2/Adapters/MuseAdapter.testkit.ts`
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `apps/server/testkit/fixtures/shared.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+- `packages/provider-cursor/src/server/adapter.test.ts`
+- `packages/provider-cursor/src/server/adapter.ts`
+- `packages/provider-muse/src/server/adapter.test.ts`
+- `packages/provider-muse/src/server/adapter.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+- `packages/provider-testing/src/adapterHarness.ts`
+
+### [5322e3fa](https://github.com/pingdotgg/t3code/commit/5322e3fa1ff56f8d47dc9551124990c2195af6d9) — fix: open the selected repository’s diff in multi-repo threads (#69634)
+
+**Excluded.** The multi-repo diff selection implementation conflicts with retained mobile review sections and desktop diff storage. Preserve current fork picker/diff routing, access checks and selected repository semantics until a focused adaptation is tested across both clients.
+
+- `apps/mobile-nitro/src/features/files/threadWorkspace.ts`
+- `apps/mobile-nitro/src/features/review/ThreadReviewScreen.tsx`
+- `apps/mobile-nitro/src/features/thread/git/GitOverviewScreen.tsx`
+- `apps/mobile-nitro/src/features/thread/git/threadGit.ts`
+- `apps/mobile-nitro/src/features/thread/git/useThreadGitMenu.ts`
+- `apps/mobile/src/features/review/ReviewSheet.tsx`
+- `apps/mobile/src/features/review/useReviewSections.ts`
+- `apps/mobile/src/features/threads/ThreadGitControls.tsx`
+- `apps/mobile/src/features/threads/git/GitOverviewSheet.tsx`
+- `apps/mobile/src/features/threads/git/ThreadRepositoryRows.tsx`
+- `apps/mobile/src/i18n/translations/de.json`
+- `apps/mobile/src/i18n/translations/en.json`
+- `apps/mobile/src/i18n/translations/es.json`
+- `apps/mobile/src/i18n/translations/fr.json`
+- `apps/mobile/src/i18n/translations/ja.json`
+- `apps/mobile/src/i18n/translations/ko.json`
+- `apps/mobile/src/i18n/translations/pl.json`
+- `apps/mobile/src/i18n/translations/pt-BR.json`
+- `apps/mobile/src/i18n/translations/ru.json`
+- `apps/mobile/src/i18n/translations/sv.json`
+- `apps/mobile/src/i18n/translations/zh.json`
+- `apps/mobile/src/state/thread-git-target.ts`
+- `apps/web/src/components/ChatView.tsx`
+- `apps/web/src/components/DiffPanel.browser.test.tsx`
+- `apps/web/src/components/DiffPanel.tsx`
+- `apps/web/src/components/DiffPanelShell.tsx`
+- `apps/web/src/components/GitActionsControl.tsx`
+- `apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx`
+- `apps/web/src/components/chat/ThreadDetailsPanel.tsx`
+- `apps/web/src/components/chat/ThreadRepositorySections.tsx`
+- `apps/web/src/components/chat/useRightPanelActions.ts`
+- `apps/web/src/diffPanelStore.test.ts`
+- `apps/web/src/diffPanelStore.ts`
+- `apps/web/src/lib/openPullRequestLink.browser.test.tsx`
+- `packages/client-runtime/src/state/threadRepositories.test.ts`
+- `packages/client-runtime/src/state/threadRepositories.ts`
+
+### [90def435](https://github.com/pingdotgg/t3code/commit/90def435a20d6e4d2172737b724c38a1d2a70888) — fix(mobile-nitro): keep the chat still when selecting text on Android (#69265)
+
+**Excluded.** The Android native text-selection scrolling change depends on held native input/search lifecycle behavior and introduces new native plugin/package paths. Retain the last tested native UI; revisit with actual Android editing and selection fixtures.
+
+- `apps/mobile-nitro/Modules/T3Markdown/android/src/main/java/com/margelo/nitro/app/t3markdown/MarkdownBlocks.kt`
+- `apps/mobile/app.config.ts`
+- `apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3ScrollViewPackage.kt`
+- `apps/mobile/plugins/withAndroidScrollView.cjs`
+
+### [5704ac8d](https://github.com/pingdotgg/t3code/commit/5704ac8d7d1db9c23158076fe4b4033a8efa4cd8) — fix(mobile): iOS no longer crashes drawing SVGs that mask filtered content (#69435)
+
+**Excluded.** Keep the fork's pinned signed native dependency versions and existing SVG patch until an isolated iOS SVG regression and lockfile build can be verified.
+
+- `patches/react-native-svg@15.16.1.patch`
+- `pnpm-lock.yaml`
+
+### [6cea9a69](https://github.com/pingdotgg/t3code/commit/6cea9a69f1a5d25bec7ed54161a76d31edef778f) — fix(mobile): Vite upgrades no longer stop over-the-air updates (#65461)
+
+**Excluded.** The OTA Vite peer and workspace changes conflict with the fork's current native dependency resolution and signed build pins. Preserve the lockfile/workspace and OTA release behavior pending actual native build/OTA compatibility proof.
+
+- `pnpm-lock.yaml`
+- `pnpm-workspace.yaml`
+
+### [d520631c](https://github.com/pingdotgg/t3code/commit/d520631ca2158b7ebb624789555403e94ee4cf7d) — fix(mobile): prevent Android crashes on nested SVG filters (#69615)
+
+**Excluded.** Keep the fork's existing native SVG patch and signed dependency pins until nested Android SVG filtering is verified in a dedicated native build.
+
+- `patches/react-native-svg@15.16.1.patch`
+- `pnpm-lock.yaml`
+
+### [3c51431c](https://github.com/pingdotgg/t3code/commit/3c51431c70e082c3059d3904c0eb15e35bbf0381) — chore(mobile): bump app version to 2.6.4
+
+**Excluded.** Keep fork-controlled release/version identity; do not import upstream mobile version-bump metadata independently of the fork's release workflow.
+
+- `apps/mobile/app.config.ts`
+
+### Adapted and overlap-preserving changes
+
+- [1fad5d0e](https://github.com/pingdotgg/t3code/commit/1fad5d0ed9430d7a50e2147b3dee8b7ed9139468): truncate the handoff title using the fork's existing Unicode-safe grapheme helpers; preserve imported-message schemas, access checks and existing handoff behavior.
+- [bcd853b4](https://github.com/pingdotgg/t3code/commit/bcd853b4): replay the independent modifier/middle-click repository-link correction atop the retained multi-repo diff implementation.
+- [7cb5e27f](https://github.com/pingdotgg/t3code/commit/7cb5e27f): replay the exact app-owned subagent naming/count optimization over the retained quota, replay and lifecycle files, without importing those excluded changes.
+- [e3d00e69](https://github.com/pingdotgg/t3code/commit/e3d00e69): add canonical mobile settings/license aliases, retain fork-defined built-in Tailscale and Device Utilities routes.
+- [ff1c5d10](https://github.com/pingdotgg/t3code/commit/ff1c5d10): replay the independent empty-command title correction over the retained Claude recovery/output source.
+
+All remaining commits in this pinned range are scoped integrations. Native Android terminal changes require actual hosted signed native validation; no claim of native GUI validation is made here.
+
+## Range 5 — 40 commits after `554d7cfc11964e1e21c1a0969101e737d162bb45` through `4f52049cd197d98b76f2fe79dfbdc0837bec362b`
+
+This genuine ancestry merge retains the following excluded source changes, not represented as implemented.
+
+### [3edc1ee3](https://github.com/pingdotgg/t3code/commit/3edc1ee33f19285062a49ad247d04c23997a84a8) — chore(settings): label the hidden Labs section "REALLY EARLY BE WARNED" (#69660)
+
+**Excluded.** The fork intentionally removed upstream hiddenSettings.ts and retains its own Labs controls and translation catalog. Importing the upstream hidden-setting rename restores a deleted mount and changes fork labels; preserve the fork's Labs UI.
+
+- `apps/mobile/src/i18n/translations/de.json`
+- `apps/mobile/src/i18n/translations/en.json`
+- `apps/mobile/src/i18n/translations/es.json`
+- `apps/mobile/src/i18n/translations/fr.json`
+- `apps/mobile/src/i18n/translations/ja.json`
+- `apps/mobile/src/i18n/translations/ko.json`
+- `apps/mobile/src/i18n/translations/pl.json`
+- `apps/mobile/src/i18n/translations/pt-BR.json`
+- `apps/mobile/src/i18n/translations/ru.json`
+- `apps/mobile/src/i18n/translations/sv.json`
+- `apps/mobile/src/i18n/translations/zh.json`
+- `apps/web/src/i18n/translations/de.json`
+- `apps/web/src/i18n/translations/en.json`
+- `apps/web/src/i18n/translations/es.json`
+- `apps/web/src/i18n/translations/fr.json`
+- `apps/web/src/i18n/translations/ja.json`
+- `apps/web/src/i18n/translations/ko.json`
+- `apps/web/src/i18n/translations/pl.json`
+- `apps/web/src/i18n/translations/pt-BR.json`
+- `apps/web/src/i18n/translations/ru.json`
+- `apps/web/src/i18n/translations/sv.json`
+- `apps/web/src/i18n/translations/zh.json`
+- `packages/client-runtime/src/hiddenSettings.ts`
+
+### [fef5e73d](https://github.com/pingdotgg/t3code/commit/fef5e73d5402b74b3132d34131c6020e51ccf5ad) — fix(shared): a variable in code no longer becomes a skill chip (#69377)
+
+**Excluded.** The Markdown code/skill change also rewrites dispatch across Claude, Codex, ACP, Pi, Copilot, Cursor and OpenCode and changes Pi's interprocess inline-context argument protocol. It conflicts with the fork's Pi provider adapter and existing composer token/link rules; preserve compatible prompt dispatch pending cross-provider tests.
+
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts`
+- `apps/server/src/provider/Drivers/ClaudeSkillDispatch.test.ts`
+- `apps/server/src/provider/Drivers/ClaudeSkillDispatch.ts`
+- `packages/provider-acp-registry/src/server/adapter.ts`
+- `packages/provider-acp-registry/src/server/devinAcp.ts`
+- `packages/provider-copilot/src/server/adapter.ts`
+- `packages/provider-cursor/src/server/skills.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+- `packages/provider-pi/src/server/adapter.test.ts`
+- `packages/provider-pi/src/server/adapter.ts`
+- `packages/provider-pi/src/server/mcpExtension.ts`
+- `packages/provider-pi/src/server/mcpExtensionSource.test.ts`
+- `packages/shared/src/composerInlineTokens.test.ts`
+- `packages/shared/src/composerInlineTokens.ts`
+- `packages/shared/src/inlineSkills.test.ts`
+- `packages/shared/src/inlineSkills.ts`
+- `packages/shared/src/markdownLinks.ts`
+
+### [1c8701cb](https://github.com/pingdotgg/t3code/commit/1c8701cb550774b3e7d231e01dce117cd903266a) — feat(chat): let users stop the current turn to send a queued skill (#69653)
+
+**Excluded.** Do not introduce a new queue-promotion contract that interrupts a particular running attempt to send a skill. Retain the fork's current queued send/steer safety and explicit approval controls; revisit with native and desktop stale-attempt, cancellation and ownership tests.
+
+- `apps/mobile-nitro/src/features/thread/QueueSheet.tsx`
+- `apps/mobile/src/features/threads/ThreadQueueControl.tsx`
+- `apps/mobile/src/i18n/translations/de.json`
+- `apps/mobile/src/i18n/translations/en.json`
+- `apps/mobile/src/i18n/translations/es.json`
+- `apps/mobile/src/i18n/translations/fr.json`
+- `apps/mobile/src/i18n/translations/ja.json`
+- `apps/mobile/src/i18n/translations/ko.json`
+- `apps/mobile/src/i18n/translations/pl.json`
+- `apps/mobile/src/i18n/translations/pt-BR.json`
+- `apps/mobile/src/i18n/translations/ru.json`
+- `apps/mobile/src/i18n/translations/sv.json`
+- `apps/mobile/src/i18n/translations/zh.json`
+- `apps/server/src/mcp/toolkits/thread/handlers.ts`
+- `apps/server/src/mcp/toolkits/thread/tools.ts`
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/UserFacingErrors.ts`
+- `apps/server/stories/SteeringAndStop.story.ts`
+- `apps/server/testkit/story/ThreadCommands.ts`
+- `apps/web/src/components/chat/QueuedRunsControl.browser.test.tsx`
+- `apps/web/src/components/chat/QueuedRunsControl.tsx`
+- `apps/web/src/components/chat/queuedMessageEdit.ts`
+- `apps/web/src/components/chat/useQueuedRunEdit.ts`
+- `apps/web/src/components/chat/useSendQueuedRun.ts`
+- `apps/web/src/i18n/translations/de.json`
+- `apps/web/src/i18n/translations/en.json`
+- `apps/web/src/i18n/translations/es.json`
+- `apps/web/src/i18n/translations/fr.json`
+- `apps/web/src/i18n/translations/ja.json`
+- `apps/web/src/i18n/translations/ko.json`
+- `apps/web/src/i18n/translations/pl.json`
+- `apps/web/src/i18n/translations/pt-BR.json`
+- `apps/web/src/i18n/translations/ru.json`
+- `apps/web/src/i18n/translations/sv.json`
+- `apps/web/src/i18n/translations/zh.json`
+- `packages/client-runtime/src/operations/commands.ts`
+- `packages/client-runtime/src/state/threadExecution.ts`
+- `packages/contracts/src/orchestrationV2.ts`
+
+### [eb36417d](https://github.com/pingdotgg/t3code/commit/eb36417db80a26f263c492ae58388008dfc9956d) — perf(server): finishing a delegated task no longer counts every message in the parent thread (#69432)
+
+**Excluded.** The delegated-completion optimization changes message ID allocation ordinals from actual message counts to cohort generations. Preserve the current fork's delegated wake/cancellation lifecycle and deterministic ID behavior while omitted earlier completion changes remain; revisit with restart/duplicate generation replay tests.
+
+- `apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts`
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+
+### [f0f5d018](https://github.com/pingdotgg/t3code/commit/f0f5d018aa6dc52df7f0175d2dd0dca2b20d8d51) — fix(server): count thread reads and distinguish missing ID errors (#69625)
+
+**Excluded.** Includes new thread-read analytics and event projection, and conflicts with existing MCP access error handling. Explicitly preserve the fork's telemetry policy and access behavior; consider missing-ID wording separately if it can be ported with no analytic events.
+
+- `apps/server/src/mcp/McpHttpServer.ts`
+- `apps/server/src/mcp/ToolFailures.ts`
+- `apps/server/src/mcp/threadAccess.ts`
+- `apps/server/src/mcp/toolkits/core.test.ts`
+- `apps/server/src/telemetry/AnalyticsService.test.ts`
+- `apps/server/src/telemetry/AnalyticsService.ts`
+- `apps/server/src/telemetry/eventProjection.ts`
+- `docs/internals/08_product-analytics.md`
+
+### [bb2a0d17](https://github.com/pingdotgg/t3code/commit/bb2a0d176651450cb4569048c93c1e684ff8ac47) — fix(mobile-nitro): keep shared attachments within target environment caps (#69304)
+
+**Excluded.** Attachment-cap changes span Nitro, RN and shared draft state, conflict with fork attachment intake and previously reviewed Android draft reassignment. Preserve no pre-commit destination upload and existing permissions/caps; revisit with native share and failed/changed-target draft tests.
+
+- `apps/mobile-nitro/src/state/composerAttachments.test.ts`
+- `apps/mobile-nitro/src/state/composerAttachments.ts`
+- `apps/mobile-nitro/src/state/composerDrafts.test.ts`
+- `apps/mobile-nitro/src/state/threadRun.ts`
+- `apps/mobile/src/lib/composerFiles.test.ts`
+- `apps/mobile/src/lib/composerImages.ts`
+- `apps/mobile/src/state/composerAttachmentLimits.ts`
+- `apps/mobile/src/state/composerDraftOperations.ts`
+- `apps/mobile/src/state/thread-task-permissions.test.ts`
+- `apps/mobile/src/state/use-composer-attachment-actions.ts`
+- `apps/mobile/src/state/use-composer-drafts.test.ts`
+- `apps/mobile/src/state/use-composer-drafts.ts`
+- `packages/client-runtime/src/state/attachments.ts`
+
+### [2ec91c18](https://github.com/pingdotgg/t3code/commit/2ec91c18481e134f16b847d5a6237f5ebf645abd) — fix(mobile): opening a thread at a message no longer stops one answer too low (#69662)
+
+**Excluded.** This scroll-to-message fix changes the native list package patch and lockfile, both intertwined with held native input/selection lifecycle and signed dependency pins. Preserve the tested versions until isolated native scroll/rotation validation.
+
+- `patches/@legendapp__list@3.9.0.patch`
+- `pnpm-lock.yaml`
+
+### [9bdbccaa](https://github.com/pingdotgg/t3code/commit/9bdbccaac5675f2a318cf3b4e77591fcc32b36b1) — fix(mobile-nitro): keep thread timers aligned as seconds tick (#69685)
+
+**Excluded.** Timer layout changes include a Nitro renderer patch and lockfile change conflicting with the fork's native UI/dependency pin. Retain the currently tested native UI until a platform-native layout and dependency build proves the patch.
+
+- `apps/mobile-nitro/src/features/home/ThreadListRow.tsx`
+- `apps/mobile-nitro/src/features/thread/ProviderSubagentBar.tsx`
+- `apps/mobile-nitro/src/features/thread/SubagentMeta.tsx`
+- `apps/mobile-nitro/src/features/thread/ThreadBackgroundWorkScreen.tsx`
+- `apps/mobile-nitro/src/features/thread/Timeline.tsx`
+- `apps/mobile-nitro/src/features/thread/WorktreeSetupCard.tsx`
+- `apps/mobile-nitro/src/ui/fonts.ts`
+- `patches/nitro-ui-renderer@0.6.1.patch`
+- `pnpm-lock.yaml`
+
+### [57627acb](https://github.com/pingdotgg/t3code/commit/57627acbf6460d07b567003cf9fef8208df13d00) — fix(mobile): respect the Chats environment filter in Live Activities (#69686)
+
+**Excluded.** The live-activity filter change spans mobile registration, relay delivery and cloud activity payloads. Preserve existing authorization, privacy and notification routing pending scoped iOS/Android and relay registration tests.
+
+- `apps/mobile-nitro/src/features/notifications/pushRegistration.ts`
+- `apps/mobile/src/features/agent-awareness/liveActivityEnvironment.ts`
+- `apps/mobile/src/features/agent-awareness/registrationPayload.ts`
+- `apps/mobile/src/features/agent-awareness/remoteRegistration.test.ts`
+- `apps/mobile/src/features/agent-awareness/remoteRegistration.ts`
+- `infra/relay/src/agentActivity/AgentActivityPublisher.ts`
+- `infra/relay/src/agentActivity/ApnsDeliveries.ts`
+- `infra/relay/src/agentActivity/MobileRegistrations.ts`
+- `infra/relay/src/agentActivity/agentActivityAggregate.ts`
+- `infra/relay/src/agentActivity/agentActivityPolicy.test.ts`
+- `infra/relay/src/http/Api.ts`
+- `infra/relay/stories/AgentActivityAndPush.story.ts`
+- `infra/relay/testkit/story/Runner.ts`
+- `packages/client-runtime/src/relay/managedRelay.ts`
+- `packages/client-runtime/src/state/threadAlertKinds.ts`
+- `packages/contracts/src/relay.ts`
+
+### [88f1ef7f](https://github.com/pingdotgg/t3code/commit/88f1ef7f88d6c82b3a2ca330322aa060b4a4b5fd) — fix(opencode): show timed-out and aborted Bash commands correctly (#69413)
+
+**Excluded.** The OpenCode timeout/abort command display depends on retained prior OpenCode recovery/model-discovery lifecycle. Preserve fork adapter and current replay tests pending deliberate integration.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/adapter.test.ts`
+- `packages/provider-opencode/src/server/adapter.ts`
+- `packages/provider-opencode/src/server/toolItems.ts`
+
+### [e7068b22](https://github.com/pingdotgg/t3code/commit/e7068b22773067a21f19038f86f60bedf1253893) — fix(client-runtime): keep the open thread when a saved connection is replaced (#61061)
+
+**Excluded.** The saved-connection replacement change alters linked environment identity and cross-client thread routing atop earlier excluded LAN/adopted connection changes. Keep existing connection authorization, ownership and routing until reconnect/revocation and thread-identity tests.
+
+- `apps/mobile-nitro/src/features/thread/ThreadAgentsScreen.tsx`
+- `apps/mobile-nitro/src/state/threads.ts`
+- `apps/mobile/src/features/threads/ThreadAgentsSheet.tsx`
+- `apps/mobile/src/state/threads.ts`
+- `apps/web/src/components/ChatView.tsx`
+- `apps/web/src/components/ThreadRouteView.tsx`
+- `apps/web/src/components/chat/ThreadRelationshipsControl.browser.test.tsx`
+- `apps/web/src/components/chat/ThreadRelationshipsControl.tsx`
+- `apps/web/src/components/chat/ThreadSubagentsPanel.tsx`
+- `apps/web/src/state/entities.ts`
+- `apps/web/src/state/threads.ts`
+- `apps/web/src/threadRoutes.ts`
+- `packages/client-runtime/src/state/environmentShells.ts`
+- `packages/client-runtime/src/state/olderSettledThreads.ts`
+- `packages/client-runtime/src/state/server.ts`
+- `packages/client-runtime/src/state/threadFamilies.ts`
+- `packages/client-runtime/src/state/threadShell.ts`
+- `packages/client-runtime/src/state/threadSubagents.test.ts`
+- `packages/client-runtime/src/state/threadSubagents.ts`
+
+### [d5a7bae0](https://github.com/pingdotgg/t3code/commit/d5a7bae0ff919dda5ccd4cf1530fa9cc3d6d1d01) — fix(server): Codex releases that settings or a running process use are no longer deleted (#64173)
+
+**Excluded.** Managed provider release cleanup spans executable discovery, runtime leases, settings and live process checks. Its own documented race admits processes starting after the list are missed; preserve the fork's current install/cleanup behavior pending multi-instance and concurrent process/setting-change tests rather than introducing a new runtime deletion path.
+
+- `apps/server/src/cloud/pinnedRuntime.ts`
+- `apps/server/src/provider/AntigravityInstallation.ts`
+- `apps/server/src/provider/CodexInstallation.ts`
+- `apps/server/src/provider/ProviderInstanceRegistry.test.ts`
+- `apps/server/src/provider/ProviderRegistry.test.ts`
+- `apps/server/src/provider/managedRelease.ts`
+- `apps/server/src/provider/providerInstallation.ts`
+- `apps/server/src/server.ts`
+- `apps/server/src/serverSettings.ts`
+
+### [c0caa129](https://github.com/pingdotgg/t3code/commit/c0caa1295bbecbe483a37007ba7a6ddf4ef0beb3) — fix(server): macOS no longer scans a new hook file for every background fetch (#64481)
+
+**Excluded.** The persistent executable Git hook moves background-fetch behavior into a reusable state-directory script with new path ownership checks that are platform-dependent. Preserve the current temporary hook and fetched-object isolation pending macOS/Windows symlink, ownership, stale hook and concurrent fetch tests.
+
+- `apps/server/src/vcs/GitVcsDriverCore.test.ts`
+- `apps/server/src/vcs/GitVcsDriverCore.ts`
+
+### [21570de4](https://github.com/pingdotgg/t3code/commit/21570de488fa3a8f463df8fc73aa0135d44bb00a) — fix(server): workflow steps survive a restart during setup or while queued (#65120)
+
+**Excluded.** Workflow restart recovery overlaps retained provider runtime recovery, thread launch and earlier omitted recovery story phases. Preserve current workflow lifecycle and active-run safety pending actual interrupted setup/queue restart tests.
+
+- `apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.ts`
+- `apps/server/src/orchestration-v2/ThreadLaunchService.ts`
+- `apps/server/src/orchestration-v2/runtimeLayer.test.ts`
+- `apps/server/src/workflows/WorkflowAgentThreads.ts`
+
+### [89e44fde](https://github.com/pingdotgg/t3code/commit/89e44fde11e0fcc5f66c2abe7f0a92379cfc37ca) — fix(server): keep history when a restart cuts off the prompt that carries it (#64194)
+
+**Excluded.** Restart prompt-history recovery relies on earlier held provider restart and continuation behavior. Keep the existing provider turn-start path until lost-prompt replay and idempotency are tested.
+
+- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`
+
+### [a7490404](https://github.com/pingdotgg/t3code/commit/a74904046c9ffe94044e0b728b0bb9bdd5eed146) — fix(mobile): preserve HTML alignment and headings in Markdown previews (#62834)
+
+**Excluded.** This is not only formatting: it introduces a 923-line mobile native Markdown segmentation, rendered-offset, highlight and selection mapping rewrite without a new regression suite. Preserve fork-native citation selection, selected-text offsets and Find behavior until native selection across alignment boundaries is proven.
+
+- `apps/mobile/src/features/threads/ThreadMarkdownImage.tsx`
+- `apps/mobile/src/lib/markdownDocument.ts`
+- `apps/mobile/src/native/EnrichedMarkdownText.tsx`
+- `apps/mobile/src/native/SelectableMarkdownText.types.ts`
+
+### [af9b6337](https://github.com/pingdotgg/t3code/commit/af9b6337e57ce752192c59d38743456387803f97) — fix(server): show weekly reset on an unstarted Claude session when weekly is spent (#28688)
+
+**Excluded.** The upstream change alters both normalized Claude rate-limit event windows and session resetsAt by borrowing the weekly timestamp. That is not presentation-only and may affect the scheduled wake readers. The owner paused quota reset work; preserve existing quota data semantics.
+
+- `apps/server/src/provider/claudeUsageLimits.test.ts`
+- `apps/server/src/provider/claudeUsageLimits.ts`
+
+### [4b382192](https://github.com/pingdotgg/t3code/commit/4b382192b84ae9553c2bed3f1d0343f4b9f3b6d6) — perf(server): limit recovery sweeps no longer decode full thread payloads (#69480)
+
+**Excluded.** This is a usage-limit recovery sweep optimization depending on the explicitly withheld ordinary quota blocker/recovery lifecycle. Preserve the owner's hold rather than importing a new polling/recovery path.
+
+- `apps/server/src/orchestration-v2/ProjectionStore.test.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+
+### [e23e24b4](https://github.com/pingdotgg/t3code/commit/e23e24b4a54993bb052c683e681c01980c22f31e) — fix(server): agents can ask for more access on a linked machine (#58152)
+
+**Excluded.** Peer access request behavior changes authorization-adjacent routes atop previously withheld connection/peer permission work. Preserve existing peer consent and grant scope until linked-machine authorization and revocation tests establish safety.
+
+- `apps/server/src/peer/PeerLinkRequests.test.ts`
+- `apps/server/src/peer/PeerLinkRequests.ts`
+- `packages/client-runtime/src/linkRequest.ts`
+
+### [de73d85b](https://github.com/pingdotgg/t3code/commit/de73d85ba02abc3a9c56ca37865d111ce36d7037) — fix(server): read and link issues on a custom HTTP port (#62736)
+
+**Excluded.** Custom-port GitLab issue routing now parses a local CLI configuration that contains tokens, adds a new YAML dependency/lockfile change and changes login host selection. Preserve existing delegated CLI authentication and credential isolation pending focused exact-host and token-redaction tests.
+
+- `apps/server/src/issue/IssueService.ts`
+- `packages/source-control-gitlab/package.json`
+- `packages/source-control-gitlab/src/server/GitLabCli.test.ts`
+- `packages/source-control-gitlab/src/server/GitLabCli.ts`
+- `packages/source-control-gitlab/src/server/GitLabIssueTracker.ts`
+- `pnpm-lock.yaml`
+
+### [1599a30e](https://github.com/pingdotgg/t3code/commit/1599a30e0fb41f7a1d0aefd578127e1d48db0814) — fix(server): say when a provider cancels a turn on its own (#63718)
+
+**Excluded.** Provider-originated cancellation changes checkpoint capture, provider turn start and execution lifecycle atop earlier omitted recovery/replay work. Preserve fork stop/cancel and checkpoint semantics until self-cancel and replay/restore tests pass.
+
+- `apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts`
+- `apps/server/src/orchestration-v2/CheckpointCaptureService.ts`
+- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`
+- `apps/server/src/orchestration-v2/RunExecutionService.ts`
+- `packages/client-runtime/src/contractLabels.ts`
+- `packages/client-runtime/src/work-log/threadFeed.ts`
+
+### Adapted and overlap-preserving changes
+
+- [c49780ad](https://github.com/pingdotgg/t3code/commit/c49780ad1bd1407be3cd49cf226a78c4bf06dab1): preserve custom SSH usernames using the existing stricter single-token shell grammar and known-GitHub validation, with explicit option/injection and malformed-URL regressions.
+- [580d12e2](https://github.com/pingdotgg/t3code/commit/580d12e2c): replay the independent desktop terminal shortcut change in ChatView over retained queue/linked-route behavior.
+- [e5eb5ff6](https://github.com/pingdotgg/t3code/commit/e5eb5ff68030e0d8defffd251f92143ce4cd7d65): replay only the version release-link translation changes over held catalog updates; keep the tracing source unchanged, rather than importing an unnecessary telemetry refactor. The existing configured release-repository URL helper remains the source.
+- [211dc9b4](https://github.com/pingdotgg/t3code/commit/211dc9b4538535818d03b5cf9a2146b847357d2f): integrate AGY quoted slash-command neutralization without changing quota or account-reset behavior. Added a regression proving that generated citation fields become inert while file paths, URLs and authored comments remain unchanged.
+
+All remaining commits in this pinned range are scoped integrations. No new telemetry, quota reset logic, peer authorization, native selection changes, or queued-run interruption is included. Native and hosted CI validation remain required.
+
+## Range 6 — 40 commits after `4f52049cd197d98b76f2fe79dfbdc0837bec362b` through `9a10f948dd1e0bdd5f146da49907ff94745ee04d`
+
+This genuine ancestry merge retains the following withheld source changes, not represented as implemented.
+
+### [060575cd](https://github.com/pingdotgg/t3code/commit/060575cdd03e20432a004347a04974946fa2659b) — fix(web): keep drafts that start with a heading when dictating after select all (#60865)
+
+**Excluded.** The dictation correction introduces an append-boundary callback across the rich-text editor, voice controller and composer. It conflicts with the fork's rich-text/voice controller and earlier retained offline dictation and citation semantics. Preserve existing draft text, native input and voice insertion until the exact heading/selection, CJK and async transcript tests are in place.
+
+- `apps/web/src/components/ComposerPromptEditorTiptap.tsx`
+- `apps/web/src/components/chat/ChatComposer.tsx`
+- `apps/web/src/speech/useEnvironmentSpeechInput.ts`
+- `apps/web/src/speech/voiceInputSession.ts`
+- `packages/client-runtime/src/composerEditor/richText.ts`
+- `packages/client-runtime/src/composerEditor/richTextDoc.ts`
+- `packages/client-runtime/src/voice-input/controller.ts`
+
+### [ab7cff12](https://github.com/pingdotgg/t3code/commit/ab7cff1286839847661aff0dde9e07fbff8ef46d) — fix(mobile): the work row and pill count every running agent, like the Agents sheet (#59549)
+
+**Excluded.** The proposed whole-thread active-agent counts span both mobile clients, thread families, work log rows and shared agent state, overlapping the fork's manually ordered groups, active-thread subscriptions and earlier held connection replacement. Preserve existing grouping/order and count semantics pending targeted cross-client and background-agent fixtures.
+
+- `apps/mobile-nitro/src/features/thread/ThreadAgentsScreen.tsx`
+- `apps/mobile-nitro/src/features/thread/ThreadScreen.tsx`
+- `apps/mobile-nitro/src/features/thread/Timeline.tsx`
+- `apps/mobile-nitro/src/state/threads.ts`
+- `apps/mobile/src/features/threads/ThreadDetailScreen.tsx`
+- `apps/mobile/src/features/threads/ThreadFeed.tsx`
+- `apps/mobile/src/features/threads/floating-working-control.tsx`
+- `apps/mobile/src/state/threads.ts`
+- `packages/client-runtime/src/state/threadFamilies.ts`
+- `packages/client-runtime/src/state/threadSubagents.ts`
+- `packages/client-runtime/src/work-log/threadFeed.ts`
+
+### [aa1a90aa](https://github.com/pingdotgg/t3code/commit/aa1a90aa1572748b592c4abd5fd3469394dc80b3) — fix(attachments): explain voice upload failures and how to retry (#61151)
+
+**Excluded.** Voice-attachment retry/error-state changes span both composers, server upload handling, client attachment state and translation catalogs, and depend on earlier retained share/draft transfer caps. Preserve the fork's explicit destination upload, draft ownership and retry rules pending native attachment/voice transfer and cancellation tests.
+
+- `apps/mobile-nitro/src/features/thread/Composer.tsx`
+- `apps/mobile-nitro/src/state/composerAttachments.ts`
+- `apps/mobile/src/i18n/translations/de.json`
+- `apps/mobile/src/i18n/translations/en.json`
+- `apps/mobile/src/i18n/translations/es.json`
+- `apps/mobile/src/i18n/translations/fr.json`
+- `apps/mobile/src/i18n/translations/ja.json`
+- `apps/mobile/src/i18n/translations/ko.json`
+- `apps/mobile/src/i18n/translations/pl.json`
+- `apps/mobile/src/i18n/translations/pt-BR.json`
+- `apps/mobile/src/i18n/translations/ru.json`
+- `apps/mobile/src/i18n/translations/sv.json`
+- `apps/mobile/src/i18n/translations/zh.json`
+- `apps/mobile/src/lib/attachmentUpload.test.ts`
+- `apps/mobile/src/lib/attachmentUpload.ts`
+- `apps/mobile/src/lib/composerAttachmentUploadQueue.ts`
+- `apps/mobile/src/state/composer-attachment-uploads.test.ts`
+- `apps/server/src/assets/AttachmentUpload.ts`
+- `apps/server/src/http.ts`
+- `apps/web/src/components/chat/chatViewSend.ts`
+- `apps/web/src/components/composerContextPresentation.tsx`
+- `apps/web/src/i18n/translations/de.json`
+- `apps/web/src/i18n/translations/en.json`
+- `apps/web/src/i18n/translations/es.json`
+- `apps/web/src/i18n/translations/fr.json`
+- `apps/web/src/i18n/translations/ja.json`
+- `apps/web/src/i18n/translations/ko.json`
+- `apps/web/src/i18n/translations/pl.json`
+- `apps/web/src/i18n/translations/pt-BR.json`
+- `apps/web/src/i18n/translations/ru.json`
+- `apps/web/src/i18n/translations/sv.json`
+- `apps/web/src/i18n/translations/zh.json`
+- `apps/web/src/lib/attachmentUploadQueue.ts`
+- `packages/client-runtime/src/state/attachmentUploads.ts`
+
+### [3817740c](https://github.com/pingdotgg/t3code/commit/3817740cef69458c94b0188c819595481f914817) — fix(mobile): unsent tasks no longer send while you delete them (#64207)
+
+**Excluded.** The multi-client pending-task deletion change alters the Nitro public hold/remove API and attachment disposal, and the RN confirmation/creation lifecycle. Existing fork permission tests cover checkout deletion and reconnect confirmation. No focused Nitro outbox test exists here; retain the previously tested cross-client delivery and attachment deletion semantics pending exact duplicate-confirmation, already-sent, in-flight and stale-shell tests.
+
+- `apps/mobile-nitro/src/features/home/PendingTaskRow.tsx`
+- `apps/mobile-nitro/src/state/threadOutbox.ts`
+- `apps/mobile/src/features/home/usePendingTaskListActions.ts`
+- `apps/mobile/src/i18n/translations/de.json`
+- `apps/mobile/src/i18n/translations/en.json`
+- `apps/mobile/src/i18n/translations/es.json`
+- `apps/mobile/src/i18n/translations/fr.json`
+- `apps/mobile/src/i18n/translations/ja.json`
+- `apps/mobile/src/i18n/translations/ko.json`
+- `apps/mobile/src/i18n/translations/pl.json`
+- `apps/mobile/src/i18n/translations/pt-BR.json`
+- `apps/mobile/src/i18n/translations/ru.json`
+- `apps/mobile/src/i18n/translations/sv.json`
+- `apps/mobile/src/i18n/translations/zh.json`
+- `apps/mobile/src/state/pending-thread-creation.ts`
+- `apps/mobile/src/state/threadOutboxDelivery.ts`
+
+### [c41eea9e](https://github.com/pingdotgg/t3code/commit/c41eea9e79ae4cfe52145e12aec61e3dee5b8b60) — fix(mobile): keep raised and lowered numbers distinct in chat Markdown (#61628)
+
+**Excluded.** The subscript/superscript rendering change overlaps the previously retained native Markdown parser/offset rewrite and conflicts with existing mobile document parsing. Preserve selected-text/citation offset behavior until native selection, Markdown and cross-client rendering can be demonstrated.
+
+- `apps/mobile-nitro/src/features/markdown/markdownDocument.test.ts`
+- `apps/mobile-nitro/src/features/markdown/markdownDocument.ts`
+- `apps/mobile/src/lib/markdownDetails.ts`
+- `apps/mobile/src/lib/markdownDocument.ts`
+- `apps/mobile/src/lib/markdownHtml.test.ts`
+- `packages/shared/src/markdownLinks.ts`
+
+### [37c46bf5](https://github.com/pingdotgg/t3code/commit/37c46bf5a0e7796e465080a1c13e2fe84b0a3e96) — fix(acp): keep the selected provider when picking a model (#61289)
+
+**Excluded.** The ACP provider-preserving option restore changes both model pickers, draft/project/scheduled-task settings and shared selection normalization. The fork has custom model selection/ordering and multi-account behavior; retain it pending exact picker/provider identity tests across RN, Nitro and desktop.
+
+- `apps/mobile-nitro/src/features/modelPicker/ModelPicker.tsx`
+- `apps/mobile/src/features/threads/ThreadSettingsSheet.tsx`
+- `apps/mobile/src/features/threads/new-task-flow-provider.tsx`
+- `apps/mobile/src/lib/modelOptions.ts`
+- `apps/web/src/components/chat/ComposerFooterControls.tsx`
+- `apps/web/src/components/chat/useComposerSelection.ts`
+- `apps/web/src/components/settings/ProjectDefaultsSettings.tsx`
+- `apps/web/src/components/settings/ScheduledTasksSettings.tsx`
+- `apps/web/src/components/settings/SettingsPanels.tsx`
+- `apps/web/src/components/settings/SourceControlWritingSettings.tsx`
+- `apps/web/src/components/settings/TextGeneratorsSettings.tsx`
+- `apps/web/src/components/settings/VoiceSettingsPanel.tsx`
+- `packages/shared/src/model.ts`
+
+### [ceaa2221](https://github.com/pingdotgg/t3code/commit/ceaa222177fa84c88ac385bc206517abb8f05268) — fix(client-runtime): a late T3 Connect list no longer marks an online machine as failed (#64480)
+
+**Excluded.** The T3 Connect discovery status change relies on earlier held linked-connection and adoption lifecycle work. Preserve fork connection identity/route policy and revisit with late-discovery, disconnect and authorization-revocation fixtures.
+
+- `packages/client-runtime/src/relay/discovery.ts`
+
+### [8b49649c](https://github.com/pingdotgg/t3code/commit/8b49649c74331f99dd1c8ce2c579d9eccecdfebc) — fix(test): DesktopBackendRecovery skips where Vite+ file tracking hides executables (#69743)
+
+**Excluded.** The Linux test skip is narrowly keyed to fspy_preload_* in a child readlink of the runner process's executable, but this environment could not demonstrate that kernel condition or raw desktop execution. Keep the existing test mandatory rather than accepting a new skip before the workaround is verified.
+
+- `apps/desktop/src/backend/DesktopBackendRecovery.test.ts`
+
+### [bfe8cb91](https://github.com/pingdotgg/t3code/commit/bfe8cb91384001fdb93e5fa5a2812b397bbe0996) — fix(client-runtime): updated machines stay connected and reordered routes are tried first (#64027)
+
+**Excluded.** The connection replacement route-order change depends on earlier held LAN, linked identity and replacement connection semantics. Preserve existing route ownership, authorization and reconnect behavior until exact revocation/reorder and thread continuity tests pass.
+
+- `packages/client-runtime/src/connection/outdatedHostUpdate.ts`
+- `packages/client-runtime/src/connection/registry.ts`
+
+### [014a66a2](https://github.com/pingdotgg/t3code/commit/014a66a2f981e63f012103ceb47665749a054830) — fix(web,mobile): a slower linked server's best search matches are no longer listed last (#63734)
+
+**Excluded.** Global search scoring changes across both mobile clients, desktop palette, shared thread-search and asynchronous query state overlap retained subscription and traffic behavior. Preserve the current fork route ordering, permissions and background traffic controls pending cross-server cancellation, stale result and scope tests.
+
+- `apps/mobile-nitro/src/features/home/HomeScreen.tsx`
+- `apps/mobile-nitro/src/features/keyboard/CommandPalette.tsx`
+- `apps/mobile-nitro/src/state/threadList.ts`
+- `apps/mobile-nitro/src/ui/Pressable.tsx`
+- `apps/mobile/src/features/home/HomeScreen.tsx`
+- `apps/mobile/src/features/keyboard/CommandPalette.tsx`
+- `apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx`
+- `apps/mobile/src/state/queries.debounce.test.tsx`
+- `apps/mobile/src/state/queries.ts`
+- `apps/web/src/components/CommandPalette.tsx`
+- `apps/web/src/components/CommandPaletteResults.tsx`
+- `apps/web/src/components/CommandPaletteThreadItems.tsx`
+- `apps/web/src/components/Sidebar.tsx`
+- `apps/web/src/components/sidebar/SidebarSearchResults.tsx`
+- `apps/web/src/state/queries.ts`
+- `packages/client-runtime/src/state/threadSearch.ts`
+
+### [617ac6a8](https://github.com/pingdotgg/t3code/commit/617ac6a80983eed6d794a86b898451e1d304e9ab) — fix(mobile): agents panel and image links keep working after a sheet is swiped away (#64475)
+
+**Excluded.** The iOS native stack/sheet lifecycle change is intertwined with previously held mobile navigation/input and selection work. Retain the current native navigation code pending actual sheet swipe/dismiss/reopen and text-selection fixtures.
+
+- `apps/mobile/src/features/layout/createWorkspaceStackNavigator.ios.tsx`
+- `apps/mobile/src/native/createV5StackNavigator.ios.tsx`
+
+### [1d968389](https://github.com/pingdotgg/t3code/commit/1d96838967fcbb6eadfdd9503b9c0b40a034b8ad) — fix(mobile): keep the cursor after text typed into an accepted prompt (#64897)
+
+**Excluded.** The accepted-prompt cursor change overlaps the fork's custom native composer, secure-paste quarantine and prior held native input race. Preserve current owner/revision guards until actual native cursor/IME tests prove the adaptation.
+
+- `apps/mobile-nitro/src/features/thread/Composer.tsx`
+- `apps/mobile/src/features/threads/ThreadComposer.tsx`
+
+### [9aaab4ab](https://github.com/pingdotgg/t3code/commit/9aaab4abe1fda044f5bf73fc3609fa972f58f6dd) — fix(mobile): picking /fork while a paste is still copying no longer forks without it (#64785)
+
+**Excluded.** The mobile /fork /paste-copy interaction changes both native composers and command menu behavior atop retained attachment/draft transfer code. Preserve the fork's existing in-flight paste, destination upload and queued-navigation safety pending native delayed-paste and fork/cancel tests.
+
+- `apps/mobile-nitro/src/features/thread/Composer.tsx`
+- `apps/mobile/src/features/threads/ThreadComposer.tsx`
+- `apps/mobile/src/features/threads/use-composer-command-menu.select.test.tsx`
+- `apps/mobile/src/features/threads/use-composer-command-menu.ts`
+
+### [d50d40c8](https://github.com/pingdotgg/t3code/commit/d50d40c85db826affcd7ae18193d8a83974bd1aa) — fix(server): remove abandoned atomic-write temp folders at startup (#62309)
+
+**Excluded.** Startup cleanup expands stale atomic-write directory removal into state and provider cache folders. The one-hour age and regular-file/nonrecursive checks are narrow but no cross-process live-writer lock exists, so an active paused writer may still lose its working file; preserve existing cleanup scope pending a paused/concurrent writer regression.
+
+- `apps/server/src/config.ts`
+- `apps/server/src/usage/UsageService.test.ts`
+- `apps/server/src/usage/UsageService.ts`
+- `packages/shared/src/atomicWrite.test.ts`
+- `packages/shared/src/atomicWrite.ts`
+
+### [9a10f948](https://github.com/pingdotgg/t3code/commit/9a10f948dd1e0bdd5f146da49907ff94745ee04d) — fix(mobile): a draft with a saved secret stays on the machine that saved it (#63738)
+
+**Excluded.** The fork intentionally replaced upstream useSecurePastedKeys.ts with useForkSecurePastedKeys.ts (owner/page/reset-generation guards and native editor quarantine), plus a separate ComposerAddSecretSheet store path. Do not resurrect the omitted hook or reuse a shared boolean import lock across unrelated share/draft operations. Revisit with a dedicated machine-bound secret save hold covering both fork intake paths and delayed-store/retarget/cancel tests.
+
+- `apps/mobile/src/components/ComposerToolbar.tsx`
+- `apps/mobile/src/features/threads/ComposerAddSecretSheet.tsx`
+- `apps/mobile/src/features/threads/DraftEnvironmentControl.tsx`
+- `apps/mobile/src/features/threads/NewTaskDraftScreen.tsx`
+- `apps/mobile/src/features/threads/NewTaskRouteScreen.tsx`
+- `apps/mobile/src/features/threads/ThreadComposer.tsx`
+- `apps/mobile/src/features/threads/new-task-flow-provider.test.tsx`
+- `apps/mobile/src/features/threads/new-task-flow-provider.tsx`
+- `apps/mobile/src/features/threads/useSecurePastedKeys.ts`
+- `apps/mobile/src/state/use-composer-drafts.test.ts`
+- `apps/mobile/src/state/use-composer-drafts.ts`
+
+### Adapted and overlap-preserving changes
+
+- [7fcbe835](https://github.com/pingdotgg/t3code/commit/7fcbe835): add forge-specific change-request sigils (GitLab !), retaining the existing fork provider-name implementation rather than importing an unrelated previously omitted helper.
+- [7574cfb3](https://github.com/pingdotgg/t3code/commit/7574cfb3): add send-to-user generated text as an exact jump target, keeping fork answered-question rows addressable.
+- [4e19b986](https://github.com/pingdotgg/t3code/commit/4e19b986): preserve fork backend/runtime layers while supplying the same desktop lifecycle quit state to backend shutdown and desktop startup.
+- [77433707](https://github.com/pingdotgg/t3code/commit/77433707): replay the independent acknowledged-message dispatch lock with its exact duplicate-edit regression, excluding the broader pending-task deletion rewrite.
+- [8dbc390e](https://github.com/pingdotgg/t3code/commit/8dbc390e) and [cff465b0](https://github.com/pingdotgg/t3code/commit/cff465b0): replay exact catalog corrections over retained voice/secret/queue catalog changes. Refused Settle still checks the same blockers; remove only the thread-ID prefix and localize the error.
+- [7826a9fb](https://github.com/pingdotgg/t3code/commit/7826a9fb): integrate palette copy with existing prompt-link import, keybindings and fork active-thread behavior; preserve existing shortcut documentation and search text copy.
+- [1a667ad0](https://github.com/pingdotgg/t3code/commit/1a667ad00f1216f29f24f9b2176e71d31152d59f): adapt literal native folder picker path preservation to the fork's stricter registration and comparison semantics; add relative/absolute/dot-segment tests and retain rejection of unrepresentable registered folder paths.
+- [8cb3213f](https://github.com/pingdotgg/t3code/commit/8cb3213f): replay gallery swiping independently of held mobile-agent count changes, using the same scoped resource resolution for each image.
+
+All remaining commits in this pinned range are scoped integrations. No new quota reset logic, peer grants, telemetry, native selection rewrites, test skip or broadened deletion behavior is included. Full hosted and native tests remain required.
+
+## Range 7 — 326960c5 through 44fe72a6 (51 commits)
+
+### [63ff3f04](https://github.com/pingdotgg/t3code/commit/63ff3f041b51437643278ef9091dd22117f8233a) — fix(opencode): ignore late subagent history after the parent unloads (#66017)
+
+**Excluded.** OpenCode late subagent history depends on held history recovery/replay and model discovery. Preserve the current adapter.
+
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+### [ccb36da2](https://github.com/pingdotgg/t3code/commit/ccb36da29a00c5a8ae1b4bf7355655cd8b016ee3) — fix(server): the T3 Connect error stays while cloudflared restarts (#69681)
+
+**Excluded.** Connect cloudflared restart reachability and guest renewal tests depend on retained LAN/adopted-route behavior. Preserve current security and routing pending integrated reachability tests.
+
+- `apps/server/src/cloud/ConnectReachability.test.ts`
+- `apps/server/src/cloud/ConnectReachability.ts`
+- `apps/server/src/cloud/ConnectRenewal.test.ts`
+- `apps/server/src/cloud/ManagedEndpointRuntime.ts`
+- `apps/server/src/guest/GuestShareService.test.ts`
+- `apps/server/src/guest/http.test.ts`
+
+### [38d1bbcc](https://github.com/pingdotgg/t3code/commit/38d1bbcc20b6d1e5377eae0a989a55f7c2b00f39) — perf(web): moving through composer suggestions re-renders two rows, not the composer (#69469)
+
+**Excluded.** Broad composer suggestion performance rewrite overlaps the fork's keyboard/selection, rich text and skill dispatch. Preserve current composer controls pending real browser and native tests.
+
+- `apps/web/src/components/ChatView.browser.test.tsx`
+- `apps/web/src/components/chat/ChatComposer.tsx`
+- `apps/web/src/components/chat/ComposerCommandMenu.browser.test.tsx`
+- `apps/web/src/components/chat/ComposerCommandMenu.tsx`
+- `apps/web/src/components/chat/composerCommandKey.test.ts`
+- `apps/web/src/components/chat/composerCommandKey.ts`
+- `apps/web/src/components/chat/composerMenuHighlight.ts`
+
+### [ff53a344](https://github.com/pingdotgg/t3code/commit/ff53a3445cbe14e48e01f7d4af62a913f9881968) — fix(server): cancelling an approval says you stopped the turn (#69705)
+
+**Excluded.** Approval cancellation reasons change ProviderTurnStartService runtime and history, overlapping prior held recovery. Preserve approval and stop behavior pending exact replay tests.
+
+- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`
+
+### [78a0b429](https://github.com/pingdotgg/t3code/commit/78a0b429f38b43372cb7710f38359ffaddbe212f) — fix(work-log): edits stopped before approval no longer count as changed files (#69781)
+
+**Excluded.** Cross-provider stopped-before-approval tool execution marker and work-log count change overlaps existing Claude/OpenCode tests and lifecycle. Preserve tool approval/stop/account behavior until validated against all affected harnesses.
+
+- `apps/server/src/orchestration-v2/Adapters/AcpAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts`
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/client-runtime/src/work-log/presentation.test.ts`
+- `packages/client-runtime/src/work-log/presentation.ts`
+- `packages/contracts/src/orchestrationV2.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+- `packages/provider-copilot/src/server/adapter.test.ts`
+- `packages/provider-copilot/src/server/adapter.ts`
+- `packages/provider-copilot/src/server/projection.ts`
+- `packages/provider-muse/src/server/adapter.test.ts`
+- `packages/provider-muse/src/server/adapter.ts`
+- `packages/provider-opencode/src/server/adapter.test.ts`
+- `packages/provider-opencode/src/server/adapter.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+- `packages/provider-pi/src/server/adapter.test.ts`
+- `packages/provider-pi/src/server/adapter.ts`
+
+### [ed3d308c](https://github.com/pingdotgg/t3code/commit/ed3d308cad8e17aa75325875efe7231ef611dad6) — docs(faq): bring back Theo's multi-account answer and setup guide (#69806)
+
+**Excluded.** Upstream multi-account documentation differs from the fork's custom account and quota settings; preserve current documentation.
+
+- `docs/user/faq.md`
+
+### [38a982f3](https://github.com/pingdotgg/t3code/commit/38a982f393139fd1a0a785ae6274799f137cb581) — docs(agents): ask Theo before rewriting Theo's copy (#69808)
+
+**Excluded.** Upstream AGENTS instructions do not replace the fork's own contribution policy.
+
+- `AGENTS.md`
+
+### [7608dba4](https://github.com/pingdotgg/t3code/commit/7608dba4dd45a6adcdacaf9dd9fd4c1aa0d798d6) — fix(server): heavily edited UTF-16 files no longer show as binary in review (#69804)
+
+**Excluded.** This would resurrect the intentionally omitted UTF-16 synthetic diff helper alongside fork GBK/CP949 review and staged-patch logic. Preserve current review/staging behavior pending exact encoding and staged-path tests.
+
+- `apps/server/src/vcs/GitVcsDriverCore.test.ts`
+- `apps/server/src/vcs/utf16ReviewDiff.ts`
+
+### [b93242ba](https://github.com/pingdotgg/t3code/commit/b93242ba7f989b2f535a4acc9c00c5d8590f363c) — perf(mobile-nitro): avoid parsing the same file paths twice while streaming (#69505)
+
+**Excluded.** Nitro Markdown file-path parsing overlaps held native selection and rendered offset work. Preserve existing native selection path.
+
+- `apps/mobile-nitro/src/features/markdown/markdownDocument.ts`
+
+### [e452f332](https://github.com/pingdotgg/t3code/commit/e452f332a6ecceeed7722b742d2c8ec0f8f61da2) — fix(mobile-nitro): iOS chat list no longer crashes when a chat arrives during a rotation (#69779)
+
+**Excluded.** iOS rotation patch changes pinned Nitro dependency and native input lifecycle; preserve current signed dependency and require native rotation tests.
+
+- `patches/nitro-ui-renderer@0.6.1.patch`
+- `pnpm-lock.yaml`
+
+### [d367c452](https://github.com/pingdotgg/t3code/commit/d367c452072ab371f2734c9ec26d221a80097b0e) — fix(clients): editing another queued message no longer discards the open edit (#69525)
+
+**Excluded.** Cross-client queue-edit changes overlap existing fork composer/draft permissions and acknowledged-message duplicate-delivery lock. Preserve until native queue regression tests pass.
+
+- `apps/mobile-nitro/src/features/thread/QueueSheet.tsx`
+- `apps/mobile-nitro/src/state/composerDrafts.test.ts`
+- `apps/mobile-nitro/src/state/threadRun.ts`
+- `apps/mobile/src/features/threads/ThreadQueueControl.tsx`
+- `apps/mobile/src/features/threads/threadQueueControlPresentation.ts`
+- `apps/mobile/src/i18n/translations/de.json`
+- `apps/mobile/src/i18n/translations/en.json`
+- `apps/mobile/src/i18n/translations/es.json`
+- `apps/mobile/src/i18n/translations/fr.json`
+- `apps/mobile/src/i18n/translations/ja.json`
+- `apps/mobile/src/i18n/translations/ko.json`
+- `apps/mobile/src/i18n/translations/pl.json`
+- `apps/mobile/src/i18n/translations/pt-BR.json`
+- `apps/mobile/src/i18n/translations/ru.json`
+- `apps/mobile/src/i18n/translations/sv.json`
+- `apps/mobile/src/i18n/translations/zh.json`
+- `apps/mobile/src/state/queued-run-edit.test.ts`
+- `apps/mobile/src/state/queued-run-edit.ts`
+- `apps/web/src/components/ChatView.tsx`
+- `apps/web/src/components/chat/QueuedRunsControl.tsx`
+- `apps/web/src/components/chat/useQueuedRunEdit.browser.test.tsx`
+- `apps/web/src/components/chat/useQueuedRunEdit.ts`
+- `apps/web/src/i18n/translations/de.json`
+- `apps/web/src/i18n/translations/en.json`
+- `apps/web/src/i18n/translations/es.json`
+- `apps/web/src/i18n/translations/fr.json`
+- `apps/web/src/i18n/translations/ja.json`
+- `apps/web/src/i18n/translations/ko.json`
+- `apps/web/src/i18n/translations/pl.json`
+- `apps/web/src/i18n/translations/pt-BR.json`
+- `apps/web/src/i18n/translations/ru.json`
+- `apps/web/src/i18n/translations/sv.json`
+- `apps/web/src/i18n/translations/zh.json`
+- `packages/client-runtime/src/queuedRunEdit.ts`
+
+### [2ec2d48e](https://github.com/pingdotgg/t3code/commit/2ec2d48e012ec9a50c4168c7f9b9ed60f1fa0f7e) — fix(clients): warn when a composer draft cannot be saved (#69828)
+
+**Excluded.** Draft persistence warnings span client state, editor lifecycle and storage. Preserve the existing no-precommit transfer and relaunch/cancellation guarantees pending targeted failure tests.
+
+- `apps/mobile-nitro/src/state/composerDrafts.test.ts`
+- `apps/mobile-nitro/src/state/composerDrafts.ts`
+- `apps/mobile/src/i18n/translations/de.json`
+- `apps/mobile/src/i18n/translations/en.json`
+- `apps/mobile/src/i18n/translations/es.json`
+- `apps/mobile/src/i18n/translations/fr.json`
+- `apps/mobile/src/i18n/translations/ja.json`
+- `apps/mobile/src/i18n/translations/ko.json`
+- `apps/mobile/src/i18n/translations/pl.json`
+- `apps/mobile/src/i18n/translations/pt-BR.json`
+- `apps/mobile/src/i18n/translations/ru.json`
+- `apps/mobile/src/i18n/translations/sv.json`
+- `apps/mobile/src/i18n/translations/zh.json`
+- `apps/mobile/src/state/use-composer-drafts.test.ts`
+- `apps/mobile/src/state/use-composer-drafts.ts`
+- `apps/web/src/composerDraftStore.test.ts`
+- `apps/web/src/composerDraftStore.ts`
+- `apps/web/src/i18n/translations/de.json`
+- `apps/web/src/i18n/translations/en.json`
+- `apps/web/src/i18n/translations/es.json`
+- `apps/web/src/i18n/translations/fr.json`
+- `apps/web/src/i18n/translations/ja.json`
+- `apps/web/src/i18n/translations/ko.json`
+- `apps/web/src/i18n/translations/pl.json`
+- `apps/web/src/i18n/translations/pt-BR.json`
+- `apps/web/src/i18n/translations/ru.json`
+- `apps/web/src/i18n/translations/sv.json`
+- `apps/web/src/i18n/translations/zh.json`
+- `apps/web/src/lib/storage.ts`
+- `packages/client-runtime/src/state/savedDrafts.ts`
+
+### [fa49e6d4](https://github.com/pingdotgg/t3code/commit/fa49e6d4df7ce362b17f4eff706cd555fcd302a9) — fix(wrapped): the peak spend day is your day, not the UTC day (#69541)
+
+**Excluded.** Wrapped introduces new quarter-hour per-thread spend data across machines and cache changes. Preserve current data scope pending owner authorization and timezone/deduplication tests.
+
+- `apps/server/src/wrapped/WrappedService.ts`
+- `packages/client-runtime/src/state/server.ts`
+- `packages/client-runtime/src/state/wrapped.ts`
+- `packages/contracts/src/wrapped.ts`
+- `packages/shared/src/wrappedReport.ts`
+
+### [297ea0ff](https://github.com/pingdotgg/t3code/commit/297ea0ff8400d95e989ef31d47ffa0065101bc49) — fix(mobile-nitro): keep a file attached to an unsent message after a relaunch (#69840)
+
+**Excluded.** Nitro attachment relaunch changes existing fork share and attachment state. Preserve no-precommit destination upload and machine-bound draft safety pending native tests.
+
+- `apps/mobile-nitro/src/state/composerAttachments.test.ts`
+- `apps/mobile-nitro/src/state/composerAttachments.ts`
+- `apps/mobile-nitro/src/state/composerDrafts.ts`
+- `apps/mobile-nitro/src/state/newChat.ts`
+
+### [f5923bde](https://github.com/pingdotgg/t3code/commit/f5923bdea434ba6f1637f0c27a3c5b6e8722e0bd) — fix(claude): resend a message a restart cut off before Claude stored it (#69518)
+
+**Excluded.** Claude restart resend changes turn identity and stored-prompt detection and may duplicate a send; retain current replay/recovery behavior pending exact restart tests.
+
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+
+### [c92749f9](https://github.com/pingdotgg/t3code/commit/c92749f97613f95ccf15ae9d0fda97b3e9fdb8d2) — fix(mobile-nitro): show a message sent by another agent as a folded Agent bubble (#69854)
+
+**Excluded.** Nitro folded agent bubble resolves another environment's sender shell and links navigation; preserve existing native selection and remote traffic/access behavior pending authorization tests.
+
+- `apps/mobile-nitro/src/features/thread/Timeline.tsx`
+
+### [b2add2d6](https://github.com/pingdotgg/t3code/commit/b2add2d6196ea1ac184850b5da195ee149675ffb) — fix(claude): idle threads compact again after a background report behind your message (#69726)
+
+**Excluded.** Claude idle compaction trigger changes overlap the fork's explicit idle-mode behavior and held quota recovery. Preserve existing idle compaction.
+
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+
+### [4639b40e](https://github.com/pingdotgg/t3code/commit/4639b40e62ac98316009cc7e1165596d62ee9c88) — fix(server): T3 Connect shows why its TCP check on port 7844 failed (#69577)
+
+**Excluded.** Diagnostic TCP error reporting depends on previously held Connect reachability changes; isolated overlay does not apply to the existing test model. Preserve current diagnostics pending a separate integrated no-new-probe test.
+
+- `apps/server/src/cloud/ConnectReachability.test.ts`
+- `apps/server/src/cloud/ConnectReachability.ts`
+
+### [cc335103](https://github.com/pingdotgg/t3code/commit/cc335103e6ee41e146f37a293ce0b231f1c47d6c) — fix(server): answering the chat's question no longer quotes an unrelated scheduled run (#63793)
+
+**Excluded.** Scheduled-run answer quotation overlaps retained ProviderTurnStartService stop/recovery and scheduled-task lifecycle. Preserve current quote behavior until exact role/replay tests.
+
+- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`
+- `apps/server/stories/ProviderSwitch.story.ts`
+
+### [1dbdf0ec](https://github.com/pingdotgg/t3code/commit/1dbdf0ecb34492a1ce0e1a8275990ce4b006fa38) — fix(server): suggest the child thread for a delegate id without its thread: prefix (#65355)
+
+**Excluded.** Expanded delegate-ID lookup checks candidate thread shell and deleted status without a demonstrated equivalent candidate authorization check. Do not broaden thread existence disclosure.
+
+- `apps/server/src/mcp/threadAccess.test.ts`
+- `apps/server/src/mcp/threadAccess.ts`
+
+### Adapted and overlap-preserving changes
+
+- [152c1347](https://github.com/pingdotgg/t3code/commit/152c1347): correct file-system block-size accounting without relaxing missing-space treatment or importing managed release cleanup.
+- [25e684d6](https://github.com/pingdotgg/t3code/commit/25e684d6): authenticated operator-only Read Aloud stream cancellation; media tokens remain listen-only, regression covers unauthorized, read-only and operator callers.
+- [e43b2b65](https://github.com/pingdotgg/t3code/commit/e43b2b65): replay only the configured Claude token diagnostic and fake SDK support; no token value access, login or recovery change.
+- [c351a334](https://github.com/pingdotgg/t3code/commit/c351a334): correct read-toggle shortcut hint, keeping fork thread action menu and cache policy state.
+- [c3daf22a](https://github.com/pingdotgg/t3code/commit/c3daf22a): extend the fork's native picked-path guard to Windows literal whitespace and normalized dot segments; preserve typed path handling and picker opening.
+- [a8786426](https://github.com/pingdotgg/t3code/commit/a8786426): replay exact failure text presentation correction without changing tool approval or file counts.
+- [d5ce5eac](https://github.com/pingdotgg/t3code/commit/d5ce5eac): stop transcript discovery when the existing usage scan is canceled; test rejects a canceled listing. This does not add quota recovery or auto-resume.
+- [ddc3d933](https://github.com/pingdotgg/t3code/commit/ddc3d933): add only rules and contributors to the stricter fork GitHub route allowlist and test reserved/encoded path owners.
+- [462b6874](https://github.com/pingdotgg/t3code/commit/462b6874): preserve the fork's long provider-name layout test while adding upstream Shift+Enter and repeated/modified key tests.
+
+All remaining commits in this pinned range are scoped integrations. No new quota reset logic, peer grants, telemetry, native selection rewrites, test skip or broadened deletion behavior is included. Full hosted and native tests remain required.
+
+## Range 8 — c721598b through 8a83e72a (5 commits)
+
+### [8a83e72a](https://github.com/pingdotgg/t3code/commit/8a83e72a301bfcc070c708da5d277bbee7fee4bd) — fix(ci): catch co-author lines GitHub would ignore before merge (#69893)
+
+**Excluded.** This introduces a new PR-wide GitHub commit comparison and workflow validation gate with its own attribution policy. Preserve the existing fork CI gate and contribution rules until separately reviewed and authorized; the source commit's actual authorship and history remain in the genuine merge ancestry.
+
+- `.github/scripts/co-author-credit.mjs`
+- `.github/workflows/ci.yml`
+- `AGENTS.md`
+
+### Adapted changes
+
+- [c721598b](https://github.com/pingdotgg/t3code/commit/c721598b4051ad7b1cdb71907163d03c26021eb): prevent thread switch while an IME word is unfinished without changing fork shortcut dispatch.
+- [c5cc5fa0](https://github.com/pingdotgg/t3code/commit/c5cc5fa083720543ce3032ce335a764ec6f30c0d): check only visible, non-inert open/closing modal dialog and sheet layers, ignoring hidden mounted layers; preserve existing composer/citation routing, targeted editors, voice setup and ability to stop.
+- [63fcb348](https://github.com/pingdotgg/t3code/commit/63fcb34831897dc18e0d0fe96d60afc0be77e37e): use a narrow Enter-only step helper in the existing Find bar, leaving Mod+G solely with the fork's current global chat shortcut. Regression tests cover both.
+- [3fb7fadb](https://github.com/pingdotgg/t3code/commit/3fb7fadb643d58de523cb08481f8dc1783f8517e): show already-known read-only list identity while an authorized connected same-issue detail read is pending. Require matching environment/project/tracker/host/scope/key; suppress the preview on an error or missing read permission and never pass it to write routes. Detail access checks and remote requests are unchanged.
+
+Full hosted browser and native tests are required; no new native input or permission behavior is introduced.
+
+### Correction rebind for the combined follow-up
+
+Retain the corrected Range 3 Snapshot hold and native Git checkout-layout behavior. Later desktop signal lifecycle and macOS stray-mouse fixes, terminal menu action, pop-out middle-paste suppression and project picker regressions remain independent, without restoring the held Snapshot routing.
