@@ -223,7 +223,7 @@ export function normalizePastedCloneUrl(input: string, known?: KnownSourceContro
   // Commands with options, a target folder or a local path stay as typed.
   const command = input.trim();
   const remote =
-    /^(git|gh[ \t]+repo)[ \t]+clone[ \t]+((?:https?:\/\/|ssh:\/\/|git@)[^\s"'&;|<>`$()\\]+)$/.exec(
+    /^(git|gh[ \t]+repo)[ \t]+clone[ \t]+((?:https?:\/\/|ssh:\/\/|git:\/\/|git@)[^\s"'&;|<>`$()\\]+)$/.exec(
       command,
     );
   // A gh clone URL names GitHub (or a known GitHub Enterprise host), not an arbitrary Git remote.
@@ -232,7 +232,10 @@ export function normalizePastedCloneUrl(input: string, known?: KnownSourceContro
     host !== null &&
     (host.hostname === "github.com" ||
       (known && knownProviderKind(`https://${host.host}`, known) === "github"));
-  const trimmed = remote && (remote[1] === "git" || githubHost) ? remote[2]! : command;
+  const trimmed =
+    remote && (remote[1] === "git" || (githubHost && !remote[2]!.startsWith("git://")))
+      ? remote[2]!
+      : command;
   const ghClone = /^gh[ \t]+repo[ \t]+clone[ \t]+([^\s]+)$/.exec(trimmed)?.[1];
   const shorthand = ghClone ?? trimmed;
   if (

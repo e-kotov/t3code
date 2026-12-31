@@ -2148,7 +2148,7 @@ describe("document preview contents", () => {
       )
       .file(
         "a.xhtml",
-        `<html xmlns="http://www.w3.org/1999/xhtml"><body><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><text xml:space="preserve" x="0" y="15"><tspan x="0" y="15">Total:    42</tspan></text><symbol overflow="visible" id="glyph0-1"><path d="M 1 -6 L 7 0 Z"/></symbol><g stroke="white" paint-order="stroke" font-variant="tabular-nums"><text>Tokyo</text></g><text baseline-shift="super">6</text><text baseline-shift="sub">2</text></svg></body></html>`,
+        `<html xmlns="http://www.w3.org/1999/xhtml"><body><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><text xml:space="preserve" x="0" y="15"><tspan x="0" y="15">Total:    42</tspan></text><symbol overflow="visible" id="glyph0-1"><path d="M 1 -6 L 7 0 Z"/></symbol><g stroke="white" paint-order="stroke" font-variant="tabular-nums"><text>Tokyo</text></g><text baseline-shift="super">6</text><text baseline-shift="sub">2</text><g data-look="neo" data-color-id="color-0"><path d="M0 0H9"/></g></svg><pre><code><a class="sourceLine" data-line-number="10">x = 1</a></code></pre><a data-epub-index="7">Note</a></body></html>`,
       );
     const book = await openEpub(archive);
     const { html } = await book.page(0);
@@ -2160,6 +2160,9 @@ describe("document preview contents", () => {
     expect(html).toMatch(/<g [^>]*font-variant="tabular-nums"/);
     expect(html).toContain('<text baseline-shift="super">6</text>');
     expect(html).toContain('<text baseline-shift="sub">2</text>');
+    expect(html).toContain('<g data-look="neo" data-color-id="color-0">');
+    expect(html).toContain('<a class="sourceLine" data-line-number="10">');
+    expect(html).toContain("<a>Note</a>");
   });
 
   it("keeps SVG writing modes and vector effects in EPUB drawings without processing malformed attributes", async () => {

@@ -50,6 +50,19 @@ export const TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR = [
   '[data-context-menu="true"]',
 ].join(",");
 
+/** Whether a dialog, menu or other popup covers the Settings or Usage modal. Layers left open behind that modal are inert. */
+export function isLayerOpenAboveAppModal({ includePopovers = true } = {}): boolean {
+  return Array.from(
+    document.querySelectorAll(
+      `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-app-modal])`,
+    ),
+  ).some(
+    (layer) =>
+      (includePopovers || layer.getAttribute("data-slot") !== "popover-popup") &&
+      layer.closest("[inert], [data-base-ui-inert]") === null,
+  );
+}
+
 /** Thread find leaves Escape to a focused terminal or preview and to an open model picker. */
 export const threadFindTakesEscape = (context: {
   terminalFocus: boolean;

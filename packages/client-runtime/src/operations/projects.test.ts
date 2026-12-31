@@ -117,6 +117,15 @@ describe("add project shared logic", () => {
     }
   });
 
+  it("clones a git:// address without broadening the command grammar", () => {
+    const url = "git://git.kernel.org/pub/scm/git/git.git";
+    expect(normalizePastedCloneUrl(`git clone ${url}`)).toBe(url);
+    expect(normalizePastedCloneUrl(`git clone ${url};pwd`)).toBe(`git clone ${url};pwd`);
+    expect(normalizePastedCloneUrl("gh repo clone git://github.com/acme/repo.git")).toBe(
+      "gh repo clone git://github.com/acme/repo.git",
+    );
+  });
+
   it("clones the repository when given a git clone command", () => {
     const url = "https://github.com/octocat/Hello-World.git";
     expect(normalizePastedCloneUrl(`git clone ${url}`)).toBe(url);
@@ -514,6 +523,14 @@ describe("add project shared logic", () => {
   });
 
   it("lays clone folders out like ghq only when asked, and only when the URL is safe", () => {
+    const nativeGit = "git://git.kernel.org/pub/scm/git/git.git";
+    expect(getCloneDirectoryPath(nativeGit, false)).toBe("git");
+    expect(getCloneDirectoryPath(nativeGit, true)).toBe("git.kernel.org/pub/scm/git/git");
+    expect(getCloneDirectoryPath("git://host.example/team#1/spec#2026.git?ref=main", true)).toBe(
+      "host.example/team#1/spec#2026",
+    );
+    expect(getCloneDirectoryPath("git://user@host.example/team/repo.git", true)).toBe("repo");
+
     expect(getCloneDirectoryPath("git@github.com:owner/repo.git", false)).toBe("repo");
     expect(getCloneDirectoryPath("git@github.com:owner/repo.git", true)).toBe(
       "github.com/owner/repo",

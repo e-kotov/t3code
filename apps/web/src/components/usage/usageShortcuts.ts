@@ -2,6 +2,7 @@ import { msg } from "gt-react";
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import type { UsageChartMetric } from "./UsageProviderChart";
 import { resolveShortcutCommand, type ShortcutEventLike } from "../../keybindings";
+import { isLayerOpenAboveAppModal } from "../chat/composerFocusRedirect";
 
 export type UsageMetric = UsageChartMetric | "limits";
 export const METRIC_OPTIONS = [
@@ -35,7 +36,9 @@ export function resolveUsageShortcut(
     return null;
   }
 
-  return resolveShortcutCommand(event, keybindings, {
+  const command = resolveShortcutCommand(event, keybindings, {
     context: { usagePageOpen: true },
   });
+  // Hover popovers leave Usage usable; nested menus and modal layers do not.
+  return command !== null && isLayerOpenAboveAppModal({ includePopovers: false }) ? null : command;
 }
