@@ -1436,3 +1436,79 @@ These keep the reviewed fork version. The upstream text was not applied over it,
 - [f017150f](https://github.com/pingdotgg/t3code/commit/f017150f7a4b5e42cda658c1c7be164b23fe22d2) ([#69152](https://github.com/pingdotgg/t3code/pull/69152)) — fix(client-runtime): restart adopted ordered items after Backspace lift
 - [c8facfa7](https://github.com/pingdotgg/t3code/commit/c8facfa71678469d45188ef0e1fe55810f6e8d90) ([#69160](https://github.com/pingdotgg/t3code/pull/69160)) — fix(client-runtime): hide unreviewed PRs from review filters
 - [8f31ccd3](https://github.com/pingdotgg/t3code/commit/8f31ccd3c3d4ae5e3058c99997f1d955a2d1437f) ([#69175](https://github.com/pingdotgg/t3code/pull/69175)) — fix(web): avoid duplicate rows when reopening a sidebar group
+
+## Range 3: 53072ba5 through 0bee2e3f (25 upstream commits)
+
+Genuine merge of the pinned range; retain the fork's prior exclusions and local adaptations. This range intentionally preserves fork code for the following dependent or policy-specific changes. Exact sources are shown so a later targeted port can recover the functionality instead of treating ancestry as feature parity.
+
+### [2aafd908](https://github.com/pingdotgg/t3code/commit/2aafd90805eca5c3c1cf2c340dcee94425444eec) — fix(opencode): the first message after a pause waits for the model to load (#69491)
+
+**Excluded.** The fork retains earlier OpenCode background-recovery/model replay fixtures. The model-discovery patch changes cold-start and restart replay sequences in those same fixtures; adapt and run real exact-head adapter and text-generation tests before enabling.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `apps/server/src/textGeneration/OpenCode2TextGeneration.test.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+- `packages/provider-opencode/src/server/v2/textGeneration.ts`
+
+### [f32ac987](https://github.com/pingdotgg/t3code/commit/f32ac987e9b550beeab647b0427ac2a6af244adf) — fix(clients): a look at Once no longer undoes a schedule type changed on another client (#69495)
+
+**Excluded.** The fork has no scheduledTaskDraftRebase helper and retains its prior draft handling. Revisit together with stale-edit protection and concurrent client edits.
+
+- `apps/web/src/components/settings/ScheduledTasksSettings.browser.test.tsx`
+- `packages/client-runtime/src/scheduledTaskDraftRebase.ts`
+
+### [9958e4f0](https://github.com/pingdotgg/t3code/commit/9958e4f079d8d265f5e62a30f3b94fbdeaad52ec) — fix(web): preserve diff scroll anchor across portal sheet close and file headers (#69227)
+
+**Excluded.** The fork uses DOM-based scroll-anchor restoration, not the upstream numeric viewer/file-anchor implementation. Port onto the retained viewer contract; verify portal dialog close and split diff rows.
+
+- `apps/web/src/components/DiffPanel.browser.test.tsx`
+- `apps/web/src/components/diffs/useCodeViewScrollRestore.test.ts`
+- `apps/web/src/components/diffs/useCodeViewScrollRestore.ts`
+
+### [6409d245](https://github.com/pingdotgg/t3code/commit/6409d245ce58189ce873b931a3079b7d3c8ee2fa) — fix(web): scheduled task form saves after the task moves to a project Settings isn't showing (#69503)
+
+**Excluded.** Requires upstream scheduled task session.task/rebase semantics absent from the retained form. Revisit with #69495, verify cross-client project moves and owner-scoped saves.
+
+- `apps/web/src/components/settings/ScheduledTasksSettings.browser.test.tsx`
+- `apps/web/src/components/settings/ScheduledTasksSettings.tsx`
+
+### [f8510c3b](https://github.com/pingdotgg/t3code/commit/f8510c3bdd530ed5aee28864285c1e3e37cd58a2) — fix(web): keep the reading position when moving a file from the dialog to the panel (#69320)
+
+**Excluded.** The fork uses offset-based file reveal persistence rather than upstream ReadingPosition/cancelRestore. Port the dialog-to-panel handoff onto that retained model; test reading position, stale request IDs and remote file picker.
+
+- `apps/web/src/components/files/FilePreviewDialog.tsx`
+- `apps/web/src/components/files/FilePreviewPanel.tsx`
+- `apps/web/src/rightPanelStore.ts`
+
+### [1824970d](https://github.com/pingdotgg/t3code/commit/1824970de608afae187d5d1c3c4d8ba6840748df) — chore: vouch 7macedo (#69545)
+
+**Excluded.** Upstream contributor-vouch metadata is not imported into the fork's trust policy. Revisit only if the fork owner intentionally requests the contributor trust change.
+
+- `.github/VOUCHED.td`
+
+### [7b2ad9d0](https://github.com/pingdotgg/t3code/commit/7b2ad9d00b150b7fb3a44dbf54d03f0f8e045043) — fix(antigravity): fail background commands when the agent times out (#69336)
+
+**Excluded.** The new test expands earlier omitted lost-background handling in the Antigravity adapter; retain the fork's current account/usage/timeout semantics until the lost-work lifecycle is ported and native adapter tests pass.
+
+- `apps/server/src/orchestration-v2/Adapters/AntigravityAdapter.test.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+
+### [5d3b14b3](https://github.com/pingdotgg/t3code/commit/5d3b14b3b412b9d59d2c35394ff6f807727606f7) — fix(server): upgrading a finished wait task still wakes its parent after the parent turn ends (#69367)
+
+**Excluded.** The fork retains earlier omitted delegated wake and recovery story cases. Revisit the one-time wake on policy upgrade with explicit wait/stop/rollback, no duplicate wake and no quota-resume changes.
+
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/stories/DelegatedTasks.story.ts`
+- `apps/server/testkit/story/ThreadCommands.ts`
+
+### Adapted commits
+
+- [4de76bff](https://github.com/pingdotgg/t3code/commit/4de76bffda40029beea14a3949a310d42b345341): defer cold snooze-menu mounting without changing fork snooze rules; retain custom preset controls and test keyboard, mouse, touch and drag paths.
+- [f0dd50ac](https://github.com/pingdotgg/t3code/commit/f0dd50ac8703322c307a5b428dba84cca2b0061d): add git:// only for plain Git clone, preserving strict shell-metacharacter and known-host GH grammar. Tests cover no broadening.
+- [1bae853b](https://github.com/pingdotgg/t3code/commit/1bae853bc24707db921c2532cdf451d30e11c3af): recognize repository package and merge queue pages in the fork's stricter extra-route parser, preserving reserved-owner/encoded-path rejection.
+- [d8196c96](https://github.com/pingdotgg/t3code/commit/d8196c96b4398d0eabe6b3816dd25bec674382a8): retain the narrow cancelled-script status change independently of the excluded model-discovery and earlier recovery changes, with its exact regression test.
+- [cd297825](https://github.com/pingdotgg/t3code/commit/cd297825c8d3057ca994563d722894b6e7d8b93f): preserve the three exact Mermaid/Pandoc visual attributes and the previous EPUB sanitization tests, including filtering document-authored data-epub-index.
+- [2b3f0070](https://github.com/pingdotgg/t3code/commit/2b3f00701c68f66aee8f026b59245c7eba6a4444): integrate overlay guard without replacing fork citations, pop-out/window routing, or the pre-existing modal focus rules; Usage keeps hover popovers usable.
+- [cbec5eea](https://github.com/pingdotgg/t3code/commit/cbec5eea) and [0bee2e3f](https://github.com/pingdotgg/t3code/commit/0bee2e3f): the old upstream openModal helper is absent in the retained tree. Use the existing fork layer selector and owner-document event routing; Usage and Traffic share the same overlay guard and keep hover popovers usable. PR Escape still honors IME, held keys, modified keys, and open layers.
+
+All other commits in the pinned range are integrated as scoped changes. The SnapShot pop-out routing does not import the previously excluded native helper or signing changes. No change to release workflows, mobile source, quota recovery, or permissions is in this range.

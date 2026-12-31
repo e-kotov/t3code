@@ -117,6 +117,15 @@ describe("add project shared logic", () => {
     }
   });
 
+  it("clones a git:// address without broadening the command grammar", () => {
+    const url = "git://git.kernel.org/pub/scm/git/git.git";
+    expect(normalizePastedCloneUrl(`git clone ${url}`)).toBe(url);
+    expect(normalizePastedCloneUrl(`git clone ${url};pwd`)).toBe(`git clone ${url};pwd`);
+    expect(normalizePastedCloneUrl("gh repo clone git://github.com/acme/repo.git")).toBe(
+      "gh repo clone git://github.com/acme/repo.git",
+    );
+  });
+
   it("clones the repository when given a git clone command", () => {
     const url = "https://github.com/octocat/Hello-World.git";
     expect(normalizePastedCloneUrl(`git clone ${url}`)).toBe(url);

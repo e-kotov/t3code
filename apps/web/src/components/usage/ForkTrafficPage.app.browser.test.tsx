@@ -4,6 +4,7 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { USAGE_CONTRACT_VERSION, UsageSummaryInput } from "@t3tools/contracts/usage";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -26,6 +27,11 @@ it.live(
       const host = yield* makeFakeHost({
         environmentId: EnvironmentId.make("traffic-fixture"),
         httpBaseUrl: window.location.origin,
+        serverConfig: {
+          keybindings: DEFAULT_RESOLVED_KEYBINDINGS.filter(
+            (binding) => binding.command === "usage.tokens",
+          ),
+        },
       });
       host.setSessionOverride({
         authenticated: true,
@@ -218,9 +224,34 @@ it.live(
         });
         await page.getByRole("button", { name: "Cost", exact: true }).click();
         await page.getByRole("button", { name: "7 days", exact: true }).click();
+        const costButton = page.getByRole("button", { name: "Cost", exact: true }).element();
         await page.getByRole("button", { name: "All providers", exact: true }).click();
+        // A nested menu may be open while focus temporarily lands outside the menu.
+        expect(
+          document.body.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "t", bubbles: true, cancelable: true }),
+          ),
+        ).toBe(true);
+        expect(costButton.getAttribute("aria-pressed")).toBe("true");
         await page.getByRole("menuitemcheckbox", { name: "Codex", exact: true }).click();
         await userEvent.keyboard("{Escape}");
+        await expect
+          .element(page.getByRole("menuitemcheckbox", { name: "Codex" }))
+          .not.toBeInTheDocument();
+        await vi.waitFor(() =>
+          expect(
+            document.querySelector('[data-slot="menu-popup"]:is([data-open],[data-ending-style])'),
+          ).toBeNull(),
+        );
+        expect(
+          document.body.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "t", bubbles: true, cancelable: true }),
+          ),
+        ).toBe(false);
+        await expect
+          .element(page.getByRole("button", { name: "Tokens", exact: true }))
+          .toHaveAttribute("aria-pressed", "true");
+        await page.getByRole("button", { name: "Cost", exact: true }).click();
         await expect
           .element(page.getByRole("button", { name: "7 days", exact: true }))
           .toHaveAttribute("aria-pressed", "true");

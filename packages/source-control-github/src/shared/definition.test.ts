@@ -175,7 +175,14 @@ describe("GitHub repository page URLs", () => {
   const repositoryUrl = (url: string) => definition.repositoryUrlFromPage(new URL(url), false);
 
   it("recognizes additional repository pages without claiming site routes", () => {
-    for (const route of ["search", "find/main", "community", "codespaces"]) {
+    for (const route of [
+      "search",
+      "find/main",
+      "community",
+      "codespaces",
+      "pkgs/container/app",
+      "queue/main",
+    ]) {
       expect(repositoryUrl("https://github.com/acme/repo/" + route + "?x=1#y")).toBe(
         "https://github.com/acme/repo",
       );
@@ -190,6 +197,8 @@ describe("GitHub repository page URLs", () => {
       "https://github.com/Settings/foo/search",
       "https://github.com/codespaces/foo/find",
       "https://github.com/notifications/foo/community",
+      "https://github.com/%73ettings/foo/pkgs/container/app",
+      "https://github.com/Settings/foo/queue/main",
       "https://github.com/%73ettings/foo/search",
       "https://github.com/a%2Fb/repo/search",
       "https://github.com/acme/r%23po/search",
