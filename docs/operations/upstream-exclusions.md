@@ -2727,3 +2727,116 @@ The two remaining exact upstream fixes are scoped: [30bad5c4](https://github.com
 - [8666ec0d](https://github.com/pingdotgg/t3code/commit/8666ec0dd4e6c42000b6ba03a1c482cc3c1845ea): immediately mark the hidden composer editor inert during Settings or Usage navigation, preserving its existing fork draft and speech-input controls.
 
 All 13 commits are represented by genuine ancestry, with six behavioral exclusions and seven compatible integrations. No new quota reset, native input, deletion, permission, telemetry, release, or CI behavior is introduced. Full hosted browser/native and integration checks remain required.
+
+## Range 11 — c41db0a1 through 186f76ad (21 commits)
+
+Genuine contiguous upstream ancestry from 8666ec0d through 186f76ad; twelve behavioral exclusions preserve exact prior fork source.
+
+### [1fba22d1](https://github.com/pingdotgg/t3code/commit/1fba22d10769f187d409224cb71c82cad9361015) — fix(provider-core): keep unsupported accounts quiet through a failed read (#69739)
+
+**Excluded.** Unsupported-limit retention is keyed by auth type and endpoint without exact account provenance. Preserve existing probe/error semantics and paused quota recovery; revisit with account-switch, reset-evidence and failed-read tests.
+
+- `packages/provider-core/src/server/managedProvider.test.ts`
+- `packages/provider-core/src/server/managedProvider.ts`
+- `packages/provider-core/src/server/usageLimits.test.ts`
+- `packages/provider-core/src/server/usageLimits.ts`
+
+### [23da0cbf](https://github.com/pingdotgg/t3code/commit/23da0cbfedf938ec2fb57f229dce96c7222661ac) — fix(server): agents no longer read that a one-way sender's machine is linked (#70007)
+
+**Excluded.** Prompt identity wording assumes the receiverLabel wire field from previously held handoff identity work; conflict resolution could resurrect incompatible handoff fixtures. Preserve current handoff identity contract; revisit with exact provenance and one-way sender wording tests.
+
+- `apps/server/src/mcp/linkOrigin.test.ts`
+- `apps/server/src/peer/handoff/ThreadHandoff.test.ts`
+- `packages/contracts/src/orchestrationV2.test.ts`
+- `packages/contracts/src/orchestrationV2.ts`
+
+### [c708f612](https://github.com/pingdotgg/t3code/commit/c708f6122a18e22508a74bc573147d930d4ca980) — fix(shared): resolve thread links after script punctuation (#69654)
+
+**Excluded.** GFM punctuation parser changes assume previously held micromark parser/resources and scanRawHtmlAnchors, overlapping fork remark destination offsets. Retain the existing parser and revisit with raw/encoded, Markdown, sandbox, UNC and path-punctuation corpus tests.
+
+- `packages/shared/src/threadLinks.test.ts`
+- `packages/shared/src/threadLinks.ts`
+
+### [735200e9](https://github.com/pingdotgg/t3code/commit/735200e99d2fc4ccb79e3db2b2946447b315d821) — fix(claude): project task_progress steps into nested subagent chats (#69698)
+
+**Excluded.** Claude task_progress synthetic steps add state to restored nested task run ownership and conflict with fork adapter lifecycle. Retain existing lifecycle; revisit with resume, interruption, duplicate completion and ownership tests.
+
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+
+### [8871f444](https://github.com/pingdotgg/t3code/commit/8871f4448e0e50cfb75cc3f97bf2cdc39669101d) — fix(server): skip malformed failed runs during usage limit recovery (#66019)
+
+**Excluded.** Recovery changes SQL projection settled-run and readable error selection, touching the paused quota-reset feature and overlapping the later projection refactor. Preserve recovery and wake eligibility; revisit bad rows, ordinary failure/read and settlement tests without changing wake eligibility.
+
+- `apps/server/src/orchestration-v2/ProjectionRecovery.test.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+
+### [2993a6ec](https://github.com/pingdotgg/t3code/commit/2993a6ec14b245f2cba42c85ce9a056f0edf68f4) — fix(web): Escape closes a full-screen HTML page right after it opens (#69677)
+
+**Excluded.** HTML popup ref clears/restores native selection each ref lifecycle through an unmemoized callback, intersecting fork citation and owner-window focus. Retain existing focus and selection; revisit Safari first-height, citation, IME, close/remount and user focus tests.
+
+- `apps/web/src/components/chat/HtmlRenderDialog.tsx`
+
+### [b3ee6c99](https://github.com/pingdotgg/t3code/commit/b3ee6c9916e5da6f8cdfe8c2b7f7ebd71495dc4f) — fix(web): the mouse wheel no longer gets stuck on an open tooltip (#70032)
+
+**Excluded.** Tooltip scroll detection uses global Element/getComputedStyle, not necessarily the popout's document realm, and closes previously scrollable content. Preserve existing tooltip behavior; revisit both popout and main selection, Ctrl-wheel and scrollable-content tests.
+
+- `apps/web/src/components/ui/shared-tooltip.tsx`
+- `apps/web/src/components/ui/tooltip.browser.test.tsx`
+- `apps/web/test/browserSetup.ts`
+- `apps/web/vite.config.ts`
+
+### [405b83f1](https://github.com/pingdotgg/t3code/commit/405b83f1418ada395569509b3d6144036ff4c358) — fix(server): load saved usage scans larger than Node's string limit (#70018)
+
+**Excluded.** New streaming saved-usage parser changes malformed-document behavior: depth-only parsing may accept unmatched brackets or empty members, and `Object.assign` with parsed `__proto__` can expose inherited files. Preserve prior decoder and cache on-disk semantics; revisit exact malformed, truncation, duplicate-key, prototype-key, UTF-8/chunk boundary and huge-cache tests.
+
+- `apps/server/src/usage/UsageService.test.ts`
+- `apps/server/src/usage/UsageService.ts`
+- `apps/server/src/usage/usageScanCache.test.ts`
+- `apps/server/src/usage/usageScanCache.ts`
+
+### [8587e46a](https://github.com/pingdotgg/t3code/commit/8587e46aa2468eb137dd2a1ce81248ffb9a9aa3a) — fix(server): skip Codex release pruning when active.json is missing (#69755)
+
+**Excluded.** Prune active.json protection conflicts with fork-managed locking, leases and symlink checks. Existing AGY guard is present and the Codex readRecord before delete prevents deletion on missing pointer through Effect.ignore. Retain current pruning safeguards; revisit exact lock/race and missing-pointer tests.
+
+- `apps/server/src/provider/AntigravityInstallation.ts`
+- `apps/server/src/provider/CodexInstallation.ts`
+
+### [63eb1b7f](https://github.com/pingdotgg/t3code/commit/63eb1b7f605580e6a7929678de6084f5cc3f1b02) — fix(desktop): browser fields take typing after a sign-in frame goes away (#70031)
+
+**Excluded.** Native focus IPC after a sign-in frame uses throwaway focus frames and local-vs-relayed tracking. Sensitive auth and focus behavior are unproven; preserve existing signals pending real Electron cross-origin sign-in frame, local/agent input and host typing tests.
+
+- `apps/desktop/src/preview/DesktopBrowserHost.ts`
+- `apps/desktop/src/preview/GuestProtocol.ts`
+- `apps/desktop/src/preview/Manager.ts`
+- `apps/desktop/src/preview/PickPreload.ts`
+
+### [989c1f8b](https://github.com/pingdotgg/t3code/commit/989c1f8bb30bce92f849602d2b59b48c4ac096f2) — fix(server): a background subagent's updates are saved once, not once per run (#69965)
+
+**Excluded.** Run projection persistence, deduplication and routing changes overlap held recovery and fork lifecycle. Preserve exact existing projection semantics; revisit failure-injection, restart, duplicate event and run identity tests.
+
+- `apps/server/src/orchestration-v2/ProjectionStore.test.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/RunExecutionService.ts`
+- `apps/server/src/orchestration-v2/runExecutionRouting.test.ts`
+
+### [bed44a4c](https://github.com/pingdotgg/t3code/commit/bed44a4cfd9a3c7771a17ab1a57918406e9d2277) — fix(server): hide untouched Antigravity per-model limits on pay-as-you-go accounts (#58148)
+
+**Excluded.** Removes full Antigravity buckets and changes unsupported/probeFailed and identity-log behavior; overlaps held unsupported-account and paused quota work. Retain pooled windows and identity semantics; revisit PAYG/subscription, stale/auth failure, account switches, zero windows and recovery tests.
+
+- `apps/server/src/provider/antigravityUsageLimits.test.ts`
+- `apps/server/src/provider/antigravityUsageLimits.ts`
+
+### Compatible and overlap-preserving changes
+
+- [c41db0a1](https://github.com/pingdotgg/t3code/commit/c41db0a10a821e35a0187c3400f4069d8ca630bf): xAI voice catalog reports existing authorization errors rather than generic success/failure; no credential storage or access change.
+- [af0b58ee](https://github.com/pingdotgg/t3code/commit/af0b58ee88bdd9b6b0ff5eb60748b6dababa9b4c): wait for the provider retry row before opening its details in the existing browser fixture.
+- [a81c980e](https://github.com/pingdotgg/t3code/commit/a81c980e0601a9ec181e85e69d51efe0be07f1ab): preserve sidebar drag width on an interrupt or double-click; merge existing fork resize tests with the two upstream resize cases.
+- [0d1731a4](https://github.com/pingdotgg/t3code/commit/0d1731a44c1425b37e196fbb6e8b95de4f920853): empty duplicate commit (no changed paths); earlier af0b58ee already contains the substantive test.
+- [61c93591](https://github.com/pingdotgg/t3code/commit/61c935915081140bbd00d82c2c81b9ac37e6fa02): avoid guest hover preload requests to the owner's server; preserve existing navigation/auth boundaries.
+- [18152825](https://github.com/pingdotgg/t3code/commit/18152825ca2c992d550a70f1820138b0bb88add2): keep browser preview navigation tied to the evaluated tab rather than trusting result tabId; retain existing preview permission checks.
+- [aa375117](https://github.com/pingdotgg/t3code/commit/aa375117219772923c135f9dcfe58d3103f36507): reset responsive HTML preview height as width changes.
+- [95aae237](https://github.com/pingdotgg/t3code/commit/95aae2378f49f034a7170d00bf7e75219d8d2830): preserve side chats and unsent/sending draft work when closing tabs; keep existing deletion constraints.
+- [186f76ad](https://github.com/pingdotgg/t3code/commit/186f76ade33697597301e4e568455f527b9779f1): keep Scroll to end available during Find in thread.
+
+All 21 commits are represented by genuine ancestry: eight substantive compatible integrations, one empty duplicate, and twelve behavioral exclusions. No new quota wake, permission, native focus or CI policy changes are introduced. Hosted checks remain required.
