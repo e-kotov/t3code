@@ -149,6 +149,7 @@ function odfStyleMarks(
       "style:text-line-through-style",
       "style:text-position",
       "fo:text-transform",
+      "fo:font-variant",
     ])
       found[key] ??= properties[key]?.trim();
     // Word turns a line off with its type alone. A nearer type can override that fallback.
@@ -198,6 +199,10 @@ function odfStyleMarks(
       found["fo:text-transform"] === undefined
         ? undefined
         : found["fo:text-transform"] === "uppercase",
+    smallCaps:
+      found["fo:font-variant"] === undefined
+        ? undefined
+        : found["fo:font-variant"] === "small-caps",
     off: (["u", "s"] as const).filter(
       (mark) =>
         found[mark === "u" ? "style:text-underline-style" : "style:text-line-through-style"] ===
@@ -241,12 +246,14 @@ async function odfHtml(
   caps = false,
   subLists = new Map<string, OdfSubEnds>(),
   boxLists = new Map<string, OdfSubEnds>(),
+  smallCaps = false,
 ): Promise<string> {
+  // Symbol characters have no case in Writer, but the Greek letters they are mapped to do.
+  const caseMark = symbol ? "" : caps ? "data-odf-caps" : smallCaps ? "data-odf-small-caps" : "";
   const decorate = (value: string) =>
     decorations.reduceRight(
       (inner, mark) => `<${mark}>${inner}</${mark}>`,
-      // Symbol characters have no case in Writer, but the Greek letters they are mapped to do.
-      caps && !symbol ? `<span data-odf-caps>${value}</span>` : value,
+      caseMark ? `<span ${caseMark}>${value}</span>` : value,
     );
   // Impress saves slide fields as placeholders and shows an unnamed slide's "pageN" as "Slide N".
   const slideField = !odfSlide
@@ -323,7 +330,7 @@ async function odfHtml(
     const words = node.children.filter((child) => child.name.startsWith("text:"));
     if (!words.some((child) => text(child).trim())) return image;
     const box = { ...node, name: "draw:text-box", children: words };
-    return `${image}${await odfHtml(box, archive, listStyles, "", false, list, undefined, listEnds, hidden, script, decorations, symbol, caps, subLists, boxLists)}`;
+    return `${image}${await odfHtml(box, archive, listStyles, "", false, list, undefined, listEnds, hidden, script, decorations, symbol, caps, subLists, boxLists, smallCaps)}`;
   }
   if (
     [
@@ -417,6 +424,7 @@ async function odfHtml(
   const inherited = drawing ? [] : decorations;
   const childSymbol = style?.symbol ?? (!drawing && symbol);
   const childCaps = style?.caps ?? (!drawing && caps);
+  const childSmallCaps = style?.smallCaps ?? (!drawing && smallCaps);
   const childDecorations = style
     ? (["u", "s"] as const).filter(
         (mark) =>
@@ -433,41 +441,48 @@ async function odfHtml(
   // Lower levels start again under an item with its own number.
   if (node.name === "text:list-item" && !odfMarkerlessItem(node))
     for (const ends of [list[2], list[3]]) ends?.splice(list[1] + 1);
-  // Links render as their contents, so a frame inside one is still split out of these marks.
-  for (const child of inline
-    ? node.children.flatMap((item) => (item.name === "text:a" ? item.children : [item]))
-    : node.children) {
-    const html = await odfHtml(
-      child,
-      archive,
-      listStyles,
-      childImageAlt,
-      repeatedRow,
-      nextList,
-      numberingLevel,
-      listEnds,
-      childHidden,
-      childScript,
-      childDecorations,
-      childSymbol,
-      childCaps,
-      // Writer counts the lists in text boxes and shapes apart from those in the body.
-      node.name.startsWith("draw:") ? boxLists : subLists,
-      boxLists,
-    );
-    children += html;
-    // A frame's paragraphs keep their own style, as in Writer: inside <strong> the browser would rebuild
-    // it around them, so frames sit outside the marks of the paragraph or span they are anchored in.
-    // Writer gives a frame inside formatted text a span of its own.
-    const frame =
-      inline &&
-      (child.name.startsWith("draw:") ||
-        (child.name === "text:span" &&
-          child.children.length > 0 &&
-          child.children.every((item) => item.name.startsWith("draw:"))));
-    const last = runs.at(-1);
-    if (last && last[1] === frame) last[0] += html;
-    else if (html) runs.push([html, frame]);
+  // Flatten links to preserve frame splitting, but carry their own small-caps style to their text.
+  for (const item of node.children) {
+    const link = inline && item.name === "text:a";
+    const scopedSmallCaps =
+      link && item.attrs["text:style-name"]
+        ? (odfStyleMarks(listStyles, "text", item.attrs["text:style-name"]).smallCaps ??
+          childSmallCaps)
+        : childSmallCaps;
+    for (const child of link ? item.children : [item]) {
+      const html = await odfHtml(
+        child,
+        archive,
+        listStyles,
+        childImageAlt,
+        repeatedRow,
+        nextList,
+        numberingLevel,
+        listEnds,
+        childHidden,
+        childScript,
+        childDecorations,
+        childSymbol,
+        childCaps,
+        // Writer counts the lists in text boxes and shapes apart from those in the body.
+        node.name.startsWith("draw:") ? boxLists : subLists,
+        boxLists,
+        scopedSmallCaps,
+      );
+      children += html;
+      // A frame's paragraphs keep their own style, as in Writer: inside <strong> the browser would rebuild
+      // it around them, so frames sit outside the marks of the paragraph or span they are anchored in.
+      // Writer gives a frame inside formatted text a span of its own.
+      const frame =
+        inline &&
+        (child.name.startsWith("draw:") ||
+          (child.name === "text:span" &&
+            child.children.length > 0 &&
+            child.children.every((item) => item.name.startsWith("draw:"))));
+      const last = runs.at(-1);
+      if (last && last[1] === frame) last[0] += html;
+      else if (html) runs.push([html, frame]);
+    }
   }
   if (paragraph && childHidden && !children) return "";
   if (odfMarkerlessItem(node)) return children;

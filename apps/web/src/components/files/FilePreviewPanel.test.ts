@@ -1264,6 +1264,24 @@ describe("document preview contents", () => {
     expect(html).toContain("<p>normal</p>");
   });
 
+  it("renders ODT small caps as scoped styling without changing the text or Symbol glyphs", async () => {
+    const archive = new JSZip().file(
+      "content.xml",
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:automatic-styles><style:style style:name="Small" style:family="paragraph"><style:text-properties fo:font-variant="small-caps"/></style:style><style:style style:name="SmallLink" style:family="text"><style:text-properties fo:font-variant="small-caps"/></style:style><style:style style:name="Normal" style:family="text"><style:text-properties fo:font-variant="normal"/></style:style><style:style style:name="Symbol" style:family="text"><style:text-properties fo:font-family="Symbol"/></style:style></office:automatic-styles><office:body><office:text><text:p text:style-name="Small">alpha <text:span text:style-name="Normal">lower</text:span><text:span text:style-name="Symbol">\uf061</text:span><text:a text:style-name="Normal" xlink:href="https://example.test">normal-link</text:a> after</text:p><text:p>normal</text:p><text:p><text:a text:style-name="SmallLink" xlink:href="https://example.test">small-link<text:span text:style-name="Normal">nested-normal</text:span></text:a></text:p></office:text></office:body></office:document-content>',
+    );
+    const result = await openDocument(archive, "odt");
+    if (result.type !== "document") throw new Error("Expected document");
+    const html = result.pages[0]!.html;
+    expect(
+      Array.from(html.matchAll(/<span data-odf-small-caps>(.*?)<\/span>/g), (match) => match[1]),
+    ).toEqual(["alpha ", " after", "small-link"]);
+    expect(html).toContain("<span>lower</span>");
+    expect(html).toContain("normal-link");
+    expect(html).toContain("<span>nested-normal</span>");
+    expect(html).toContain("<span>α</span>");
+    expect(html).toContain("<p>normal</p>");
+  });
+
   it("keeps the blank lines of empty ODT paragraphs", async () => {
     const archive = new JSZip().file(
       "content.xml",
