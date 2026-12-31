@@ -775,7 +775,7 @@ describe("findStepFromShortcut", () => {
 describe("findBarStepFromKey", () => {
   it("leaves Mod+G to the existing global chat shortcut", () => {
     const input = {} as HTMLInputElement;
-    const event = { key: "g", code: "KeyG", ctrlKey: true, target: input };
+    const event: Partial<KeyboardEvent> = { key: "g", code: "KeyG", ctrlKey: true, target: input };
     assert.strictEqual(findBarStepFromKey(event as KeyboardEvent, input), null);
   });
   it.each([
