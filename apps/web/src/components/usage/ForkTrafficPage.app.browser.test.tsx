@@ -226,6 +226,14 @@ it.live(
         await page.getByRole("button", { name: "7 days", exact: true }).click();
         const costButton = page.getByRole("button", { name: "Cost", exact: true }).element();
         await page.getByRole("button", { name: "All providers", exact: true }).click();
+        const codexMenuItem = page.getByRole("menuitemcheckbox", { name: "Codex", exact: true });
+        await expect.element(codexMenuItem).toBeVisible();
+        // The trigger click can return before the portalled menu opens and becomes interactive.
+        await vi.waitFor(() => {
+          const menu = codexMenuItem.element().closest('[data-slot="menu-popup"][data-open]');
+          expect(menu).not.toBeNull();
+          expect(menu?.closest("[inert], [data-base-ui-inert]")).toBeNull();
+        });
         // A nested menu may be open while focus temporarily lands outside the menu.
         expect(
           document.body.dispatchEvent(
@@ -233,7 +241,7 @@ it.live(
           ),
         ).toBe(true);
         expect(costButton.getAttribute("aria-pressed")).toBe("true");
-        await page.getByRole("menuitemcheckbox", { name: "Codex", exact: true }).click();
+        await codexMenuItem.click();
         await userEvent.keyboard("{Escape}");
         await expect
           .element(page.getByRole("menuitemcheckbox", { name: "Codex" }))
