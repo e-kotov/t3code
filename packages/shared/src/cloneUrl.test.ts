@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   cloneUrlForProtocol,
+  cloneUrlProtocol,
   cloneUrlRepositoryPath,
   withoutRemoteUrlCredentials,
 } from "./cloneUrl.ts";
@@ -183,6 +184,34 @@ describe("cloneUrlForProtocol", () => {
 });
 
 describe("cloneUrlRepositoryPath", () => {
+  it("supports safe native Git layout without broadening protocol conversion", () => {
+    const remote = "git://git.kernel.org/pub/scm/git/git.git";
+    expect(cloneUrlRepositoryPath(remote)).toBe("git.kernel.org/pub/scm/git/git");
+    expect(cloneUrlProtocol(remote)).toBeNull();
+    expect(cloneUrlForProtocol(remote, "ssh")).toBeNull();
+    expect(cloneUrlForProtocol(remote, "https")).toBeNull();
+    expect(cloneUrlRepositoryPath("git://host.example:9418/team#1/spec#2026.git?ref=main")).toBe(
+      "host.example/team#1/spec#2026",
+    );
+    expect(cloneUrlRepositoryPath("git://host.example/team/spec#100%.git")).toBe(
+      "host.example/team/spec#100%",
+    );
+    expect(
+      cloneUrlRepositoryPath("git://host.example/Research%20Tools/r%C3%A9sum%C3%A9/.git"),
+    ).toBe("host.example/Research Tools/résumé");
+    for (const address of [
+      "git://user@host.example/team/repo.git",
+      "git://host.example/team/%2e%2e/repo.git",
+      "git://host.example/team/repo%20.git",
+      "git://host.example/team/CON.git",
+      "git://host.example/team/bad%FF.git",
+      "git://host.example/team/%5c..%5csecret.git",
+      "git://host.example/.git",
+    ]) {
+      expect(cloneUrlRepositoryPath(address), address).toBeNull();
+    }
+  });
+
   it("derives safe hosted checkout folders for .git directory URLs", () => {
     for (const address of [
       "https://host.example/team/app/.git",

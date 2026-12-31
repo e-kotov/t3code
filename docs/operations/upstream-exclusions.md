@@ -1504,11 +1504,31 @@ Genuine merge of the pinned range; retain the fork's prior exclusions and local 
 ### Adapted commits
 
 - [4de76bff](https://github.com/pingdotgg/t3code/commit/4de76bffda40029beea14a3949a310d42b345341): defer cold snooze-menu mounting without changing fork snooze rules; retain custom preset controls and test keyboard, mouse, touch and drag paths.
-- [f0dd50ac](https://github.com/pingdotgg/t3code/commit/f0dd50ac8703322c307a5b428dba84cca2b0061d): add git:// only for plain Git clone, preserving strict shell-metacharacter and known-host GH grammar. Tests cover no broadening.
+- [f0dd50ac](https://github.com/pingdotgg/t3code/commit/f0dd50ac8703322c307a5b428dba84cca2b0061d): add git:// only for plain Git clone and safe ghq directory layout, preserving strict shell-metacharacter and known-host GH grammar without making the native Git transport eligible for SSH/HTTPS conversion. Tests preserve literal hash components, strip query, and reject unsafe paths and userinfo.
 - [1bae853b](https://github.com/pingdotgg/t3code/commit/1bae853bc24707db921c2532cdf451d30e11c3af): recognize repository package and merge queue pages in the fork's stricter extra-route parser, preserving reserved-owner/encoded-path rejection.
 - [d8196c96](https://github.com/pingdotgg/t3code/commit/d8196c96b4398d0eabe6b3816dd25bec674382a8): retain the narrow cancelled-script status change independently of the excluded model-discovery and earlier recovery changes, with its exact regression test.
 - [cd297825](https://github.com/pingdotgg/t3code/commit/cd297825c8d3057ca994563d722894b6e7d8b93f): preserve the three exact Mermaid/Pandoc visual attributes and the previous EPUB sanitization tests, including filtering document-authored data-epub-index.
 - [2b3f0070](https://github.com/pingdotgg/t3code/commit/2b3f00701c68f66aee8f026b59245c7eba6a4444): integrate overlay guard without replacing fork citations, pop-out/window routing, or the pre-existing modal focus rules; Usage keeps hover popovers usable.
 - [cbec5eea](https://github.com/pingdotgg/t3code/commit/cbec5eea) and [0bee2e3f](https://github.com/pingdotgg/t3code/commit/0bee2e3f): the old upstream openModal helper is absent in the retained tree. Use the existing fork layer selector and owner-document event routing; Usage and Traffic share the same overlay guard and keep hover popovers usable. PR Escape still honors IME, held keys, modified keys, and open layers.
 
-All other commits in the pinned range are integrated as scoped changes. The SnapShot pop-out routing does not import the previously excluded native helper or signing changes. No change to release workflows, mobile source, quota recovery, or permissions is in this range.
+### [d41a7e49](https://github.com/pingdotgg/t3code/commit/d41a7e497b1413938a021c68f2cfeba5408a71db) — fix(desktop): SnapShots go to the thread pop-out you last worked in (#69502)
+
+**Excluded after exact-head review.** Pop-out routing can resolve the wrong main-thread draft when the intended thread shell is missing or rejected, focus a different working pop-out after capture, or reveal a native pop-out before the renderer has registered its destination. Retain the pre-change SnapShot routing, trusted sender, capture animation and fork behavior. Revisit only with immutable capture target identity and explicit no-fallback tests across missing/rejected, focus changes, closing, and native registration races.
+
+- `apps/desktop/src/app/DesktopLifecycle.test.ts`
+- `apps/desktop/src/backend/DesktopBackendPool.test.ts`
+- `apps/desktop/src/ipc/methods/snapShot.ts`
+- `apps/desktop/src/snapShot/DesktopSnapShot.test.ts`
+- `apps/desktop/src/snapShot/DesktopSnapShot.ts`
+- `apps/desktop/src/window/DesktopApplicationMenu.test.ts`
+- `apps/desktop/src/window/DesktopWindow.test.ts`
+- `apps/desktop/src/window/DesktopWindow.ts`
+- `apps/web/src/components/ChatView.tsx`
+- `apps/web/src/components/desktop/SnapShotCoordinator.browser.test.ts`
+- `apps/web/src/components/desktop/SnapShotCoordinator.tsx`
+- `apps/web/src/lib/desktopSnapShot.ts`
+- `apps/web/src/lib/snapShotAnimation.ts`
+- `apps/web/src/threadPopoutStore.ts`
+- `packages/contracts/src/ipc.ts`
+
+All other commits in the pinned range are integrated as scoped changes. No change to release workflows, mobile source, quota recovery, or permissions is in this range.

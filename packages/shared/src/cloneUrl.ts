@@ -6,6 +6,8 @@ const SCP_LIKE_URL = /^(?:[^@/\s]+@)?(\[[^\]@/\s]+\]|[^:/\s[\]]+):(?!\/\/)(.+)$/
 // Userinfo may contain `@`; the last one before the first slash separates the host.
 const SSH_URL = /^ssh:\/\/(?:[^/\s]*@)?(\[[^\]@/\s]+\]|[^@:/\s]+)(:\d+)?\/(.+)$/;
 const HTTPS_URL = /^https?:\/\/(?:[^/\s]*@)?(\[[^\]@/\s]+\]|[^@:/\s]+)(:\d+)?\/(.+)$/;
+// Native Git is supported for a checkout folder suggestion, not protocol conversion.
+const GIT_LAYOUT_URL = /^git:\/\/(\[[^\]@/\s]+\]|[^@:/?#\s]+)(:\d+)?\/(.+)$/;
 
 // GitHub.com and GitLab.com serve SSH on port 443 from these hosts, so HTTPS fails there.
 const SSH_ONLY_HOSTS = new Map([
@@ -162,12 +164,17 @@ const WINDOWS_DEVICE_NAME =
  * anything with a folder that could leave the root.
  */
 export function cloneUrlRepositoryPath(url: string): string | null {
-  const parsed = parseCloneUrl(url);
+  const nativeGit = GIT_LAYOUT_URL.exec(url.trim());
+  const parsed =
+    parseCloneUrl(url) ??
+    (nativeGit
+      ? { protocol: "git" as const, host: nativeGit[1]!, path: nativeGit[3]!, scp: false }
+      : null);
   if (!parsed) return null;
   let repositoryPath = parsed.scp
     ? withoutScpQuery(parsed.path)
-    : parsed.protocol === "ssh"
-      ? // Git sends `#` in an ssh:// path and keeps a `%` that starts no escape as typed.
+    : parsed.protocol !== "https"
+      ? // Git sends `#` in native and SSH paths and keeps a `%` that starts no escape as typed.
         parsed.path.split("?", 1)[0]!.replace(/%(?![\da-f]{2})/gi, "%25")
       : parsed.path.split(/[?#]/, 1)[0]!;
   try {
