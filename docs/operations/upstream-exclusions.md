@@ -3150,3 +3150,173 @@ Base: `9b108e6cd4d692a77853bb3036ded6043a51a804`; genuine upstream pin: `eff2e1e
 - [71dcd73d](https://github.com/pingdotgg/t3code/commit/71dcd73dbc1ea9b982587862152410d8feebdfdf): clear an old voice model test transcript and draft ref before a new test starts.
 
 All 25 commits are accounted for: eleven compatible or adapted integrations, one equivalent behavior already present, and thirteen behavioral exclusions. Existing quota, permission, scheduling, release and cross-machine transfer controls remain unchanged.
+
+## Range 15 — 4fb027f9 through f1f621b2 (22 commits)
+
+Genuine merge of upstream ancestry while retaining the fork for specifically identified excluded behavior. The fresh candidate integrates the eight compatible changes below.
+
+### Behavioral exclusions
+
+#### [4fb027f9](https://github.com/pingdotgg/t3code/commit/4fb027f9ebe7ebc04e567298d14ef1a4321c51d3) — fix(opencode): settle backgrounded shell commands that exit before tool.success (#69915)
+
+**Excluded.** Rewrites background shell command tracking and settlement after an early exit, crossing prior held OpenCode recovery and Stop behavior. Keep the existing adapter and test state until exact early exit, duplicate success, reconnect, cancellation and pending-work settlement are proven together.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+#### [b7b6aa67](https://github.com/pingdotgg/t3code/commit/b7b6aa6743cfdabdbf27f38fe721d5b6c18e8609) — fix(server): moving a thread works after another moved thread's folder was deleted (#70124)
+
+**Excluded.** Changes discovery of Git worktree folders during cross-environment thread moves, overlapping held handoff lifecycle. Retain the current file-transfer and scope behavior until deleted/missing worktrees, stale paths and wrong-environment fixtures pass.
+
+- `apps/server/src/peer/handoff/HandoffGit.test.ts`
+- `apps/server/src/peer/handoff/HandoffGit.ts`
+
+#### [89989488](https://github.com/pingdotgg/t3code/commit/8998948892063d3d3e8aaa2213f79f4b71ac5cc9) — fix(server): thread reads and context handoffs no longer pass on raw DEL characters (#69889)
+
+**Excluded.** Replaces raw DEL in MCP thread responses and stored handoff context, including paging, encoded titles and quoting. Existing MCP and handoff implementations differ from the patch; retain current behavior pending scope, offset, byte budget, redaction and quoting tests on the fork.
+
+- `apps/server/src/mcp/OrchestratorMcpService.activity.test.ts`
+- `apps/server/src/mcp/OrchestratorMcpService.ts`
+- `apps/server/src/mcp/toolkits/thread/handlers.ts`
+- `apps/server/src/orchestration-v2/ContextHandoffBudget.test.ts`
+- `apps/server/src/orchestration-v2/ContextHandoffDelivery.ts`
+
+#### [7edd175d](https://github.com/pingdotgg/t3code/commit/7edd175dc5f859651af673575564ee271ff19a46) — fix(desktop): account devices list T3 Code instead of Electron (#69878)
+
+**Excluded.** Rewrites desktop request headers for the account device identity, including User-Agent normalization. Preserve existing authentication and network metadata until exact origin, credential and remote-header isolation are demonstrated.
+
+- `apps/desktop/src/window/DesktopWindow.ts`
+- `apps/desktop/src/window/RemoteRequestHeaders.test.ts`
+- `apps/desktop/src/window/RemoteRequestHeaders.ts`
+
+#### [ed10b5a8](https://github.com/pingdotgg/t3code/commit/ed10b5a8a5ada491c7e4f209f5fb0921a3abb6b8) — fix(server): restart the Windows service when its task file is UTF-8 (#70169)
+
+**Excluded.** Changes Windows service task decoding and relaunch protocol, dependent on prior held Windows service scheduler changes. Retain existing service lifecycle until Windows task encoding, restart, cancellation and launcher compatibility tests pass.
+
+- `apps/server/src/cloud/bootService.test.ts`
+- `apps/server/src/cloud/bootService.ts`
+- `apps/server/src/cloud/serviceProtocol.ts`
+- `apps/server/src/serviceLauncher.test.ts`
+- `apps/server/src/serviceLauncher.ts`
+
+#### [1a5e4555](https://github.com/pingdotgg/t3code/commit/1a5e45554cac5236a75bedf7d2cdfcbe88b67841) — fix(acp-registry): stop starting signed-out agents on every health check (#69466)
+
+**Excluded.** Changes ACP registry driver health checks and signed-out startup/backoff behavior. Preserve existing provider authentication and reconnect lifecycle pending signed-out, simultaneous check, sign-in and recovery fixtures.
+
+- `packages/provider-acp-registry/src/server/driver.test.ts`
+- `packages/provider-acp-registry/src/server/driver.ts`
+
+#### [e275e315](https://github.com/pingdotgg/t3code/commit/e275e315ccf5009731b7b3d9565d6387a731d5e4) — fix(server): agents check T3 tools first when asked about the running T3 Code app (#70255)
+
+**Excluded.** Changes model-facing orchestration instructions, evaluation cases and agent context budget. Preserve existing instructions and budget pending dedicated owner-approved evaluation; no change to tool behavior or authority.
+
+- `apps/server/src/provider/agentContextBudget.json`
+- `evals/mcp-tool-use/cases/orchestration.ndjson`
+- `packages/provider-core/src/server/orchestrationInstructions.ts`
+
+#### [5e2ca4e2](https://github.com/pingdotgg/t3code/commit/5e2ca4e26062d3118b132866cbf61207d377dc78) — fix(claude): allow SessionStart hooks and copy notices after synthetic stop in prepared compaction (#69904)
+
+**Excluded.** Changes Claude prepared compaction completion and hook/copy notice handling. Keep existing fork idle/compaction semantics until synthetic stop, SessionStart, hook failure and restart behavior are reviewed together.
+
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/claudePreparedCompaction.ts`
+
+#### [bebf9ae4](https://github.com/pingdotgg/t3code/commit/bebf9ae484aad69114d70c61d301b72f1e06dc30) — fix(server): continue a snoozed thread's turn when the snooze ends before the next start (#70257)
+
+**Excluded.** Changes automatic turn continuation when a snooze ends before a later start. Retain existing snooze and auto-settle behavior and explicit quota-reset hold pending exact wake provenance and concurrent restart tests.
+
+- `apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.ts`
+
+#### [495f2470](https://github.com/pingdotgg/t3code/commit/495f2470ee734b8f8de5a1e453d8809f64ac5731) — perf(server): skip finished runs when checking whether a thread can move (#69973)
+
+**Excluded.** Changes thread handoff active-run lookup and movement eligibility. Retain existing handoff validation pending exact current-run, malformed history, concurrent transition and scope tests.
+
+- `apps/server/src/peer/handoff/ThreadHandoff.test.ts`
+- `apps/server/src/peer/handoff/ThreadHandoff.ts`
+
+#### [fb7f7903](https://github.com/pingdotgg/t3code/commit/fb7f7903cdc33b23542188e2ff4b633fde9e85ce) — fix(client-runtime): stop tool approval revocations showing unsupported setting errors (#69977)
+
+**Excluded.** Changes reporting and acceptance of tool approval revocation failures and reintroduces a settings queue absent from the fork. Preserve existing approval state and error reporting pending exact partial revocation, stale settings, denied and retry tests.
+
+- `packages/client-runtime/src/settingsSaveQueue.test.ts`
+- `packages/client-runtime/src/settingsSaveQueue.ts`
+
+#### [017755fb](https://github.com/pingdotgg/t3code/commit/017755fbcbafe8c292ecfd5ca7120a98996bbc6a) — fix(mobile): count workflow agents and remove the duplicate Agents pill (#69641)
+
+**Excluded.** Reworks background workflow-agent projection, both mobile navigation and Agents UI, shared thread state, and web presentation. Preserve fork mobile sheets, thread menu, counts and workflow behavior pending native navigation, agent attribution, live projection and thread-switch tests. Only independent drag cleanup and steer label hunks are integrated in the two overlapping web paths below.
+
+- `apps/mobile-nitro/src/features/thread/ThreadAgentsScreen.tsx`
+- `apps/mobile-nitro/src/features/thread/ThreadScreen.tsx`
+- `apps/mobile-nitro/src/navigation/createSheetStackNavigator.tsx`
+- `apps/mobile-nitro/src/navigation/routePresentations.ts`
+- `apps/mobile/src/components/ui/SheetHeader.android.tsx`
+- `apps/mobile/src/components/ui/SheetHeader.tsx`
+- `apps/mobile/src/components/ui/SheetHeader.types.ts`
+- `apps/mobile/src/features/threads/ThreadAgentsSheet.tsx`
+- `apps/mobile/src/features/threads/ThreadDetailScreen.tsx`
+- `apps/mobile/src/features/threads/ThreadFeed.tsx`
+- `apps/mobile/src/features/threads/floating-working-control.tsx`
+- `apps/mobile/src/i18n/translations/de.json`
+- `apps/mobile/src/i18n/translations/en.json`
+- `apps/mobile/src/i18n/translations/es.json`
+- `apps/mobile/src/i18n/translations/fr.json`
+- `apps/mobile/src/i18n/translations/ja.json`
+- `apps/mobile/src/i18n/translations/ko.json`
+- `apps/mobile/src/i18n/translations/pl.json`
+- `apps/mobile/src/i18n/translations/pt-BR.json`
+- `apps/mobile/src/i18n/translations/ru.json`
+- `apps/mobile/src/i18n/translations/sv.json`
+- `apps/mobile/src/i18n/translations/zh.json`
+- `apps/server/src/orchestration-v2/ProjectionStore.test.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/WireProjection.test.ts`
+- `apps/web/src/components/ChatView.tsx`
+- `apps/web/src/components/chat/MessagesTimeline.logic.ts`
+- `apps/web/src/components/chat/MessagesTimeline.tsx`
+- `apps/web/src/components/chat/ReadOnlyThreadTimeline.tsx`
+- `apps/web/src/i18n/translations/de.json`
+- `apps/web/src/i18n/translations/en.json`
+- `apps/web/src/i18n/translations/es.json`
+- `apps/web/src/i18n/translations/fr.json`
+- `apps/web/src/i18n/translations/ja.json`
+- `apps/web/src/i18n/translations/ko.json`
+- `apps/web/src/i18n/translations/pl.json`
+- `apps/web/src/i18n/translations/pt-BR.json`
+- `apps/web/src/i18n/translations/ru.json`
+- `apps/web/src/i18n/translations/sv.json`
+- `apps/web/src/i18n/translations/zh.json`
+- `apps/web/src/state/entities.ts`
+- `packages/client-runtime/src/state/subagentRuntime.ts`
+- `packages/client-runtime/src/state/threadDetail.ts`
+- `packages/client-runtime/src/state/threadSubagents.test.ts`
+- `packages/client-runtime/src/state/threadSubagents.ts`
+- `packages/client-runtime/src/work-log/threadFeed.ts`
+- `packages/shared/src/orchestrationV2PendingBackgroundWork.ts`
+
+#### [d199e8bd](https://github.com/pingdotgg/t3code/commit/d199e8bd3b5c66e1f577542df25528217923a11e) — fix(server): Antigravity threads follow rules in ~/.gemini/config/AGENTS.md and GEMINI.md (#69939)
+
+**Excluded.** Extends Antigravity global instruction discovery to another configuration path. Retain existing provider identity, instruction scope and file access until exact per-account roots, precedence and unavailable-file tests establish behavior; quota recovery remains paused.
+
+- `apps/server/src/provider/antigravityAuthSupport.test.ts`
+- `apps/server/src/provider/antigravityAuthSupport.ts`
+
+#### [0dfe5db8](https://github.com/pingdotgg/t3code/commit/0dfe5db862837dbf5cb2a577f57645acb8f5b7aa) — fix(opencode): a failed background subagent is named and linked in its notice (#70259)
+
+**Excluded.** Changes OpenCode background agent failure notices and link delivery, dependent on the held background settlement chain. Preserve existing adapter and timeline row until exact linked thread identity, failure, reconnect and deduplication tests pass.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `apps/web/src/components/chat/V2LifecycleRow.tsx`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+### Compatible and overlap-preserving changes
+
+- [f447321f](https://github.com/pingdotgg/t3code/commit/f447321f18b92b5e24441c4ca75d29a077036f12): Freeze already displayed message phrase matches after command-palette interaction so a late match cannot change the highlighted thread; retain existing fork search order and jump shortcuts.
+- [0139a6dd](https://github.com/pingdotgg/t3code/commit/0139a6dd3b7e16bd59696f67becd22c065b84c22): Advertise Space and Shift+Space on the existing background-work scroll region; existing composed-path key claim prevents the composer consuming those keys.
+- [8ec1e30c](https://github.com/pingdotgg/t3code/commit/8ec1e30ce5bc217a68f9eb05b841d77b95637d22): Clear drag highlights on drag end in existing app windows, preserving all other fork drop targets and attachment behavior. Only this patch is applied on the overlapping ChatView path.
+- [52ebb9a4](https://github.com/pingdotgg/t3code/commit/52ebb9a46d91ea60ca379d6bdd573dd11013273b): Preserve the unread label for a pending steer below an already delivered steer in shared grouping and web timeline; existing mobile callers use the same grouping. Only this patch is applied on the overlapping timeline path.
+- [4fbe7703](https://github.com/pingdotgg/t3code/commit/4fbe77036cf9a77e2bcd53068676135d95e41d74): Use equivalent color-mix emphasis colors rather than relative RGB on light-dark colors; retain the fork contrast boost and current diff preview.
+- [89ee6624](https://github.com/pingdotgg/t3code/commit/89ee662461b6d6709d7824b80015eadad612df9a): Set four neutral palette values to explicit zero hue to avoid blue/yellow neutral mixes in older Chromium.
+- [8a078c92](https://github.com/pingdotgg/t3code/commit/8a078c9297e99e3196d2a88c275cadd2ef0ea58f): Strip plus and parenthesized numeric Markdown list markers from workflow summaries; include existing unit-test cases.
+- [f1f621b2](https://github.com/pingdotgg/t3code/commit/f1f621b2e73ba77ad7c25002926b280ba6b5e955): Format PR comment counts using the selected app locale; keep the pending placeholder.
+
+All 22 commits are accounted for: eight compatible integrations and fourteen behavioral exclusions. Existing quota, permission, scheduling, release and cross-machine transfer controls remain unchanged.
