@@ -3019,3 +3019,134 @@ Base: `5b95ead97f32cf8daf3e280885ca97cc4c97102f`; genuine upstream pin: `66d04c3
 - [66d04c35](https://github.com/pingdotgg/t3code/commit/66d04c35d038e3b0f08bf8a393946b791774042e): omit issue links from the internal agent-awareness-only query, which never consumes them; full thread shells retain issue links, as the upstream regression verifies.
 
 All 25 commits are accounted for: ten compatible or adapted integrations and fifteen behavioral exclusions. Existing quota, permission, scheduling, release and cross-machine transfer controls remain unchanged.
+
+## Range 14 — 1716e23b through eff2e1e1 (25 commits)
+
+Base: `9b108e6cd4d692a77853bb3036ded6043a51a804`; genuine upstream pin: `eff2e1e1c53a4c27ea0b3600e53c52a757242b48`.
+
+### Behavioral exclusions
+
+#### [dc645127](https://github.com/pingdotgg/t3code/commit/dc645127ee4c8b2762caf0ab1bf9f4c36f3f98d3) — perf(server): releasing a session no longer reads every subagent's provider thread (#69841)
+
+**Excluded.** The projection/session-release optimization changes which provider threads are read during ownership/recovery, intersecting held release/lifecycle work. Preserve existing session release and subagent ownership; revisit with partial/late/released session, restart and concurrent run attribution tests.
+
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/ProviderSessionManager.test.ts`
+- `apps/server/src/orchestration-v2/ProviderSessionManager.ts`
+
+#### [6a72b16f](https://github.com/pingdotgg/t3code/commit/6a72b16fba3527bccc6aedfb4192bc88a2859d81) — fix(clients): a search result newer than the saved copy opens at that message (#69810)
+
+**Excluded.** Adds cached-thread unconfirmed state across all clients and citation/jump timing. It overlaps the fork's live-background detail readers, Traffic categorization and citation/selection behavior. Retain current sync and jump semantics pending exact cached-newer, disconnect/reconnect, foreground/background and native citation tests.
+
+- `apps/mobile-nitro/src/features/thread/ThreadScreen.tsx`
+- `apps/mobile/src/features/threads/ThreadDetailScreen.tsx`
+- `apps/web/src/components/chat/citationProcedure.test.ts`
+- `apps/web/src/components/chat/citationProcedure.ts`
+- `packages/client-runtime/src/state/environmentThreads.ts`
+- `packages/client-runtime/src/state/threadDetail.ts`
+- `packages/client-runtime/src/state/threadState.ts`
+- `packages/client-runtime/src/state/threads-sync.test.ts`
+
+#### [b091998a](https://github.com/pingdotgg/t3code/commit/b091998a7bc0cdf4c06ab3f6ead30d2b063fcf65) — fix(web): remote environment pairing links show reachable URLs and QR codes (#69847)
+
+**Excluded.** Remote pairing links now derive endpoints from prepared and relay discovery state and omit host-only addresses. Keep existing pairing/access and relay routing until exact linked/unlinked/revoked machine, WSL address and credential-scoped QR tests establish safety.
+
+- `apps/web/src/components/settings/ConnectionsSettings.tsx`
+- `packages/client-runtime/src/environmentAccess.test.ts`
+- `packages/client-runtime/src/environmentAccess.ts`
+
+#### [2ef0aa6b](https://github.com/pingdotgg/t3code/commit/2ef0aa6b5d863506b2934be8040373e10780e382) — fix(opencode): listing models in a new folder no longer starts an idle server (#69885)
+
+**Excluded.** The new OpenCode model discovery path changes provider registry startup, workspace selection, driver interfaces and server process reuse. It overlaps prior held cold-start and recovery behavior. Retain existing model discovery and provider lifecycle pending exact inactive/active provider and account policy tests.
+
+- `apps/server/src/mcp/OrchestratorMcpService.ts`
+- `apps/server/src/provider/ProviderRegistry.test.ts`
+- `apps/server/src/provider/ProviderRegistry.ts`
+- `packages/provider-copilot/src/server/driver.ts`
+- `packages/provider-core/src/server/driver.ts`
+- `packages/provider-opencode/src/server/driver.test.ts`
+- `packages/provider-opencode/src/server/driver.ts`
+- `packages/provider-opencode/src/server/v2/OpenCode2Server.ts`
+- `packages/provider-opencode/src/server/v2/OpenCode2Service.ts`
+
+#### [25b125bf](https://github.com/pingdotgg/t3code/commit/25b125bfe2499c0aa7aa3f6eb9be9e02bc9e2652) — fix(antigravity): preserve usage cursor for incomplete planner steps (#69824)
+
+**Excluded.** Antigravity incomplete planner accounting changes the saved usage cursor and multi-read attribution. Retain existing accounting and the owner's explicit quota-reset hold pending exact interrupted/restarted step, account mapping and no duplicate token-count tests.
+
+- `apps/server/src/provider/acp/AntigravityTurnOutcome.test.ts`
+- `apps/server/src/provider/acp/AntigravityTurnOutcome.ts`
+
+#### [f3f8f982](https://github.com/pingdotgg/t3code/commit/f3f8f9820f5e3f2c06c6e716d7b1567ff291eb7e) — fix(shared): an unclosed file link no longer swallows or corrupts the next chip (#70221)
+
+**Excluded.** Rewrites shared inline token parsing, touching fork file link and citation token handling. Retain existing parser pending full escaped/unclosed, machine-aware path, citation and all-client composer corpus tests.
+
+- `packages/shared/src/composerInlineTokens.test.ts`
+- `packages/shared/src/composerInlineTokens.ts`
+
+#### [5ba2ff5f](https://github.com/pingdotgg/t3code/commit/5ba2ff5f2929657bfbb2303e4580832e36cb29d5) — fix(web): editing an issue's title no longer discards the description you are typing (#69864)
+
+**Excluded.** The issue editor changes edit/save state identity and removes a description key while overlapping prior fork race protections. Preserve current edits and focus; revisit with simultaneous field saves, reopening during save, issue/environment switches and stale-result tests.
+
+- `apps/web/src/components/issue/IssueDetailPanel.browser.test.tsx`
+- `apps/web/src/components/issue/IssueDetailPanel.tsx`
+
+#### [67949218](https://github.com/pingdotgg/t3code/commit/67949218eaacc114109c912010a1f775cc15f9b1) — fix(web): keep Cite available after a touch long press (#69832)
+
+**Excluded.** Touch citation selection changes toolbar lifecycle and selection event handling across touch/down/up and document focus, overlapping custom fork citation selection. Preserve existing behavior pending native touch, mouse, long-press, cancellation and quote-link tests.
+
+- `apps/web/src/components/ChatView.browser.test.tsx`
+- `apps/web/src/components/chat/AssistantSelectionToolbar.tsx`
+- `apps/web/src/lib/selectionActions.browser.test.ts`
+- `apps/web/src/lib/selectionActions.ts`
+
+#### [22e8fcad](https://github.com/pingdotgg/t3code/commit/22e8fcadeb8e3d533041ec586d1deccb97459571) — fix(server): threads started by agents without a base follow the start from remote setting (#70227)
+
+**Excluded.** Changes agent-created thread origin policy for missing base, following the previously held agent schedule-origin change. Preserve current remote/local origin and access semantics until explicitly reviewed with owner/environment/provenance tests.
+
+- `apps/server/src/mcp/toolkits/project/handlers.test.ts`
+- `apps/server/src/mcp/toolkits/project/handlers.ts`
+
+#### [93867e62](https://github.com/pingdotgg/t3code/commit/93867e627ef6a63bc7792db1539a6c196ddacafd) — fix(server): a second tab no longer pauses updates in the tab you are looking at (#69895)
+
+**Excluded.** Changes WebSocket RPC activity lease identity to a per-socket random identifier. This crosses the fork's background session updates and Traffic reader ownership. Preserve existing client/scope identity until exact concurrent tabs, reconnect, teardown and foreground/background ownership tests establish no stale or lost readers.
+
+- `apps/server/src/ws.ts`
+
+#### [777da68f](https://github.com/pingdotgg/t3code/commit/777da68f71f8ab07bacaf4cd8992cc34503d8cfb) — fix(mobile): leaving a voice recording on Android no longer blanks the app (#69800)
+
+**Excluded.** Changes an Expo Audio native patch and lockfile, requiring Android native recording cancellation/lifecycle proof and coordinated dependency validation. Retain existing tested audio patch and locked versions.
+
+- `patches/expo-audio@58.0.12.patch`
+- `pnpm-lock.yaml`
+
+#### [9bf4e55b](https://github.com/pingdotgg/t3code/commit/9bf4e55bd7f03c805e43b791a77ba9beb1723c7e) — perf(server): skip finished runs when requesting an environment link (#69927)
+
+**Excluded.** Changes the peer-link request's active-run read/filtering contract and assumes prior thread-management behavior. Preserve existing request ownership and scope pending malformed history, active run replacement and linked/unlinked/revoked tests.
+
+- `apps/server/src/peer/PeerLinkRequests.test.ts`
+- `apps/server/src/peer/PeerLinkRequests.ts`
+
+#### [eff2e1e1](https://github.com/pingdotgg/t3code/commit/eff2e1e1c53a4c27ea0b3600e53c52a757242b48) — fix(server): let workflow pullRequests.act pin merges to expectedHeadSha (#69736)
+
+**Excluded.** Extends the workflow PR action API and expected-head parameter, affecting automated forge operation behavior. Preserve current workflow authorization and merge semantics pending dedicated exact head-pinning, stale/changed head, permission-denied and workflow replay tests.
+
+- `apps/server/src/workflows/WorkflowForge.test.ts`
+- `apps/server/src/workflows/WorkflowForge.ts`
+- `apps/server/src/workflows/forgeApi.ts`
+
+### Compatible and overlap-preserving changes
+
+- [1716e23b](https://github.com/pingdotgg/t3code/commit/1716e23b4a66a24e040dd26bd77661a04d0891ec): bounded commit/PR context diff fallback on the existing typed Git timeout, retaining fork temporary index, hardened flags, byte cap and original filename regressions.
+- [f6439ff0](https://github.com/pingdotgg/t3code/commit/f6439ff0289689e886d2b57b6e2dc686ea868869): modified Escape does not close HTML previews; exact frame/host/script and generated asset hunks retain existing held focus behavior.
+- [bb66717b](https://github.com/pingdotgg/t3code/commit/bb66717bbc282983609c5810b095330d5c0c351a): retain explicitly typed viewport dimensions when choosing Responsive.
+- [88ba0b59](https://github.com/pingdotgg/t3code/commit/88ba0b5979863c82d4de3f4e4510158c0bf978f3): hide only the cleared empty-HTML progress placeholder; preserve extra MIME fallback, error output and fork notebook rendering.
+- [516a1830](https://github.com/pingdotgg/t3code/commit/516a1830659e14b478fb90bb25c21d92f6a9ea9f): find camel-case dimension icon names.
+- [5fb76cc3](https://github.com/pingdotgg/t3code/commit/5fb76cc31c610623067601d2aa7145610ee51fe1): avoid persisting a partially loaded older usage cache during shutdown; retain the fork's existing decoder and adapt the interruption fixture to its readFileString operation.
+- [13ac287a](https://github.com/pingdotgg/t3code/commit/13ac287af8b7cb4aafca8b27510fa65bb480b83b): already equivalent in the fork: first and latest typed human instructions precede later automated prompts and assistant replies; existing original/correction regression retained.
+- [b8a5ac84](https://github.com/pingdotgg/t3code/commit/b8a5ac8419cfedd3379b4b06380f38b73d71bc7b): suspend Find shortcut while an open menu or dialog owns focus, preserving the fork's existing context-menu guard and thread-details exception.
+- [7a6d7015](https://github.com/pingdotgg/t3code/commit/7a6d7015ab560d122a567ca6b53b49a93483e0ce): classify mobile-nitro changes as mobile-only in desktop release notes; no publish, signing, dispatch or release gate changes.
+- [2e27e5fb](https://github.com/pingdotgg/t3code/commit/2e27e5fbc0891bb6671262105006c46a32ff13d4): avoid reapplying unchanged terminal color inputs while menus open; preserve terminal ownership, lifecycle and existing fork persistence.
+- [f35ab605](https://github.com/pingdotgg/t3code/commit/f35ab6058aa2094e96af80f3c12124be110e90a6): consume existing safe-area side insets for Nitro recent searches; native folded-device layout remains unverified.
+- [71dcd73d](https://github.com/pingdotgg/t3code/commit/71dcd73dbc1ea9b982587862152410d8feebdfdf): clear an old voice model test transcript and draft ref before a new test starts.
+
+All 25 commits are accounted for: eleven compatible or adapted integrations, one equivalent behavior already present, and thirteen behavioral exclusions. Existing quota, permission, scheduling, release and cross-machine transfer controls remain unchanged.
