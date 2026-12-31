@@ -2,6 +2,37 @@ import { issueEventSentence } from "@t3tools/client-runtime/issue-presentation";
 import type { IssueComment, IssueDetail, IssueEvent, IssueState } from "@t3tools/contracts/issue";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
+import type { DetailRoutes } from "../../routes.ts";
+
+/** A list row is a read-only loading hint, never a substitute for an authorized detail read. */
+export function initialIssueSummaryForRoute<
+  Summary extends {
+    readonly environmentId: string;
+    readonly projectId: string;
+    readonly host: string;
+    readonly tracker: string;
+    readonly scope: string;
+    readonly key: string;
+  },
+>(
+  summary: Summary | null,
+  route: Pick<
+    DetailRoutes["Issue"],
+    "environmentId" | "projectId" | "tracker" | "host" | "scope" | "issueKey"
+  >,
+  canShow: boolean,
+): Summary | null {
+  return canShow &&
+    summary &&
+    summary.environmentId === route.environmentId &&
+    summary.projectId === route.projectId &&
+    summary.tracker === route.tracker &&
+    summary.host === route.host &&
+    summary.scope === route.scope &&
+    summary.key === route.issueKey
+    ? summary
+    : null;
+}
 
 import type { Tone } from "../pull-requests/pullRequestPresentation.ts";
 

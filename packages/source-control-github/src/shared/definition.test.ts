@@ -322,6 +322,11 @@ describe("GitHub repository page URLs", () => {
     );
     expect(repositoryUrl("https://github.com/o/r.git?ref=main")).toBe("https://github.com/o/r.git");
     expect(repositoryUrl("https://github.com/o/r/pulls")).toBe("https://github.com/o/r");
+    for (const page of ["rules", "contributors"]) {
+      expect(repositoryUrl(`https://github.com/o/r/${page}`), page).toBe("https://github.com/o/r");
+      expect(repositoryUrl(`https://github.com/settings/r/${page}`), page).toBeNull();
+      expect(repositoryUrl(`https://github.com/o%2Fr/r/${page}`), page).toBeNull();
+    }
     expect(repositoryUrl("https://github.com/o/r/settings/branches?x=1")).toBe(
       "https://github.com/o/r",
     );

@@ -77,6 +77,16 @@ function codexUsageLine(outputTokens: number, secondsOffset: number): string {
 }
 
 describe("compressed transcripts", () => {
+  it("rejects a canceled directory scan without returning a partial listing", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const result = await listTranscriptFiles([dir], 0, { signal: controller.signal }).catch(
+      (error: unknown) => error,
+    );
+    assert.instanceOf(result, DOMException);
+    assert.strictEqual((result as DOMException).name, "AbortError");
+  });
+
   it("discovers nested plain and zstd JSONL files within the requested window", async () => {
     const nested = NodePath.join(dir, "nested");
     await NodeFSP.mkdir(nested);

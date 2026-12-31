@@ -5,6 +5,7 @@ import {
   isWindowsDrivePath,
   normalizeProjectPathForComparison,
   normalizeProjectPathForDispatch,
+  trimTrailingPathSeparators,
 } from "@t3tools/shared/path";
 
 export { normalizeProjectPathForComparison };
@@ -97,12 +98,26 @@ export function isUnsupportedWindowsProjectPath(value: string, platform: string)
   return isWindowsAbsolutePath(value) && !isWindowsPlatform(platform);
 }
 
-export function resolveProjectPathForDispatch(
+/** Unlike a project root, the folder a native picker opens in keeps whitespace at the end of its name. */
+export function resolveFolderPickerInitialPath(input: {
+  readonly browseDirectoryPath: string;
+  readonly browseParentPath: string | undefined;
+  readonly currentProjectCwd: string | null;
+  readonly platform: string;
+}): string {
+  return input.browseParentPath !== undefined
+    ? trimTrailingPathSeparators(input.browseParentPath)
+    : resolveProjectPath(input.browseDirectoryPath, input.currentProjectCwd, input.platform, true);
+}
+
+function resolveProjectPath(
   value: string,
   cwd: string | null | undefined,
   platform: string,
+  keepWhitespace: boolean,
 ): string {
-  const trimmedValue = collapsePosixRoot(value.trim(), platform);
+  const normalize = keepWhitespace ? trimTrailingPathSeparators : normalizeProjectPathForDispatch;
+  const trimmedValue = collapsePosixRoot(keepWhitespace ? value : value.trim(), platform);
   const relativeTo = isExplicitRelativePath(trimmedValue) ? cwd : null;
   // The destination server expands `~/`, so it is a root of its own, and `..` cannot leave it here.
   const base =
@@ -112,15 +127,15 @@ export function resolveProjectPathForDispatch(
           separator: "/" as const,
           segments: splitPathSegments(trimmedValue.slice(2), "/"),
         }
-      : splitAbsolutePath(normalizeProjectPathForDispatch(relativeTo || trimmedValue));
+      : splitAbsolutePath(normalize(relativeTo || trimmedValue));
   if (!base) {
-    return normalizeProjectPathForDispatch(trimmedValue);
+    return normalize(trimmedValue);
   }
   const segments = relativeTo
     ? [...base.segments, ...splitPathSegments(trimmedValue, base.separator)]
     : base.segments;
   if (!relativeTo && !segments.some((segment) => segment === "." || segment === "..")) {
-    return normalizeProjectPathForDispatch(trimmedValue);
+    return normalize(trimmedValue);
   }
 
   const nextSegments: string[] = [];
@@ -136,19 +151,30 @@ export function resolveProjectPathForDispatch(
     nextSegments.push(segment);
   }
 
-  return normalizeProjectPathForDispatch(`${base.root}${nextSegments.join(base.separator)}`);
+  return normalize(`${base.root}${nextSegments.join(base.separator)}`);
+}
+
+export function resolveProjectPathForDispatch(
+  value: string,
+  cwd: string | null | undefined,
+  platform: string,
+): string {
+  return resolveProjectPath(value, cwd, platform, false);
 }
 
 /**
  * A folder picked in a native dialog is a physical path, so trimming it can name its sibling.
- * Project roots are stored trimmed, so POSIX paths ending in whitespace cannot be added as picked.
- * Windows file names cannot end in whitespace, so a picked Windows path keeps its usual handling.
+ * Project roots are stored trimmed, but both POSIX and Windows paths can name folders ending in whitespace.
  */
 export function isUnrepresentablePickedProjectPath(value: string, platform: string): boolean {
-  if (isWindowsPlatform(platform)) return false;
-  // Some pickers append a separator: `/srv/demo /` still ends at a folder named `demo `.
-  const path = value.replace(/\/+$/, "");
-  return path !== path.trim();
+  const isWindows = isWindowsPlatform(platform);
+  // A separator or dot segment may follow whitespace belonging to the selected folder name.
+  const endsInWhitespace = (path: string) => (isWindows ? /\s[\\/]*$/ : /\s\/*$/).test(path);
+  const resolved =
+    /^~?\//.test(value) || (isWindows && isWindowsAbsolutePath(value))
+      ? resolveProjectPath(value, null, platform, true)
+      : resolveProjectPath(`./${value}`, isWindows ? "C:\\" : "/", platform, true);
+  return value !== value.trimStart() || endsInWhitespace(value) || endsInWhitespace(resolved);
 }
 
 export function findProjectByPath<T extends { workspaceRoot?: string; cwd?: string }>(

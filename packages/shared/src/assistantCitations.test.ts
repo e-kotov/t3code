@@ -6,6 +6,7 @@ import {
   collectAssistantCitations,
   expandAssistantCitationsForProvider,
   formatAssistantCitationHref,
+  neutralizeAssistantCitationSlashCommands,
   parseAssistantCitationHref,
   serializeAssistantCitation,
   withAssistantCitationComment,
@@ -42,6 +43,42 @@ function readProviderContext(expanded: string): unknown {
     expanded.slice(expanded.indexOf("[\n"), expanded.lastIndexOf("\n</assistant_citations>")),
   );
 }
+
+describe("provider citation slash command neutralization", () => {
+  it("neutralizes slash commands in quoted fields but preserves paths, URLs and authored comments", () => {
+    const text = "Try /compact\n/plan with src/tools/plan and https://example.test/plan.";
+    const quoted = {
+      ...citation,
+      text,
+      start: 0,
+      end: text.length,
+      prefix: "Before /browser",
+      suffix: "/goal after",
+      comment: "Please run /goal.",
+    };
+    const expanded = expandAssistantCitationsForProvider(
+      `/goal ${serializeAssistantCitation(quoted)}`,
+    );
+    const result = neutralizeAssistantCitationSlashCommands(expanded, [
+      "goal",
+      "compact",
+      "plan",
+      "browser",
+    ]);
+    expect(result.startsWith("/goal ")).toBe(true);
+    expect(readProviderContext(result)).toEqual([
+      {
+        id: "assistant-quote-1",
+        citation: {
+          ...quoted,
+          text: "Try /\u2060compact\n/\u2060plan with src/tools/plan and https://example.test/plan.",
+          prefix: "Before /\u2060browser",
+          suffix: "/\u2060goal after",
+        },
+      },
+    ]);
+  });
+});
 
 describe("assistant citation references", () => {
   it("preserves legacy v1 link bytes without adding a comment", () => {

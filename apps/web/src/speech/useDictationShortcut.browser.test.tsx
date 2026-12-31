@@ -80,6 +80,85 @@ it("stops on a new press when the OS omitted keyup, but ignores autorepeat", asy
   expect(speech.stop).toHaveBeenCalledOnce();
 });
 
+it("does not start the main composer behind an open dialog, but keeps the voice setup usable", async () => {
+  const speech = actions(true);
+  await using screen = await render(
+    <>
+      <Probe speech={speech} />
+      <div role="dialog" aria-modal="true">
+        Settings
+      </div>
+    </>,
+  );
+  press();
+  expect(speech.start).not.toHaveBeenCalled();
+  await screen.rerender(
+    <>
+      <Probe speech={{ ...speech, setup: { open: true } }} />
+      <div role="dialog" aria-modal="true">
+        Voice setup
+      </div>
+    </>,
+  );
+  press();
+  expect(speech.start).toHaveBeenCalledOnce();
+});
+
+it("still starts a focused dialog editor and does not block a closed layer", async () => {
+  const main = actions(true);
+  const target = actions(true);
+  const ref = createRef<HTMLTextAreaElement>();
+  await using screen = await render(
+    <>
+      <Probe speech={main} />
+      <Probe speech={target} targetRef={ref} />
+      <div role="dialog" aria-modal="true">
+        <textarea ref={ref} aria-label="Review" />
+      </div>
+    </>,
+  );
+  ref.current?.focus();
+  press();
+  expect(target.start).toHaveBeenCalledOnce();
+  expect(main.start).not.toHaveBeenCalled();
+  window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyD" }));
+  await screen.rerender(
+    <>
+      <Probe speech={main} />
+      <div data-slot="dialog-popup" hidden />
+    </>,
+  );
+  press();
+  expect(main.start).toHaveBeenCalledOnce();
+});
+
+it.each(["hidden", "inert", "aria-hidden", "display-none", "visibility-hidden"] as const)(
+  "does not treat a mounted but %s modal as a blocking dialog",
+  async (kind) => {
+    const speech = actions(true);
+    await using _screen = await render(
+      <>
+        <Probe speech={speech} />
+        <div
+          hidden={kind === "hidden"}
+          inert={kind === "inert"}
+          aria-hidden={kind === "aria-hidden" ? true : undefined}
+          style={{
+            display: kind === "display-none" ? "none" : undefined,
+            visibility: kind === "visibility-hidden" ? "hidden" : undefined,
+          }}
+        >
+          <div role="dialog" aria-modal="true">
+            Previously opened settings
+          </div>
+        </div>
+      </>,
+    );
+    press();
+    expect(speech.start).toHaveBeenCalledOnce();
+  },
+);
+
 it("stops the draft that started a hold when the chord is released after its editor unmounts", async () => {
   const speech = actions(true);
   const bound = { stop: vi.fn(async () => {}), cancel: vi.fn() };

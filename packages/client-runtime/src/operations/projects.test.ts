@@ -15,6 +15,7 @@ import {
   getCloneDirectoryPath,
   type KnownSourceControlHosts,
   normalizePastedCloneUrl,
+  projectSubdirectory,
   resolveAddProjectEnvironment,
 } from "./projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
@@ -129,6 +130,9 @@ describe("add project shared logic", () => {
   it("clones the repository when given a git clone command", () => {
     const url = "https://github.com/octocat/Hello-World.git";
     expect(normalizePastedCloneUrl(`git clone ${url}`)).toBe(url);
+    const azureSsh = "contoso@vs-ssh.visualstudio.com:v3/contoso/project/repo";
+    expect(normalizePastedCloneUrl(`git clone ${azureSsh}`)).toBe(azureSsh);
+    expect(normalizePastedCloneUrl(`gh repo clone ${azureSsh}`)).toBe(`gh repo clone ${azureSsh}`);
     expect(normalizePastedCloneUrl("git clone git@github.com:octocat/Hello-World.git")).toBe(
       "git@github.com:octocat/Hello-World.git",
     );
@@ -138,6 +142,11 @@ describe("add project shared logic", () => {
     for (const unchanged of [
       `git clone --depth 1 ${url}`,
       "git clone demo.git",
+      "git clone --upload-pack=user@host:path",
+      "git clone -user@host:path",
+      "git clone user@host",
+      "git clone user@host:path;pwd",
+      "git clone user@host:path$(whoami)",
       `git clone ${url} destination`,
       `git clone "${url}"`,
       `git\nclone ${url}`,
@@ -610,6 +619,20 @@ describe("add project shared logic", () => {
     expect(findExistingAddProject({ projects, environmentId: env, path: "/repo" })?.id).toBe(
       "project",
     );
+  });
+
+  // Git for Windows reports its top-level with forward slashes, whatever the project path uses.
+  it.each([
+    ["C:/Users/dev/monorepo", "C:\\Users\\dev\\monorepo\\apps\\web", "apps/web"],
+    ["c:/users/DEV/Monorepo", "C:\\Users\\dev\\monorepo\\Apps\\WebApp", "Apps/WebApp"],
+    ["//SERVER/Share/Monorepo", "\\\\server\\share\\monorepo\\Apps\\Web", "Apps/Web"],
+    ["//SERVER/Share/Monorepo", "//server/share/monorepo/Apps/Web", "Apps/Web"],
+    ["/home/dev/monorepo", "/home/dev/monorepo/apps/web", "apps/web"],
+    ["C:/Users/dev/monorepo", "C:\\Users\\dev\\monorepo", ""],
+    ["C:/Users/dev/monorepo", "C:\\Users\\dev\\monorepo-other\\apps", ""],
+    ["/home/dev/monorepo", "/home/dev/Monorepo/apps/web", ""],
+  ])("projectSubdirectory(%j, %j) is %j", (repositoryRoot, workspaceRoot, expected) => {
+    expect(projectSubdirectory(repositoryRoot, workspaceRoot)).toBe(expected);
   });
 });
 

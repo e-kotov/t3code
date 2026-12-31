@@ -35,7 +35,8 @@ import {
   injectMcpAppThemeBootstrap,
   MCP_APP_MAX_HTML_BYTES,
 } from "@t3tools/shared/mcpApp";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { SPEECH_SYNTHESIS_AUDIO_PATH } from "@t3tools/contracts/readAloud";
 import { ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts/environment";
 import { layerOtlpSerialization } from "@t3tools/shared/observability";
 import {
@@ -52,6 +53,7 @@ import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
+import * as SpeechSynthesisStreams from "./speech/synthesisStreams.ts";
 
 import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
 import * as ServerHttp from "./http.ts";
@@ -295,6 +297,50 @@ const layerBrowserTraceAuth = EnvironmentAuth.layer.pipe(
     ),
   ),
 );
+
+it.layer(layerBrowserTraceAuth)("read aloud cancellation", (it) => {
+  it.effect("requires an authenticated operator rather than only the media token", () =>
+    Effect.gen(function* () {
+      const auth = yield* EnvironmentAuth.EnvironmentAuth;
+      const read = yield* auth.issueSession({ scopes: [AuthOrchestrationReadScope] });
+      const operate = yield* auth.issueSession({ scopes: [AuthOrchestrationOperateScope] });
+      const canceled: string[] = [];
+      const routeDeps = Layer.mergeAll(
+        Layer.succeed(EnvironmentAuth.EnvironmentAuth, auth),
+        Layer.succeed(
+          SpeechSynthesisStreams.SpeechSynthesisStreams,
+          SpeechSynthesisStreams.SpeechSynthesisStreams.of({
+            start: () => Effect.succeed("stream-token"),
+            read: () => Effect.undefined,
+            timings: () => Effect.succeed({ words: [], done: true }),
+            cancel: (token) =>
+              Effect.sync(() => {
+                canceled.push(token);
+              }),
+          }),
+        ),
+      );
+      const services = yield* Layer.build(
+        HttpRouter.serve(SpeechSynthesisStreams.speechSynthesisAudioRouteLayer, {
+          disableListenLog: true,
+          disableLogger: true,
+        }).pipe(Layer.provide(routeDeps), Layer.provideMerge(NodeHttpServer.layerTest)),
+      );
+      const client = Context.get(services, HttpClient.HttpClient);
+      const post = (bearer?: string) =>
+        client.execute(
+          HttpClientRequest.post(`${SPEECH_SYNTHESIS_AUDIO_PATH}?token=stream-token`, {
+            headers: bearer ? { authorization: `Bearer ${bearer}` } : {},
+          }),
+        );
+      expect((yield* post()).status).toBe(401);
+      expect((yield* post(read.token)).status).toBe(403);
+      expect(canceled).toEqual([]);
+      expect((yield* post(operate.token)).status).toBe(204);
+      expect(canceled).toEqual(["stream-token"]);
+    }),
+  );
+});
 
 it.layer(layerBrowserTraceAuth)("browser trace export", (it) => {
   it.effect("collects plain and gzip OTLP and caps the decoded size", () =>
