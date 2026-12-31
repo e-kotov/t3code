@@ -2788,7 +2788,7 @@ Genuine contiguous upstream ancestry from 8666ec0d through 186f76ad; twelve beha
 
 ### [405b83f1](https://github.com/pingdotgg/t3code/commit/405b83f1418ada395569509b3d6144036ff4c358) — fix(server): load saved usage scans larger than Node's string limit (#70018)
 
-**Excluded.** New streaming saved-usage parser changes malformed-document behavior: depth-only parsing may accept unmatched brackets or empty members, and Object.assign with parsed __proto__ can expose inherited files. Preserve prior decoder and cache on-disk semantics; revisit exact malformed, truncation, duplicate-key, prototype-key, UTF-8/chunk boundary and huge-cache tests.
+**Excluded.** New streaming saved-usage parser changes malformed-document behavior: depth-only parsing may accept unmatched brackets or empty members, and `Object.assign` with parsed `__proto__` can expose inherited files. Preserve prior decoder and cache on-disk semantics; revisit exact malformed, truncation, duplicate-key, prototype-key, UTF-8/chunk boundary and huge-cache tests.
 
 - `apps/server/src/usage/UsageService.test.ts`
 - `apps/server/src/usage/UsageService.ts`
