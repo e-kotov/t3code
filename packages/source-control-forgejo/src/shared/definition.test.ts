@@ -112,6 +112,34 @@ describe("Forgejo remotes", () => {
 });
 
 describe("Forgejo repository page URLs", () => {
+  it.each(["codeberg.org", "gitea.com"])(
+    "recognises additional repository routes on %s",
+    (host) => {
+      const base = `https://${host}/team/repo`;
+      for (const page of [
+        "media/branch/main/file.png",
+        "find/branch/main",
+        "archive/main.zip",
+        "rss",
+        "atom",
+      ]) {
+        expect(definition.repositoryUrlFromPage?.(new URL(`${base}/${page}`), true)).toBe(base);
+      }
+      for (const url of [
+        `https://${host}/team/-/archive/main.zip`,
+        `https://${host}/team/%2D/media/branch/main/file.png`,
+        `https://${host}/api/v1/rss`,
+        `http://${host}/team/repo/atom`,
+        `https://alice@${host}/team/repo/rss`,
+        `https://${host}:8443/team/repo/rss`,
+        `https://${host}/team/repo/search/unexpected`,
+        "https://forgejo.example.test/team/repo/archive/main.zip",
+      ]) {
+        expect(definition.repositoryUrlFromPage?.(new URL(url), true), url).toBeNull();
+      }
+    },
+  );
+
   it.each(["codeberg.org", "gitea.com"])("recognises settings and packages on %s", (host) => {
     const base = `https://${host}/team/repo`;
     for (const page of ["settings", "settings/hooks", "packages", "packages/example"]) {
