@@ -35,7 +35,7 @@ const ROOT_MOUNTED_PAGE_PATH =
   /^\/(?!(?:org|user|-)\/)([^/]+\/(?!(?:-|%2[dD])\/)[^/]+)\/(?:src|raw|blame|commits?|issues|pulls|compare|releases|tags|branches|labels|milestones|activity|actions|projects|packages|settings|wiki)(?:\/|$)/u;
 // These additional pages belong only to the public root-mounted servers.
 const ROOT_MOUNTED_EXTRA_PAGE_PATH =
-  /^\/([\w.-]+\/[\w.-]+)\/(?:forks|stars|watchers|search|graph)\/?$/u;
+  /^\/([\w.-]+\/[\w.-]+)\/(?:(?:forks|stars|watchers|search|graph)\/?$|(?:media|find|archive|rss|atom)(?:\/|$))/u;
 const RESERVED_PAGE_OWNERS = new Set([
   "org",
   "user",

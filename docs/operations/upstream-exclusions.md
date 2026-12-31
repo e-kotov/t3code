@@ -2840,3 +2840,40 @@ Genuine contiguous upstream ancestry from 8666ec0d through 186f76ad; twelve beha
 - [186f76ad](https://github.com/pingdotgg/t3code/commit/186f76ade33697597301e4e568455f527b9779f1): keep Scroll to end available during Find in thread.
 
 All 21 commits are represented by genuine ancestry: eight substantive compatible integrations, one empty duplicate, and twelve behavioral exclusions. No new quota wake, permission, native focus or CI policy changes are introduced. Hosted checks remain required.
+
+## Range 12 — 2c6acd63 through e2d6c7e0 (8 commits)
+
+Base: `af3c88b2945a16b2ded7d636bbc14018a9e3f5aa`; genuine upstream pin: `e2d6c7e0bd5be82fb650f7b5cd307322b67dc698`.
+
+### Behavioral exclusions
+
+#### [6095422e](https://github.com/pingdotgg/t3code/commit/6095422e28a6d9396fe198a003e5b825042134a4) — Related threads Space focus (#69793)
+
+**Excluded.** Its selector assumes earlier upstream focus changes and a thread-details card marker absent in the fork. Retain the current keyboard focus and related-thread controls until a scoped browser test proves pointer/keyboard focus, Space and Shift+Space, typing, citation and window return without importing held thread-family behavior.
+
+- `apps/web/src/components/ChatView.logic.ts`
+- `apps/web/src/components/chat/ThreadRelationshipsControl.tsx`
+
+#### [87e3e530](https://github.com/pingdotgg/t3code/commit/87e3e530a140ac7b6ed83ea5373412af59888d45) — ACP reused tool call identity (#63698)
+
+**Excluded.** The same patch changes the native identity of permission-question items, not just tool rows. Retain current ACP runtime request identity and adapter lifecycle; revisit with reused tool IDs, stored permission question identity, reconnect, stale replies and exact turn ownership tests.
+
+- `apps/server/src/orchestration-v2/Adapters/AcpAdapter.test.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+
+#### [e2d6c7e0](https://github.com/pingdotgg/t3code/commit/e2d6c7e0bd5be82fb650f7b5cd307322b67dc698) — OpenCode reconnect deduplication (#70110)
+
+**Excluded.** Reconnect reconstruction now rewrites answer and closing-text state while skipping settled items based on ordinal and call state. This overlaps held OpenCode history, recovery and late subagent lifecycle changes. Preserve existing replay state and the independently compatible answered-question suppression below. Revisit with actual multi-turn/interrupted streams, partial text, settled and active tool/subagent calls, and final answer recovery tests.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+### Compatible and overlap-preserving changes
+
+- [2c6acd63](https://github.com/pingdotgg/t3code/commit/2c6acd636a83b2f9f7bae4f3e114fb2f8a49b92d): generated-file classification adds five lockfile names.
+- [317b7f89](https://github.com/pingdotgg/t3code/commit/317b7f897cd506694b2732e529b2ca8bf1cdfcd2): recognise five new repository page routes only through existing validated public Forgejo/Gitea root-mounted URL handling. Retain encoded-dash rejection, strict owner and repository checks, and existing terminal-only additional routes.
+- [340ae9cd](https://github.com/pingdotgg/t3code/commit/340ae9cdeb6db9f26e24ed2da7a4efbe248c1f78): cache resolved reveal line by contents, requested line and completeness; clear on unmount or missing content. Retain the fork offset model and earlier held dialog-to-panel handoff.
+- [55b86f9f](https://github.com/pingdotgg/t3code/commit/55b86f9fad8e2e0cb61a880831b31305313aa791): stop offering npm updates for a stray Windows executable; retain existing native package ownership fallback and existing tests.
+- [66bcea1f](https://github.com/pingdotgg/t3code/commit/66bcea1fd1188c72a4e3e80ec5200d39f0f8a41e): skip raw answered-question tool rows during OpenCode backfill, matching existing live event behavior. Active form and permission reconciliation is unchanged.
+
+All eight commits are accounted for: five compatible or adapted integrations and three behavioral exclusions. No new permission, provider wake, release, or CI policy changes are introduced.
