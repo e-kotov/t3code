@@ -122,6 +122,7 @@ describe("Forgejo repository page URLs", () => {
         "archive/main.zip",
         "rss",
         "atom",
+        "milestone/42",
       ]) {
         expect(definition.repositoryUrlFromPage?.(new URL(`${base}/${page}`), true)).toBe(base);
       }
@@ -129,6 +130,8 @@ describe("Forgejo repository page URLs", () => {
         `https://${host}/team/-/archive/main.zip`,
         `https://${host}/team/%2D/media/branch/main/file.png`,
         `https://${host}/api/v1/rss`,
+        `https://${host}/team/%2D/milestone/42`,
+        `https://${host}/api/v1/milestone/42`,
         `http://${host}/team/repo/atom`,
         `https://alice@${host}/team/repo/rss`,
         `https://${host}:8443/team/repo/rss`,

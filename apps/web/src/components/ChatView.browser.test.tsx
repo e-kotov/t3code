@@ -1103,6 +1103,32 @@ it("accepts a suggested prompt when clicking the Tab hint", async () => {
   await expect.element(editor).toHaveTextContent("Run the checks");
 });
 
+it("typing on the focused suggested-prompt hint starts the draft", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  await page.viewport(1280, 800);
+  const thread = threadWithHistory("thread-keyboard-suggestion", 1);
+  using _environment = installFakeEnvironment([thread], {
+    settings: { promptSuggestionsEnabled: true },
+  });
+  using _suggestion = answerRpc(ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion, () =>
+    Stream.make({ runId: thread.runs[0]!.id, text: "Run the checks" }).pipe(
+      Stream.concat(Stream.never),
+    ),
+  );
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const hint = page.getByRole("button", { name: "Use suggested prompt" });
+  await expect.element(hint).toBeVisible();
+  (hint.element() as HTMLElement).focus();
+  await expect.element(hint).toHaveFocus();
+  await userEvent.keyboard("x");
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toHaveFocus();
+  await expect.element(editor).toHaveTextContent("x");
+});
+
 it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone composers", async () => {
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   await using _viewport = {

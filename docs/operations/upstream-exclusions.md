@@ -2877,3 +2877,145 @@ Base: `af3c88b2945a16b2ded7d636bbc14018a9e3f5aa`; genuine upstream pin: `e2d6c7e
 - [66bcea1f](https://github.com/pingdotgg/t3code/commit/66bcea1fd1188c72a4e3e80ec5200d39f0f8a41e): skip raw answered-question tool rows during OpenCode backfill, matching existing live event behavior. Active form and permission reconciliation is unchanged.
 
 All eight commits are accounted for: five compatible or adapted integrations and three behavioral exclusions. No new permission, provider wake, release, or CI policy changes are introduced.
+
+## Range 13 — d4788d46 through 66d04c35 (25 commits)
+
+Base: `5b95ead97f32cf8daf3e280885ca97cc4c97102f`; genuine upstream pin: `66d04c35d038e3b0f08bf8a393946b791774042e`.
+
+### Behavioral exclusions
+
+#### [d4788d46](https://github.com/pingdotgg/t3code/commit/d4788d46f3d8629cfd58acdb420256b6909b0cc8) — fix(server): keep layout worktrees while another checkout holds the thread's branch (#69792)
+
+**Excluded.** The worktree-resume patch assumes the upstream resumeBranch model, which the fork does not use; current cleanup and failed-creation rollback cannot be changed safely without exact branch occupancy, detached/worktree and rollback tests. Retain all worktree lifecycle behavior; GitVcsDriverCore receives only the independent status correction below.
+
+- `apps/server/src/vcs/GitVcsDriver.ts`
+- `apps/server/src/vcs/GitVcsDriverCore.ts`
+- `apps/server/src/workspace/TaskFolders.test.ts`
+- `apps/server/src/workspace/TaskFolders.ts`
+
+#### [4badb9a6](https://github.com/pingdotgg/t3code/commit/4badb9a6e11f9f17047e4a552d4ee4b5a89fe91c) — fix(opencode): Stop during a reconnect no longer adds a second run (#70123)
+
+**Excluded.** Stop/reconnect run ownership depends on previously held OpenCode recovery and late event lifecycle changes. Preserve existing Stop behavior; revisit with actual concurrent stop/reconnect, stale callback and run-generation tests.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+#### [5f8fd363](https://github.com/pingdotgg/t3code/commit/5f8fd3630633d0fbd6e6055e11a7a73031d2df31) — fix(test): EventSink atomic batch test no longer flakes when the WAL checkpoint timer fires (#70143)
+
+**Excluded.** The test assumes the previously withheld atomic EventSink implementation and observeWorkerRequests fixture. Retain the current per-event durability tests; revisit only with the full reviewed atomic rollback/receipt/outbox port.
+
+- `apps/server/src/orchestration-v2/EventSink.test.ts`
+
+#### [76acec41](https://github.com/pingdotgg/t3code/commit/76acec41330cd0f5a44c3ed010cc460368666bfa) — fix(server): report guest requests resolved after a restart (#70133)
+
+**Excluded.** Guest restart resolution adds a new guest snapshot and changes startup milestones and projection recovery. Preserve current guest authorization, notification and restart behavior pending exact revocation, expired share, pending guest and startup-race tests. ProjectionStore receives only the independent awareness query optimization below.
+
+- `apps/server/src/milestones/OrchestrationMilestones.ts`
+- `apps/server/src/orchestration-v2/GuestShare.test.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/server.ts`
+- `apps/server/src/serverRuntimeStartup.test.ts`
+- `apps/server/src/serverRuntimeStartup.ts`
+
+#### [fed93c3e](https://github.com/pingdotgg/t3code/commit/fed93c3e8eea4a4f0cfd3854e7463444fce49a1b) — fix(opencode): a usage limit reached while reconnecting keeps its reset time (#70140)
+
+**Excluded.** The reconnect quota-reset recovery change overlaps the owner's explicit hold on quota-reset work and earlier excluded OpenCode recovery. Retain existing quota handling until the owner authorizes that feature and exact account/reset provenance is proven.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+#### [5a1954c5](https://github.com/pingdotgg/t3code/commit/5a1954c53ddeef6918a20f1e4c3a48522a67157d) — fix(desktop): stop Linux second launches overwriting app registration (#69807)
+
+**Excluded.** The Linux startup registration changes when pre-ready side effects run relative to single-instance ownership, cloud startup and initialization. Preserve current fork desktop registration/launch behavior pending actual Linux second-instance and registration tests.
+
+- `apps/desktop/src/app/DesktopClerk.test.ts`
+- `apps/desktop/src/app/DesktopClerk.ts`
+- `apps/desktop/src/app/DesktopPreReadyPlatform.test.ts`
+- `apps/desktop/src/app/DesktopPreReadyPlatform.ts`
+- `apps/desktop/src/main.ts`
+
+#### [19fd4169](https://github.com/pingdotgg/t3code/commit/19fd416982da64a4097321a12dc5010b39d5dd78) — fix(server): tasks scheduled by agents follow the start from remote setting (#70139)
+
+**Excluded.** Agent-scheduled tasks gain different start-from-origin behavior. This is a scheduled execution policy change intertwined with remote task routing and held workflow lifecycle; preserve current origin/permission behavior pending explicit policy and remote/local provenance tests.
+
+- `apps/server/src/mcp/OrchestratorMcpService.test.ts`
+- `apps/server/src/mcp/OrchestratorMcpService.ts`
+
+#### [e4fa0835](https://github.com/pingdotgg/t3code/commit/e4fa08354fb8f3b97b885087bd497744c62937c4) — fix(web): [Bug Hunter] Space scrolls the focused prompt stash instead of editing the draft (#69814)
+
+**Excluded.** The prompt stash focus selector relies on prior upstream focus narrowing, including the related-thread change held in Range 12. Preserve existing composer key/focus behavior pending keyboard, mouse, IME, citation and window-return tests.
+
+- `apps/web/src/components/ChatView.logic.ts`
+- `apps/web/src/components/chat/ComposerBanner.tsx`
+
+#### [07feea22](https://github.com/pingdotgg/t3code/commit/07feea22ee8b904fa6f862794616a8631f161b31) — perf(server): pack thread moves faster in repos with many small files (#69829)
+
+**Excluded.** The handoff pack changes LFS discovery to full binary stream parsing and affects thread-move transfer accounting. Preserve prior handoff Git safety and protocol pending actual large/binary repository, pointer/ignored file, memory-bound and cancellation tests.
+
+- `apps/server/src/peer/handoff/HandoffGit.test.ts`
+- `apps/server/src/peer/handoff/HandoffGit.ts`
+
+#### [a055b874](https://github.com/pingdotgg/t3code/commit/a055b874ce39aaa49602affa3c96d2c37a16d7d5) — fix(mobile): swipe action buttons are no longer clipped in short thread rows (#70146)
+
+**Excluded.** The native/RN swipe layout port assumes a different lastAction structure and can produce negative compact dimensions on very short rows. Retain existing fork swipe UI pending actual native iOS/Android and RN short-row/accessibility tests.
+
+- `apps/mobile-nitro/Modules/T3UIKit/ios/HybridSwipeActionsView.swift`
+- `apps/mobile/src/features/home/thread-swipe-actions.tsx`
+
+#### [1c9911bd](https://github.com/pingdotgg/t3code/commit/1c9911bd22df7d10db366ea01d2758fa50581d6d) — perf(server): skip unrelated machines when confirming a thread move (#69817)
+
+**Excluded.** The thread-move peer lookup changes live peer selection/probing and link summary semantics. Preserve existing machine identity, permission and link checks pending exact linked/unlinked/revoked machine and handoff ownership tests.
+
+- `apps/server/src/peer/PeerLinks.ts`
+- `apps/server/src/peer/PeerMcpClient.test.ts`
+- `apps/server/src/peer/handoff/ThreadHandoff.test.ts`
+- `apps/server/src/peer/handoff/ThreadHandoff.ts`
+
+#### [1c1acfe8](https://github.com/pingdotgg/t3code/commit/1c1acfe88b87cd0a30db9af30d0cff543f59fd2e) — perf(server): speed up No project moves over slow links (#69830)
+
+**Excluded.** Compressed scratch transfer changes advertised capability, tar/attachment transport and thread-handoff fallback. Preserve existing no-project handoff, archive boundaries and peer access scope pending exact old/new compatibility, malformed archive, cancellation and ownership tests.
+
+- `apps/server/src/environment/ServerEnvironment.ts`
+- `apps/server/src/peer/PeerMcpClient.ts`
+- `apps/server/src/peer/handoff/HandoffScratch.ts`
+- `apps/server/src/peer/handoff/ThreadHandoff.test.ts`
+- `apps/server/src/peer/handoff/ThreadHandoff.ts`
+- `packages/contracts/src/environment.ts`
+
+#### [8c52d9a5](https://github.com/pingdotgg/t3code/commit/8c52d9a5727bf4e198651effa1c8de38a4778d0e) — fix(server): avoid repeating a daily workflow after a restart in a new time zone (#70178)
+
+**Excluded.** Time-zone handling changes durable daily workflow slot identity and automatic restart deduplication. Retain existing scheduling behavior pending explicit DST, timezone move, previous-slot, interrupted-run and duplicate-run tests.
+
+- `apps/server/src/workflows/WorkflowEngine.ts`
+- `apps/server/src/workflows/Workflows.test.ts`
+
+#### [54475149](https://github.com/pingdotgg/t3code/commit/544751499300d1171ad3e79759d4fa5e1de7c18f) — fix(server): Windows service restarts when an accented computer name differs in case (#70165)
+
+**Excluded.** Windows Task Scheduler enumeration through COM introduces case-insensitive task matching and retries mutating task commands after failure. Retain current boot/service launcher behavior until native Windows identity, non-ASCII names, ambiguous task names and failure/restart tests establish the same scope.
+
+- `apps/server/src/cloud/bootService.test.ts`
+- `apps/server/src/cloud/bootService.ts`
+- `apps/server/src/cloud/serviceProtocol.ts`
+- `apps/server/src/serviceLauncher.ts`
+
+#### [47d258a6](https://github.com/pingdotgg/t3code/commit/47d258a61418c21ce1e41ac7fde6c46c888b2642) — fix(opencode): a subagent woken by its background shell keeps that turn (#70175)
+
+**Excluded.** Background-shell wake handling introduces delayed reports and changes pending subagent state before final owner validation. Preserve earlier held OpenCode background/late-subagent lifecycle pending exact wake, stale ownership, parent unload and later turn tests.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+### Compatible and overlap-preserving changes
+
+- [a594e16d](https://github.com/pingdotgg/t3code/commit/a594e16db91fe8ba2f58bde59044c42d009e3546): reuse the existing same-guest still-image capture for an explicitly selected annotation, preserving crop and lifecycle; add the upstream throttled-guest regression.
+- [7d184208](https://github.com/pingdotgg/t3code/commit/7d1842083d01ef34c69dd6ff8c72ff6e8fb4e826): wait for the actual scroll event before closing the diff sheet, retaining the fork's zero-offset, line hit-test and scope-change assertions.
+- [2e46b34c](https://github.com/pingdotgg/t3code/commit/2e46b34cdd23dcab99e9992e53f0e8914cd7440f): keep streaming in the Find scroll-to-end browser test until the paused viewport is left behind; preserve all final checks.
+- [8b8a02cb](https://github.com/pingdotgg/t3code/commit/8b8a02cbd5887f345d1b7faf186c7a8b61c19f3a): resume GitLab issue pagination by offset across page-size changes; preserve earlier numeric cursor compatibility and existing API authorization.
+- [b7d923e0](https://github.com/pingdotgg/t3code/commit/b7d923e04661d3ce4fb889b7bb600d8fa5d50af4): exclude zero-stat binary entries if Git status proves the path clean regardless of whether refresh was skipped; preserve the fork's pinned diff, refresh-on-next-read, status iterable and worktree behavior.
+- [5e71f281](https://github.com/pingdotgg/t3code/commit/5e71f281667958feffd22cbda46f63db963e2adc): recognize singular milestone detail routes via the existing strict public Forgejo/Gitea parser, not a broader permissive root regex; add guarded positive/negative fixtures.
+- [8533afb8](https://github.com/pingdotgg/t3code/commit/8533afb87655459ed5d91a89a0dcb052dad32b8f): increase the existing bounded ACP option display cap from 64 to 256, retaining descriptor and text bounds, selected choice handling and runtime permission gates.
+- [b1da4780](https://github.com/pingdotgg/t3code/commit/b1da47800944ed2a5393484534b63092fb4afe7c): focus the composer on an ordinary printable key at the suggested-prompt hint; retain Space activation and exclude IME/modifier events. Add browser regression for typed input.
+- [53edc233](https://github.com/pingdotgg/t3code/commit/53edc233fcd8d9901141a5cd17c9f8e5c03697b8): render ODT/ODP small caps with scoped sanitized styling while retaining inherited text resets, Symbol behavior and fork Word line-type handling; add ODT regression.
+- [66d04c35](https://github.com/pingdotgg/t3code/commit/66d04c35d038e3b0f08bf8a393946b791774042e): omit issue links from the internal agent-awareness-only query, which never consumes them; full thread shells retain issue links, as the upstream regression verifies.
+
+All 25 commits are accounted for: ten compatible or adapted integrations and fifteen behavioral exclusions. Existing quota, permission, scheduling, release and cross-machine transfer controls remain unchanged.
