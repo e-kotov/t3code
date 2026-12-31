@@ -2613,3 +2613,32 @@ Full hosted browser and native tests are required; no new native input or permis
 ### Correction rebind for the combined follow-up
 
 Retain the corrected Range 3 Snapshot hold and native Git checkout-layout behavior. Later desktop signal lifecycle and macOS stray-mouse fixes, terminal menu action, pop-out middle-paste suppression and project picker regressions remain independent, without restoring the held Snapshot routing.
+
+## Range 9 — 30bad5c4 through 637d006f (5 commits)
+
+### [61b7d48f](https://github.com/pingdotgg/t3code/commit/61b7d48f6fa7720ddc9b5b3ce9716e90201f3719) — fix(acp): /compact no longer fails when a harness lists its commands late (#69576)
+
+**Excluded.** This would send /compact when the target harness has not yet advertised commands, and changes compaction-completion recognition. Preserve fork provider/idle compaction and paused quota lifecycle; revisit with exact per-harness command-arrival and compaction lifecycle tests.
+
+- `apps/server/src/orchestration-v2/Adapters/AcpAdapter.test.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+
+### [16cb9e2d](https://github.com/pingdotgg/t3code/commit/16cb9e2d4e5d6d4f881e6c5f2c520eafb67162b6) — fix(server): wake snoozed threads when background work needs user action (#69619)
+
+**Excluded.** The upstream groupWakeTime helper is absent in the retained fork; the fork has its own existing inline group snooze and user-action checks. Broadening the shared snoozed predicate also changes auto-settlement candidates: a non-awaited command/monitor that needs user action may otherwise become eligible for settling. Preserve existing snooze, settlement and held lifecycle semantics pending a dedicated exact regression proving visibility without unintended auto-settle or auto-send.
+
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/ThreadSettlementService.test.ts`
+
+### [637d006f](https://github.com/pingdotgg/t3code/commit/637d006fa9cb5df7799236fb4254ef41c8a5e06c) — fix(web): a queued message keeps its agent when edited while another starts (#69900)
+
+**Excluded.** This relaxes the provider handoff gate while a queued message is edited, assuming queue/provider handoff behavior retained from prior upstream changes. The fork intentionally held broader queued-edit changes and preserves the acknowledged-dispatch lock, existing ownership and provider selection. Revisit with exact concurrent-start/edit/send and provider identity tests.
+
+- `apps/web/src/components/ChatView.tsx`
+
+The two remaining exact upstream fixes are scoped: [30bad5c4](https://github.com/pingdotgg/t3code/commit/30bad5c4) memoizes PR Timeline/Code tab renders while retaining current permission, navigation, comment and review handlers; [5a80220f](https://github.com/pingdotgg/t3code/commit/5a80220f) sends a leading pasted block comment as literal Claude steering text, with the existing slash-command and path regression extended. No new quota, compaction, snooze, settlement, queue or permission behavior is introduced. Full hosted browser and adapter tests are required.
+
+### Compatible extension through 71f01202 (one commit)
+
+[71f01202](https://github.com/pingdotgg/t3code/commit/71f01202c25075e4283c1c88655407c9c217c127) runs the pinned agent-device CLI in its existing launcher process. The fork uses the same prior three device shim files; the command rejection, required config/session, connection preflight and credential stripping remain unchanged. Exact pinned CLI offline help/version parity and synthetic bound arguments, exit and signal behavior were verified. Hosted platform tests remain required; no new device access or permission behavior is introduced.
