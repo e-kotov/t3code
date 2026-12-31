@@ -2642,3 +2642,88 @@ The two remaining exact upstream fixes are scoped: [30bad5c4](https://github.com
 ### Compatible extension through 71f01202 (one commit)
 
 [71f01202](https://github.com/pingdotgg/t3code/commit/71f01202c25075e4283c1c88655407c9c217c127) runs the pinned agent-device CLI in its existing launcher process. The fork uses the same prior three device shim files; the command rejection, required config/session, connection preflight and credential stripping remain unchanged. Exact pinned CLI offline help/version parity and synthetic bound arguments, exit and signal behavior were verified. Hosted platform tests remain required; no new device access or permission behavior is introduced.
+
+## Range 10 — 8a280c45 through 8666ec0d (13 commits)
+
+### [f00fdfdd](https://github.com/pingdotgg/t3code/commit/f00fdfdd89cd31d163a3d894aa5915e418456b58) — fix(branches): recover failed pages without duplicate loads (#69574)
+
+**Excluded.** The cross-client branch pagination recovery also changes Nitro draft/workspace inference and scheduled-task save behavior. The incoming defaultWorkspaceMode atom and unread-ref handling conflict with the fork reference-worktree controls and retained default workspace function; the RN regression fixture assumes unrelated partial-save semantics. Retain all affected client, picker, and shared VCS files byte-identical; revisit after a coordinated branch-pagination port exercises failed first/next pages, explicit reference worktree selection, environment/project switches, live scheduled task saves and native client tests. The new upstream vcsRef test is omitted with its unintegrated implementation; existing tests are unchanged.
+
+- `apps/mobile-nitro/src/features/intents/intentsRuntime.ts`
+- `apps/mobile-nitro/src/features/newChat/NewChatBranchScreen.tsx`
+- `apps/mobile-nitro/src/features/newChat/NewChatScreen.tsx`
+- `apps/mobile-nitro/src/features/newChat/newChatContext.ts`
+- `apps/mobile-nitro/src/features/settings/ScheduledTaskPickers.tsx`
+- `apps/mobile-nitro/src/features/settings/ScheduledTasksScreen.tsx`
+- `apps/mobile-nitro/src/features/thread/git/GitBranchesScreen.tsx`
+- `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.test.tsx`
+- `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx`
+- `apps/mobile/src/features/threads/NewTaskContextPickerScreens.tsx`
+- `apps/mobile/src/features/threads/git/GitBranchesSheet.pagination.test.tsx`
+- `apps/mobile/src/features/threads/git/GitBranchesSheet.tsx`
+- `apps/mobile/src/state/queries.ts`
+- `apps/web/src/components/BranchToolbarBranchSelector.tsx`
+- `apps/web/src/components/settings/ScheduledTasksSettings.tsx`
+- `apps/web/src/state/queries.filesystem.test.ts`
+- `apps/web/src/state/queries.ts`
+- `packages/client-runtime/src/state/vcs.ts`
+- `packages/client-runtime/src/state/vcsRef.test.ts`
+- `packages/client-runtime/src/state/vcsRef.ts`
+- `packages/client-runtime/stories/Vcs.story.ts`
+- `packages/client-runtime/testkit/story/Vcs.ts`
+
+### [78c70108](https://github.com/pingdotgg/t3code/commit/78c70108a1e4057b0c0e4e988374b2c1683585ff) — fix(server): a parent hears the answer to a message queued behind a linked task (#69643)
+
+**Excluded.** This broadens peer follow-up tracking to unfinished task runs and restarted sends, binds additional tasks to a parent run and requests completionWake always. Preserve existing remote-task ownership, run binding and wake semantics; revisit with exact queue/restart, parent/child credential/identity and duplicate completion delivery tests under the current fork lifecycle and permission checks.
+
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/peer/RemoteDelegation.test.ts`
+- `apps/server/src/peer/RemoteDelegation.ts`
+
+### [0c059058](https://github.com/pingdotgg/t3code/commit/0c059058067ea3d0fe91d0e02e48e39d6f344ab4) — perf(server): collapse EventSink SQLite writes into atomic batches (#69647)
+
+**Excluded.** This changes EventSink, receipt, outbox, projection, metrics and event/position persistence to atomic batches; EventSink conflicts with the fork and the projection touches retained lifecycle behavior. Preserve existing per-event durability, ordering, receipt/outbox and projection semantics byte-identical; revisit with independent exact fork failure-injection tests covering rollback, interruption, replay, receipt/idempotency and fork-specific run state before adopting the broad persistence refactor.
+
+- `apps/server/src/orchestration-v2/CommandReceiptStore.ts`
+- `apps/server/src/orchestration-v2/EffectOutbox.ts`
+- `apps/server/src/orchestration-v2/EventSink.test.ts`
+- `apps/server/src/orchestration-v2/EventSink.ts`
+- `apps/server/src/orchestration-v2/EventStore.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/RunMetrics.test.ts`
+- `apps/server/src/orchestration-v2/RunMetrics.ts`
+- `apps/server/src/orchestration-v2/TurnItemPositionStore.ts`
+- `apps/server/src/persistence/OrchestrationCommandReceipts.ts`
+- `apps/server/src/persistence/OrchestrationEventStore.ts`
+
+### [aaed0c43](https://github.com/pingdotgg/t3code/commit/aaed0c432bcd04ff67ed95ebccec4b7706c238ae) — fix(web): pasting a file no longer breaks the word you are typing with an input method (#69125)
+
+**Excluded.** This defers non-image file staging until IME composition completes, before the previously synchronous reservation and question attachment checks. The fork preserves specific picked-file/draft and cancelled-question restoration semantics; the new async wait can cross draft or question resolution and currently has no upstream regression covering that boundary. Retain existing file staging and image composition wait; revisit with exact tests for IME commit/timeout, target switch, canceled question, capacity, repeated pasted names and send ordering.
+
+- `apps/web/src/components/chat/useComposerAttachmentIntake.ts`
+
+### [2b2db5b4](https://github.com/pingdotgg/t3code/commit/2b2db5b41ed14f17c584f497d220194a88da3780) — fix(web): settling or snoozing a thread again right after undoing it is no longer ignored (#69909)
+
+**Excluded.** This replaces per-sidebar settle/snooze in-flight guards with pending triage command wrapping and changes overlapping undo navigation. The fork uses planSettle and distinct preserved group navigation, not the upstream planForwardNavigation, and this conflicted. Retain existing manual triage, group navigation and paused automatic wake work; revisit independently with settle/undo/settle, snooze/undo/snooze, grouped multi-selection, cancellation and scoped thread navigation tests.
+
+- `apps/web/src/components/Sidebar.tsx`
+- `apps/web/src/state/threads.ts`
+
+### [dcf9eb2a](https://github.com/pingdotgg/t3code/commit/dcf9eb2af5268fc13a8809131279d7cb38ba199d) — fix(client-runtime): hide earlier moved copies after archive or delete (#69623)
+
+**Excluded.** Independent review found that traversal relies on the optional `movedFrom` thread-shell contract and server projection introduced by the previously held [bcd6211d5d](https://github.com/pingdotgg/t3code/commit/bcd6211d5d). The actual fork schema/server do not contain this field; a synthetic fixture cannot prove real data availability, and the incoming source would fail typechecking. Preserve existing client shell visibility and navigation; revisit after the missing lineage contract and authorization/projection semantics are independently reviewed, with genuine multi-environment repeat-move, archive/delete, offline and stale-shell tests.
+
+- `packages/client-runtime/src/state/threadShell.test.ts`
+- `packages/client-runtime/src/state/threadShell.ts`
+
+### Compatible and overlap-preserving changes
+
+- [8a280c45](https://github.com/pingdotgg/t3code/commit/8a280c45e0b2754a83a08ee76d52be71efcd1496): recognize en-dash line ranges in shared file link, Markdown and composer position matching; retain existing fork machine-reference and link access boundaries.
+- [d2e64870](https://github.com/pingdotgg/t3code/commit/d2e6487045597eac7601be7837503b8e280b368d): defer real-time desktop audio context until an alert is still relevant; keep web gesture handling, same-sound coalescing and existing alert eligibility.
+- [e4d54e0b](https://github.com/pingdotgg/t3code/commit/e4d54e0b515ce0024cc0768c7252dff50d8a5e35): remove the elevated media dialog z-index so subsequently opened dialogs use ordinary modal stacking; retain fork Escape and IME handling.
+- [523418fe](https://github.com/pingdotgg/t3code/commit/523418feea8d59079ecbb20a15b71205b01b8667): contain Settings layout to address the older Chromium mask painting defect.
+- [30fb3c7d](https://github.com/pingdotgg/t3code/commit/30fb3c7dc01a5ee4603ce4e83f94b86fff7fe62a): prevent the default Escape when canceling drawing to keep the preview open.
+- [4d64be3f](https://github.com/pingdotgg/t3code/commit/4d64be3f18a5f1497c3848f3ed7e0501983e40ab): recognize only screen/all color-scheme media prefixes on existing SVG favicon parsing, retaining the remote/non-SVG pass-through.
+- [8666ec0d](https://github.com/pingdotgg/t3code/commit/8666ec0dd4e6c42000b6ba03a1c482cc3c1845ea): immediately mark the hidden composer editor inert during Settings or Usage navigation, preserving its existing fork draft and speech-input controls.
+
+All 13 commits are represented by genuine ancestry, with six behavioral exclusions and seven compatible integrations. No new quota reset, native input, deletion, permission, telemetry, release, or CI behavior is introduced. Full hosted browser/native and integration checks remain required.
