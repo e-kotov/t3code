@@ -34,12 +34,7 @@ import { primaryServerKeybindingsAtom } from "~/state/server";
 import { AssistantSelectionMenu } from "./AssistantSelectionMenu";
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
-import { createCitationCommentInput } from "~/lib/forkCitationCommentInput";
-import {
-  formatAssistantCitationHref,
-  parseAssistantCitationHref,
-} from "@t3tools/shared/assistantCitations";
-import { registerActiveCite } from "./forkCitationInputRouting";
+import { prepareForkCitationAnchor, registerActiveCite } from "./forkCitationInputRouting";
 
 export function AssistantSelectionToolbar({
   viewport,
@@ -241,30 +236,8 @@ export function AssistantSelectionToolbar({
     setSelection(null);
   };
   const cite = (comment?: string, event?: MouseEvent<HTMLButtonElement>) => {
-    if (!selection || !parseAssistantCitationHref(formatAssistantCitationHref(selection.citation)))
-      return null;
-    let sourceAnchor = selection.sourceAnchor;
-    // Keyboard activation reports detail 0. Keep the editor clear of a tapping finger.
-    if (
-      event &&
-      event.detail > 0 &&
-      !("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch")
-    ) {
-      const source = sourceAnchor.source.getBoundingClientRect();
-      sourceAnchor = {
-        ...sourceAnchor,
-        clickedAt: { x: event.clientX - source.left, y: event.clientY - source.top },
-      };
-    }
-    const anchor = {
-      ...sourceAnchor,
-      ...(comment === undefined
-        ? {}
-        : {
-            initialComment: comment,
-            commentInput: createCitationCommentInput(comment),
-          }),
-    };
+    const anchor = prepareForkCitationAnchor(selection, comment, event);
+    if (!selection || anchor === null) return null;
     if (tooLong || !onCite?.(selection.citation, anchor)) return null;
     view.getSelection()?.removeAllRanges();
     dismiss();

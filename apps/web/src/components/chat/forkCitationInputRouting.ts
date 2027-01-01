@@ -1,8 +1,46 @@
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import {
+  formatAssistantCitationHref,
+  parseAssistantCitationHref,
+} from "@t3tools/shared/assistantCitations";
+import type { MouseEvent } from "react";
+import { createCitationCommentInput } from "~/lib/forkCitationCommentInput";
 import { getClientSettings } from "~/hooks/useSettings";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { eventDocument } from "~/lib/ownerWindow";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
+
+export function prepareForkCitationAnchor(
+  selection: { citation: AssistantCitation; sourceAnchor: AssistantCitationSourceAnchor } | null,
+  comment?: string,
+  event?: MouseEvent<HTMLButtonElement>,
+): AssistantCitationSourceAnchor | null {
+  if (!selection || !parseAssistantCitationHref(formatAssistantCitationHref(selection.citation)))
+    return null;
+  let sourceAnchor = selection.sourceAnchor;
+  // Keyboard activation reports detail 0. Keep the editor clear of a tapping finger.
+  if (
+    event &&
+    event.detail > 0 &&
+    !("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch")
+  ) {
+    const source = sourceAnchor.source.getBoundingClientRect();
+    sourceAnchor = {
+      ...sourceAnchor,
+      clickedAt: { x: event.clientX - source.left, y: event.clientY - source.top },
+    };
+  }
+  return {
+    ...sourceAnchor,
+    ...(comment === undefined
+      ? {}
+      : {
+          initialComment: comment,
+          commentInput: createCitationCommentInput(comment),
+        }),
+  };
+}
 
 export function isSideChatInput(event: Event): boolean {
   return (

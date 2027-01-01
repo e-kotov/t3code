@@ -1,5 +1,9 @@
 import { createCitationCommentInput } from "~/lib/forkCitationCommentInput";
-import { registerActiveCite, citeSelectionInput } from "./forkCitationInputRouting";
+import {
+  prepareForkCitationAnchor,
+  registerActiveCite,
+  citeSelectionInput,
+} from "./forkCitationInputRouting";
 import { useState } from "react";
 import {
   type AssistantCitationSourceAnchor,
@@ -22,7 +26,7 @@ import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   type AssistantCitation,
 } from "@t3tools/contracts/assistantCitations";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
 import { AssistantSelectionToolbar } from "./AssistantSelectionToolbar";
@@ -409,6 +413,50 @@ it.each(["Backspace", "Escape", "Enter", "side chat"])(
     }
   },
 );
+
+it("prepares the same citation anchor for mouse, touch and keyboard comments", () => {
+  const source = document.createElement("p");
+  using _bounds = vi
+    .spyOn(source, "getBoundingClientRect")
+    .mockReturnValue(new DOMRect(10, 20, 100, 40));
+  const sourceAnchor = { source, viewport: source, range: document.createRange() };
+  const citation: AssistantCitation = {
+    version: 1,
+    environmentId: EnvironmentId.make("env"),
+    threadId: ThreadId.make("thread"),
+    messageId: MessageId.make("message"),
+    text: "quote",
+    start: 0,
+    end: 5,
+    prefix: "",
+    suffix: "",
+  };
+  const selection = { citation, sourceAnchor };
+  const event = (detail: number, pointerType: string) =>
+    ({
+      detail,
+      clientX: 35,
+      clientY: 45,
+      nativeEvent: new PointerEvent("click", { pointerType }),
+    }) as unknown as NonNullable<Parameters<typeof prepareForkCitationAnchor>[2]>;
+  expect(prepareForkCitationAnchor(null)).toBeNull();
+  expect(
+    prepareForkCitationAnchor({ ...selection, citation: { ...citation, text: "" } }),
+  ).toBeNull();
+  expect(prepareForkCitationAnchor(selection)).toEqual(sourceAnchor);
+  expect(prepareForkCitationAnchor(selection, undefined, event(1, "mouse"))).toEqual({
+    ...sourceAnchor,
+    clickedAt: { x: 25, y: 25 },
+  });
+  for (const activation of [event(1, "touch"), event(0, "mouse")]) {
+    const anchor = prepareForkCitationAnchor(selection, "", activation);
+    expect(anchor?.clickedAt).toBeUndefined();
+    expect(anchor?.initialComment).toBe("");
+    expect(anchor?.commentInput?.text).toBe("");
+    expect(anchor?.commentInput?.pending).toBe(true);
+  }
+  expect(sourceAnchor).not.toHaveProperty("clickedAt");
+});
 
 it("releases pending input when its toolbar leaves the foreground", () => {
   settings.typingWithSelection = "cite";
