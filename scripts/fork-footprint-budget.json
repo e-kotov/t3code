@@ -2323,7 +2323,7 @@
     "packages/provider-opencode/src/server/toolItems.ts": 8,
     "packages/provider-opencode/src/server/v2/OpenCode2Server.ts": 5,
     "packages/provider-opencode/src/server/v2/OpenCode2Service.ts": 9,
-    "packages/provider-opencode/src/server/v2/adapter.ts": 1379,
+    "packages/provider-opencode/src/server/v2/adapter.ts": 1381,
     "packages/provider-opencode/src/server/v2/textGeneration.ts": 35,
     "packages/provider-pi/src/server/adapter.test.ts": 175,
     "packages/provider-pi/src/server/adapter.ts": 149,
