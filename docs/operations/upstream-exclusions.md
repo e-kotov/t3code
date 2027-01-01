@@ -4741,3 +4741,82 @@ All three commits accounted for: one compatible integration and two explicit hol
 - `packages/provider-opencode/src/server/v2/adapter.ts`
 
 All eight commits accounted for: five compatible integrations, three explicit holds.
+
+## Range 22: c7f6c647…43814169 (10 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/c7f6c6472d25d3ffe6c43d0a40f852acaee2aa21...438141693a715950f6425385ab6096bbabb5942f)
+
+### Excluded behavior
+
+#### [0ca9c504](https://github.com/pingdotgg/t3code/commit/0ca9c504835d631d1c8d31c49eb8401d9778718b) — unfold mobile diff opened from file link (#70698)
+
+**Excluded.** Depends on held mobile diff opening/refactor: the current visibility hook lacks `startsFolded` and `openedPath`, and the ReviewSheet caller does not pass file-link routing. Preserve the existing fork file and machine links until the native route and visibility changes can be reviewed together. Revisit with actual link-to-diff, reopened target in the same sheet, cached fold/viewed preferences, repository filtering, duplicate path occurrences and initial fold state regressions.
+
+- `apps/mobile/src/features/review/reviewFileVisibility.ts`
+- `apps/mobile/src/features/review/reviewFileVisibility.test.tsx`
+- `apps/mobile/vite.config.ts`
+
+#### [b02cd941](https://github.com/pingdotgg/t3code/commit/b02cd941120c2bcab9cc659e32a56fe697887e90) — OpenCode early-end reconnect backoff (#70702)
+
+**Excluded.** Four production hunks conflict and the new reconnect timing depends on the held submitting-turn state from 58ecc69f. Preserve current pending-send, Stop and background settlement ordering. Revisit with the held reconnect chain, bounded backoff/early wake, new sends during wait/setup, successful reconnect, interrupted start and background settlement regressions.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+### Compatible integration
+
+- [9a876b2a](https://github.com/pingdotgg/t3code/commit/9a876b2a016dd16fb2a1a2283c295729712b9483): Ensure cancellation after acquiring an OpenCode server reference releases it; count the borrow before the idle-close interruption and register cleanup around the acquire/use path. Preserve the existing idle TTL, retirement and close semantics. Include upstream cancellation scheduler, explicit close and idle TTL regressions.
+
+- [335dfb27](https://github.com/pingdotgg/t3code/commit/335dfb2790b35db82bf7023cfd2e3be7417d8cb6): Prevent forward Delete from removing the final empty composer paragraph when the caret is already at the document end. Preserve the existing Tiptap command at other positions. Include a rich/plain browser regression retaining the final paragraph and caret.
+
+### Partial integration
+
+- [a096cf89](https://github.com/pingdotgg/t3code/commit/a096cf898cf0fd629a1c938e54763b1b6bd12814): Accept only the independent GitManager hunk that reads branch merge config when a nonlocal remote is configured. Preserve unpublished/local branch behavior and conservative handling of actual read errors; test unconfigured and dot-remote branches. **Excluded:** RepositoryIdentityResolver cache rewrite. Two hunks conflict, cache skips explicit refresh based on config stat for public remotes and changes inherited GIT_CONFIG; preserve existing cache and identity/provider behavior pending SSH, included config, worktree, refresh and login/refinement regressions.
+  - `apps/server/src/project/RepositoryIdentityResolver.ts`
+  - `apps/server/src/project/RepositoryIdentityResolver.test.ts`
+
+### Further excluded behavior
+
+#### [e6275a74](https://github.com/pingdotgg/t3code/commit/e6275a74f9f72c189809358a68a70091d45289da) — pipeline SQLite projection reads (#70448)
+
+**Excluded.** Broad ProjectionStore refactor with three behavior-changing conflicts: canonical provider-turn filtering, historical bounded/unbounded reads, and missing fresh/owed context. Preserve existing projection, checkpoint, history and handoff semantics. Revisit with snapshot and concurrent writer read-your-writes, rollback/cancellation and error isolation, bounded/full/hidden/owed prompts, fork idle/Traffic/history checks and measured latency.
+
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.test.ts`
+
+#### [eebc3876](https://github.com/pingdotgg/t3code/commit/eebc387687e6ee92314e7639cfcb6b855e6fd845) — Ghostty iOS plist check (#70714)
+
+**Excluded.** Target script is absent because the earlier vendor/CI integration was held. Keep existing fork release/CI fetch paths until that dependency is reviewed with the native vendor/build check. No new vendor fetch or release action.
+
+- `.github/scripts/ghostty-binaries.sh`
+
+#### [bd0a19df](https://github.com/pingdotgg/t3code/commit/bd0a19df1d3085db13c485683134497aaa23181e) — failed linked launch cleanup (#70717)
+
+**Excluded.** Three critical hunks conflict with existing group and EventSink transaction/receipt behavior. Adds an internal only-if-alone precommit membership check and bypasses batching. Preserve existing fork group ordering, linked triggers and lifecycle pending concurrent join after snapshot/before commit, group IDs across projects/archives, idempotent rejected and accepted receipts, and fork ordering/trigger regressions.
+
+- `apps/server/src/mcp/linkOrigin.test.ts`
+- `apps/server/src/mcp/spawnGroup.ts`
+- `apps/server/src/orchestration-v2/EventSink.ts`
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/ThreadManagementService.ts`
+
+#### [317707e6](https://github.com/pingdotgg/t3code/commit/317707e614c46cd7c611bdd1a52bb30b20ac39d6) — text-capable writing model pickers (#70708)
+
+**Excluded.** All four paths are absent in the fork because the writing settings feature is held. Preserve present model picker behavior until the feature chain can be tested across both mobile implementations, existing account/favorite/selection and capability filters.
+
+- `apps/mobile-nitro/src/features/settings/SourceControlWriting.tsx`
+- `apps/mobile/src/features/settings/SettingsModelPickerRouteScreen.tsx`
+- `packages/client-runtime/src/sourceControlWriting.ts`
+- `packages/client-runtime/src/sourceControlWriting.test.ts`
+
+#### [43814169](https://github.com/pingdotgg/t3code/commit/438141693a715950f6425385ab6096bbabb5942f) — Nitro issue/editor save lock (#70425)
+
+**Excluded.** Source hunks match but native TextInputRef live text and before-change/blur-commit contract is not established by the fork's held native input chain. Validation calculated on React draft may differ from live native value on blur, and completion actions can race the disabled render. Preserve save/edit state until native slow success/failure, repeated save, CJK IME/blur, late input/queued completion, retry identity, stale head/permission and deletion concurrency regressions are verified.
+
+- `apps/mobile-nitro/src/features/issues/IssueEditScreen.tsx`
+- `apps/mobile-nitro/src/features/pull-requests/PullRequestCompletions.tsx`
+- `apps/mobile-nitro/src/features/pull-requests/PullRequestEditScreen.tsx`
+- `apps/mobile-nitro/src/features/pull-requests/PullRequestInlineCommentScreen.tsx`
+- `apps/mobile-nitro/src/ui/useInputSaveLock.ts`
+
+All ten commits accounted for: two compatible integrations, one partial integration with explicit exclusions, seven explicit holds.
