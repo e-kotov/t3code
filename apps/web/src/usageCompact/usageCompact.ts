@@ -7,6 +7,11 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { collectStableLimitPools } from "@t3tools/shared/forkStableAccountOrder";
 import { blockingHttpQuotaWindow } from "@t3tools/shared/forkQuotaAvailability";
+import {
+  desktopQuotaDisplayOptions,
+  positiveQuotaRemainder,
+  positiveTightest,
+} from "./quotaDisplay";
 
 export type CompactHttpQuotaSource = ReturnType<typeof collectHttpQuotaSources>[number];
 
@@ -22,6 +27,7 @@ export interface CompactUsageBar {
   readonly label: string;
   readonly remaining: number;
   readonly blocked?: true;
+  readonly positiveRemainder?: true;
 }
 
 function isArgonModel(model?: string | null | undefined): boolean {
@@ -103,6 +109,7 @@ export function compactUsage(
   const pools = collectStableLimitPools(
     accounts.filter((account) => !account.limits.unavailable),
     now,
+    desktopQuotaDisplayOptions,
   );
   const shown = PROVIDERS.filter((provider) => !drivers || drivers.has(provider.driver));
   return shown.map((provider) => {
@@ -151,14 +158,14 @@ export function compactUsage(
       remaining: number,
       kind: LimitPoolWindow["kind"],
     ): CompactUsageBar => {
-      const members = headlineWindows
-        .filter((window) => window.kind === kind)
-        .flatMap((window) =>
-          window.currentMembers.length ? window.currentMembers : window.members,
-        );
+      const matching = headlineWindows.filter((window) => window.kind === kind);
+      const members = matching.flatMap((window) =>
+        window.currentMembers.length ? window.currentMembers : window.members,
+      );
       return {
         label,
         remaining,
+        ...(positiveTightest(matching, remaining) ? { positiveRemainder: true as const } : {}),
         ...(members.length > 0 && members.every((member) => member.blockedBy !== undefined)
           ? { blocked: true as const }
           : {}),
@@ -185,6 +192,7 @@ export function compactUsage(
             )
           : windows,
       remaining,
+      ...(positiveTightest(headlineWindows, remaining) ? { positiveRemainder: true as const } : {}),
       bars,
     };
   });
@@ -210,17 +218,36 @@ export function compactHttpQuotas(sources: readonly CompactHttpQuotaSource[], no
     (source.quotaAccounts ?? []).map((account) => {
       const windows = account.windows.map((window) => {
         const parsed = window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt);
-        const blocker = blockingHttpQuotaWindow(source, account, window, now);
+        const blocker = blockingHttpQuotaWindow(
+          source,
+          account,
+          window,
+          now,
+          desktopQuotaDisplayOptions,
+        );
+        const expired =
+          !!blocker &&
+          Number.isFinite(parsed) &&
+          parsed <= Math.max(now, Date.parse(source.checkedAt));
         return {
           id: window.id,
           kind: window.kind,
           label: window.label,
           remainingPercent: remainingPercent(window),
           resetAt: Number.isFinite(parsed) ? parsed : null,
-          ...(blocker ? { blockedBy: blocker.label } : {}),
+          ...(positiveQuotaRemainder(window) ? { positiveRemainder: true as const } : {}),
+          ...(expired ? { shortReadingExpired: true as const } : {}),
+          ...(blocker
+            ? { blockedBy: blocker.label, blockedUntil: Date.parse(blocker.resetsAt!) }
+            : {}),
         };
       });
 
+      const effectiveWindows = windows.map((window) => ({
+        ...window,
+        remainingPercent: window.blockedBy ? 0 : window.remainingPercent,
+        positiveRemainder: !window.blockedBy && window.positiveRemainder === true,
+      }));
       const tightestByTag = new Map<(typeof HTTP_BAR_ORDER)[number], number>();
       for (const window of windows) {
         const tag = httpBarTag(window);
@@ -237,6 +264,12 @@ export function compactHttpQuotas(sources: readonly CompactHttpQuotaSource[], no
               {
                 label: tag,
                 remaining: value,
+                ...(positiveTightest(
+                  effectiveWindows.filter((w) => httpBarTag(w) === tag),
+                  value,
+                )
+                  ? { positiveRemainder: true as const }
+                  : {}),
                 ...(windows.filter((w) => httpBarTag(w) === tag).every((w) => w.blockedBy)
                   ? { blocked: true as const }
                   : {}),
@@ -259,6 +292,17 @@ export function compactHttpQuotas(sources: readonly CompactHttpQuotaSource[], no
         windows,
         bars,
         remaining,
+        ...(positiveTightest(
+          bars.length > 0
+            ? bars.map((bar) => ({
+                remainingPercent: bar.remaining,
+                positiveRemainder: bar.positiveRemainder === true,
+              }))
+            : effectiveWindows,
+          remaining,
+        )
+          ? { positiveRemainder: true as const }
+          : {}),
       };
     }),
   );

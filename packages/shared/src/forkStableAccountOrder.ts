@@ -1,3 +1,4 @@
+import type { ForkQuotaDisplayOptions } from "./forkQuotaAvailability.ts";
 import { collectLimitPools, type LimitAccount, type LimitPool } from "./usageLimits.ts";
 
 // Upstream orders a pool's accounts by whichever resets first, so they swap places as clocks
@@ -21,8 +22,9 @@ function byAccount<T extends { readonly account: LimitAccount }>(items: readonly
 export function collectStableLimitPools(
   accounts: readonly LimitAccount[],
   now: number,
+  options?: ForkQuotaDisplayOptions,
 ): readonly LimitPool[] {
-  return collectLimitPools(accounts, now).map((pool) => ({
+  return collectLimitPools(accounts, now, options).map((pool) => ({
     ...pool,
     accounts: [...pool.accounts].sort(compareAccounts),
     windows: pool.windows.map((window) => ({

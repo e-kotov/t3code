@@ -9,7 +9,7 @@ import {
 } from "gt-react";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
-import { GaugeIcon } from "lucide-react";
+import { GaugeIcon, LockKeyholeIcon } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 import { useClientSettings, usePrimarySettings } from "../hooks/useSettings";
 import { ProviderInstanceIcon } from "../components/chat/ProviderInstanceIcon";
@@ -31,6 +31,7 @@ import { ResetAvailability } from "./ResetAvailability";
 import { AccountLegend, AccountSplitBar } from "./AccountSplitBar";
 import { formatResetWeekdayTime } from "./accountSplit.logic";
 import { CompactPaceMark } from "./CompactPaceMark";
+import { allQuotaMembersBlocked, quotaPercentLabel } from "./quotaDisplay";
 
 /**
  * The chat header reserves room for this control, which sits in fixed titlebar controls outside
@@ -138,8 +139,13 @@ export function CompactUsageControl({
         ? "sm:[grid-template-columns:var(--usage-desktop-cols)] sm:gap-y-0 sm:[&>*:not(:last-child)]:pr-3 sm:[&>*+*]:border-l sm:[&>*+*]:border-border/60 sm:[&>*+*]:pl-3"
         : "";
   const summary = [
-    ...providers.map((provider) => `${provider.label} ${percent(provider.remaining)}`),
-    ...customQuotas.map((quota) => `${quota.label} ${percent(quota.remaining)}`),
+    ...providers.map(
+      (provider) =>
+        `${provider.label} ${quotaPercentLabel(provider.remaining, provider.positiveRemainder)}`,
+    ),
+    ...customQuotas.map(
+      (quota) => `${quota.label} ${quotaPercentLabel(quota.remaining, quota.positiveRemainder)}`,
+    ),
   ].join(", ");
   return (
     <Popover
@@ -183,7 +189,11 @@ export function CompactUsageControl({
               {provider.bars.length > 0 ? (
                 <span className="flex flex-col justify-center gap-0.5 py-0.5">
                   {provider.bars.map((bar) => (
-                    <span key={bar.label} className="flex items-center gap-0.5">
+                    <span
+                      key={bar.label}
+                      className="flex items-center gap-0.5"
+                      data-quota-blocked={bar.blocked || undefined}
+                    >
                       <span className="w-2.5 text-right font-mono text-4xs font-semibold uppercase text-muted-foreground">
                         {bar.label}
                       </span>
@@ -202,7 +212,10 @@ export function CompactUsageControl({
                           bar.blocked ? "text-muted-foreground" : quotaColor(bar.remaining),
                         )}
                       >
-                        {percent(bar.remaining)}
+                        {bar.blocked ? (
+                          <LockKeyholeIcon className="inline size-2 me-0.5" aria-hidden />
+                        ) : null}
+                        {quotaPercentLabel(bar.remaining, bar.positiveRemainder)}
                       </span>
                     </span>
                   ))}
@@ -215,7 +228,7 @@ export function CompactUsageControl({
                 <span
                   className={`font-mono text-2xs whitespace-nowrap tabular-nums ${quotaColor(provider.remaining)}`}
                 >
-                  {percent(provider.remaining)}
+                  {quotaPercentLabel(provider.remaining, provider.positiveRemainder)}
                 </span>
               ) : null}
             </span>
@@ -228,7 +241,11 @@ export function CompactUsageControl({
               {quota.bars.length > 0 ? (
                 <span className="flex flex-col justify-center gap-0.5 py-0.5">
                   {quota.bars.map((bar) => (
-                    <span key={bar.label} className="flex items-center gap-0.5">
+                    <span
+                      key={bar.label}
+                      className="flex items-center gap-0.5"
+                      data-quota-blocked={bar.blocked || undefined}
+                    >
                       <span className="w-2.5 text-right font-mono text-4xs font-semibold uppercase text-muted-foreground">
                         {bar.label}
                       </span>
@@ -247,7 +264,10 @@ export function CompactUsageControl({
                           bar.blocked ? "text-muted-foreground" : quotaColor(bar.remaining),
                         )}
                       >
-                        {percent(bar.remaining)}
+                        {bar.blocked ? (
+                          <LockKeyholeIcon className="inline size-2 me-0.5" aria-hidden />
+                        ) : null}
+                        {quotaPercentLabel(bar.remaining, bar.positiveRemainder)}
                       </span>
                     </span>
                   ))}
@@ -256,7 +276,7 @@ export function CompactUsageControl({
                 <span
                   className={`font-mono text-2xs whitespace-nowrap tabular-nums ${quotaColor(quota.remaining)}`}
                 >
-                  {percent(quota.remaining)}
+                  {quotaPercentLabel(quota.remaining, quota.positiveRemainder)}
                 </span>
               )}
             </span>
@@ -334,7 +354,7 @@ export function CompactUsageControl({
                       quotaColor(provider.remaining),
                     )}
                   >
-                    {percent(provider.remaining)}
+                    {quotaPercentLabel(provider.remaining, provider.positiveRemainder)}
                   </span>
                 </div>
                 <AccountLegend accounts={provider.accounts} />
@@ -374,10 +394,21 @@ export function CompactUsageControl({
                                 <span
                                   className={cn(
                                     "shrink-0 font-mono font-semibold tabular-nums",
-                                    quotaColor(window.remainingPercent),
+                                    allQuotaMembersBlocked(window)
+                                      ? "text-muted-foreground"
+                                      : quotaColor(window.remainingPercent),
                                   )}
                                 >
-                                  {percent(window.remainingPercent)}
+                                  {allQuotaMembersBlocked(window) ? (
+                                    <LockKeyholeIcon
+                                      className="inline size-2.5 me-0.5"
+                                      aria-hidden
+                                    />
+                                  ) : null}
+                                  {quotaPercentLabel(
+                                    window.remainingPercent,
+                                    window.positiveRemainder,
+                                  )}
                                 </span>
                               </div>
                               {provider.accounts.length > 1 ||
@@ -439,7 +470,7 @@ export function CompactUsageControl({
                       quotaColor(quota.remaining),
                     )}
                   >
-                    {percent(quota.remaining)}
+                    {quotaPercentLabel(quota.remaining, quota.positiveRemainder)}
                   </span>
                 </div>
                 {quota.windows.length === 0 ? (
@@ -487,7 +518,10 @@ export function CompactUsageControl({
                                       : quotaColor(window.remainingPercent),
                                   )}
                                 >
-                                  {percent(window.remainingPercent)}
+                                  {quotaPercentLabel(
+                                    window.remainingPercent,
+                                    window.positiveRemainder,
+                                  )}
                                 </span>
                               </div>
                               <div
@@ -504,7 +538,12 @@ export function CompactUsageControl({
                               </div>
                               {window.blockedBy ? (
                                 <div className="mt-1 text-right text-3xs text-muted-foreground">
-                                  {gt`Unavailable`}
+                                  <LockKeyholeIcon className="inline size-2.5 me-0.5" aria-hidden />
+                                  {gt`Unavailable`} · {window.blockedBy}
+                                  {window.shortReadingExpired ? ` · ${gt`Outdated`}` : ""}
+                                  {window.blockedUntil
+                                    ? ` · ↻ ${formatResetWeekdayTime(window.blockedUntil, { hour12 })}`
+                                    : ""}
                                 </div>
                               ) : resetAt !== null ? (
                                 <div className="mt-1 flex items-baseline justify-between gap-2 font-mono text-3xs tabular-nums text-muted-foreground">
@@ -541,10 +580,6 @@ export function CompactUsageControl({
       ) : null}
     </Popover>
   );
-}
-
-function percent(remaining: number | null) {
-  return remaining === null ? "?" : `${Math.max(0, Math.min(100, remaining))}%`;
 }
 
 function quotaColor(remaining: number | null) {

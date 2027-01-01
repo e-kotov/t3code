@@ -16,7 +16,13 @@ import { collectStableLimitPools as collectLimitPools } from "@t3tools/shared/fo
 import { T, Var, useGT, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import { AlertTriangleIcon, ExternalLinkIcon, InfoIcon, TicketIcon } from "lucide-react";
+import {
+  AlertTriangleIcon,
+  ExternalLinkIcon,
+  InfoIcon,
+  LockKeyholeIcon,
+  TicketIcon,
+} from "lucide-react";
 import {
   createContext,
   Fragment,
@@ -46,6 +52,13 @@ import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import { UsagePaceLabel } from "../../usageCompact/UsagePaceLabel";
+import {
+  allQuotaMembersBlocked,
+  desktopQuotaDisplayOptions,
+  positiveQuotaRemainder,
+  quotaPercentLabel,
+  quotaPercentValue,
+} from "../../usageCompact/quotaDisplay";
 import { ForkAccountPlanValue } from "./ForkAccountPlanValue";
 import { ForkPoolQuotaSummary } from "./ForkPoolQuotaSummary";
 import { HttpQuotaCards, upstreamQuotaRows } from "../../usageCompact/HttpQuotaCards";
@@ -165,6 +178,8 @@ function SegmentPopover({
   badgeText,
   window,
   blockedBy,
+  shortReadingExpired,
+  blockedUntil,
   reset,
   now,
   redeem,
@@ -174,6 +189,8 @@ function SegmentPopover({
   readonly badgeText: string | undefined;
   readonly window: LimitPoolMember["window"];
   readonly blockedBy?: string;
+  readonly shortReadingExpired?: true;
+  readonly blockedUntil?: string;
   readonly reset: LimitPoolWindow["resets"][number] | undefined;
   readonly now: number;
   readonly redeem: ReturnType<typeof useResetCredit> | null;
@@ -184,7 +201,6 @@ function SegmentPopover({
   const gt = useGT();
   const m = useMessages();
   const remaining = remainingPercent(window);
-  const displayed = usageLimitDisplayPercent(remaining, showUsed);
   const timeLeft = blockedBy ? null : paceRemainingPercent(window, now);
   const resetsIn = formatResetsIn(window, now, m, "in");
   const where =
@@ -240,10 +256,18 @@ function SegmentPopover({
               : gt({ context: "remaining usage" })`Left`
           }
         >
-          {displayed}%
+          {quotaPercentLabel(remaining, positiveQuotaRemainder(window), showUsed)}
         </Row>
-        {blockedBy ? <Row label={gt`Unavailable`}>{blockedBy}</Row> : null}
-        {window.resetsAt ? (
+        {blockedBy ? (
+          <Row label={gt`Unavailable`}>
+            {blockedBy}
+            {shortReadingExpired ? ` · ${gt`Outdated`}` : ""}
+            {blockedUntil
+              ? ` · ${formatUpcomingTimestamp(blockedUntil, timestampFormat, now, undefined, m)}`
+              : ""}
+          </Row>
+        ) : null}
+        {window.resetsAt && !blockedBy ? (
           <Row label={gt({ context: "when the usage window resets" })`Resets`}>
             {formatUpcomingTimestamp(window.resetsAt, timestampFormat, now, undefined, m)}
             {resetsIn ? ` · ${resetsIn}` : ""}
@@ -319,7 +343,9 @@ function ActiveSegmentPopover({
           member.window.id === payload.window.id &&
           member.window.kind === payload.window.kind &&
           Boolean(member.account.redeem) === Boolean(payload.redeem) &&
-          member.blockedBy?.label === payload.blockedBy,
+          member.blockedBy?.label === payload.blockedBy &&
+          member.shortReadingExpired === payload.shortReadingExpired &&
+          member.blockedBy?.resetsAt === payload.blockedUntil,
       ),
     ),
   );
@@ -358,6 +384,8 @@ function PoolSegment({
   readonly account: LimitAccount;
   readonly window: LimitPoolMember["window"];
   readonly blockedBy?: string;
+  readonly shortReadingExpired?: true;
+  readonly blockedUntil?: string;
   readonly reset: LimitPoolWindow["resets"][number] | undefined;
   readonly refillPercent: number;
   readonly color: string;
@@ -414,6 +442,8 @@ function SegmentTriggers({
   account,
   window,
   blockedBy,
+  shortReadingExpired,
+  blockedUntil,
   reset,
   redeem,
   refillPercent,
@@ -436,6 +466,8 @@ function SegmentTriggers({
     reset,
     redeem,
     ...(blockedBy ? { blockedBy } : {}),
+    ...(shortReadingExpired ? { shortReadingExpired } : {}),
+    ...(blockedUntil ? { blockedUntil } : {}),
   };
   const remaining = remainingPercent(window);
   const displayed = usageLimitDisplayPercent(remaining, showUsed);
@@ -444,17 +476,18 @@ function SegmentTriggers({
   const [segmentRef, paceMark] = usePaceMark(pacePercent);
   const fullHeightMarker = !showAccountName && pacePercent !== null;
   const m = useMessages();
-  const resetsIn = formatResetsIn(window, now, m);
-  const refillIn = formatResetsIn(window, now, m, "refill");
+  const resetsIn = blockedBy ? null : formatResetsIn(window, now, m);
+  const refillIn = blockedBy ? null : formatResetsIn(window, now, m, "refill");
   const credits = account.limits.resetCredits?.availableCount ?? 0;
   const gt = useGT();
   const name =
     account.displayName ?? (account.email ? accountInitials(account.email) : account.driver);
   const segmentLabel = [
     showUsed
-      ? gt`${{ name }}: ${{ used: displayed }}% used`
-      : gt`${{ name }}: ${{ remaining }}% left`,
+      ? gt`${{ name }}: ${{ used: quotaPercentValue(remaining, positiveQuotaRemainder(window), true) }}% used`
+      : gt`${{ name }}: ${{ remaining: quotaPercentValue(remaining, positiveQuotaRemainder(window)) }}% left`,
     blockedBy ? `${gt`Unavailable`} · ${blockedBy}` : null,
+    shortReadingExpired ? gt`Outdated` : null,
     resetsIn,
     timeLeft === null ? null : gt`${{ timeLeft }}% of the window left`,
     credits
@@ -489,6 +522,7 @@ function SegmentTriggers({
             style={{ gridColumn: index, gridRow: 1 }}
             aria-label={segmentLabel}
             data-quota-blocked={blockedBy !== undefined || undefined}
+            data-quota-stale={shortReadingExpired || undefined}
             className="relative h-5 min-w-0 cursor-pointer rounded-md bg-muted text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[popup-open]:ring-1 data-[popup-open]:ring-inset data-[popup-open]:ring-border @2xl/pool:h-8"
           />
         }
@@ -561,11 +595,16 @@ function SegmentTriggers({
           ) : null}
           {/* A single-account bar repeats the headline percentage. */}
           {showAccountName ? (
-            <span className="shrink-0 font-semibold text-foreground tabular-nums">
-              {usageLimitDisplayPercent(remaining, showUsed)}%
+            <span
+              className={cn(
+                "shrink-0 font-semibold tabular-nums",
+                blockedBy ? "text-muted-foreground" : "text-foreground",
+              )}
+            >
+              {quotaPercentLabel(remaining, positiveQuotaRemainder(window), showUsed)}
             </span>
           ) : null}
-          {resetsIn || credits ? (
+          {resetsIn || credits || blockedBy ? (
             <span
               className={cn(
                 "flex min-w-0 items-center gap-1.5 overflow-hidden rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs whitespace-nowrap text-foreground tabular-nums",
@@ -575,7 +614,17 @@ function SegmentTriggers({
                   : "ms-auto",
               )}
             >
-              {refillIn ?? ""}
+              {blockedBy ? (
+                <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+                  <LockKeyholeIcon className="size-3 shrink-0" aria-hidden />
+                  <span className="truncate">
+                    {gt`Unavailable`} · {blockedBy}
+                    {shortReadingExpired ? ` · ${gt`Outdated`}` : ""}
+                  </span>
+                </span>
+              ) : (
+                (refillIn ?? "")
+              )}
               {credits ? (
                 <>
                   {resetsIn ? (
@@ -611,10 +660,10 @@ function LegendRow({
 }) {
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const popover = use(SegmentPopoverContext) ?? undefined;
-  const { account, window, blockedBy } = payload;
+  const { account, window, blockedBy, shortReadingExpired } = payload;
   const remaining = remainingPercent(window);
   const m = useMessages();
-  const resetsIn = formatResetsIn(window, now, m, "refill");
+  const resetsIn = blockedBy ? null : formatResetsIn(window, now, m, "refill");
   const credits = account.limits.resetCredits?.availableCount ?? 0;
   const gt = useGT();
   return (
@@ -635,11 +684,25 @@ function LegendRow({
         <span className="relative">{index}</span>
       </span>
       <AccountName account={account} className="min-w-0 truncate font-medium text-foreground" />
-      <span className="shrink-0 font-semibold text-foreground tabular-nums">
-        {usageLimitDisplayPercent(remaining, showUsed)}%
+      <span
+        className={cn(
+          "shrink-0 font-semibold tabular-nums",
+          blockedBy ? "text-muted-foreground" : "text-foreground",
+        )}
+      >
+        {quotaPercentLabel(remaining, positiveQuotaRemainder(window), showUsed)}
       </span>
       <span className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
-        {blockedBy ? [gt`Unavailable`, resetsIn].filter(Boolean).join(" · ") : (resetsIn ?? "")}
+        {blockedBy ? (
+          <>
+            <LockKeyholeIcon className="size-3" aria-hidden />
+            {[gt`Unavailable`, blockedBy, shortReadingExpired ? gt`Outdated` : null]
+              .filter(Boolean)
+              .join(" · ")}
+          </>
+        ) : (
+          (resetsIn ?? "")
+        )}
         {credits ? (
           <>
             {resetsIn ? <span aria-hidden>·</span> : null}
@@ -689,7 +752,15 @@ function PoolBar({
               key={member.account.key}
               account={member.account}
               window={member.reported}
-              {...(member.blockedBy ? { blockedBy: member.blockedBy.label } : {})}
+              {...(member.blockedBy
+                ? {
+                    blockedBy: member.blockedBy.label,
+                    ...(member.blockedBy.resetsAt
+                      ? { blockedUntil: member.blockedBy.resetsAt }
+                      : {}),
+                    ...(member.shortReadingExpired ? { shortReadingExpired: true as const } : {}),
+                  }
+                : {})}
               reset={restores.get(member.account.key)}
               refillPercent={member.refillPercent}
               color={
@@ -743,8 +814,24 @@ function PoolWindowCard({
           <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
         ) : null}
         <span className="flex items-baseline gap-2">
-          <span className="text-3xl font-semibold text-foreground tabular-nums">
-            {showUsed ? pool.reportedUsedPercent : pool.remainingPercent}%
+          <span
+            className={cn(
+              "text-3xl font-semibold tabular-nums",
+              !showUsed && allQuotaMembersBlocked(pool)
+                ? "text-muted-foreground"
+                : "text-foreground",
+            )}
+          >
+            {!showUsed && allQuotaMembersBlocked(pool) ? (
+              <LockKeyholeIcon className="inline size-4 me-1" aria-hidden />
+            ) : null}
+            {showUsed
+              ? quotaPercentLabel(
+                  100 - pool.reportedUsedPercent,
+                  pool.reportedPositiveRemainder,
+                  true,
+                )
+              : quotaPercentLabel(pool.remainingPercent, pool.positiveRemainder)}
           </span>
           <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
             <span>
@@ -897,7 +984,11 @@ export function UsageLimitsPooled({
   const m = useMessages();
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
-  const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  const pools = collectLimitPools(
+    collectLimitAccounts(presentations),
+    now,
+    desktopQuotaDisplayOptions,
+  );
   const quotaSources = collectHttpQuotaSources(presentations);
   const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);

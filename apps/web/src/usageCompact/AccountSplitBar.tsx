@@ -1,4 +1,6 @@
 import { useGT, useMessages } from "gt-react";
+import { LockKeyholeIcon } from "lucide-react";
+import { quotaPercentLabel, quotaPercentValue } from "./quotaDisplay";
 import { describeAccountQuotaPlan, formatQuotaWeight } from "@t3tools/shared/forkQuotaPlan";
 import type { LimitAccount, LimitPoolWindow } from "@t3tools/shared/usageLimits";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
@@ -114,6 +116,10 @@ function AccountRow({
   const resetTone = isSoonest ? "text-foreground" : "text-muted-foreground";
   const blocked = segment.blockedBy !== undefined;
   const rawRemaining = segment.reportedRemaining ?? segment.remaining;
+  const rawPositive =
+    segment.reportedRemaining === undefined
+      ? segment.positiveRemainder
+      : segment.reportedPositiveRemainder;
   const pctTone =
     blocked || segment.remaining === null
       ? "text-muted-foreground"
@@ -126,6 +132,7 @@ function AccountRow({
     <div
       className="grid grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-1 text-3xs leading-tight"
       data-quota-blocked={blocked || undefined}
+      data-quota-stale={segment.shortReadingExpired || undefined}
     >
       <span
         className="inline-flex h-3.5 min-w-4.5 shrink-0 items-center justify-center rounded-sm px-1 text-4xs leading-none font-bold"
@@ -142,19 +149,26 @@ function AccountRow({
       ) : (
         <>
           <span className={cn("text-right font-mono font-semibold tabular-nums", pctTone)}>
-            {`${rawRemaining}%`}
+            {quotaPercentLabel(rawRemaining, rawPositive)}
           </span>
           {blocked ? (
             <Tooltip>
               <TooltipTrigger
                 render={<span className="col-span-2 text-right text-muted-foreground" />}
               >
-                {gt`Unavailable`}
-                {segment.reportedResetAt
-                  ? ` · ↻ ${formatResetWeekdayTime(segment.reportedResetAt, { hour12 })}`
+                <LockKeyholeIcon className="inline size-2.5 me-0.5" aria-hidden />
+                <span>{gt`Unavailable`}</span>
+                {` · ${segment.blockedBy}`}
+                {segment.blockedUntil && segment.blockedUntil > now
+                  ? ` · ↻ ${formatResetWeekdayTime(segment.blockedUntil, { hour12 })}`
                   : ""}
+                {segment.shortReadingExpired ? ` · ${gt`Outdated`}` : ""}
               </TooltipTrigger>
-              <TooltipPopup>{segment.blockedBy}</TooltipPopup>
+              <TooltipPopup>
+                {segment.shortReadingExpired
+                  ? `${segment.blockedBy} · ${gt`Outdated`}`
+                  : segment.blockedBy}
+              </TooltipPopup>
             </Tooltip>
           ) : segment.resetAt !== null ? (
             <>
@@ -217,10 +231,11 @@ export function AccountSplitBar({ window, now }: { window: LimitPoolWindow; now:
               role="img"
               aria-label={
                 segment.blockedBy
-                  ? `${gt`${{ name }}: ${{ remaining: segment.reportedRemaining ?? 0 }}% left`} · ${unavailable} (${segment.blockedBy})`
-                  : gt`${{ name }}: ${{ remaining: segment.remaining }}% left`
+                  ? `${gt`${{ name }}: ${{ remaining: quotaPercentValue(segment.reportedRemaining ?? 0, segment.reportedPositiveRemainder) }}% left`} · ${unavailable} (${segment.blockedBy})${segment.shortReadingExpired ? ` · ${gt`Outdated`}` : ""}`
+                  : gt`${{ name }}: ${{ remaining: quotaPercentValue(segment.remaining, segment.positiveRemainder) }}% left`
               }
               data-quota-blocked={segment.blockedBy !== undefined || undefined}
+              data-quota-stale={segment.shortReadingExpired || undefined}
               className="relative h-1.5 rounded-full bg-muted"
             >
               <span
