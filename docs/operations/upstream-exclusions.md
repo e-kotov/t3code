@@ -5055,3 +5055,94 @@ All three commits accounted for: three explicit holds.
 - `packages/provider-opencode/src/server/v2/adapter.ts`
 
 All three commits accounted for: one partial integration with explicit exclusions and two holds.
+
+## Range 31: cf8793c7…e87a8ba2 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/cf8793c78fb8e7bf886f5e933822c5ef65d1e7e0...e87a8ba23f6bc652b7e667ad454385d39ed88e5d)
+
+### Integrated behavior
+
+- [13ccae94](https://github.com/pingdotgg/t3code/commit/13ccae94a364ae34c218a67a55680bf91b54c0d6): Integrate cancellation while Read aloud prepares formulas, with exact controller regressions and narrow publish-context adaptation. Preserve existing fork host path/origin parsing and playback lifecycle, without adding the upstream background-use behavior absent from the fork.
+
+### Excluded behavior
+
+#### [e87a8ba2](https://github.com/pingdotgg/t3code/commit/e87a8ba23f6bc652b7e667ad454385d39ed88e5d) — scheduled task binding after accepted launch (#70489)
+
+**Excluded.** Removes the enabled guard and relies on `updated_at === last_run_at`; an explicit pause or unbind at the same timestamp could be mistaken for an unedited task. Upstream regression tests use differing timestamps. Preserve current edits and recovery semantics until same-timestamp pause/unbind, initially disabled manual run, failed binding write after accepted launch, webhook and delete/recreate/project/running marker scopes, retry/restart without duplicate launch all pass.
+
+- `apps/server/src/scheduledTasks/ScheduledTaskService.ts`
+- `apps/server/src/scheduledTasks/ScheduledTaskService.test.ts`
+
+Both commits accounted for: one compatible adaptation and one hold.
+
+## Range 32: e87a8ba2…8e9c3dca (5 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/e87a8ba23f6bc652b7e667ad454385d39ed88e5d...8e9c3dca8e8c472e2cdbae33177063d7404bc0c9)
+
+### Excluded behavior
+
+#### [b7079b26](https://github.com/pingdotgg/t3code/commit/b7079b260071dc0e26f05af580076fcb2b402db4) — hide stale activity in linked threads (#70495)
+
+**Excluded.** Cached-stream syncing fields and timeline ownership/citation/fold behavior differ in the retained clients. Coordinated changes are needed to hide stale working indicators without hiding historical commands, pending approvals or genuine active local threads. Verify stale load/failure/recovery, retained transcript/work/folds/subagent statuses and all clients/guest views together.
+
+- `apps/mobile-nitro/src/features/thread/LinkedThreadScreen.tsx`
+- `apps/mobile/src/features/threads/LinkedThreadSheet.tsx`
+- `apps/web/src/components/chat/LinkedThreadPane.tsx`
+- `apps/web/src/components/chat/MessagesTimeline.active-tools.test.ts`
+- `apps/web/src/components/chat/MessagesTimeline.logic.ts`
+- `apps/web/src/components/chat/MessagesTimeline.tsx`
+- `apps/web/src/components/chat/ReadOnlyThreadTimeline.tsx`
+- `apps/web/src/components/chat/SubagentTooltipContent.tsx`
+- `apps/web/src/components/chat/TimelineWorkEntryRow.tsx`
+- `apps/web/src/components/chat/V2LifecycleRow.tsx`
+- `apps/web/src/components/chat/timelineRowContext.ts`
+- `packages/client-runtime/src/linkedThread.ts`
+
+#### [52c4f55c](https://github.com/pingdotgg/t3code/commit/52c4f55cb7bbf193d8a2882158d822e5d1a898fa) — cross-device schedule type changes (#70532)
+
+**Excluded.** The scheduled-task draft rebase helper and prior active-mode merge are absent. Verify edited/unchanged cross-device interval/fixed/once values and timezone offsets, plus existing permissions and mobile parity, before the coherent port.
+
+- `apps/web/src/components/settings/scheduledTasksSettings.logic.test.ts`
+- `packages/client-runtime/src/scheduledTaskDraftRebase.ts`
+
+#### [17e7bc5c](https://github.com/pingdotgg/t3code/commit/17e7bc5c2aa8e8c2b6584aca15833305e7062ba6) — hidden Wayland preview drawing (#70514)
+
+**Excluded.** New hidden WebContentsView and debugger per throttling change may accumulate child views because release closes contents without removing the view. Verify actual Wayland hide/show, repeated capture toggles, window closure, failed debugger attach/command, no focus steal and no hidden child accumulation.
+
+- `apps/desktop/src/preview/Manager.ts`
+
+#### [24d220a9](https://github.com/pingdotgg/t3code/commit/24d220a9b073cd99d05b8bac12c5233bd3fc3976) — full fork snapshot ancestor history performance (#70529)
+
+**Excluded.** Changes ancestor projection fields and SQL visibility of inherited markers, overlapping held fork/rewind/handoff and snapshot consistency work. Verify recursive ancestry, inherited runless/fork markers, rollback/handoff visibility, corrupt unrelated payload skip, full/bounded snapshot parity and no lost owned rows.
+
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.test.ts`
+
+#### [8e9c3dca](https://github.com/pingdotgg/t3code/commit/8e9c3dca8e8c472e2cdbae33177063d7404bc0c9) — scheduled task failed completion recovery (#70512)
+
+**Excluded.** Depends on held binding recovery, retries stale run release effects keyed by task ID and wall timestamp, and interacts with retained webhook accounting and concurrent pause/replace. Verify no stale completion on same timestamp/clock step/task replacement, persisted webhook count exactly once, concurrent pause/unbind, SQL retry/restart without duplicate launch, and bounded retry memory.
+
+- `apps/server/src/scheduledTasks/ScheduledTaskService.ts`
+- `apps/server/src/scheduledTasks/ScheduledTaskService.test.ts`
+- `apps/server/src/scheduledTasks/ScheduledTaskService.webhook.test.ts`
+
+All five commits accounted for: five explicit holds.
+
+## Range 33: 8e9c3dca…f7cc7616 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/8e9c3dca8e8c472e2cdbae33177063d7404bc0c9...f7cc76160ef8adace0f42a20d6cb8f29eb957192)
+
+### Excluded behavior
+
+#### [f7cc7616](https://github.com/pingdotgg/t3code/commit/f7cc76160ef8adace0f42a20d6cb8f29eb957192) — focus side-chat SnapShot destination (#70533)
+
+**Excluded.** If the pinned destination is deleted during capture reading, the new fallback can silently route a screenshot into another thread, project or environment. Global focus registries may select a stale/hidden or other-window composer. Preserve existing snapshot ownership, citation and background-thread context until exact pinned destination, explicit user confirmation or pending state when deleted, cross-environment and hidden-pane isolation, multi-window focus, draft promotion, question pin, quota failure retry to the same target without acknowledgement, closing and disable-mid-read cleanup are verified together.
+
+- `apps/web/src/components/ChatView.tsx`
+- `apps/web/src/components/ChatView.browser.test.tsx`
+- `apps/web/src/components/desktop/SnapShotCoordinator.tsx`
+- `apps/web/src/components/desktop/SnapShotCoordinator.browser.test.ts`
+- `apps/web/src/hooks/useRightPanelSurfaceClose.ts`
+- `apps/web/src/lib/desktopSnapShot.ts`
+
+One commit accounted for: one explicit hold.
