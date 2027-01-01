@@ -184,6 +184,7 @@ vi.mock(import("~/state/issues"), async (original) => {
   };
 });
 
+import { RightPanelSheet } from "../RightPanelSheet";
 import { IssueCommentComposer } from "./IssueCommentComposer";
 import { IssueDetailPanel } from "./IssueDetailPanel";
 
@@ -284,6 +285,36 @@ describe("IssueDetailPanel", () => {
         input: expect.objectContaining({ body: "Private follow-up", audience: "internal" }),
       }),
     ]);
+  });
+
+  it("keeps the title draft when Escape dismisses IME candidates", async () => {
+    setComments([]);
+    const onCloseSheet = vi.fn();
+    await using _screen = await render(
+      <RightPanelSheet open animationDurationMs={0} onClose={onCloseSheet}>
+        <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />
+      </RightPanelSheet>,
+    );
+    const editTitleButton = page.getByRole("button", { name: "Edit title" });
+    await act(() => (editTitleButton.element() as HTMLElement).click());
+    const input = page.getByRole("textbox", { name: "Issue title" });
+    await input.fill("Draft title");
+
+    for (const composing of [{ isComposing: true }, { keyCode: 229 }]) {
+      const escape = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+        ...composing,
+      });
+      await act(() => input.element().dispatchEvent(escape));
+      expect(onCloseSheet).not.toHaveBeenCalled();
+      await expect.element(input).toHaveValue("Draft title");
+      expect(escape.defaultPrevented).toBe(false);
+    }
+    await userEvent.keyboard("{Escape}");
+    await expect.element(input).not.toBeInTheDocument();
+    expect(onCloseSheet).not.toHaveBeenCalled();
   });
 
   it("returns focus to Edit title after submitting the title", async () => {
