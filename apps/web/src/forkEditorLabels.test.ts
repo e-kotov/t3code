@@ -1,3 +1,4 @@
+import { mSource, type M } from "gt-react";
 import { expect, it } from "vite-plus/test";
 import { configuredEditorLabel, resolveConfiguredOpenInEditorMenuLabel } from "./forkEditorLabels";
 
@@ -15,6 +16,13 @@ it("uses configured labels even when empty, then available editor labels or the 
   expect(label(undefined, ["vscode"], "zed")).toBe("Open in editor");
   expect(label(undefined, ["file-manager"], "file-manager")).toBe("Open in editor");
   expect(label(undefined, [], null)).toBe("Open in editor");
-  expect(label(undefined, ["vscode"], "vscode", () => "Translated label")).toBe("Translated label");
-  expect(label("Custom", ["vscode"], "vscode", () => "Translated label")).toBe("Custom");
+  let calls = 0;
+  const resolve: M = (message, values) => {
+    calls++;
+    return mSource(message, values);
+  };
+  expect(label(undefined, ["vscode"], "vscode", resolve)).toBe("Open in VS Code");
+  expect(calls).toBe(1);
+  expect(label("Custom", ["vscode"], "vscode", resolve)).toBe("Custom");
+  expect(calls).toBe(1);
 });
