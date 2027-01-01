@@ -5617,3 +5617,59 @@ One upstream commit accounted for: one integrated, no new holds.
 - [8a2b6af0](https://github.com/pingdotgg/t3code/commit/8a2b6af0c54b34a7159592d0ef87848cb2f5d658) — decode lone Mac Simplified Chinese FD–FF symbols, retaining the fork's GBK lower lead range, valid-trail and bounds checks, and existing paired-A0 compatibility. Preserve valid FD/FE trail bytes, ordinary GBK and Japanese behavior; add focused parser regressions.
 
 Two upstream commits accounted for: two integrated, no new holds.
+
+## Range 61: 8a2b6af0…e9969f23 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/8a2b6af0c54b34a7159592d0ef87848cb2f5d658...e9969f23860d144c8cfecf6cbfc7445d71b0ea39)
+
+### Integrated behavior
+
+- [e9969f23](https://github.com/pingdotgg/t3code/commit/e9969f23860d144c8cfecf6cbfc7445d71b0ea39) — retain the empty body line of a newly opened composer code block so that dictation and terminal-selection insertion at the caret stay inside the fence. Preserve adjacent empty fences, nonempty serialization, existing context-reference and run ownership behavior. Upstream code-block and rich-text document regressions are integrated unchanged.
+
+One upstream commit accounted for: one integrated, no new holds.
+
+## Range 62: e9969f23…cee6e518 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/e9969f23860d144c8cfecf6cbfc7445d71b0ea39...cee6e5182e0af5b58e0755a5e89264b01df43e36)
+
+### Excluded behavior
+
+#### [cee6e518](https://github.com/pingdotgg/t3code/commit/cee6e5182e0af5b58e0755a5e89264b01df43e36) — record before and after ACP compaction token counts (#70686)
+
+**Excluded.** Conflicts with the fork's distinct bare `/compact` capability and owned compaction instructions, activation and callback-generation ownership, and synthetic versus real compaction completion. The upstream first-completion bookkeeping may freeze a projected completion before the native completion arrives; a later lower session-usage report is not necessarily attributable to the same compaction. Preserve both existing source and tests exactly, including context-usage reset and held command gating, until explicit same-compaction attribution is verified. Required regressions include real before/after/zero counts, duplicate/failed/overlapping completions, late native versus projected completion, callback generation/session replacement, stale reports across turns, bare capability versus owned instructions and existing permission/item identity.
+
+- `apps/server/src/orchestration-v2/Adapters/AcpAdapter.test.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+
+One upstream commit accounted for: one explicit hold.
+
+## Range 63: cee6e518…ba07c538 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/cee6e5182e0af5b58e0755a5e89264b01df43e36...ba07c538512067aafd5467eb362d6da71957566b)
+
+### Integrated behavior
+
+- [6c1ce045](https://github.com/pingdotgg/t3code/commit/6c1ce04589c642407689993b032814f0f24609eb) — preserve the existing ACP command exit code field precedence, adding only an integer `metadata.exit` fallback for completed command results such as Kilo. Existing interrupted/running handling, command execution and permission semantics remain unchanged; integrate the original zero/nonzero regression.
+
+### Excluded behavior
+
+#### [81b01b64](https://github.com/pingdotgg/t3code/commit/81b01b641d2723685d59fc6bdf378da768a557c8) — prevent requeue of a follow-up after the steered turn fails (#70973)
+
+**Excluded.** Depends on previously held OpenCode reconnect, settlement and stream lifecycle changes. The grace interval, failed durable ID/sequence, server-exit admission, replay and held failure terminal selection are coupled. Retain the fork's current delivery and settlement behavior until the same ownership and lifecycle constraints are demonstrated. Verify delivery after failure, unread state, repeated/reconnect/failure identity, no duplicate prompt or settlement and no cross-session admission.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+#### [ba07c538](https://github.com/pingdotgg/t3code/commit/ba07c538512067aafd5467eb362d6da71957566b) — Stop should not hide a steer the agent never received (#70975)
+
+**Excluded.** Overlaps previously held transaction, recovery and steer identity changes. Equal completion/start timestamps do not prove lack of provider delivery (fast acknowledgements, frozen/coarse clocks); absence from pending steers can also reflect other cleanup. Preserve the existing fork request error and settlement behavior until explicit acknowledgement provenance and transactional idempotent cancelled effect identity are available. Verify late delivery versus Stop, requeue/recovery and race cases, thread scope, exact delivery attribution and one notice without silently swallowing request failure. Keep the coupled contract and all call sites unchanged.
+
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts`
+- `apps/server/src/orchestration-v2/EventSink.ts`
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.ts`
+- `apps/server/src/orchestration-v2/ProviderTurnControlService.ts`
+- `apps/server/stories/SteeringAndStop.story.ts`
+
+Three upstream commits accounted for: one integrated, two explicit holds.
