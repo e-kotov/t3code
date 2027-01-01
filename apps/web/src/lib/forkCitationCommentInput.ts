@@ -1,3 +1,31 @@
+import {
+  type collectAssistantCitations,
+  serializeAssistantCitation,
+  withAssistantCitationComment,
+} from "@t3tools/shared/assistantCitations";
+
+type DuplicateCitationMatch = ReturnType<typeof collectAssistantCitations>[number];
+
+let nextDuplicateVoiceKey = 0;
+
+function withoutTargetComment(prompt: string, match: DuplicateCitationMatch): string {
+  const marker = serializeAssistantCitation(withAssistantCitationComment(match.citation, ""));
+  return prompt.slice(0, match.start) + marker + prompt.slice(match.end);
+}
+
+export function createDuplicateCitationIdentity(prompt: string, match: DuplicateCitationMatch) {
+  nextDuplicateVoiceKey += 1;
+  return { prompt: withoutTargetComment(prompt, match), key: nextDuplicateVoiceKey };
+}
+
+export function matchesDuplicateCitationIdentity(
+  prompt: string,
+  match: DuplicateCitationMatch,
+  duplicate: { readonly prompt: string },
+) {
+  return duplicate.prompt === withoutTargetComment(prompt, match);
+}
+
 export function createCitationCommentInput(initialText: string) {
   let text = initialText;
   let pending = true;

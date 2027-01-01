@@ -8,6 +8,10 @@ import {
   serializeAssistantCitation,
   withAssistantCitationComment,
 } from "@t3tools/shared/assistantCitations";
+import {
+  createDuplicateCitationIdentity,
+  matchesDuplicateCitationIdentity,
+} from "~/lib/forkCitationCommentInput";
 
 type AssistantCitationCommentDismissal =
   | { kind: "commit"; comment: string }
@@ -46,16 +50,6 @@ export type AssistantCitationOccurrence = {
   readonly duplicate?: { readonly prompt: string; readonly key: number };
 };
 
-let nextDuplicateVoiceKey = 0;
-
-function withoutTargetComment(
-  prompt: string,
-  match: ReturnType<typeof collectAssistantCitations>[number],
-): string {
-  const marker = serializeAssistantCitation(withAssistantCitationComment(match.citation, ""));
-  return prompt.slice(0, match.start) + marker + prompt.slice(match.end);
-}
-
 function matchingCitations(prompt: string, baseHref: string) {
   return collectAssistantCitations(prompt).filter(
     (match) => assistantCitationBaseHref(match.citation) === baseHref,
@@ -75,15 +69,11 @@ export function findAssistantCitationOccurrence(
   if (!match) return null;
   const count = matches.length;
   if (count === 1) return { baseHref, index, count };
-  nextDuplicateVoiceKey += 1;
   return {
     baseHref,
     index,
     count,
-    duplicate: {
-      prompt: withoutTargetComment(prompt, match),
-      key: nextDuplicateVoiceKey,
-    },
+    duplicate: createDuplicateCitationIdentity(prompt, match),
   };
 }
 
@@ -98,7 +88,7 @@ function locateAssistantCitationOccurrence(
   // but reject any other prompt change that could mean the duplicate was replaced.
   if (
     !match ||
-    (occurrence.duplicate && occurrence.duplicate.prompt !== withoutTargetComment(prompt, match))
+    (occurrence.duplicate && !matchesDuplicateCitationIdentity(prompt, match, occurrence.duplicate))
   ) {
     return null;
   }
