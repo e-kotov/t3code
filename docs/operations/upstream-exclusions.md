@@ -5181,3 +5181,18 @@ Both commits accounted for: one integrated, one explicit hold.
 - [502a259c](https://github.com/pingdotgg/t3code/commit/502a259c7f6708f2421dfae3c484abe61d737a22) — reuse encoded immutable turn-table rows when saving changed threads; preserve schema and cache ordering.
 
 All four commits accounted for: all seven changed paths integrated verbatim, no new holds.
+
+## Range 36: 502a259c…adbfb095 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/502a259c7f6708f2421dfae3c484abe61d737a22...adbfb095bedc1a5977de1d4121886e6cd39270e9)
+
+### Excluded behavior
+
+#### [adbfb095](https://github.com/pingdotgg/t3code/commit/adbfb095bedc1a5977de1d4121886e6cd39270e9) — OpenCode background command race (#70800)
+
+**Excluded.** The new shared endExecution guard suppresses any terminal for an unsent, non-interrupted turn, including failed/unreadable terminals and reconnect/backfill settlement. The fork can also mark an uncertain cut-off send unsent even if the native prompt reached OpenCode. The added test covers background report success during skill lookup only. Verify existing submission/reconciliation ownership, background report success/failure, delayed skill/attachment/approval, stop before/during send, uncertain send with late terminal, reconnect/unreadable errors and no hanging, lost or duplicate sends before integrating the coherent change.
+
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+
+One commit accounted for: one explicit hold.
