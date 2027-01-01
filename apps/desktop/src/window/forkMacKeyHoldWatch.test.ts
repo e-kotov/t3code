@@ -46,14 +46,14 @@ describe("makeMacKeyHoldWatch", () => {
     expect(watch.releaseState()).toBe("released");
   });
 
-  it("returns unknown without a ready keyboard, trusted initial press or successful read", () => {
-    expect(makeMacKeyHoldWatch(undefined).releaseState()).toBe("unknown");
+  it("distinguishes an unavailable snapshot from a transient failed read", () => {
+    expect(makeMacKeyHoldWatch(undefined).releaseState()).toBe("unavailable");
     const empty = keyboardWith();
     const emptyWatch = makeMacKeyHoldWatch(empty.keyboard);
     empty.down(0x00);
     empty.up(0x00);
     expect(emptyWatch.isStillHeld()).toBe(false);
-    expect(emptyWatch.releaseState()).toBe("unknown");
+    expect(emptyWatch.releaseState()).toBe("unavailable");
     const keys = keyboardWith(0x0c);
     const watch = makeMacKeyHoldWatch(keys.keyboard);
     keys.up(0x0c);

@@ -27,7 +27,7 @@ export interface QuitHoldKeyInput {
 
 export interface QuitHoldWatch {
   readonly isStillHeld: () => boolean;
-  readonly releaseState: () => "held" | "released" | "unknown";
+  readonly releaseState: () => "held" | "released" | "unknown" | "unavailable";
 }
 
 export interface QuitShortcutOptions {
@@ -98,7 +98,7 @@ export function makeQuitShortcutHandler(
   const pollCancelledRelease = () => {
     const state = cancelledHold?.watch?.releaseState();
     if (state === "released") clearCancelledHold();
-    else if (state === "held") {
+    else if (state === "held" || state === "unknown") {
       cancelledWatchdog = setTimeout(pollCancelledRelease, QUIT_HOLD_RELEASE_GRACE_MS);
     }
   };

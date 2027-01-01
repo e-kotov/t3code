@@ -49,13 +49,31 @@ describe("fork Hold-mode release safety", () => {
     expect(harness.quit).not.toHaveBeenCalled();
     expect(harness.concealWindow).not.toHaveBeenCalled();
     expect(harness.notifications.at(-1)).toEqual({ state: "up" });
-    await harness.send(makeInput({ type: "keyUp" }));
+    await harness.holdFor(QUIT_HOLD_DURATION_MS * 2, { isAutoRepeat: false });
     expect(harness.quit).not.toHaveBeenCalled();
+    // macOS may lose the app's keyUp; recovered native proof must clear the cancelled latch.
+    harness.releaseUnseen();
     harness.keyboard.readable = true;
+    await vi.advanceTimersByTimeAsync(600);
+    expect(harness.quit).not.toHaveBeenCalled();
     await harness.send(makeInput({}));
     await vi.advanceTimersByTimeAsync(QUIT_HOLD_DURATION_MS);
     await harness.send(makeInput({ type: "keyUp" }));
     expect(harness.quit).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not poll a permanently unavailable watch or rearm its cancelled hold", async () => {
+    const harness = makeHarness({ mode: "hold", unavailableNativeWatch: true });
+    await harness.send(makeInput({}));
+    await harness.holdFor(QUIT_HOLD_DURATION_MS + 100);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(harness.notifications.at(-1)).toEqual({ state: "up" });
+    expect(vi.getTimerCount()).toBe(0);
+    await harness.holdFor(QUIT_HOLD_DURATION_MS * 2, { isAutoRepeat: false });
+    await harness.send(makeInput({ type: "keyUp" }));
+    expect(harness.quit).not.toHaveBeenCalled();
+    expect(harness.concealWindow).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("does not use silence as release proof without a native watcher", async () => {

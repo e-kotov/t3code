@@ -23,6 +23,7 @@ export function makeHarness(options?: {
   platform?: NodeJS.Platform;
   getMode?: () => Promise<QuitConfirmationMode>;
   noNativeWatch?: boolean;
+  unavailableNativeWatch?: boolean;
 }) {
   const notifications: Array<QuitShortcutHintEvent> = [];
   const concealWindow = vi.fn();
@@ -39,6 +40,9 @@ export function makeHarness(options?: {
     watchKeyHold: options?.noNativeWatch
       ? undefined
       : () => {
+          if (options?.unavailableNativeWatch) {
+            return { isStillHeld: () => false, releaseState: () => "unavailable" };
+          }
           const { releases } = keyboard;
           return {
             isStillHeld: () => keyboard.readable && keyboard.down && keyboard.releases === releases,

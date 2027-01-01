@@ -13,7 +13,7 @@ export interface MacKeyboard {
 
 const unavailableWatch: QuitHoldWatch = {
   isStillHeld: () => false,
-  releaseState: () => "unknown",
+  releaseState: () => "unavailable",
 };
 
 /** Continuous qualification and release are separate: unrelated key-up breaks continuity, not Q's hold. */
@@ -32,10 +32,12 @@ export function makeMacKeyHoldWatch(keyboard: MacKeyboard | undefined): QuitHold
     ) {
       return unavailableWatch;
     }
+    let invalid = false;
     return {
       isStillHeld: () => {
         try {
           return (
+            !invalid &&
             keyboard.releaseCount() === releases &&
             pressed.every(keyboard.isDown) &&
             keyboard.releaseCount() === releases
@@ -48,7 +50,10 @@ export function makeMacKeyHoldWatch(keyboard: MacKeyboard | undefined): QuitHold
         try {
           const beforeReleases = keyboard.releaseCount();
           const beforePresses = keyboard.pressCount();
-          if (beforeReleases < releases || beforePresses < presses) return "unknown";
+          if (invalid || beforeReleases < releases || beforePresses < presses) {
+            invalid = true;
+            return "unavailable";
+          }
           if (beforeReleases === releases) return "held";
           // A complete, stable, successful read of all virtual keys is positive release proof.
           // Any other key still down conservatively delays the fallback; a matching app keyUp is independent.
