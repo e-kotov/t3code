@@ -194,7 +194,8 @@ function BranchPicker(props: { readonly draft: NewChatDraft }) {
   const worktree = workspaceMode === "worktree";
   const canSwitch = useEnvironmentScope(context.environmentId, AuthSourceControlWriteScope);
   const [query, setQuery] = useState("");
-  const pages = useBranchPages(project, sanitizeNewRefName(query.trim()));
+  const sanitizedQuery = sanitizeNewRefName(query);
+  const pages = useBranchPages(project, sanitizedQuery);
   const [switching, setSwitching] = useState<string | null>(null);
   const selected = worktree
     ? props.draft.pullRequestReference
@@ -300,7 +301,7 @@ function BranchPicker(props: { readonly draft: NewChatDraft }) {
                 ? m(msg("Loading branches…"))
                 : pages.error !== null
                   ? m(msg("Couldn't load branches"))
-                  : query.trim().length > 0
+                  : sanitizedQuery.length > 0
                     ? m(msg("No matching branches"))
                     : m(msg("No branches available"))
             }
