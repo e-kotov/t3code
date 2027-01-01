@@ -350,7 +350,10 @@ const spawnLauncherServer = (commands: string, helperPreload?: string) =>
         const childProcess = NodeModule.createRequire(import.meta.url)("node:child_process");
         const spawn = childProcess.spawn;
         childProcess.spawn = (command, args, options) =>
-          spawn(command, ["--import=data:text/javascript," + encodeURIComponent(preload), ...args], options);
+          command === process.execPath && Array.isArray(args) && args.length === 3 &&
+          args[0] === "--input-type=module" && args[1] === "-e" && options?.stdio?.[3] === "ipc"
+            ? spawn(command, ["--import=data:text/javascript," + encodeURIComponent(preload), ...args], options)
+            : spawn(command, args, options);
         NodeModule.syncBuiltinESMExports();
       }
       const program = Effect.gen(function* () {

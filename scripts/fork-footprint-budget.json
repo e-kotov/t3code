@@ -1153,7 +1153,7 @@
     "apps/server/src/process/macProcessEnvironment.ts": 116,
     "apps/server/src/process/providerProcesses.test.ts": 14,
     "apps/server/src/process/watch.raw.cjs": 48,
-    "apps/server/src/processRunner.test.ts": 12,
+    "apps/server/src/processRunner.test.ts": 17,
     "apps/server/src/project/AgentSessionImporter.test.ts": 23,
     "apps/server/src/project/AgentSessionImporter.ts": 78,
     "apps/server/src/project/AgentSessionScanner.test.ts": 8,
