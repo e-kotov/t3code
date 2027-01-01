@@ -5168,3 +5168,16 @@ One commit accounted for: one explicit hold.
 - `apps/server/src/vcs/GitVcsDriverCore.test.ts`
 
 Both commits accounted for: one integrated, one explicit hold.
+
+## Range 35: 62a7f1bc…502a259c (4 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/62a7f1bc6005d291427e30551f892f6b510a2027...502a259c7f6708f2421dfae3c484abe61d737a22)
+
+### Integrated behavior
+
+- [f1763eb0](https://github.com/pingdotgg/t3code/commit/f1763eb0ec6f83bb3bd10cf7ad95464beeb1ce8b) — keep EPUB narration highlights visible across columns.
+- [5883cf0a](https://github.com/pingdotgg/t3code/commit/5883cf0a6d41ebf258e5559e6e942b0d6b3e75b4) — EPUB back-to-top links reset the correct scrolling container.
+- [4cc1690a](https://github.com/pingdotgg/t3code/commit/4cc1690a89b3eae317a242b223acad208ab42051) — distinguish failed provider-version checks from fully current versions in Update everything.
+- [502a259c](https://github.com/pingdotgg/t3code/commit/502a259c7f6708f2421dfae3c484abe61d737a22) — reuse encoded immutable turn-table rows when saving changed threads; preserve schema and cache ordering.
+
+All four commits accounted for: all seven changed paths integrated verbatim, no new holds.
