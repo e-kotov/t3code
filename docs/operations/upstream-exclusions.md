@@ -5146,3 +5146,25 @@ All five commits accounted for: five explicit holds.
 - `apps/web/src/lib/desktopSnapShot.ts`
 
 One commit accounted for: one explicit hold.
+
+## Range 34: f7cc7616…62a7f1bc (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/f7cc76160ef8adace0f42a20d6cb8f29eb957192...62a7f1bc6005d291427e30551f892f6b510a2027)
+
+### Integrated behavior
+
+- [b5b97402](https://github.com/pingdotgg/t3code/commit/b5b974024c6f7f61784775cee75bcfd9e64065d6) — preserve draft text and avoid duplicate file chips when cutting and pasting; all three files applied verbatim, keeping question attachment semantics.
+
+### Excluded behavior
+
+#### [62a7f1bc](https://github.com/pingdotgg/t3code/commit/62a7f1bc6005d291427e30551f892f6b510a2027) — preserve staged changes when a worktree disappears (#70493)
+
+**Excluded.** The clean-index check precedes the Git lock and recursive registration deletion, leaving a concurrent staging or registration replacement race. GitManager also reports successful release even if the registration is retained. Verify clean/dirty/missing/moved/away/legacy-lock paths, aliases and junctions, submodules, concurrent staging and restoration, malformed or ambiguous gitdir registrations, admin identity and staged bytes preservation before changing destructive cleanup.
+
+- `apps/server/src/git/GitManager.ts`
+- `apps/server/src/git/GitManager.test.ts`
+- `apps/server/src/vcs/GitVcsDriver.ts`
+- `apps/server/src/vcs/GitVcsDriverCore.ts`
+- `apps/server/src/vcs/GitVcsDriverCore.test.ts`
+
+Both commits accounted for: one integrated, one explicit hold.
