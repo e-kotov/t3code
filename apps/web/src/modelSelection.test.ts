@@ -7,6 +7,7 @@ import { createModelSelection } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
+import { matchComposerModelItems } from "./components/chat/composerModelMentions";
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
 import { NO_PROVIDER_MODEL_SELECTION, providerInstanceEntriesFor } from "./providerInstances";
 import { resolveModelPickerSelectedModel } from "./components/chat/ModelPickerContent";
@@ -280,14 +281,23 @@ describe("instance-scoped model selection", () => {
     expect(state.modelOptions?.[instanceId]).toEqual(stored.options);
     // ChatComposer builds the picker's options this way; the trigger label reads them.
     const entry = deriveProviderInstanceEntries(providers)[0]!;
+    const options = getAppModelOptionsForInstance(settings, entry, state.selectedModel, {
+      keepHiddenSelection: true,
+    });
     const pickerLabel = resolveModelPickerSelectedModel({
       driverKind: driver,
       model: state.selectedModel,
-      options: getAppModelOptionsForInstance(settings, entry, state.selectedModel, {
-        keepHiddenSelection: true,
-      }),
+      options,
     });
     expect(pickerLabel?.slug).toBe("gpt-6.1-sol");
+    expect(options.find((option) => option.slug === "gpt-6.1-sol")?.isHidden).toBe(true);
+    expect(
+      matchComposerModelItems({
+        instanceEntries: [entry],
+        modelOptionsByInstance: new Map([[instanceId, options]]),
+        query: "gpt",
+      }).map((item) => item.model),
+    ).toEqual(["gpt-6-astra"]);
     // A thread that has not picked the hidden model does not see it.
     expect(
       getAppModelOptionsForInstance(settings, entry, "gpt-6-astra", {
