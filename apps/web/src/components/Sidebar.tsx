@@ -129,7 +129,6 @@ import {
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import {
-  buildSidebarProjectPickerEntries,
   projectGroupsSpanEnvironments,
   filterSidebarProjectScopeKeysByEnvironment,
   resolveSidebarProjectScopeKey,
@@ -344,6 +343,8 @@ import {
 import { computeSidebarNonSettledCounts } from "./sidebar/sidebarNonSettledCounts";
 import {
   makeSidebarMachineScopeItems,
+  resolveSidebarFolderThreadTarget,
+  scopeSidebarProjectRefs,
   selectedSidebarMachineIds,
   sidebarMachineScopeIncludes,
   resolveSidebarProjectScopeForMachines,
@@ -1478,9 +1479,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
-  const scopedProjectRefs = scopedProjectGroups
-    .flatMap((project) => project.memberProjectRefs)
-    .filter((ref) => includesEnvironment(ref.environmentId));
+  const scopedProjectRefs = scopeSidebarProjectRefs(scopedProjectGroups, environmentScopeIds);
   const forkScope = useForkScopePicker({
     machines: machineScopeItems,
     selectedMachineIds: environmentScopeIds,
@@ -1553,24 +1552,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   const startThreadInProjectFolder = useStableCallback((group: SidebarProjectSnapshot) => {
     if (isMobile) setOpenMobile(false);
-    const [entry] = buildSidebarProjectPickerEntries({
-      groups: [
-        {
-          ...group,
-          memberProjects: group.memberProjects.filter((member) =>
-            includesEnvironment(member.environmentId),
-          ),
-          memberProjectRefs: group.memberProjectRefs.filter((member) =>
-            includesEnvironment(member.environmentId),
-          ),
-        },
-      ],
-      preferredProjectRef: resolveThreadActionProjectRef({
+    const target = resolveSidebarFolderThreadTarget(
+      group,
+      environmentScopeIds,
+      resolveThreadActionProjectRef({
         ...newThreadContext,
         activeThread: newThreadContext.activeThread ?? undefined,
       }),
-    });
-    const target = entry?.targetProject ?? (environmentScopeIds.length === 0 ? group : undefined);
+    );
     if (target)
       void handleNewThread(
         readNewThreadProjectRef(scopeProjectRef(target.environmentId, target.id)),
