@@ -4939,3 +4939,119 @@ All four commits accounted for: one exact integration and three explicit holds.
 - [a5c3aab4](https://github.com/pingdotgg/t3code/commit/a5c3aab465aea47412f62a83cb0783b8dca2c652): Exact coordinated workflow, MCP and launch changes and tests for case-only worktree branch collisions. Compare exact names first, use case folding only when Git ignores case on non-reftable refs; retain existing worktree operations and permission checks.
 
 All four commits accounted for: three exact integrations and one compatible adaptation. No excluded behavior in this range.
+
+## Range 27: a5c3aab4…9b093e78 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/a5c3aab465aea47412f62a83cb0783b8dca2c652...9b093e789436886a1aa889238e5d42b6069915b2)
+
+### Partial integration
+
+- [2cb380a1](https://github.com/pingdotgg/t3code/commit/2cb380a1ee077f38e3811621f6110fdf2ead6b21): Recognize SSH `No route to host` in the fork's existing redacted fetch diagnostic, with the original no-retry behavior and credential-redaction test. **Excluded:** upstream retry classification (the fork uses its existing retry predicate and does not have the helper in the upstream hunk). Preserve one attempt for this failure.
+  - `apps/server/src/vcs/GitVcsDriverCore.ts`
+  - `apps/server/src/vcs/GitVcsDriverCore.test.ts`
+
+### Excluded behavior
+
+#### [9b093e78](https://github.com/pingdotgg/t3code/commit/9b093e789436886a1aa889238e5d42b6069915b2) — resizable preview after interrupted screenshot (#70513)
+
+**Excluded.** Source hunks match but asynchronously clear global root emulation metrics while starting the next screenshot, potentially clobbering later capture or deliberate guest emulation. Verify fake and real Electron navigation/resize, root clip versus child session and ordinary screenshot, queued next capture and late previous response before integrating the coordinated cleanup.
+
+- `apps/desktop/src/preview/DesktopBrowserHost.ts`
+
+Both commits accounted for: one partial integration with explicit exclusions and one hold.
+
+## Range 28: 9b093e78…244a0d6d (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/9b093e789436886a1aa889238e5d42b6069915b2...244a0d6df1ada8060c5e90299e9582d086c6c146)
+
+### Excluded behavior
+
+#### [244a0d6d](https://github.com/pingdotgg/t3code/commit/244a0d6df1ada8060c5e90299e9582d086c6c146) — Claude side chats after stopped background work (#70547)
+
+**Excluded.** Source hunks match, but earlier-turn lookup is not re-filtered by the initial native provider thread identity and may select a cursor from another session after handoff or restart. New replay boundary changes also depend on previously held lifecycle/compaction semantics. Verify native source provider/thread boundaries, cancellation versus completed notice, zero/unavailable usage, bounded earlier-turn reads and read failure, mixed provider/handoff, real assistant snapshots with no tokens, native rollback and portable fallback together before porting.
+
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts`
+- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`
+- `packages/provider-core/src/server/ProviderAdapter.ts`
+
+One commit accounted for: one explicit hold.
+
+## Range 29: 244a0d6d…b9620777 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/244a0d6df1ada8060c5e90299e9582d086c6c146...b9620777b0d64ee4356945b5de560090d39aaff3)
+
+### Excluded behavior
+
+#### [2fd4cc19](https://github.com/pingdotgg/t3code/commit/2fd4cc196d13aabfb91479c5b3ac2e7395a74485) — quoted clone command address (#70517)
+
+**Excluded.** Both hunks conflict with the fork's stricter clone parser. Preserve rejection of newline command separators, shell metacharacters, disallowed `gh` hosts, options, targets and local paths. A future narrow matched-quote adaptation around an already validated remote/shorthand must preserve all existing negative tests except the explicit valid quoted shorthand case.
+
+- `packages/client-runtime/src/operations/projects.ts`
+- `packages/client-runtime/src/operations/projects.test.ts`
+
+#### [42e93cc3](https://github.com/pingdotgg/t3code/commit/42e93cc36cdd7d3bb398c1e2a9c5f932c83c6893) — wait for starting desktop background service (#70764)
+
+**Excluded.** Retained desktop service lacks upstream `awaitLiveHomeOwner`; introducing the three-minute wait without the owner-lock/live-record path would change startup, SSH reclaim and cancellation semantics. Verify Windows service startup, lock release, stale/reused PID, bounded timeout, reclaim and quit before a coherent port.
+
+- `apps/desktop/src/app/DesktopApp.test.ts`
+- `apps/desktop/src/backend/DesktopBackendManager.ts`
+- `apps/desktop/src/backend/DesktopHomeOwner.test.ts`
+- `apps/desktop/src/backend/DesktopHomeOwner.ts`
+
+#### [b9620777](https://github.com/pingdotgg/t3code/commit/b9620777b0d64ee4356945b5de560090d39aaff3) — preserve newer mobile repeat schedules (#70516)
+
+**Excluded.** Sort hunk matches, but the latest-value merge and test anchor are absent. The retained editor submits both draft schedule and prompt, so sorting alone cannot keep newer server values. Verify optimistic/latest-field merge, conflict/permissions/webhook signature and RN/Nitro parity before porting.
+
+- `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx`
+- `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.test.tsx`
+
+All three commits accounted for: three explicit holds.
+
+## Range 30: b9620777…cf8793c7 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/b9620777b0d64ee4356945b5de560090d39aaff3...cf8793c78fb8e7bf886f5e933822c5ef65d1e7e0)
+
+### Partial integration
+
+- [05ee4da8](https://github.com/pingdotgg/t3code/commit/05ee4da8ee87315167885b1131172f7dfa030a7b): Accept exact standalone React Native `ScopedSettingChoice.tsx` accessibility role, label and disabled state for locked rows. The enabled menu and write/permission behavior stay unchanged. **Excluded:** other RN/Nitro settings props and generated native bridge depend on held row layouts/absent components. Verify coherent generated bindings on Android/iOS with TalkBack/VoiceOver, inert touch and unchanged enabled actions before porting.
+  - `apps/mobile-nitro/Modules/T3UIKit/android/src/main/java/com/margelo/nitro/app/t3uikit/HybridMenuButton.kt`
+  - `apps/mobile-nitro/Modules/T3UIKit/ios/HybridMenuButton.swift`
+  - `apps/mobile-nitro/Modules/T3UIKit/src/MenuButton.nitro.ts`
+  - `apps/mobile-nitro/src/features/settings/EnvironmentMatrix.tsx`
+  - `apps/mobile-nitro/src/features/settings/LinkEnvironmentScreen.tsx`
+  - `apps/mobile-nitro/src/features/settings/PullRequestRoutingScreen.tsx`
+  - `apps/mobile-nitro/src/features/settings/SourceControlScreens.tsx`
+  - `apps/mobile-nitro/src/features/settings/controls.tsx`
+  - `apps/mobile-nitro/src/ui/MenuButton.tsx`
+  - `apps/mobile/src/features/settings/access/PairingLinkDetails.tsx`
+  - `apps/mobile/src/features/settings/components/SettingsSelectRow.tsx`
+  - `apps/mobile/src/features/settings/components/SourceControlAccounts.tsx`
+
+### Excluded behavior
+
+#### [2d658cc8](https://github.com/pingdotgg/t3code/commit/2d658cc850e50adc41114245e3f216b1a6017027) — Claude waiting after workflow stop (#70625)
+
+**Excluded.** Source hunk matches, but changes buffered wake finalization in the held native wake/stop chain without a regression. Verify stopped versus natural workflow completion, resumed/native-started sessions, mixed agent/workflow frames, late result and next queued send.
+
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+
+#### [cf8793c7](https://github.com/pingdotgg/t3code/commit/cf8793c78fb8e7bf886f5e933822c5ef65d1e7e0) — provider session exit clears running command (#70772)
+
+**Excluded.** Process-exit, terminal cleanup and survivor routing require coherent earlier held OpenCode reconnect and ACP identity/roster lifecycle. Production and story hunks conflict; do not partially port interfaces/testkit. Verify provider-owned exit versus external server, shared ACP, reconnect generation, refused/confirmed interrupt, stale open tool calls and pending roster, surviving shells and revived child identity, no duplicate/dropped completion.
+
+- `apps/server/src/orchestration-v2/Adapters/AcpAdapter.test.ts`
+- `apps/server/src/orchestration-v2/RunExecutionService.ts`
+- `apps/server/stories/RunExecution.story.ts`
+- `apps/server/testkit/story/ProviderEvents.ts`
+- `apps/server/testkit/story/Report.ts`
+- `apps/server/testkit/story/Runner.ts`
+- `apps/server/testkit/story/Step.ts`
+- `apps/server/testkit/story/Story.ts`
+- `apps/server/testkit/story/StubAdapter.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+- `packages/provider-core/src/server/ProviderAdapter.ts`
+- `packages/provider-opencode/src/server/adapter.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+All three commits accounted for: one partial integration with explicit exclusions and two holds.
