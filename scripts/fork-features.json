@@ -649,7 +649,8 @@
         "apps/web/src/components/TypeToCiteDraft.browser.test.tsx",
         "apps/web/src/components/chat/TypeToCiteChip.browser.test.tsx",
         "apps/web/src/components/chat/TypeToCiteSelection.browser.test.tsx",
-        "apps/web/src/components/chat/TypeToCiteShortcut.browser.test.tsx"
+        "apps/web/src/components/chat/TypeToCiteShortcut.browser.test.tsx",
+        "apps/web/src/lib/forkCitationCommentInput.test.ts"
       ]
     },
     {
