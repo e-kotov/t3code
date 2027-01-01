@@ -1,3 +1,4 @@
+import "~/index.css";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { IssueDetail } from "@t3tools/contracts/issue";
 import * as Cause from "effect/Cause";
@@ -340,6 +341,26 @@ describe("IssueDetailPanel", () => {
     expect(state.update).toHaveBeenCalledWith(
       expect.objectContaining({ input: expect.objectContaining({ title: "Renamed issue" }) }),
     );
+  });
+
+  it.each([
+    { heading: "Something is broken", edit: "Edit title" },
+    { heading: "Description", edit: "Edit description" },
+  ])("shows $edit while the pointer is over its heading", async ({ heading, edit }) => {
+    setComments([]);
+    await using _screen = await render(
+      <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />,
+    );
+    const button = page.getByRole("button", { name: edit });
+    const reveal = button.element().parentElement!;
+    await userEvent.hover(
+      page.getByText(heading === "Description" ? "Something is broken" : "Description", {
+        exact: true,
+      }),
+    );
+    await expect.element(reveal).toHaveStyle({ opacity: "0" });
+    await userEvent.hover(page.getByText(heading, { exact: true }));
+    await expect.element(reveal).toHaveStyle({ opacity: "1" });
   });
 
   it("leaves focus alone when it moved elsewhere while the title saved", async () => {
