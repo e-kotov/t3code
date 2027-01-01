@@ -33,6 +33,7 @@ import {
   resolveForkLimitPlanWeights,
 } from "./forkQuotaPlan.ts";
 import * as ForkIdentity from "./forkAccountFingerprintEmail.ts";
+import { createForkLimitReadings } from "./forkLimitReadings.ts";
 import { isMachineLocalUrlHost } from "./hostClassification.ts";
 import {
   blockingQuotaWindow,
@@ -464,26 +465,13 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
 
 export function collectLimitAccounts(presentations: LimitPresentations): readonly LimitAccount[] {
   const accounts = new Map<string, LimitAccount>();
-  const readings = new Map<string, Map<EnvironmentId, LimitReading>>();
+  const readings = createForkLimitReadings(presentations);
   const creditSources = new Map<string, LimitAccount>();
   const hubRedeems = new Map<string, LimitAccount>();
   const planSources = new Map<string, LimitAccount>();
   const preferences = createAccountPreferencePicker();
   const merge = (key: string, next: LimitAccount, environmentId: EnvironmentId) => {
-    if (presentations.size > 1) {
-      const machines = readings.get(key) ?? new Map<EnvironmentId, LimitReading>();
-      const last = machines.get(environmentId);
-      const { checkedAt, windows } = next.limits;
-      if (!last || Date.parse(checkedAt) > Date.parse(last.checkedAt)) {
-        machines.set(environmentId, {
-          environmentId,
-          label: presentations.get(environmentId)!.entry.target.label,
-          checkedAt,
-          windows,
-        });
-      }
-      readings.set(key, machines);
-    }
+    readings.record(key, next, environmentId);
     // Prefer hub redemption to clear its routing cooldown too; displayed balance still follows the freshest read.
     const previousHub = hubRedeems.get(key);
     if (
@@ -631,20 +619,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
       }
     }
   }
-  for (const [key, machines] of readings) {
-    if (machines.size < 2) continue;
-    const account = accounts.get(key)!;
-    accounts.set(key, {
-      ...account,
-      // The merge keeps its first reading on a tie, even if a hub later updates another machine.
-      readings: [...machines.values()].sort(
-        (a, b) =>
-          Date.parse(b.checkedAt) - Date.parse(a.checkedAt) ||
-          Number(b.windows === account.limits.windows) -
-            Number(a.windows === account.limits.windows),
-      ),
-    });
-  }
+  readings.apply(accounts);
   return [...accounts.values()];
 }
 
