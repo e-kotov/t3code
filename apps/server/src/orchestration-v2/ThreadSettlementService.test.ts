@@ -107,7 +107,31 @@ describe("isAutoSettlementCandidate", () => {
         NOW_MS,
       ),
     ).toBe(true);
-    // A pull request watch whose checks finished holds nothing, yet still keeps the thread.
+    // A pull request watch whose checks finished holds nothing, yet still keeps the thread, also
+    // while a queued run hides it from the pending tasks.
+    const watched = {
+      ...persistedLink("open", at(-DAY_MS)),
+      watch: {
+        startedAt: DateTime.formatIso(at(-DAY_MS)),
+        headSha: "abc123",
+        failedChecks: [],
+        passed: true,
+        passedChecks: [],
+        checksPending: false,
+        remarksThrough: DateTime.formatIso(at(-DAY_MS)),
+        remarkIds: [],
+        conflicting: false,
+        wakes: 0,
+      },
+    };
+    for (const status of ["completed", "queued"] as const) {
+      expect(
+        ThreadSettlementService.isAutoSettlementCandidate(
+          shell({ status, pullRequests: [watched] }),
+          NOW_MS,
+        ),
+      ).toBe(false);
+    }
     expect(
       ThreadSettlementService.isAutoSettlementCandidate(
         shell({
@@ -118,6 +142,12 @@ describe("isAutoSettlementCandidate", () => {
         NOW_MS,
       ),
     ).toBe(false);
+    expect(
+      ThreadSettlementService.isAutoSettlementCandidate(
+        shell({ status: "queued", pullRequests: [{ ...watched, source: "stack-dismissed" }] }),
+        NOW_MS,
+      ),
+    ).toBe(true);
   });
 
   it("keeps snoozed threads snoozed until a fresh failure or timer wake", () => {

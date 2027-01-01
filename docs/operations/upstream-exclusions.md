@@ -5726,3 +5726,34 @@ Three upstream commits accounted for: three integrated, no new holds.
 - [dd67cea4](https://github.com/pingdotgg/t3code/commit/dd67cea4a38f83c77e65247652996848a1fcd047) — extract the first real image alt attribute for shortened status comments without letting title/data-alt text spoof build status. Adapt to the fork's bounded deterministic details parser rather than importing another regex: quote-aware bounded tag scan, opening tags consumed whole, first exact case-insensitive alt, malformed/oversize tag leaves block intact. Preserve collapsed length and fullTextCursor, open details and existing multiline title behavior; add focused quoted/unquoted, false/duplicate alt, nested tag/title and malformed/oversize regressions.
 
 Two upstream commits accounted for: two integrated, no new holds.
+
+## Range 68: dd67cea4…fbd1eb61 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/dd67cea4a38f83c77e65247652996848a1fcd047...fbd1eb613a551fffbfd5964a746a0f5e49e2a674)
+
+### Integrated behavior
+
+- [0259305a](https://github.com/pingdotgg/t3code/commit/0259305abdd7ad562d818618dc4f935a018b307a) — preserve valid nonbreaking spaces in mobile branch search and loading/empty state calculations. Adapt Nitro to the existing branch query signature without reinstating held mobile rendering changes; retain the exact React Native scheduled-task picker fix and existing ASCII-only sanitization.
+- [1af30927](https://github.com/pingdotgg/t3code/commit/1af30927ac10a27a59d756b6f867328cbf94116e) — safely serialize code spans containing literal backticks, including text across inline chips, using a shared delimiter helper also used by Markdown clipboard. Preserve fork normalization cache and context-reference handling; integrate exact upstream rich-text serialization and selection regressions.
+- [fbd1eb61](https://github.com/pingdotgg/t3code/commit/fbd1eb613a551fffbfd5964a746a0f5e49e2a674) — prevent automatic settlement from discarding visible PR watches and queued held wakes. Add the dispatch-time guard and projection regression, retain the fork's existing pending-task monitor guard/test as a conservative fallback alongside the visible-link guard, and keep dismissed links, explicit settlement and queue ownership unchanged.
+
+Three upstream commits accounted for: three integrated, no new holds.
+
+## Range 69: fbd1eb61…0795591d (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/fbd1eb613a551fffbfd5964a746a0f5e49e2a674...0795591d0ced1cb65110f50fbd49d1f3ceb73bbe)
+
+### Integrated behavior
+
+- [7435181f](https://github.com/pingdotgg/t3code/commit/7435181f14ed3b29cf7a867f555f13027cff6e52) — initialize and reset Hyprland action registration as unavailable until the portal confirms the current action. Do not parse a portal key chord for a Hyprland-owned action; preserve the non-Hyprland shortcut validation, session and sender checks, retry/configuration boundaries and capture permissions. Integrate exact fake-portal rejection and pending-state regressions.
+
+### Excluded behavior
+
+#### [0795591d](https://github.com/pingdotgg/t3code/commit/0795591d0ced1cb65110f50fbd49d1f3ceb73bbe) — fix(provider-core): Claude keeps working while a subagent runs (#70813)
+
+**Excluded.** Changes model-facing Claude delegation instructions and adds real-model eval cases. The repo requires the old/new affected evals and a full model run; CI only validates graders and does not run paid model evals. Preserve the existing native/background delegation, worktree/settings and no-fallback policies until the affected Claude agent-versus-delegate behavior is verified on the same model with ordinary background shell work and dependent/independent delegation controls. Do not spend provider credits or claim a language-only check proves model behavior.
+
+- `evals/mcp-tool-use/cases/threads-vs-tasks.ndjson`
+- `packages/provider-core/src/server/orchestrationInstructions.ts`
+
+Two upstream commits accounted for: one integrated, one explicit hold.

@@ -273,8 +273,11 @@ export function isAutoSettlementCandidate(
   if (thread.activityRunStatus != null) return false;
   const pendingTasks = thread.pendingBackgroundTasks ?? [];
   if (backgroundWorkHoldsCompletion(pendingTasks)) return false;
-  // Settling ends a watch, which would silently drop a reviewer's later comments.
   if (pendingTasks.some(isPullRequestWatchTask)) return false;
+  // Settling ends a watch, which would silently drop a reviewer's later comments. Read the links:
+  // pending tasks leave watches out while a run is queued.
+  if (visibleThreadPullRequests(thread.pullRequests ?? []).some((link) => link.watch !== undefined))
+    return false;
   return !threadHasQueuedTurnStart(thread, nowMs);
 }
 
