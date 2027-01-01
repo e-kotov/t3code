@@ -84,6 +84,7 @@
     "apps/desktop/src/snapShot/GnomeCaptureSetup.test.ts": 21,
     "apps/desktop/src/snapShot/MacModifierPairShortcutProcess.ts": 41,
     "apps/desktop/src/snapShot/captureConfigEdit.test.ts": 39,
+    "apps/desktop/src/snapShot/snapShot.test.ts": 51,
     "apps/desktop/src/ssh/DesktopSshEnvironment.ts": 2,
     "apps/desktop/src/updates/DesktopRemoteUpdates.ts": 47,
     "apps/desktop/src/updates/DesktopUpdates.ts": 29,

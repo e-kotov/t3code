@@ -5810,3 +5810,13 @@ One upstream commit accounted for: one explicit hold, no integrated behavior.
 - `packages/client-runtime/src/state/olderSettledThreads.ts`
 
 Three upstream commits accounted for: one fully integrated, one partially integrated and one fully held.
+
+## Range 72: 0e6b9894…ff787d1f (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/0e6b9894ac3af7dffc245c73b8c21a2b5136168d...ff787d1fedbdee3a9a6ffdf13bff893941e2c8b0)
+
+### Integrated behavior
+
+- [ff787d1f](https://github.com/pingdotgg/t3code/commit/ff787d1fedbdee3a9a6ffdf13bff893941e2c8b0) — attach each newly read accessibility node to its parent before awaiting children, preserving already-read nested controls in progress snapshots if a descendant read times out. Preserve existing depth/node/serialization bounds, edge-sliver ancestor handling, root and captured-window identity, capture permissions, and stop/late-read isolation. Add a deterministic gated descendant regression that fails on the previous serialization and checks that late children are not admitted after stop.
+
+One upstream commit accounted for: one integrated, no new holds.

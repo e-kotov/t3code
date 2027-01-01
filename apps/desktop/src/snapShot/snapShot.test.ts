@@ -23,6 +23,57 @@ describe("accessibleWindowElementTree", () => {
     }
   });
 
+  it("keeps nested controls in progress before a descendant read finishes", async () => {
+    const bounds = { x: 0, y: 0, width: 320, height: 240 };
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<ReadonlyArray<{ role: string; name: string }>>();
+    let continueReading = true;
+    let latest = "";
+    const tree = accessibleWindowElementTree(
+      {
+        role: "window",
+        bounds,
+        children: async () => [
+          {
+            role: "group",
+            name: "Controls",
+            bounds,
+            children: async () => [
+              {
+                role: "button",
+                name: "Save",
+                bounds: { x: 20, y: 30, width: 80, height: 24 },
+                children: () => {
+                  entered.resolve();
+                  return release.promise;
+                },
+              },
+            ],
+          },
+        ],
+      },
+      bounds,
+      bounds,
+      {
+        shouldContinue: () => continueReading,
+        onProgress: (root, truncated) => {
+          if (truncated) latest = JSON.stringify(root);
+        },
+      },
+    );
+    try {
+      await entered.promise;
+      expect(JSON.parse(latest)).toMatchObject({ children: [{ children: [{ name: "Save" }] }] });
+    } finally {
+      continueReading = false;
+      release.resolve([{ role: "text", name: "Late child" }]);
+    }
+    const completed = await tree;
+    expect(completed?.truncated).toBe(true);
+    expect(completed?.root.children[0]?.children[0]?.name).toBe("Save");
+    expect(completed?.root.children[0]?.children[0]?.children).toEqual([]);
+  });
+
   it("maps element bounds into captured-image pixels and keeps semantic state", async () => {
     const tree = await accessibleWindowElementTree(
       {
