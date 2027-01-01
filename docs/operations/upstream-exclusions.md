@@ -3320,3 +3320,180 @@ Genuine merge of upstream ancestry while retaining the fork for specifically ide
 - [f1f621b2](https://github.com/pingdotgg/t3code/commit/f1f621b2e73ba77ad7c25002926b280ba6b5e955): Format PR comment counts using the selected app locale; keep the pending placeholder.
 
 All 22 commits are accounted for: eight compatible integrations and fourteen behavioral exclusions. Existing quota, permission, scheduling, release and cross-machine transfer controls remain unchanged.
+
+## Range 16 — e0515198 through ad49dc16 (21 commits)
+
+Genuine merge of upstream ancestry while retaining the fork for specifically identified excluded behavior. The fresh candidate integrates the ten compatible changes below.
+
+### Behavioral exclusions
+
+#### [e0515198](https://github.com/pingdotgg/t3code/commit/e0515198b2a17a910af9e7c40842548679339e1c) — perf(client-runtime): overlap T3 Connect shell preload with socket open (#69944)
+
+**Excluded.** T3 Connect shell preload overlaps earlier held relay/pairing/session-cache changes; retain existing remote handshake and shell cache until stale credential, disconnect, duplicate snapshot and partial-connect cases are verified.
+
+- `packages/client-runtime/src/state/environmentShells.ts`
+- `packages/client-runtime/src/state/shellSnapshotHttp.ts`
+- `packages/client-runtime/stories/ShellSync.story.ts`
+
+#### [0f330203](https://github.com/pingdotgg/t3code/commit/0f330203de1744e39c28177639a6262dad04f95a) — fix(server): defer pending context handoffs past provider wake-up turns (#69905)
+
+**Excluded.** Changes pending handoff delivery and run-start ordering on provider wake-up, dependent on prior held handoff and wake behavior. Preserve existing queue, permission and wake lifecycle pending exact handoff provenance, simultaneous start and failed-start regression tests.
+
+- `apps/server/src/orchestration-v2/ContextHandoffDelivery.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`
+- `apps/server/stories/ProviderTurnStart.story.ts`
+- `apps/server/testkit/story/StubAdapter.ts`
+
+#### [19d85c27](https://github.com/pingdotgg/t3code/commit/19d85c27c0f533b72f688cb2ed7f31effdfb0b2f) — perf(server): checkpoints no longer spend seconds on ignore checks in large repositories (#69947)
+
+**Excluded.** Optimizes ignore checks using two separate Git processes and a changed checkpoint test fixture; prior ignored/staged restore cases remain held. Preserve the existing single check and full capture until real Git fixtures verify tracked ignored entries, newly ignored files, nested repositories, errors and changes during capture.
+
+- `apps/server/src/vcs/GitVcsDriver.test.ts`
+- `apps/server/src/vcs/checkpointCaptureIndex.ts`
+
+#### [f35defff](https://github.com/pingdotgg/t3code/commit/f35defffbac53cf9f82dda92c43a759ebd9a6d01) — fix(web): Diff files start below a wrapped toolbar (#70322)
+
+**Excluded.** Changes wrapping diff-toolbar layout and test dependent on previously held 5322e3fa multi-repository selection and header wrapping. Existing fork controls do not wrap; retain current header and tests until the layout and selection are adapted together. Only the independent high-contrast color hunk is integrated in the overlapping CSS.
+
+- `apps/web/src/components/DiffPanel.browser.test.tsx`
+- `apps/web/src/components/DiffPanelShell.tsx`
+- `apps/web/src/index.css`
+
+#### [07c6a255](https://github.com/pingdotgg/t3code/commit/07c6a25563a96d0a18eb0ef31a462d84267140c9) — perf(mobile): threads load about 3x faster on launch with many machines (#70306)
+
+**Excluded.** Large mobile and web cache, restore, relay and grouped shell-update change overlaps previously held relay/session and mobile lifecycle dependencies. Keep existing storage, credential isolation and thread ordering pending actual native cold start, identity, interruption, disconnect, offline and permission tests.
+
+- `apps/mobile-nitro/src/connection/cache.ts`
+- `apps/mobile-nitro/src/connection/platform.ts`
+- `apps/mobile-nitro/src/connection/runtime.ts`
+- `apps/mobile-nitro/src/features/home/HomeScreen.tsx`
+- `apps/mobile-nitro/src/index.tsx`
+- `apps/mobile-nitro/src/state/cloud.ts`
+- `apps/mobile-nitro/src/state/registry.ts`
+- `apps/mobile-nitro/src/state/relaySessionRestore.ts`
+- `apps/mobile-nitro/src/state/threadList.ts`
+- `apps/mobile/src/connection/environment-cache-store.test.ts`
+- `apps/mobile/src/connection/environment-cache-store.ts`
+- `apps/mobile/src/connection/platform.ts`
+- `apps/mobile/src/features/cloud/CloudAuthProvider.test.ts`
+- `apps/mobile/src/features/cloud/cloudAccountService.ts`
+- `apps/mobile/src/features/cloud/relaySessionRestore.ts`
+- `apps/mobile/src/persistence/mobile-storage.ts`
+- `apps/mobile/src/startup.ts`
+- `apps/mobile/src/state/atom-registry.ts`
+- `apps/mobile/src/state/thread-row-permissions-atom.ts`
+- `apps/mobile/src/state/use-pending-new-tasks.ts`
+- `apps/web/src/connection/platform.ts`
+- `apps/web/src/connection/storage.ts`
+- `packages/client-runtime/benchmarks/reactivityAndCache.test.ts`
+- `packages/client-runtime/package.json`
+- `packages/client-runtime/src/connection/driver.ts`
+- `packages/client-runtime/src/connection/supervisor.test.ts`
+- `packages/client-runtime/src/connection/supervisor.ts`
+- `packages/client-runtime/src/connection/wakeups.ts`
+- `packages/client-runtime/src/platform/index.ts`
+- `packages/client-runtime/src/platform/jsonRowReader.ts`
+- `packages/client-runtime/src/platform/serverConfigDecoding.test.ts`
+- `packages/client-runtime/src/platform/serverConfigDecoding.ts`
+- `packages/client-runtime/src/platform/serverConfigDigest.ts`
+- `packages/client-runtime/src/platform/serverConfigReuse.ts`
+- `packages/client-runtime/src/platform/shellCacheDecoding.ts`
+- `packages/client-runtime/src/relay/cloudAccountService.ts`
+- `packages/client-runtime/src/relay/discovery.test.ts`
+- `packages/client-runtime/src/relay/discovery.ts`
+- `packages/client-runtime/src/relay/index.ts`
+- `packages/client-runtime/src/relay/managedRelayState.test.ts`
+- `packages/client-runtime/src/relay/managedRelayState.ts`
+- `packages/client-runtime/src/relay/relaySessionRestore.ts`
+- `packages/client-runtime/src/rpc/session.ts`
+- `packages/client-runtime/src/state/cachePersistence.ts`
+- `packages/client-runtime/src/state/connections.ts`
+- `packages/client-runtime/src/state/environmentServers.ts`
+- `packages/client-runtime/src/state/environmentShells.ts`
+- `packages/client-runtime/src/state/groupedUpdates.ts`
+- `packages/client-runtime/src/state/presentation.test.ts`
+- `packages/client-runtime/src/state/server.ts`
+- `packages/client-runtime/src/state/session.ts`
+- `packages/client-runtime/src/state/shell.ts`
+- `packages/client-runtime/src/state/steadyShells.test.ts`
+- `packages/client-runtime/src/state/steadyShells.ts`
+- `packages/client-runtime/stories/RpcSession.story.ts`
+- `packages/client-runtime/stories/ShellSync.story.ts`
+
+#### [56e1ab69](https://github.com/pingdotgg/t3code/commit/56e1ab69f638cdb37a4baf09d7ce540d22615956) — perf(server): checkpoints in repos with many submodules finish several times faster (#69978)
+
+**Excluded.** Changes checkpoint reuse, recursive submodule capture and capture-time ordering. Overlaps prior held checkpoint and ignore/restore work; retain full existing capture and explicit optional size cap pending real nested submodule, concurrent edit, failure, restored file and line-ending tests.
+
+- `apps/server/src/vcs/GitVcsDriver.test.ts`
+- `apps/server/src/vcs/GitVcsDriver.ts`
+
+#### [c3d28963](https://github.com/pingdotgg/t3code/commit/c3d28963b2c8c2fa24ea8829613008160b7af5d5) — fix(chat): let side chats continue without a project when their folder is missing (#70332)
+
+**Excluded.** Changes side-chat workspace validity and projectless continuation across surfaces; retain fork destination/project validation and policy enforcement until missing-folder, explicit projectless, remote destination and authorization regressions are verified.
+
+- `apps/mobile-nitro/src/features/thread/ThreadWorkspaceSheet.tsx`
+- `apps/mobile/src/features/threads/ThreadWorkspaceSheet.tsx`
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/runtimeLayer.test.ts`
+- `apps/server/src/project/ThreadWorkspaceService.ts`
+- `apps/web/src/components/ChatView.tsx`
+- `apps/web/src/components/chat/ThreadWorkspaceDialog.tsx`
+- `packages/contracts/src/orchestrationV2.ts`
+
+#### [10275ad1](https://github.com/pingdotgg/t3code/commit/10275ad160dcccbabef9838931aaf2e5729579ad) — fix(client-runtime): an open scheduled task form keeps a value put back to what it opened with (#70331)
+
+**Excluded.** Depends on prior excluded f32ac987 scheduled-task draft rebase helper, absent from fork, and changes rebased schedule persistence across clients. Retain existing editor behavior pending full conflict, remote update, schedule type, permissions and native editor tests.
+
+- `apps/mobile-nitro/src/features/settings/scheduledTaskDraft.test.ts`
+- `apps/mobile-nitro/src/features/settings/scheduledTaskDraft.ts`
+- `apps/mobile/src/features/settings/scheduled-task-editor-state.test.ts`
+- `apps/mobile/src/features/settings/scheduled-task-editor-state.ts`
+- `apps/web/src/components/settings/ScheduledTasksSettings.browser.test.tsx`
+- `apps/web/src/components/settings/ScheduledTasksSettings.tsx`
+- `apps/web/src/components/settings/scheduledTasksSettings.logic.test.ts`
+- `packages/client-runtime/src/scheduledTaskDraftRebase.ts`
+
+#### [ed121603](https://github.com/pingdotgg/t3code/commit/ed121603dce585e039e5057c5ae09e4ca9f3b9a7) — fix(server): unarchiving an old thread no longer restarts the agent (#70073)
+
+**Excluded.** Changes quota recovery state when unarchiving a stale thread. Respect explicit hold on quota-reset work; retain existing behavior until the owner reauthorizes this scope and exact archive/snooze/reset provenance and retry tests pass.
+
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/stories/ThreadLifecycle.story.ts`
+
+#### [d7286569](https://github.com/pingdotgg/t3code/commit/d72865694f96dc3c77f27acf20d5b44d9f127cd0) — fix(server): outside MCP clients can use the issue tools they are shown (#44954)
+
+**Excluded.** Changes external MCP issue-tool authorization and OAuth scope. Retain existing permissions and scope until explicitly authorized and caller-role, denied and wrong-environment fixtures pass.
+
+- `apps/server/src/auth/McpOAuth.test.ts`
+- `apps/server/src/auth/McpOAuth.ts`
+- `apps/server/src/mcp/toolkits/issues/handlers.test.ts`
+- `apps/server/src/mcp/toolkits/issues/handlers.ts`
+
+#### [ad49dc16](https://github.com/pingdotgg/t3code/commit/ad49dc16b87e309e4b267507a85ca9fbbd06d311) — fix(server): show how outside callers reach T3 tools in analytics (#70308)
+
+**Excluded.** Changes analytics dimensions for external callers and transport. Preserve locked-off fork telemetry and no new reporting or caller metadata pending explicit separate review.
+
+- `apps/server/src/cli/thread.ts`
+- `apps/server/src/mcp/McpHttpServer.ts`
+- `apps/server/src/mcp/McpInvocationContext.ts`
+- `apps/server/src/mcp/toolkits/core.test.ts`
+- `apps/server/src/telemetry/AnalyticsService.test.ts`
+- `apps/server/src/telemetry/AnalyticsService.ts`
+- `apps/server/src/telemetry/ProviderDimensions.ts`
+- `docs/internals/08_product-analytics.md`
+
+### Compatible integrations
+
+- [a8ef5f84](https://github.com/pingdotgg/t3code/commit/a8ef5f842b80ed7f169c725f76b0417399d0bc46): clear the existing preview relay’s debugger domains, download and focus state on release; retain generation guard and omit the earlier held pressedLocally helper.
+- [9c0b0092](https://github.com/pingdotgg/t3code/commit/9c0b00920016aecf68ea5a5f3f65779b09c7373c): read only the already visible ancestor run IDs when preparing inherited model credits for PR descriptions.
+- [e113ca8a](https://github.com/pingdotgg/t3code/commit/e113ca8a829c25fad0a357746efbb05be594b1f9): clear only the selected issue URL fields when opening its linked PR.
+- [bce3dd19](https://github.com/pingdotgg/t3code/commit/bce3dd19790e4ed40c3f6df7a3fd486c6ea8b2e0): claim thread opens only when the thread actually becomes visible; preserve visit throttling and shared ledger ownership.
+- [48bdf819](https://github.com/pingdotgg/t3code/commit/48bdf8192613d0d2a3cd38bbfb4932bb9c24c8bc): keep suggested placeholder text visibly distinct at high contrast.
+- [345aa90e](https://github.com/pingdotgg/t3code/commit/345aa90eb7d53a9a6b1158c89d9cb60b6cb6882a): apply static recording cursor style through the existing Electron preload webFrame API and remove the style on cleanup.
+- [0718e0e3](https://github.com/pingdotgg/t3code/commit/0718e0e37d030c531792790093f828cf390f758a): honor explicit refresh for same-revision HTML/audio/video previews; retain the fork PDF revision and grant-transition behavior because remounting on a waiting prior PDF grant can pin an expired URL. Revisit PDF refresh only with delayed-grant and native/PDF.js source tests. No asset authorization or automatic refresh changes.
+- [a20200e6](https://github.com/pingdotgg/t3code/commit/a20200e6aed068d1494521febca914b1910e21d6): prevent React Native Android view flattening crash when a clipped user message is measured.
+- [ab4ffa50](https://github.com/pingdotgg/t3code/commit/ab4ffa50e9207cf50d0d631d3cc33a172e512e23): block pending-question digit shortcuts during palette opening in the owner window, preserving existing escape-layer guard.
+- [ffea889f](https://github.com/pingdotgg/t3code/commit/ffea889fa1ae065e4516860cffaabaf187cf30aa): recognize six conventional generated lockfile names in diff classification.
+
+All 21 commits are accounted for: ten compatible or adapted integrations and eleven explicit behavioral exclusions. Existing permission, quota, scheduling, release, telemetry and cross-machine transfer controls remain unchanged.
