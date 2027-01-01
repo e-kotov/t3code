@@ -1,15 +1,12 @@
+import type { QuitHoldWatch } from "./QuitHold.ts";
+import { makeMacKeyHoldWatch, type MacKeyboard } from "./forkMacKeyHoldWatch.ts";
+
 // CGEventTypes.h: kCGEventSourceStateCombinedSessionState and kCGEventKeyUp.
 const COMBINED_SESSION_STATE = 0;
+const KEY_DOWN_EVENT = 10;
 const KEY_UP_EVENT = 11;
-// HIToolbox/Events.h: every key that can type a letter, in any layout, has a virtual key code up to kVK_ANSI_Grave.
-const LAST_TYPING_KEY_CODE = 0x32;
-
-interface MacKeyboard {
-  readonly isDown: (keyCode: number) => boolean;
-  readonly releaseCount: () => number;
-}
-
 let macKeyboard: Promise<MacKeyboard> | undefined;
+let readyKeyboard: MacKeyboard | undefined;
 
 const loadMacKeyboard = (): Promise<MacKeyboard> =>
   (macKeyboard ??= import("ffi-rs").then(({ DataType, load, open }) => {
@@ -32,27 +29,27 @@ const loadMacKeyboard = (): Promise<MacKeyboard> =>
           paramsType: [DataType.I32, DataType.I32],
           paramsValue: [COMBINED_SESSION_STATE, KEY_UP_EVENT],
         }),
+      pressCount: () =>
+        load({
+          library,
+          funcName: "CGEventSourceCounterForEventType",
+          retType: DataType.U32,
+          paramsType: [DataType.I32, DataType.I32],
+          paramsValue: [COMBINED_SESSION_STATE, KEY_DOWN_EVENT],
+        }),
     };
   }));
 
-/**
- * Call on a keydown. The returned check is true while the keys down at that moment have all stayed
- * down, including releases macOS never sends the app. It is false when the state cannot be read.
- */
-export function watchMacKeyHold(): () => boolean {
-  let isHeld = () => false;
+/** Warm up before the first shortcut so the hold snapshot is taken at the press, not later. */
+export function prepareMacKeyHold(): void {
   void loadMacKeyboard().then(
     (keyboard) => {
-      const releases = keyboard.releaseCount();
-      const pressed = Array.from({ length: LAST_TYPING_KEY_CODE + 1 }, (_, code) => code).filter(
-        keyboard.isDown,
-      );
-      isHeld = () =>
-        pressed.length > 0 &&
-        keyboard.releaseCount() === releases &&
-        pressed.every(keyboard.isDown);
+      readyKeyboard = keyboard;
     },
     () => {},
   );
-  return () => isHeld();
+}
+
+export function watchMacKeyHold(): QuitHoldWatch {
+  return makeMacKeyHoldWatch(readyKeyboard);
 }

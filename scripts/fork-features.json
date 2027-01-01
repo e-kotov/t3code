@@ -809,6 +809,17 @@
         "apps/web/src/components/settings/ForkRemoteThreadLiveUpdatesRow.browser.test.tsx",
         "apps/web/src/components/settings/ForkRemoteThreadLiveUpdatesRow.web.browser.test.tsx"
       ]
+    },
+    {
+      "id": "quit-hold-release-safety",
+      "group": "Everyday tools",
+      "summary": "Hold-mode desktop quit waits for positive release evidence and keeps the window visible if confirmation is unavailable",
+      "readme": false,
+      "tests": [
+        "apps/desktop/src/window/QuitHold.test.ts",
+        "apps/desktop/src/window/forkMacKeyHoldWatch.test.ts",
+        "apps/desktop/src/window/forkQuitRelease.test.ts"
+      ]
     }
   ]
 }

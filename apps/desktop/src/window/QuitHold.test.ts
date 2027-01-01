@@ -1,75 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  makeQuitShortcutHandler,
-  QUIT_DOUBLE_PRESS_MS,
-  QUIT_HOLD_DURATION_MS,
-} from "./QuitHold.ts";
-import type { QuitHoldKeyInput } from "./QuitHold.ts";
-import type { QuitShortcutHintEvent } from "@t3tools/contracts/ipc";
+import { QUIT_DOUBLE_PRESS_MS, QUIT_HOLD_DURATION_MS } from "./QuitHold.ts";
 import type { QuitConfirmationMode } from "@t3tools/contracts/settings";
-
-function makeInput(overrides: Partial<QuitHoldKeyInput>): QuitHoldKeyInput {
-  return {
-    type: "keyDown",
-    key: "q",
-    code: "KeyQ",
-    meta: true,
-    control: false,
-    alt: false,
-    shift: false,
-    isAutoRepeat: false,
-    ...overrides,
-  };
-}
-
-function makeHarness(options?: {
-  mode?: QuitConfirmationMode;
-  platform?: NodeJS.Platform;
-  getMode?: () => Promise<QuitConfirmationMode>;
-}) {
-  const notifications: Array<QuitShortcutHintEvent> = [];
-  const concealWindow = vi.fn();
-  const quit = vi.fn();
-  // The system sees every press and release, including the keyUps macOS never sends the app.
-  const keyboard = { down: false, releases: 0 };
-  const releaseUnseen = () => {
-    keyboard.down = false;
-    keyboard.releases += 1;
-  };
-  const handler = makeQuitShortcutHandler({
-    platform: options?.platform ?? "darwin",
-    getMode: options?.getMode ?? (() => Promise.resolve(options?.mode ?? "hold")),
-    watchKeyHold: () => {
-      const { releases } = keyboard;
-      return () => keyboard.down && keyboard.releases === releases;
-    },
-    notify: (event) => notifications.push(event),
-    concealWindow,
-    quit,
-  });
-  const preventDefault = vi.fn();
-  const send = async (input: QuitHoldKeyInput) => {
-    if (input.code === "KeyQ") {
-      if (input.type === "keyDown") keyboard.down = true;
-      else releaseUnseen();
-    }
-    handler({ preventDefault }, input);
-    await Promise.resolve();
-    await Promise.resolve();
-  };
-  const holdFor = async (
-    durationMs: number,
-    repeatOverrides: Partial<QuitHoldKeyInput> = {},
-    intervalMs = 100,
-  ) => {
-    for (let elapsed = 0; elapsed < durationMs; elapsed += intervalMs) {
-      vi.advanceTimersByTime(intervalMs);
-      await send(makeInput({ isAutoRepeat: true, ...repeatOverrides }));
-    }
-  };
-  return { notifications, concealWindow, quit, preventDefault, send, holdFor, releaseUnseen };
-}
+import { makeHarness, makeInput } from "./forkQuitHoldTestHarness.ts";
 
 describe("makeQuitShortcutHandler", () => {
   beforeEach(() => {
@@ -143,6 +76,34 @@ describe("makeQuitShortcutHandler", () => {
 
     expect(harness.quit).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [1300, true, true],
+    [1150, true, false],
+    [1300, false, false],
+  ] as const)(
+    "counts the physical hold of %i ms with delayed settings and native proof %s",
+    async (durationMs, nativeProof, shouldQuit) => {
+      let resolveMode: ((mode: QuitConfirmationMode) => void) | undefined;
+      const harness = makeHarness({
+        getMode: () =>
+          new Promise((resolve) => {
+            resolveMode = resolve;
+          }),
+      });
+      await harness.send(makeInput({}));
+      await vi.advanceTimersByTimeAsync(300);
+      resolveMode?.("hold");
+      await Promise.resolve();
+      if (!nativeProof) harness.releaseUnseen();
+      await vi.advanceTimersByTimeAsync(durationMs - 300);
+      expect(harness.concealWindow).not.toHaveBeenCalled();
+      expect(harness.quit).not.toHaveBeenCalled();
+      await harness.send(makeInput({ type: "keyUp" }));
+      expect(harness.concealWindow).toHaveBeenCalledTimes(shouldQuit ? 1 : 0);
+      expect(harness.quit).toHaveBeenCalledTimes(shouldQuit ? 1 : 0);
+    },
+  );
 
   it("quits after a full hold when macOS sends no key repeats", async () => {
     const harness = makeHarness({ mode: "hold" });
