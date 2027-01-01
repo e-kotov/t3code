@@ -20,6 +20,14 @@ import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 import { SETTLE_NAVIGATION_SEARCH_ITEMS } from "./settleNavigationSearch";
 import { PDF_VIEWER_SEARCH_ITEMS } from "./forkPdfViewerSearch";
+import {
+  DEVICE_COMMANDS_SEARCH_ITEM,
+  EDITORS_SEARCH_ITEM,
+  TYPING_WITH_SELECTION_SEARCH_ITEM,
+  THREAD_GROUP_TINT_SEARCH_ITEM,
+  REMOTE_THREAD_LIVE_UPDATES_SEARCH_ITEM,
+  BROWSER_PROXY_SEARCH_ITEM,
+} from "./forkSettingsSearchItems";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -268,22 +276,8 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
 const SETTINGS_ROWS = [
   ...SETTLE_NAVIGATION_SEARCH_ITEMS,
   ...PDF_VIEWER_SEARCH_ITEMS,
-  {
-    id: "device-commands",
-    title: msg("Device commands"),
-    to: "/settings/commands",
-    desktopOnly: true,
-    searchTerms: ["shell", "local", "Termux", "command palette"],
-  },
-  {
-    id: "editors",
-    title: msg("Editors"),
-    to: "/settings/browser",
-    targetId: "editors",
-    searchTerms: [
-      "open in default preferred custom command executable arguments remote ssh URL template Positron Gram VS Code Zed show hide detect",
-    ],
-  },
+  DEVICE_COMMANDS_SEARCH_ITEM,
+  EDITORS_SEARCH_ITEM,
   {
     id: "storage-worktree-keep-when",
     targetId: "storage-worktrees",
@@ -426,12 +420,7 @@ const SETTINGS_ROWS = [
       msg("red green blue orange additions deletions changes counts palette colorblind"),
     ],
   },
-  {
-    id: "typing-with-selection",
-    title: msg("Typing with text selected"),
-    to: "/settings/appearance",
-    searchTerms: ["cite citation paste dictation composer"],
-  },
+  TYPING_WITH_SELECTION_SEARCH_ITEM,
   {
     id: "chat-width",
     title: msg("Chat width"),
@@ -605,12 +594,7 @@ const SETTINGS_ROWS = [
       ),
     ],
   },
-  {
-    id: "thread-group-tint",
-    title: msg("Group color background"),
-    to: "/settings/labs",
-    searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
-  },
+  THREAD_GROUP_TINT_SEARCH_ITEM,
   {
     id: "boring-sidebar-multiline",
     title: msg("Two-line folder rows"),
@@ -632,13 +616,7 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("beta popout pop out detach floating standalone thread window")],
     desktopOnly: true,
   },
-  {
-    id: "remote-thread-live-updates",
-    title: msg("Live updates from remote threads"),
-    to: "/settings/labs",
-    desktopOnly: true,
-    searchTerms: [msg("remote background messages running threads network data")],
-  },
+  REMOTE_THREAD_LIVE_UPDATES_SEARCH_ITEM,
   {
     id: "fold-background-updates",
     title: msg("Fold background updates"),
@@ -1429,12 +1407,7 @@ const SETTINGS_ROWS = [
     ],
     providerSettingsOnly: true,
   },
-  {
-    id: "browser-proxy",
-    title: msg("Browser proxy"),
-    to: "/settings/browser",
-    searchTerms: ["network SOCKS5 HTTP HTTPS tunnel direct proxy toggle"],
-  },
+  BROWSER_PROXY_SEARCH_ITEM,
   {
     id: "scheduled-tasks",
     title: msg("Scheduled tasks"),

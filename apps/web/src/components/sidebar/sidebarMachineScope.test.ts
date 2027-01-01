@@ -2,6 +2,8 @@ import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import { parsePersistedState } from "../../uiStateStore";
 import {
+  makeSidebarMachineScopeItems,
+  selectedSidebarMachineIds,
   normalizeSidebarMachineScope,
   sidebarMachineScopeIds,
   scopeSidebarProjectKeysToEnvironments,
@@ -16,6 +18,36 @@ const gwdg = EnvironmentId.make("gwdg");
 const hub = EnvironmentId.make("hub");
 const projectId = ProjectId.make("shared-project");
 const refs = [mac, gwdg, hub].map((environmentId) => ({ environmentId, projectId }));
+
+describe("machine scope picker", () => {
+  const environments = [
+    { environmentId: mac, label: "Mac" },
+    { environmentId: gwdg, label: "Lab" },
+    { environmentId: hub, label: "Hub" },
+  ];
+  const items = makeSidebarMachineScopeItems(environments, "Alle Maschinen");
+
+  it("keeps the all-machines sentinel and catalogue labels in order", () => {
+    expect(items).toEqual([
+      { kind: "machine", value: "all-machines", label: "Alle Maschinen", environmentId: null },
+      { kind: "machine", value: "machine:mac", label: "Mac", environmentId: mac },
+      { kind: "machine", value: "machine:gwdg", label: "Lab", environmentId: gwdg },
+      { kind: "machine", value: "machine:hub", label: "Hub", environmentId: hub },
+    ]);
+    expect(makeSidebarMachineScopeItems([], "All")).toEqual([
+      { kind: "machine", value: "all-machines", label: "All", environmentId: null },
+    ]);
+  });
+
+  it("resolves saved IDs in catalogue order without selecting the sentinel or missing IDs", () => {
+    expect(selectedSidebarMachineIds(items, null)).toEqual([]);
+    expect(selectedSidebarMachineIds(items, "gwdg")).toEqual([gwdg]);
+    expect(selectedSidebarMachineIds(items, ["hub", "missing", "mac", "hub"])).toEqual([mac, hub]);
+    expect(selectedSidebarMachineIds(items, "all-machines")).toEqual([]);
+    expect(selectedSidebarMachineIds(items, "missing")).toEqual([]);
+    expect(selectedSidebarMachineIds(makeSidebarMachineScopeItems([], "All"), "mac")).toEqual([]);
+  });
+});
 
 describe("machine filter persistence", () => {
   it("restores old single-machine selections and multiple-machine selections", () => {
