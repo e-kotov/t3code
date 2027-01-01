@@ -29,9 +29,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { SettingsRow } from "./settingsLayout";
-import { useAtomValue } from "@effect/atom-react";
-import * as Atom from "effect/reactivity/Atom";
-import { serverEnvironment } from "../../state/server";
+import { useLegacyProviderFieldAllowed } from "./forkMachineIdleProviderFields";
 
 /** For a single control in a settings row: a path, address or key needs the room. */
 export const WIDE_SETTINGS_CONTROL_CLASSNAME =
@@ -430,14 +428,6 @@ function ProviderSettingsFieldRow({
   );
 }
 
-const machineIdlePolicyEnabledAtom = Atom.family((environmentId: EnvironmentId | undefined) =>
-  Atom.make(
-    (get) =>
-      environmentId !== undefined &&
-      get(serverEnvironment.settingsValueAtom(environmentId))?.machineIdlePolicy !== undefined,
-  ),
-);
-
 export function ProviderSettingsForm({
   definition,
   value,
@@ -448,13 +438,11 @@ export function ProviderSettingsForm({
   part,
 }: ProviderSettingsFormProps) {
   const resolve = useMessages();
-  const hideIdleCompaction = useAtomValue(machineIdlePolicyEnabledAtom(environmentId));
+  const legacyFieldAllowed = useLegacyProviderFieldAllowed(environmentId, definition.driverKind);
   const fields = deriveProviderSettingsFields(definition, value ?? {}, resolve).filter(
     (field) =>
       (part === undefined || (field.signIn === true) === (part === "signIn")) &&
-      (!hideIdleCompaction ||
-        definition.driverKind !== "claudeAgent" ||
-        field.key !== "idleCompaction"),
+      legacyFieldAllowed(field.key),
   );
   const isLocalAcp =
     part !== "signIn" &&
