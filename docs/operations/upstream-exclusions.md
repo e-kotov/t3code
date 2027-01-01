@@ -5563,6 +5563,7 @@ Two upstream commits accounted for: one integrated, one explicit hold.
 - [1c08bdd7](https://github.com/pingdotgg/t3code/commit/1c08bdd7211ae4c370c7fc643e3c3573553aeb00) — use the new distinct Android Nitro vector launcher artwork and monochrome adaptive icon. Remove the replaced PNG to avoid competing resources. Preserve the existing fork-specific `T3C Nitro` app label and resource-backed widget accessibility name rather than replacing them with upstream `T3Nitro` and a hard-coded `T3 Code` label. Package, signing, deep-link and update identity unchanged.
 
 Retained fork branding and accessibility paths:
+
 - `apps/mobile-nitro/android/app/src/main/res/values/strings.xml`
 - `apps/mobile-nitro/android/app/src/main/res/layout/widget_agent_activity.xml`
 
