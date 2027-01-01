@@ -7,6 +7,7 @@ import {
   splitFilePathPosition,
   resolveMarkdownLinkPath,
   resolvePathLinkTarget,
+  resolveLiteralFilePath,
 } from "./fileLinks.ts";
 
 describe("buildFileLinkParentSuffixByPath", () => {
@@ -129,6 +130,25 @@ describe("resolveMarkdownLinkPath", () => {
     "~/link/../only.txt",
   ])("returns %s as written", (path) => {
     expect(resolveMarkdownLinkPath(path, "/repo/docs")).toBe(path);
+  });
+});
+
+describe("resolveLiteralFilePath", () => {
+  it.each([
+    ["report:12-15", "/workspace", "/workspace/report:12-15"],
+    ["log:05:00", "/workspace", "/workspace/log:05:00"],
+    ["data%20%2F.txt", "/workspace", "/workspace/data%20%2F.txt"],
+    ["C:/Users/alice/report:12-15", String.raw`C:\Users\alice`, "C:/Users/alice/report:12-15"],
+    [String.raw`./\host\share:12`, "/", String.raw`/./\host\share:12`],
+    [
+      String.raw`.\src\index.ts:12`,
+      "/home/jane/project",
+      String.raw`/home/jane/project/.\src\index.ts:12`,
+    ],
+    ["link/../only.txt", "/workspace", "/workspace/link/../only.txt"],
+    ["~/notes.md:3", "/root/project", "/root/notes.md:3"],
+  ])("keeps literal filename %s relative to %s", (path, cwd, expected) => {
+    expect(resolveLiteralFilePath(path, cwd)).toBe(expected);
   });
 });
 
