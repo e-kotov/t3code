@@ -5820,3 +5820,19 @@ Three upstream commits accounted for: one fully integrated, one partially integr
 - [ff787d1f](https://github.com/pingdotgg/t3code/commit/ff787d1fedbdee3a9a6ffdf13bff893941e2c8b0) — attach each newly read accessibility node to its parent before awaiting children, preserving already-read nested controls in progress snapshots if a descendant read times out. Preserve existing depth/node/serialization bounds, edge-sliver ancestor handling, root and captured-window identity, capture permissions, and stop/late-read isolation. Add a deterministic gated descendant regression that fails on the previous serialization and checks that late children are not admitted after stop.
 
 One upstream commit accounted for: one integrated, no new holds.
+
+## Range 73: ff787d1f…7a598f56 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/ff787d1fedbdee3a9a6ffdf13bff893941e2c8b0...7a598f56cbda60a1cf890bfa94c026a7b23bd15b)
+
+### Integrated behavior
+
+- [7a598f56](https://github.com/pingdotgg/t3code/commit/7a598f56cbda60a1cf890bfa94c026a7b23bd15b) — refresh the Nitro issue detail inspector when displayed fields, labels, assignees, linked pull requests, relevant access capabilities or busy state change, even when counts remain identical. Integrate the exact upstream revision stamp, preserving the existing route target, RPC and authorization boundaries.
+
+### Excluded behavior
+
+#### [f027dbf3](https://github.com/pingdotgg/t3code/commit/f027dbf3ea181850f71947c8842c0267779e5ce7) — hide early Labs section behind its search phrase again (#71038)
+
+**Excluded.** The fork already exposes Fold Background Updates with the other visible beta preferences (including remote thread live updates). The upstream revert introduces hidden-settings state, schema and search-phrase gating, which would hide an existing discoverable preference. Preserve the current visible setting and search. Revisit only with a deliberate change to Labs discoverability and coverage of existing stored settings and search navigation. All 19 upstream paths remain unchanged or absent.
+
+Two upstream commits accounted for: one integrated and one fully held.
