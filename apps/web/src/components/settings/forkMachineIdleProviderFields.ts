@@ -2,6 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { serverEnvironment } from "../../state/server";
+import { legacyProviderFieldAllowed } from "./forkMachineIdleProviderFieldPolicy";
 
 const machineIdlePolicyEnabledAtom = Atom.family((environmentId: EnvironmentId | undefined) =>
   Atom.make(
@@ -17,6 +18,5 @@ export function useLegacyProviderFieldAllowed(
   driverKind: string | undefined,
 ) {
   const hideIdleCompaction = useAtomValue(machineIdlePolicyEnabledAtom(environmentId));
-  return (key: string) =>
-    !hideIdleCompaction || driverKind !== "claudeAgent" || key !== "idleCompaction";
+  return (key: string) => legacyProviderFieldAllowed(hideIdleCompaction, driverKind, key);
 }
