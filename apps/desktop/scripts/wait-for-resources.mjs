@@ -103,7 +103,8 @@ export async function waitForResources({
     if (Date.now() - startedAt >= timeoutMs) {
       const pendingResources = [];
       if (!tcpReady) {
-        pendingResources.push(tcpHost ? `tcp:${tcpHost}:${tcpPort}` : `tcp:${tcpPort}`);
+        const host = tcpHost && NodeNet.isIPv6(tcpHost) ? `[${tcpHost}]` : tcpHost;
+        pendingResources.push(host ? `tcp:${host}:${tcpPort}` : `tcp:${tcpPort}`);
       }
       for (const filePath of pendingFiles) {
         pendingResources.push(`file:${filePath}`);
