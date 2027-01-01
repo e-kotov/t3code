@@ -1,8 +1,14 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import { parsePersistedState } from "../../uiStateStore";
+import type {
+  SidebarProjectGroupMember,
+  SidebarProjectSnapshot,
+} from "../../sidebarProjectGrouping";
 import {
   makeSidebarMachineScopeItems,
+  resolveSidebarFolderThreadTarget,
+  scopeSidebarProjectRefs,
   selectedSidebarMachineIds,
   normalizeSidebarMachineScope,
   sidebarMachineScopeIds,
@@ -116,5 +122,58 @@ describe("opening a thread the filters hide", () => {
     const chosen = [{ projectKey: "web" }];
     expect(widenSidebarProjectScope(["web"], chosen, "api")).toEqual(["web", "api"]);
     expect(widenSidebarProjectScope(["web"], chosen, "web")).toEqual(["web"]);
+  });
+});
+
+describe("machine-scoped folder thread targeting", () => {
+  const member = (environmentId: EnvironmentId): SidebarProjectGroupMember => ({
+    environmentId,
+    id: projectId,
+    title: "Shared",
+    workspaceRoot: `/work/${environmentId}`,
+    repositoryIdentity: null,
+    defaultModelSelection: null,
+    scripts: [],
+    createdAt: "2026-07-01T00:00:00.000Z",
+    updatedAt: "2026-07-01T00:00:00.000Z",
+    physicalProjectKey: `${environmentId}:shared`,
+    environmentLabel: String(environmentId),
+  });
+  const members = [mac, gwdg, hub].map(member);
+  const group: SidebarProjectSnapshot = {
+    ...members[0]!,
+    projectKey: "group",
+    displayName: "Shared",
+    groupedProjectCount: 3,
+    environmentPresence: "mixed",
+    allRemoteMembersAreDesktopLocal: false,
+    allRemoteMembersAreWsl: false,
+    memberProjects: members,
+    memberProjectRefs: refs,
+    remoteEnvironmentLabels: ["Lab", "Hub"],
+    pinned: false,
+    archived: false,
+  };
+
+  it("chooses only visible members, retaining preference and all-machine fallback", () => {
+    expect(resolveSidebarFolderThreadTarget(group, [gwdg, hub], refs[2]!)).toBe(members[2]);
+    expect(resolveSidebarFolderThreadTarget(group, [gwdg], refs[0]!)).toBe(members[1]);
+    expect(
+      resolveSidebarFolderThreadTarget(group, [EnvironmentId.make("unknown")], refs[0]!),
+    ).toBeUndefined();
+    expect(resolveSidebarFolderThreadTarget(group, [], refs[0]!)).toBe(members[0]);
+    const empty = { ...group, memberProjects: [] };
+    expect(resolveSidebarFolderThreadTarget(empty, [], null)).toBe(empty);
+    const archived = {
+      ...group,
+      memberProjects: members.map((m) => ({ ...m, archivedAt: "2026-07-02T00:00:00Z" })),
+    };
+    expect(resolveSidebarFolderThreadTarget(archived, [gwdg], null)).toBeUndefined();
+  });
+
+  it("preserves filtered reference order and duplicates", () => {
+    expect(scopeSidebarProjectRefs([group], [hub, mac])).toEqual([refs[0], refs[2]]);
+    expect(scopeSidebarProjectRefs([group], [])).toEqual(refs);
+    expect(scopeSidebarProjectRefs([group, group], [gwdg])).toEqual([refs[1], refs[1]]);
   });
 });

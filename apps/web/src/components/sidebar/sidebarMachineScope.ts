@@ -1,6 +1,10 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import { resolveSidebarProjectScope } from "../../sidebarProjectGrouping";
+import {
+  buildSidebarProjectPickerEntries,
+  resolveSidebarProjectScope,
+  type SidebarProjectSnapshot,
+} from "../../sidebarProjectGrouping";
 
 export type SidebarMachineScope = string | readonly string[] | null;
 
@@ -140,4 +144,35 @@ export function scopedProviderFallbackProjects<T extends { environmentId: Enviro
       sidebarMachineScopeIncludes(ids, project.environmentId) &&
       !excluded.includes(project.environmentId),
   );
+}
+
+export function scopeSidebarProjectRefs(
+  groups: readonly Pick<SidebarProjectSnapshot, "memberProjectRefs">[],
+  environmentIds: readonly EnvironmentId[],
+) {
+  return groups
+    .flatMap((project) => project.memberProjectRefs)
+    .filter((ref) => sidebarMachineScopeIncludes(environmentIds, ref.environmentId));
+}
+
+export function resolveSidebarFolderThreadTarget(
+  group: SidebarProjectSnapshot,
+  environmentIds: readonly EnvironmentId[],
+  preferredProjectRef: ScopedProjectRef | null,
+) {
+  const [entry] = buildSidebarProjectPickerEntries({
+    groups: [
+      {
+        ...group,
+        memberProjects: group.memberProjects.filter((member) =>
+          sidebarMachineScopeIncludes(environmentIds, member.environmentId),
+        ),
+        memberProjectRefs: group.memberProjectRefs.filter((member) =>
+          sidebarMachineScopeIncludes(environmentIds, member.environmentId),
+        ),
+      },
+    ],
+    preferredProjectRef,
+  });
+  return entry?.targetProject ?? (environmentIds.length === 0 ? group : undefined);
 }
