@@ -5274,3 +5274,52 @@ One commit accounted for: one integrated, no new hold.
 - [28bb3c88](https://github.com/pingdotgg/t3code/commit/28bb3c88bb61de62c4b5fbe86a86858bc022ec79) — find advertised aliases in existing delegate-model listings; canonical slug, visibility and caller constraints unchanged.
 
 Both commits accounted for: both integrated verbatim, no new holds.
+
+## Range 42: 28bb3c88…c24d6f4a (4 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/28bb3c88bb61de62c4b5fbe86a86858bc022ec79...c24d6f4aca08525f3794d7893b030b50fcceaa88)
+
+### Integrated behavior
+
+- [a7ceff47](https://github.com/pingdotgg/t3code/commit/a7ceff47a852948828e0aad1270b50580b9fd379) — preserve existing Snap Shot and pasted-text attachment metadata when rewinding; same scoped fetch, attachment types/order and restoration policy.
+- [c24d6f4a](https://github.com/pingdotgg/t3code/commit/c24d6f4aca08525f3794d7893b030b50fcceaa88) — clear obsolete Pi model options after a complete inventory refresh, preserving incomplete-refresh and fork routing behavior.
+
+### Excluded behavior
+
+#### [4e18db71](https://github.com/pingdotgg/t3code/commit/4e18db71e32e8287051aaca66fa790ab7d7c7cbd) — side-chat child-agent reports (#70781)
+
+**Excluded.** Reading current saved subagent results for historical wake items may include results from after the fork or remote/other-project linked tasks. Verify report-at-fork provenance, exact owner/project/environment and child/task IDs, deduplication including null IDs, historical versus live behavior, and no leakage of later results across related-thread/fork/handoff boundaries. The synthetic eval alone does not demonstrate that isolation.
+
+- `apps/server/src/orchestration-v2/ContextHandoffService.ts`
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `evals/mcp-tool-use/cases/side-chats.ndjson`
+
+#### [fd7fdaf2](https://github.com/pingdotgg/t3code/commit/fd7fdaf2d17e381e6be33fc7c5abf0e130701562) — history cleanup around missing SQLite index entry (#70599)
+
+**Excluded.** Persistent event deletion now retries individually after index corruption and revises referenced anchors and prune progress. Verify nested transaction rollback, retained prompt anchors across pages/new events, concurrent writers, crash/restart, integrity check and index repair, migration and projection/rewind parity before changing destructive database cleanup.
+
+- `apps/server/src/orchestration-v2/ProjectionMaintenance.ts`
+- `apps/server/src/persistence/DatabaseMaintenance.test.ts`
+- `apps/server/src/persistence/Sqlite.ts`
+
+All four commits accounted for: two integrated, two explicit holds.
+
+## Range 43: c24d6f4a…74e989c5 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/c24d6f4aca08525f3794d7893b030b50fcceaa88...74e989c5e9c1b17ef46eaa4b5b1c91b993fb437c)
+
+### Integrated behavior
+
+- [4af0f46e](https://github.com/pingdotgg/t3code/commit/4af0f46e699bb925b97508af6db5d09f19693055) — clear the partial-thread flag only when earlier history is exhausted so late updates render; existing cursor and sequence checks preserved.
+- [a4e9b915](https://github.com/pingdotgg/t3code/commit/a4e9b91574ee988c830a446995e3814f3dcc020e) — stop scanning diff excerpt matches after the first at or beyond the prior near index; preserve nearest-match/tie behavior and citation targeting.
+
+### Excluded behavior
+
+#### [74e989c5](https://github.com/pingdotgg/t3code/commit/74e989c5e9c1b17ef46eaa4b5b1c91b993fb437c) — detached HEAD in worktree status (#70616)
+
+**Excluded.** The added fallback checks checkout ownership only when currentBranch is null; a removed nested checkout inside an attached parent can still read/report and publish status for the wrong checkout. The new test detaches the surrounding parent too, missing the ordinary attached case. Verify checkout root/ownership and symlink validation before query/publication, detached and removed-in-attached-parent cases, and preserve earlier worktree ownership safeguards.
+
+- `apps/server/src/mcp/WorktreeMcpService.ts`
+- `apps/server/src/mcp/WorktreeMcpService.test.ts`
+
+All three commits accounted for: two integrated, one explicit hold.
