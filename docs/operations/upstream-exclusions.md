@@ -5253,3 +5253,24 @@ One commit accounted for: one integrated, no new hold.
 - `apps/server/src/orchestration-v2/EffectOutbox.test.ts`
 
 All four commits accounted for: three integrated, one explicit hold.
+
+## Range 40: f9ae0dfe…ce405117 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/f9ae0dfea807865a6a043dee6c80d6fc92b162a3...ce4051178787cbda68f440a7eb484628c7357f46)
+
+### Integrated behavior
+
+- [ce405117](https://github.com/pingdotgg/t3code/commit/ce4051178787cbda68f440a7eb484628c7357f46) — avoid re-decoding identical immutable diff worker rows, reducing renderer hangs when opening files on Windows with assistive apps. Exact dependency patch and seven matching lockfile hash replacements; preserve other fork lock entries and existing editor/file authorization behavior.
+
+One commit accounted for: one integrated, no new hold.
+
+## Range 41: ce405117…28bb3c88 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/ce4051178787cbda68f440a7eb484628c7357f46...28bb3c88bb61de62c4b5fbe86a86858bc022ec79)
+
+### Integrated behavior
+
+- [59467eed](https://github.com/pingdotgg/t3code/commit/59467eed95131195b4d9c5875ba305d3c466977c) — report recognized worktree removal failure reasons without changing deletion safeguards, ownership checks or recovery.
+- [28bb3c88](https://github.com/pingdotgg/t3code/commit/28bb3c88bb61de62c4b5fbe86a86858bc022ec79) — find advertised aliases in existing delegate-model listings; canonical slug, visibility and caller constraints unchanged.
+
+Both commits accounted for: both integrated verbatim, no new holds.
