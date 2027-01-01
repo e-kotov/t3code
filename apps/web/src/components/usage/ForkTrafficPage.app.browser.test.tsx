@@ -9,6 +9,7 @@ import { USAGE_CONTRACT_VERSION, UsageSummaryInput } from "@t3tools/contracts/us
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import { it } from "@effect/vitest";
 import { expect, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -140,7 +141,7 @@ it.live(
         const { ForkTrafficCapability, ForkTrafficHistorySource } =
           await import("./ForkTrafficPage");
         const { createForkTrafficHistory } = await import("../../connection/forkTrafficHistory");
-        const name = `traffic-route-${crypto.randomUUID()}`;
+        const name = `traffic-route-${SecureRandom.uuidV4Unsafe()}`;
         const history = createForkTrafficHistory(() => indexedDB, Date.now, name);
         let historyUnavailable = false;
         const historySource = {

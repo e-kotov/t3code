@@ -20,6 +20,7 @@ import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
 import { gitHubMediaUrl, gitHubRawFileUrl } from "./gitHubMedia.ts";
 import { icon } from "./icon.ts";
 import { gitHubReferenceAutolinks } from "./referenceAutolinks.ts";
+import { forkRepositoryUrlForPage } from "./forkRepositoryPage.ts";
 
 const CHECKOUT_COMMAND = /^gh\s+(?:pr\s+(?:checkout|co)|co)\s+(.+)$/i;
 
@@ -55,46 +56,6 @@ const ISSUE_PATH = /^\/([^/]+\/[^/]+)\/issues\/(\d+)(?:\/|$)/u;
 const REPOSITORY_PAGE_PATH =
   /^\/(?!(?:orgs|organizations|enterprises|settings|marketplace|sponsors|apps|topics|collections|users|pulls|issues)\/)([^/]+\/[^/]+)(?:\/?$|\/(?:tree|blob|blame|raw|pulls?|issues|commits?|compare|releases|tags|branches|actions|discussions|wiki|labels|milestones?|projects|packages|deployments|settings|security|pulse|graphs|network|activity|forks|stargazers|watchers|edit)(?:\/|$))/u;
 
-// Only the new routes use this stricter fallback; legacy page recognition remains unchanged.
-const REPOSITORY_EXTRA_PAGE_PATH =
-  /^\/([^/]+\/[^/]+)\/(?:stack|runs|search|find|community|contribute|codespaces|new|upload|delete|fork|insights|custom-properties|attestations|pkgs|queue|rules|contributors|archive|tarball|zipball|releases\.atom|tags\.atom)(?:\/|$)/u;
-const RESERVED_PAGE_OWNERS = new Set([
-  "orgs",
-  "organizations",
-  "enterprises",
-  "settings",
-  "marketplace",
-  "sponsors",
-  "apps",
-  "topics",
-  "collections",
-  "users",
-  "pulls",
-  "issues",
-  "search",
-  "find",
-  "community",
-  "contribute",
-  "codespaces",
-  "new",
-  "upload",
-  "delete",
-  "fork",
-  "insights",
-  "custom-properties",
-  "attestations",
-  "features",
-  "login",
-  "signup",
-  "account",
-  "explore",
-  "trending",
-  "notifications",
-  "dashboard",
-  "about",
-  "pricing",
-]);
-
 const KIND = SourceControlProviderKind.make("github");
 
 function isGitHubHost(hostname: string): boolean {
@@ -115,11 +76,7 @@ function isRepositoryPath(repository: string): boolean {
 function repositoryUrlForPage(url: URL): string | null {
   const existing = repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH);
   if (existing !== null) return existing;
-  const repository = REPOSITORY_EXTRA_PAGE_PATH.exec(url.pathname)?.[1];
-  if (!repository || !isRepositoryPath(repository)) return null;
-  const owner = repository.split("/")[0];
-  if (!owner || RESERVED_PAGE_OWNERS.has(owner.toLowerCase())) return null;
-  return repositoryUrlFromPagePath(url, REPOSITORY_EXTRA_PAGE_PATH);
+  return forkRepositoryUrlForPage(url, isRepositoryPath);
 }
 
 /** Signing in through the T3 Code for GitHub app lifts the per-user API rate limit to the app's. */

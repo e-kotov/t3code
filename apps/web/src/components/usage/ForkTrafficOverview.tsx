@@ -72,7 +72,7 @@ function sorted(map: ReadonlyMap<string, Counts>): GroupRow[] {
           : 1,
     );
 }
-export function summarizeTraffic(buckets: readonly Bucket[], filters: Filters) {
+function summarizeTraffic(buckets: readonly Bucket[], filters: Filters) {
   const total = emptyCounts();
   const unattributed = emptyCounts();
   const groups = {

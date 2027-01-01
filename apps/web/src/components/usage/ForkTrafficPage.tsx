@@ -338,6 +338,7 @@ function ForkTrafficPage({
   const fallback = !source || historyError;
   const [refreshing, setRefreshing] = useState(false);
   const [snapshot, setSnapshot] = useState(forkTrafficCounter.snapshot);
+  const [readAt, setReadAt] = useState(() => Date.now());
   const readNow = useRef<() => void>(() => undefined);
   const selectPeriod = (days: UsagePagePreferences["windowDays"]) => {
     setPreferences((current) => ({ ...current, windowDays: days }));
@@ -352,6 +353,7 @@ function ForkTrafficPage({
     let inFlight = false;
     const read = () => {
       setSnapshot(forkTrafficCounter.snapshot());
+      setReadAt(Date.now());
       if (!source || inFlight) return;
       inFlight = true;
       setRefreshing(true);
@@ -433,12 +435,12 @@ function ForkTrafficPage({
   for (const bucket of shown?.buckets ?? [])
     for (const row of bucket.rows) if (safeId(row.machine)) machines.add(row.machine);
   if (filters.machine) machines.add(filters.machine);
+  const dataNow = shown?.updatedAt ?? readAt;
   const selectedWindow = makeWindow(
     windowDays,
-    new Date(shown?.updatedAt ?? Date.now()),
+    new Date(dataNow),
     windowDays === 1 ? "hour" : "day",
   );
-  const dataNow = shown?.updatedAt ?? Date.now();
   const periodLabel =
     windowDays === 1
       ? gt`${{ start: formatDateTimeTimestamp(new Date(oldestBucket(dataNow, "hour")).toISOString(), timestampFormat) }} to ${{ end: formatDateTimeTimestamp(new Date(dataNow).toISOString(), timestampFormat) }}`

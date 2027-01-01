@@ -1,4 +1,5 @@
 import type { ForkTrafficCategory } from "@t3tools/client-runtime/fork-socket-traffic";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
@@ -14,7 +15,7 @@ export const CATEGORIES = [
   "otherRpc",
   "unclassified",
 ] as const;
-export const FIELDS = ["received", "sent", ...CATEGORIES, "http"] as const;
+const FIELDS = ["received", "sent", ...CATEGORIES, "http"] as const;
 export type Field = (typeof FIELDS)[number];
 export type Counts = Record<Field, bigint>;
 export type Dimension = "machine" | "harness" | "project";
@@ -65,7 +66,7 @@ export const emptyCounts = (): Counts => ({
 });
 export const makeBucket = (start: number): Bucket => ({
   start,
-  generation: crypto.randomUUID(),
+  generation: SecureRandom.uuidV4Unsafe(),
   total: emptyCounts(),
   rows: [],
 });

@@ -120,7 +120,7 @@ export function ForkTrafficChart({
           ))}
         </div>
         <div
-          className="relative h-56 min-w-0 flex-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative h-56 min-w-0 flex-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           role="region"
           aria-label={gt`Inspect traffic chart with arrow keys`}
           tabIndex={0}

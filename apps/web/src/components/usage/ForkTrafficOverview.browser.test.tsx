@@ -5,7 +5,7 @@ import { ForkTrafficOverview } from "./ForkTrafficOverview";
 import { applyDelta, dayStart, makeBucket } from "../../connection/forkTrafficHistoryModel";
 
 it("renders local history with the usage chart, exact totals and machine, harness and project breakdowns", async () => {
-  const at = Date.now();
+  const at = Date.UTC(2027, 0, 7, 12);
   const day = dayStart(at);
   const bucket = makeBucket(day);
   applyDelta(bucket, {

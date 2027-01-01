@@ -1,9 +1,10 @@
 import { it, expect } from "vite-plus/test";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import { createForkTrafficHistory } from "./forkTrafficHistory";
 import { dayStart, hourStart, HOUR, UNKNOWN } from "./forkTrafficHistoryModel";
 
 it("persists local history across clients and corrects original hour and calendar day without double-counting", async () => {
-  const name = `traffic-history-test-${crypto.randomUUID()}`;
+  const name = `traffic-history-test-${SecureRandom.uuidV4Unsafe()}`;
   let now = new Date(2026, 11, 31, 23, 59, 59).getTime();
   const originalDay = dayStart(now);
   const originalHour = hourStart(now);
@@ -59,8 +60,8 @@ it("persists local history across clients and corrects original hour and calenda
 });
 
 it("never applies a late receipt correction to a recreated historical bucket after a clock jump", async () => {
-  const name = `traffic-generation-test-${crypto.randomUUID()}`;
-  let now = Date.now();
+  const name = `traffic-generation-test-${SecureRandom.uuidV4Unsafe()}`;
+  let now = Date.UTC(2027, 0, 7, 12);
   const original = now;
   const history = createForkTrafficHistory(
     () => indexedDB,
@@ -88,9 +89,9 @@ it("never applies a late receipt correction to a recreated historical bucket aft
 });
 
 it("retains an explicit history loss warning across renderer restarts", async () => {
-  const name = `traffic-incomplete-test-${crypto.randomUUID()}`;
+  const name = `traffic-incomplete-test-${SecureRandom.uuidV4Unsafe()}`;
   let blocked = true;
-  const now = Date.now();
+  const now = Date.UTC(2027, 0, 7, 12);
   const history = createForkTrafficHistory(
     () => {
       if (blocked) throw new Error("local store unavailable");
@@ -127,7 +128,7 @@ it("retains an explicit history loss warning across renderer restarts", async ()
 });
 
 it("retains the recorded local day of an incomplete interval at the oldest displayed calendar day", async () => {
-  const name = `traffic-local-day-test-${crypto.randomUUID()}`;
+  const name = `traffic-local-day-test-${SecureRandom.uuidV4Unsafe()}`;
   const now = new Date(2027, 0, 7, 12).getTime();
   const oldest = dayStart(now) - 6 * 24 * HOUR;
   // Simulate a positive-offset desktop's 00:01 on the oldest day: the UTC instant
@@ -160,8 +161,8 @@ it("retains the recorded local day of an incomplete interval at the oldest displ
 });
 
 it("does not coalesce loss warnings across hourly bucket boundaries", async () => {
-  const name = `traffic-hour-loss-test-${crypto.randomUUID()}`;
-  let now = hourStart(Date.now()) + HOUR - 1_000;
+  const name = `traffic-hour-loss-test-${SecureRandom.uuidV4Unsafe()}`;
+  let now = hourStart(Date.UTC(2027, 0, 7, 12)) + HOUR - 1_000;
   let blocked = true;
   const history = createForkTrafficHistory(
     () => {
