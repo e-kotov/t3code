@@ -826,9 +826,7 @@
       "group": "Maintenance",
       "summary": "desktop settings saves keep the settings file's permissions (owner-only when new), like client and server settings",
       "readme": false,
-      "tests": [
-        "apps/desktop/src/settings/forkDesktopSettingsMode.test.ts"
-      ]
+      "tests": ["apps/desktop/src/settings/forkDesktopSettingsMode.test.ts"]
     }
   ]
 }

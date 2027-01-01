@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -34,15 +35,10 @@ const withSettings = <A, E>(
       isPackaged: true,
       resourcesPath: "/missing/resources",
       runningUnderArm64Translation: false,
-    }).pipe(
-      Layer.provide(Layer.mergeAll(base, DesktopConfig.layerTest({ T3CODE_HOME: baseDir }))),
-    );
+    }).pipe(Layer.provide(Layer.mergeAll(base, DesktopConfig.layerTest({ T3CODE_HOME: baseDir }))));
     return yield* effect.pipe(
       Effect.provide(
-        DesktopAppSettings.layer.pipe(
-          Layer.provideMerge(environment),
-          Layer.provideMerge(base),
-        ),
+        DesktopAppSettings.layer.pipe(Layer.provideMerge(environment), Layer.provideMerge(base)),
       ),
     );
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)), Effect.scoped);
@@ -53,35 +49,38 @@ const fileMode = (path: string) =>
     return (yield* fileSystem.stat(path)).mode & 0o777;
   });
 
-describe.skipIf(process.platform === "win32")("fork desktop settings file mode", () => {
-  it.effect("keeps a replaced settings file's mode across saves", () =>
-    withSettings(
-      Effect.gen(function* () {
-        const environment = yield* DesktopEnvironment.DesktopEnvironment;
-        const fileSystem = yield* FileSystem.FileSystem;
-        const settings = yield* DesktopAppSettings.DesktopAppSettings;
-        yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
-        yield* fileSystem.writeFileString(environment.desktopSettingsPath, "{}\n");
-        yield* fileSystem.chmod(environment.desktopSettingsPath, 0o640);
-        yield* settings.load;
+describe.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+  "fork desktop settings file mode",
+  () => {
+    it.effect("keeps a replaced settings file's mode across saves", () =>
+      withSettings(
+        Effect.gen(function* () {
+          const environment = yield* DesktopEnvironment.DesktopEnvironment;
+          const fileSystem = yield* FileSystem.FileSystem;
+          const settings = yield* DesktopAppSettings.DesktopAppSettings;
+          yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
+          yield* fileSystem.writeFileString(environment.desktopSettingsPath, "{}\n");
+          yield* fileSystem.chmod(environment.desktopSettingsPath, 0o640);
+          yield* settings.load;
 
-        yield* settings.setServerExposureMode("network-accessible");
-        assert.strictEqual(yield* fileMode(environment.desktopSettingsPath), 0o640);
-        assert.strictEqual((yield* settings.load).serverExposureMode, "network-accessible");
-      }),
-    ),
-  );
+          yield* settings.setServerExposureMode("network-accessible");
+          assert.strictEqual(yield* fileMode(environment.desktopSettingsPath), 0o640);
+          assert.strictEqual((yield* settings.load).serverExposureMode, "network-accessible");
+        }),
+      ),
+    );
 
-  it.effect("creates a missing settings file owner-only", () =>
-    withSettings(
-      Effect.gen(function* () {
-        const environment = yield* DesktopEnvironment.DesktopEnvironment;
-        const settings = yield* DesktopAppSettings.DesktopAppSettings;
-        yield* settings.load;
+    it.effect("creates a missing settings file owner-only", () =>
+      withSettings(
+        Effect.gen(function* () {
+          const environment = yield* DesktopEnvironment.DesktopEnvironment;
+          const settings = yield* DesktopAppSettings.DesktopAppSettings;
+          yield* settings.load;
 
-        yield* settings.setServerExposureMode("network-accessible");
-        assert.strictEqual(yield* fileMode(environment.desktopSettingsPath), 0o600);
-      }),
-    ),
-  );
-});
+          yield* settings.setServerExposureMode("network-accessible");
+          assert.strictEqual(yield* fileMode(environment.desktopSettingsPath), 0o600);
+        }),
+      ),
+    );
+  },
+);
