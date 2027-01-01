@@ -872,6 +872,10 @@ it.live(
         `${"user.identity, user.name字段\n".repeat(110)}userXid, user.id, user.name\n`,
       );
       yield* fileSystem.writeFileString(path.join(cwd, "dashes.ts"), "xa-a-a\n");
+      yield* fileSystem.writeFileString(
+        path.join(cwd, "paths.ts"),
+        `${"xapi/users\n".repeat(110)}api/users\n`,
+      );
       yield* fileSystem.writeFileString(path.join(cwd, "out/dense.ts"), "igncap\n".repeat(150));
       yield* fileSystem.writeFileString(path.join(cwd, "other.ts"), "overcap\nexactcap\nigncap\n");
 
@@ -927,6 +931,15 @@ it.live(
 
       yield* runChecks();
       expect(grep).not.toHaveBeenCalled();
+      const checkPathRegex = Effect.fn(function* () {
+        expect(yield* search("api/[a-z]+", { wholeWord: true, useRegex: true })).toMatchObject({
+          matches: [{ path: "paths.ts", lineNumber: 111, matchRanges: [{ start: 0, end: 9 }] }],
+          truncated: false,
+        });
+      });
+      // A raw Git cap spent on rejected rows must wait for the native index.
+      yield* checkPathRegex();
+      expect(grep).toHaveBeenCalled();
       scanProgress.mockRestore();
       const finder = create.mock.results[0]?.value;
       if (!finder?.ok) return yield* Effect.die("Could not get the native content index");
@@ -935,6 +948,7 @@ it.live(
         value: true,
       });
       yield* runChecks();
+      yield* checkPathRegex();
       expect(grep).toHaveBeenCalled();
       expect(yield* search("user.name", { wholeWord: true })).toMatchObject({
         matches: [{ lineNumber: 111, matchRanges: [{ start: 18, end: 27 }] }],
