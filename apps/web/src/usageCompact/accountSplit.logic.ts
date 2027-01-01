@@ -11,6 +11,8 @@ import {
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 
+import { positiveQuotaRemainder } from "./quotaDisplay";
+
 export interface AccountSegment {
   readonly account: LimitAccount;
   readonly remaining: number | null;
@@ -18,6 +20,10 @@ export interface AccountSegment {
   readonly resetAt: number | null;
   readonly weight: number;
   readonly blockedBy?: string;
+  readonly positiveRemainder?: true;
+  readonly reportedPositiveRemainder?: true;
+  readonly shortReadingExpired?: true;
+  readonly blockedUntil?: number | null;
   readonly reportedRemaining?: number;
   readonly reportedResetAt?: number | null;
 }
@@ -50,9 +56,15 @@ export function accountSegments(window: LimitPoolWindow, now: number): AccountSe
       timeLeft: resetAt === null ? null : paceRemainingPercent(effective, now),
       resetAt,
       weight,
+      ...(positiveQuotaRemainder(effective) ? { positiveRemainder: true as const } : {}),
       ...(member.blockedBy
         ? {
             blockedBy: member.blockedBy.label,
+            ...(positiveQuotaRemainder(member.reported)
+              ? { reportedPositiveRemainder: true as const }
+              : {}),
+            ...(member.shortReadingExpired ? { shortReadingExpired: true as const } : {}),
+            blockedUntil: member.blockedBy.resetsAt ? Date.parse(member.blockedBy.resetsAt) : null,
             reportedRemaining: remainingPercent(member.reported),
             reportedResetAt:
               member.reported.resetsAt && Date.parse(member.reported.resetsAt) > now

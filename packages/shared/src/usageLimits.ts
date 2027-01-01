@@ -34,7 +34,11 @@ import {
 } from "./forkQuotaPlan.ts";
 import * as ForkIdentity from "./forkAccountFingerprintEmail.ts";
 import { isMachineLocalUrlHost } from "./hostClassification.ts";
-import { blockingQuotaWindow } from "./forkQuotaAvailability.ts";
+import {
+  blockingQuotaWindow,
+  shortQuotaReadingExpired,
+  type ForkQuotaDisplayOptions,
+} from "./forkQuotaAvailability.ts";
 
 const MINUTE = 60_000;
 
@@ -685,6 +689,7 @@ export interface LimitPoolMember {
   readonly window: ServerProviderUsageWindow;
   readonly refillPercent: number;
   readonly blockedBy?: ServerProviderUsageWindow;
+  readonly shortReadingExpired?: true;
 }
 
 export interface LimitPoolWindow {
@@ -697,6 +702,8 @@ export interface LimitPoolWindow {
     LimitPoolMember | { readonly account: LimitAccount; readonly window: null }
   >;
   readonly remainingPercent: number;
+  readonly positiveRemainder?: true;
+  readonly reportedPositiveRemainder?: true;
   readonly usedPercent: number;
   /** Reported usage excludes quota locked by a longer window. */
   readonly reportedUsedPercent: number;
@@ -822,6 +829,7 @@ function withOrderedWindows(
 export function collectLimitPools(
   accounts: readonly LimitAccount[],
   now: number,
+  options?: ForkQuotaDisplayOptions,
 ): readonly LimitPool[] {
   const byDriver = new Map<ServerProvider["driver"], LimitAccount[]>();
   for (const account of accounts) {
@@ -838,7 +846,7 @@ export function collectLimitPools(
         (window) => orderWindow && poolKey(driver, window) === poolKey(driver, orderWindow),
       );
       return (
-        (window ? resetMillis(poolMember(account, window, now).window) : null) ??
+        (window ? resetMillis(poolMember(account, window, now, options).window) : null) ??
         Number.POSITIVE_INFINITY
       );
     };
@@ -848,7 +856,7 @@ export function collectLimitPools(
         accountSortName(left).localeCompare(accountSortName(right)) ||
         left.key.localeCompare(right.key),
     );
-    return { driver, accounts: sorted, windows: poolWindows(sorted, now) };
+    return { driver, accounts: sorted, windows: poolWindows(sorted, now, options) };
   });
 }
 
@@ -894,18 +902,23 @@ function poolMember(
   account: LimitAccount,
   reported: ServerProviderUsageWindow,
   now: number,
+  options?: ForkQuotaDisplayOptions,
 ): LimitPoolMember {
-  const spentWeekly = blockingQuotaWindow(account.driver, account.limits, reported, now);
+  const spentWeekly = blockingQuotaWindow(account.driver, account.limits, reported, now, options);
   if (!spentWeekly)
     return { account, reported, window: reported, refillPercent: reported.usedPercent };
 
   const weeklyReset = resetMillis(spentWeekly);
   const sessionReset = resetMillis(reported);
   const cutoff = Math.max(now, Date.parse(account.limits.checkedAt));
+  const expired =
+    options?.honorLongGateAfterShortExpiry && shortQuotaReadingExpired(reported, cutoff);
   let resetsAt: string | undefined;
   let refillPercent = 0;
-  // A stale or missing clock cannot tell us when blocked quota becomes usable.
-  if (
+  // An expired short reading cannot establish a refill; the longer gate still has a known reset.
+  if (expired) {
+    resetsAt = spentWeekly.resetsAt;
+  } else if (
     weeklyReset !== null &&
     weeklyReset > cutoff &&
     reported.resetsAt === undefined &&
@@ -938,6 +951,7 @@ function poolMember(
     window: { ...reported, usedPercent: 100, resetsAt, windowDurationMins: undefined },
     refillPercent,
     blockedBy: spentWeekly,
+    ...(expired ? { shortReadingExpired: true as const } : {}),
   };
 }
 
@@ -953,11 +967,15 @@ function compensatedSum(values: readonly number[]): number {
   return sum + correction;
 }
 
-function poolWindows(accounts: readonly LimitAccount[], now: number): readonly LimitPoolWindow[] {
+function poolWindows(
+  accounts: readonly LimitAccount[],
+  now: number,
+  options?: ForkQuotaDisplayOptions,
+): readonly LimitPoolWindow[] {
   const byKey = new Map<string, LimitPoolMember[]>();
   for (const account of accounts) {
     for (const reported of account.limits.windows) {
-      const member = poolMember(account, reported, now);
+      const member = poolMember(account, reported, now, options);
       const { window } = member;
       const pooled = poolKey(account.driver, window);
       const key = byKey.get(pooled)?.some((member) => member.account === account)
@@ -972,8 +990,11 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
     const first = members[0]!.window;
     const id = members[0]!.account.driver === "codex" ? key : first.id;
     const memberByAccount = new Map(members.map((member) => [member.account.key, member]));
-    const currentMembers = members.filter(
+    const rawCurrentMembers = members.filter(
       (m) => !usageWindowExpired(m.reported, Math.max(now, Date.parse(m.account.limits.checkedAt))),
+    );
+    const currentMembers = members.filter(
+      (m) => m.shortReadingExpired === true || rawCurrentMembers.includes(m),
     );
     // Snapshot consumers still need the last reported value when the entire pool has expired.
     const readings = currentMembers.length ? currentMembers : members;
@@ -987,10 +1008,20 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
     const usedPercent =
       compensatedSum(readings.map((m) => m.window.usedPercent * weight(m)).sort((a, b) => a - b)) /
       totalWeight;
+    // An authoritative gate establishes zero available quota, not current raw usage.
+    const reportedReadings = rawCurrentMembers.length ? rawCurrentMembers : members;
+    const reportedWeights = limitPlanWeights(
+      reportedReadings.map((m) => m.account),
+      first.kind,
+    );
+    const reportedWeight = (member: LimitPoolMember) => reportedWeights?.get(member.account) ?? 1;
+    const reportedTotalWeight = reportedReadings.reduce((sum, m) => sum + reportedWeight(m), 0);
     const reportedUsedPercent =
       compensatedSum(
-        readings.map((m) => m.reported.usedPercent * weight(m)).sort((a, b) => a - b),
-      ) / totalWeight;
+        reportedReadings
+          .map((m) => m.reported.usedPercent * reportedWeight(m))
+          .sort((a, b) => a - b),
+      ) / reportedTotalWeight;
     // Judge pace only for windows with reset clocks; others add spend without elapsed time.
     const timed = currentMembers.flatMap((m) => {
       const share = elapsedShare(m.window, now);
@@ -1033,6 +1064,21 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
       usedPercent: Math.round(clampedUsed),
       reportedUsedPercent: 100 - Math.round(100 - Math.max(0, Math.min(100, reportedUsedPercent))),
       remainingPercent: Math.round(100 - clampedUsed),
+      ...(options &&
+      Math.round(100 - clampedUsed) === 0 &&
+      readings.some(
+        (member) => Number.isFinite(member.window.usedPercent) && member.window.usedPercent < 100,
+      )
+        ? { positiveRemainder: true as const }
+        : {}),
+      ...(options &&
+      Math.round(100 - reportedUsedPercent) === 0 &&
+      reportedReadings.some(
+        (member) =>
+          Number.isFinite(member.reported.usedPercent) && member.reported.usedPercent < 100,
+      )
+        ? { reportedPositiveRemainder: true as const }
+        : {}),
       pace: meanElapsed === null ? null : paceOfShares(timedUsed, meanElapsed),
       paceRemainingPercent: meanElapsed === null ? null : Math.round((1 - meanElapsed) * 100),
       resets,

@@ -338,3 +338,61 @@ it("greys a weekly-blocked account's reported session without inflating the comp
     )
     .toBeVisible();
 });
+
+function dependentQuotaPair(weeklyUsed: number, expired = false): LimitAccount[] {
+  return [agy("A1", weeklyUsed), agy("A2", 100)].map((account, index) => ({
+    ...account,
+    quotaPlan: { preset: index === 0 ? "ai-ultra" : "ai-pro" },
+    limits: {
+      ...account.limits,
+      windows: [
+        ...account.limits.windows.map((w) =>
+          w.kind === "session"
+            ? {
+                ...w,
+                usedPercent: 0,
+                resetsAt: index === 0 && expired ? "2026-12-04T16:00:00Z" : undefined,
+              }
+            : w,
+        ),
+        { id: "3p-5h", kind: "session", label: "Claude and GPT session", usedPercent: 0 },
+        {
+          id: "3p-weekly",
+          kind: "weekly",
+          label: "Claude and GPT weekly",
+          usedPercent: 40,
+          resetsAt: "2026-12-08T07:10:00Z",
+        },
+      ],
+    },
+  }));
+}
+
+it("distinguishes a small positive weekly reading from a real exhausted limit in the header and popup", async () => {
+  const { screen, agy: column } = await openAntigravity(dependentQuotaPair(99.6));
+  await using _screen = screen;
+  const header = page.getByRole("button", { name: /^Usage remaining/ });
+  await expect.element(header.getByText("80%", { exact: true })).toBeVisible();
+  await expect.element(header.getByText("<1%", { exact: true })).toBeVisible();
+  const blocked = column.getByRole("img", { name: /A2: 100% left.*Unavailable/ });
+  await expect.element(blocked).toBeVisible();
+  expect(blocked.element().getAttribute("data-quota-blocked")).toBe("true");
+  await expect.element(column.getByRole("img", { name: "A1: <1% left" })).toBeVisible();
+});
+
+it("greys both exhausted Gemini short windows including a stale reading while leaving Claude/GPT available", async () => {
+  const { screen, agy: column } = await openAntigravity(dependentQuotaPair(100, true));
+  await using _screen = screen;
+  const header = page.getByRole("button", { name: /^Usage remaining/ });
+  const blockedBar = header.element().querySelector('[data-quota-blocked="true"]')!;
+  expect(blockedBar.textContent).toContain("0%");
+  const stale = column.getByRole("img", { name: /A1: 100% left.*Unavailable.*Outdated/ });
+  await expect.element(stale).toBeVisible();
+  expect(stale.element().getAttribute("data-quota-stale")).toBe("true");
+  expect(stale.element().querySelector("[data-pace-marker]")).toBeNull();
+  await expect
+    .element(column.getByRole("img", { name: /A2: 100% left.*Unavailable/ }))
+    .toBeVisible();
+  await expect.element(column.getByRole("img", { name: "A1: 100% left" })).toBeVisible();
+  await expect.element(column.getByRole("img", { name: "A2: 100% left" })).toBeVisible();
+});
