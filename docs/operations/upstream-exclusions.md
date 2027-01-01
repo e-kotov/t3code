@@ -4693,3 +4693,51 @@ The upstream tip is a genuine merge parent. Preserve the existing fork controls 
 - [69e5da3b](https://github.com/pingdotgg/t3code/commit/69e5da3bb17ec0cc74a6922f76e1736a57f5cd54): Preserve already-queued provider events during server shutdown with a bounded drain and consumer completion acknowledgement, using the existing restart recovery path. Preserve normal provider Stop and failure handling. Include the upstream locked-database restart recovery story and story runner support.
 
 All three commits accounted for: one compatible integration and two explicit holds.
+
+## Range 21: 69e5da3b…c7f6c647 (8 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/69e5da3bb17ec0cc74a6922f76e1736a57f5cd54...c7f6c6472d25d3ffe6c43d0a40f852acaee2aa21)
+
+- [a6d5ca38](https://github.com/pingdotgg/t3code/commit/a6d5ca3858521cff43e7afefbd4541eb6096003a): Preserve nonblank workspace path whitespace in project request and error schemas. Preserve existing real-path authorization, containment, size and relative path checks; regression verifies reads and writes to adjacent distinct directories without altering the sibling and rejects traversal.
+
+- [740de3ef](https://github.com/pingdotgg/t3code/commit/740de3ef3affaed318a9c0d009b8d3024e549683): Keep folded agent and automation messages at their existing maximum height during Find in Thread; scroll the scoped body before moving the virtual timeline, preserving highlight and navigation handling. Include the exact upstream long-message browser regression.
+
+- [bad41ca4](https://github.com/pingdotgg/t3code/commit/bad41ca427163022d99c36c3d143562be641cdc8): Skip unnecessary bare file-path parsing in mobile Markdown when no slash, backslash or code delimiter is present; preserve existing file/machine links, tables and autolinks. Include the exact Windows-path regression.
+
+- [7f7240a7](https://github.com/pingdotgg/t3code/commit/7f7240a73ef716e452c02a482b10d9d464190c7c): Restore the separator after the Waiting status in the Subagents panel without changing status behavior.
+
+- [c7f6c647](https://github.com/pingdotgg/t3code/commit/c7f6c6472d25d3ffe6c43d0a40f852acaee2aa21): Bound the background-for-steers request using the existing 10-second reply timeout; retain the existing logging, session scope, accepted-steer and command lifecycle. Include the exact upstream timeout regression beside the existing successful background move test.
+
+### Excluded behavior
+
+#### [b0123c32](https://github.com/pingdotgg/t3code/commit/b0123c321520eabb8264ad4c235f3d0fab245097) — OpenCode already-read messages on restart (#70695)
+
+**Excluded.** Introduces readSteers capability and startup connection/launch behavior; the driver test context differs and unknown/failure can become an empty read list. Preserve the existing restart and delivery flow until the held reconnect/settlement chain is reviewed with persisted session/message identity, already-read versus pending, lost delivery and absent-runtime regressions.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/driver.test.ts`
+- `packages/provider-opencode/src/server/driver.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+#### [150917fa](https://github.com/pingdotgg/t3code/commit/150917faa6c1a7d7f23a0d82bd83765f5ab5d966) — Goal timer across runs (#70442)
+
+**Excluded.** Requires new native goal identity and runtime status shared across ACP/OpenCode and client state; one provider hunk conflicts. Keep current goal behavior until legacy/version compatibility, same-objective distinct goal identity, restart and duration regressions can be reviewed with the held native-goal changes.
+
+- `apps/server/src/orchestration-v2/Adapters/AntigravityAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `apps/web/src/components/Sidebar.logic.ts`
+- `apps/web/src/components/sidebar/SidebarThreadRow.tsx`
+- `packages/client-runtime/src/state/entities.test.ts`
+- `packages/client-runtime/src/state/models.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+#### [cd0e1fb0](https://github.com/pingdotgg/t3code/commit/cd0e1fb01ceeb19e862cbcfaa233384e7a66307e) — OpenCode reconnect and command output defects (#70697)
+
+**Excluded.** Production hunks conflict with retained reconnect/command-output handling, and catchCause/ignoreCause broaden handling beyond typed errors. Preserve existing cancellation and retry behavior until bounded reconnect, borrowed connection failure, cancellation and per-command failure regressions are reviewed together with prior holds.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.testkit.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+All eight commits accounted for: five compatible integrations, three explicit holds.

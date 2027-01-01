@@ -1,4 +1,5 @@
 import * as NodeModule from "node:module";
+import { ProjectReadFileInput, ProjectWriteFileInput } from "@t3tools/contracts/project";
 import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it, describe, expect } from "@effect/vitest";
@@ -8,6 +9,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -19,6 +21,9 @@ import * as WorkspacePaths from "./WorkspacePaths.ts";
 import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+
+const decodeProjectReadFileInput = Schema.decodeEffect(ProjectReadFileInput);
+const decodeProjectWriteFileInput = Schema.decodeEffect(ProjectWriteFileInput);
 
 const whitespaceFilePaths =
   HostProcess.Platform.defaultValue() === "win32"
@@ -463,6 +468,44 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
   });
 
   describe("writeFile", () => {
+    it.effect("decodes a workspace path with edge whitespace without saving into its sibling", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* makeTempDir;
+        const sibling = path.join(root, "subrepo");
+        // Windows cannot create a trailing-space directory; leading space is still significant.
+        const cwd = path.join(
+          root,
+          HostProcess.Platform.defaultValue() === "win32" ? " subrepo" : "subrepo ",
+        );
+        yield* writeTextFile(sibling, "plan.md", "ordinary");
+        yield* writeTextFile(cwd, "plan.md", "whitespace");
+        const read = yield* decodeProjectReadFileInput({
+          cwd,
+          relativePath: "plan.md",
+        });
+        expect((yield* workspaceFileSystem.readFile(read)).contents).toBe("whitespace");
+        const write = yield* decodeProjectWriteFileInput({
+          cwd,
+          relativePath: "plan.md",
+          contents: "edited",
+        });
+        yield* workspaceFileSystem.writeFile(write);
+        expect(yield* fileSystem.readFileString(path.join(cwd, "plan.md"))).toBe("edited");
+        expect(yield* fileSystem.readFileString(path.join(sibling, "plan.md"))).toBe("ordinary");
+        const traversal = yield* decodeProjectWriteFileInput({
+          cwd,
+          relativePath: "../subrepo/plan.md",
+          contents: "nope",
+        });
+        const error = yield* workspaceFileSystem.writeFile(traversal).pipe(Effect.flip);
+        expect(error).toBeInstanceOf(WorkspacePaths.WorkspacePathOutsideRootError);
+        expect(yield* fileSystem.readFileString(path.join(sibling, "plan.md"))).toBe("ordinary");
+      }),
+    );
+
     it.effect("rejects writes outside a known workspace", () =>
       Effect.gen(function* () {
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
