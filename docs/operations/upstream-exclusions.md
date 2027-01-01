@@ -5232,3 +5232,24 @@ All three commits accounted for: one integrated, two explicit holds.
 - [1f2682bc](https://github.com/pingdotgg/t3code/commit/1f2682bc40f6c64041ed3c1430f045b928fc7e19) — recompute managed installation removal availability after cancellation/failure across Antigravity, Codex and vendor fallback. All five source/test paths integrated, with the Codex helper inserted at the fork's existing install boundary without adopting the previously held deferred prune implementation. Existing cleanup/lease/routing behavior unchanged.
 
 One commit accounted for: one integrated, no new hold.
+
+## Range 39: 1f2682bc…f9ae0dfe (4 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/1f2682bc40f6c64041ed3c1430f045b928fc7e19...f9ae0dfea807865a6a043dee6c80d6fc92b162a3)
+
+### Integrated behavior
+
+- [6c788148](https://github.com/pingdotgg/t3code/commit/6c7881483e4232c85a688f4f1b4dde99c3def849) — keep long Nitro citation labels inside their existing chip.
+- [aef6ca12](https://github.com/pingdotgg/t3code/commit/aef6ca12f6da4dcd031e2b94be994b88718e5d6a) — do not copy unselected parent task markers when only nested selections are copied; preserve checklist state with selected parent label.
+- [f9ae0dfe](https://github.com/pingdotgg/t3code/commit/f9ae0dfea807865a6a043dee6c80d6fc92b162a3) — account for second-rounded host remarks at PR-watch start; exact time-boundary changes with context adapted to the fork's existing checksPending/awaited logic, no new wake policy.
+
+### Excluded behavior
+
+#### [7068ef63](https://github.com/pingdotgg/t3code/commit/7068ef6305459345cc34420b02d1d34bd234f2b8) — checkpoint/rewind concurrency after provider switch (#54424)
+
+**Excluded.** Broadening outbox concurrent claims to child stop and detach without handoffRunId while checkpoint capture is active overlaps previously held provider/child lifecycle and account switch behavior. Verify effect ownership, persisted capture discard, actual rollback through detach/stop failures, account handoff and restoreFiles=true ordering. Preserve the existing fork conversation-only rollback exception until coherent verification.
+
+- `apps/server/src/orchestration-v2/EffectOutbox.ts`
+- `apps/server/src/orchestration-v2/EffectOutbox.test.ts`
+
+All four commits accounted for: three integrated, one explicit hold.
