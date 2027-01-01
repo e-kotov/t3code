@@ -4853,3 +4853,89 @@ All ten commits accounted for: two compatible integrations, one partial integrat
   - `apps/server/src/entrypoint.test.ts`
 
 Both commits accounted for: one partial integration with explicit exclusions and one explicit hold.
+
+## Range 24: 890b3d08…846e4cf8 (4 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/890b3d0835437944f9bfcb6c26437706b5d62a4a...846e4cf8c754a37cc364e1ba09129e7bf29e8579)
+
+### Integrated behavior
+
+- [e0b43592](https://github.com/pingdotgg/t3code/commit/e0b43592ad4b92fc134893e43f885240f7854f01): Streamed browser pop-outs pause and scroll independently, use the owning window's visibility, animation frame and focus, and handle cross-realm IME input. Apply the upstream tests and source hunks, preserving the fork's SSH fallback connection notification and unauthorized fallback. Verify pop-out visibility, independent scrolling, IME input and existing SSH fallback behavior.
+
+### Excluded behavior
+
+#### [8dca42a7](https://github.com/pingdotgg/t3code/commit/8dca42a70f8a46a23eb823e8cf9c93308d370f8b) — remove waiting message after failed worktree setup (#70464)
+
+**Excluded.** Requires `worktreeSetupBlocksQueue`, absent from the retained setup/cancellation chain. Preserve existing queue, provider-failure and wake lifecycle until the dependency and failed-setup/remove/waiting-message regressions can be verified.
+
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/runtimeLayer.test.ts`
+
+#### [6b204f49](https://github.com/pingdotgg/t3code/commit/6b204f49c6c6f940b5a79a16c5f96b6462597831) — RTF Symbol capitalization (#70727)
+
+**Excluded.** Critical parser hunk requires the earlier Symbol glyph mapping loop absent from the retained decoder. CSS/sanitizer alone cannot fix parsing. Revisit the coherent parser chain and test Symbol glyphs, capitalization, hyperlinks and existing RTF styling.
+
+- `apps/web/src/components/files/DocumentPages.tsx`
+- `apps/web/src/components/files/FilePreviewPanel.test.ts`
+- `apps/web/src/components/files/documentPages.css`
+- `apps/web/src/components/files/extendedDocumentPreview.ts`
+
+#### [846e4cf8](https://github.com/pingdotgg/t3code/commit/846e4cf8c754a37cc364e1ba09129e7bf29e8579) — preserve thread toast activation during renderer teardown (#70354)
+
+**Excluded.** Changes toast redelivery and renderer lifecycle without a new activation regression. Render-process-gone queues once, but navigation/destroyed stop listening without redelivery; double-RAF route acknowledgement can stall or dispose before close. Verify teardown ordering, exact-once activation, rerender acknowledgement and existing fork/pop-out notification semantics before porting.
+
+- `apps/desktop/src/app/DesktopThreadNotifications.ts`
+- `apps/desktop/src/app/DesktopThreadNotifications.test.ts`
+- `apps/web/src/components/ThreadNotificationCoordinator.tsx`
+
+All four commits accounted for: one compatible adaptation, three explicit holds.
+
+## Range 25: 846e4cf8…8160f347 (4 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/846e4cf8c754a37cc364e1ba09129e7bf29e8579...8160f3475f80e106ff8a34b1106aa9e723f7e445)
+
+### Integrated behavior
+
+- [e3467ebf](https://github.com/pingdotgg/t3code/commit/e3467ebf7587b25736fa455c4b5224db96415acb): Apply exact custom-model editor Escape handling and browser test. Repeated or modified Escape is consumed without discarding the draft; fresh unmodified Escape cancels, preserving native composition and Enter save handling.
+
+### Excluded behavior
+
+#### [8e6609e3](https://github.com/pingdotgg/t3code/commit/8e6609e313646a1689f19d8d7d818963b4ff258f) — sentence before introduced tool call (#70732)
+
+**Excluded.** The Pi adapter lacks the earlier immediate pre-tool flush loop, while generic execution ingestion changes retry and batch boundaries against the retained lifecycle. Do not port the filtering helper alone. Revisit coherent ordering across simultaneous parent/child threads, later progress and inherited/background compaction, failed DB write and retry, settled roots and transferred children. Verify never/partly published Pi deltas, scheduled flush timing, absence of duplicate publication, whitespace and reasoning.
+
+- `apps/server/src/orchestration-v2/RunExecutionService.ts`
+- `apps/server/src/orchestration-v2/assistantStreaming.ts`
+- `apps/server/stories/RunExecution.story.ts`
+- `packages/provider-pi/src/server/adapter.ts`
+- `packages/provider-pi/src/server/adapter.test.ts`
+
+#### [cffd0620](https://github.com/pingdotgg/t3code/commit/cffd062037f3d74757f58e1948b5184cb2f050da) — notice withdrawal around idle compaction (#70735)
+
+**Excluded.** Depends on held withdrawn-notice `endedAt` behavior in 3ee62c3e (#70620), absent `withdrawsQuestion` path and changed cancellation contract. SQL alone is inert. Preserve existing silent compaction/queue/parent failure semantics; verify failed parent stays failed, completed parent with active/completed silent compaction stays completed, newest real run wins, and non-question cancellation preserves timestamps.
+
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/runtimeLayer.test.ts`
+
+#### [8160f347](https://github.com/pingdotgg/t3code/commit/8160f3475f80e106ff8a34b1106aa9e723f7e445) — archive stopped parent with subagent holding queued message (#70475)
+
+**Excluded.** Source hunks match but alter disposed-completion/only-awaits-user finalization and parent update in the no-op receipt path. The earlier fork-owned delegated-task story has a different insertion anchor. Preserve current stop and delivery behavior until both upstream scenarios and existing held-user/limited-agent follow-up, parent/child stop/archive, receipt retries without duplicate finalization, remote delegation controls, queued user messages and no repeat parent wake are verified together.
+
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/stories/DelegatedTasks.story.ts`
+
+All four commits accounted for: one exact integration and three explicit holds.
+
+## Range 26: 8160f347…a5c3aab4 (4 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/8160f3475f80e106ff8a34b1106aa9e723f7e445...a5c3aab465aea47412f62a83cb0783b8dca2c652)
+
+### Integrated behavior
+
+- [591718b0](https://github.com/pingdotgg/t3code/commit/591718b03cecb1153f922125a950ff58a7d0ca36): Exact Welcome nested-dialog Escape guard; held, modified and IME Escape no longer leave the page, fresh Escape follows existing behavior.
+- [5fc325c3](https://github.com/pingdotgg/t3code/commit/5fc325c324edf25360888f8a2e04440fb81fe0c7): Exact workspace regex search parser and regression; a lone regex containing a slash is a search word, existing explicit file filters remain.
+- [eb23fa92](https://github.com/pingdotgg/t3code/commit/eb23fa92cbc27bd24e48404c33496314e6150561): Accept exact issue-title IME input guard and browser test, adapting the sheet guard to preserve existing fork repeat-Escape and code-search protections. Existing external link and Linear tests retained.
+- [a5c3aab4](https://github.com/pingdotgg/t3code/commit/a5c3aab465aea47412f62a83cb0783b8dca2c652): Exact coordinated workflow, MCP and launch changes and tests for case-only worktree branch collisions. Compare exact names first, use case folding only when Git ignores case on non-reftable refs; retain existing worktree operations and permission checks.
+
+All four commits accounted for: three exact integrations and one compatible adaptation. No excluded behavior in this range.

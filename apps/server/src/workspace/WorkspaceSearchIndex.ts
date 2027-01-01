@@ -414,9 +414,9 @@ function preserveRegexWhitespace(query: string): string {
   return result;
 }
 
-// fff greps a lone `src/` or `/src` folder word as text.
+// A lone path regex such as `api/[a-z]+` has no other search term to filter.
 function isLonePathSearchWord(word: string, wordCount: number): boolean {
-  return wordCount === 1 && /^\/.*[^/]|^[^*!].*\/$/s.test(word);
+  return wordCount === 1 && word.includes("/") && !/^[*!]/.test(word);
 }
 
 // Filter words as fff's plain mode reads them. Its regex mode also reads a brace glob without a `/`
@@ -672,7 +672,12 @@ function buildWholeWordRegexPrefilter(searchQuery: string): string | undefined {
     return /^[*!]|\/|^type:/.test(word) || (braces.includes(",") && /[A-Za-z]/.test(braces));
   };
   const last = words.at(-1)!;
-  if (isFilterWord(words[0]!) || isFilterWord(last)) return undefined;
+  if (
+    !isLonePathSearchWord(words[0]!, words.length) &&
+    (isFilterWord(words[0]!) || isFilterWord(last))
+  ) {
+    return undefined;
+  }
   // The wrapped last word ends in the edge's braces, which would make a glob of `{2,`.
   if (words.length > 1 && /\{.*,/s.test(last)) return undefined;
   return String.raw`\x00{0}${REGEX_WORD_START}(?:${words.join(" ")})${REGEX_WORD_END}`;
@@ -2201,11 +2206,12 @@ export const make = Effect.fn("WorkspaceSearchIndex.make")(function* (
             )
             .filter((range) => !input.wholeWord || isWholeWordRange(line, range));
       const fileMatches = matchesPerFile.get(relativePath) ?? 0;
-      // Git's -w treats non-ASCII letters as separators. If rejected rows used up -m,
-      // the index must check for whole words later in the file.
+      // Git's -w treats non-ASCII letters as separators; a lone path regex is not prefiltered.
+      // If rejected rows used up -m, the index must check for whole words later in the file.
       fileCandidates += 1;
       if (
-        prefilterWholeWord &&
+        (prefilterWholeWord ||
+          (input.wholeWord && input.useRegex && isLonePathSearchWord(words[0]!, words.length))) &&
         fileCandidates === options.maxMatchesPerFile &&
         (ranges.length === 0 || fileMatches < CONTENT_SEARCH_MAX_MATCHES_PER_FILE)
       ) {
