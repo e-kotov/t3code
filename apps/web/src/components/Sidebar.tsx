@@ -343,7 +343,8 @@ import {
 } from "./sidebar/sidebarConversationIntegration";
 import { computeSidebarNonSettledCounts } from "./sidebar/sidebarNonSettledCounts";
 import {
-  sidebarMachineScopeIds,
+  makeSidebarMachineScopeItems,
+  selectedSidebarMachineIds,
   sidebarMachineScopeIncludes,
   resolveSidebarProjectScopeForMachines,
   toggleSidebarMachineScope,
@@ -1013,20 +1014,7 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
       memberProjectRefs: group.memberProjectRefs,
     })),
   );
-  const machineScopeItems = [
-    {
-      kind: "machine" as const,
-      value: "all-machines",
-      label: gt`All machines`,
-      environmentId: null,
-    },
-    ...environments.map((environment) => ({
-      kind: "machine" as const,
-      value: `machine:${environment.environmentId}`,
-      label: environment.label,
-      environmentId: environment.environmentId,
-    })),
-  ];
+  const machineScopeItems = makeSidebarMachineScopeItems(environments, gt`All machines`);
   return {
     environments,
     projects,
@@ -1212,14 +1200,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     (store) => store.setSidebarEnvironmentScopeId,
   );
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
-  const chosenEnvironmentScopes = machineScopeItems.filter(
-    (item) =>
-      item.kind === "machine" &&
-      item.environmentId !== null &&
-      sidebarMachineScopeIds(persistedEnvironmentScopeId).includes(item.environmentId),
-  );
-  const chosenEnvironmentIds = chosenEnvironmentScopes.flatMap((item) =>
-    item.kind === "machine" && item.environmentId !== null ? [item.environmentId] : [],
+  const chosenEnvironmentIds = selectedSidebarMachineIds(
+    machineScopeItems,
+    persistedEnvironmentScopeId,
   );
   const allProjectSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
   const allProjectConfigsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);

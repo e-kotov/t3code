@@ -1265,7 +1265,7 @@
     "apps/server/src/workspace/TaskFolders.ts": 54,
     "apps/server/src/workspace/WorkspaceEntries.test.ts": 50,
     "apps/server/src/workspace/WorkspaceEntries.ts": 51,
-    "apps/server/src/workspace/WorkspaceFileSystem.test.ts": 40,
+    "apps/server/src/workspace/WorkspaceFileSystem.test.ts": 43,
     "apps/server/src/workspace/WorkspaceSearchIndex.test.ts": 20,
     "apps/server/src/workspace/WorkspaceSearchIndex.ts": 99,
     "apps/server/src/workspace/effectRealPath.test.ts": 47,

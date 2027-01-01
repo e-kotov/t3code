@@ -22,6 +22,9 @@ import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 
+const decodeProjectReadFileInput = Schema.decodeEffect(ProjectReadFileInput);
+const decodeProjectWriteFileInput = Schema.decodeEffect(ProjectWriteFileInput);
+
 const whitespaceFilePaths =
   HostProcess.Platform.defaultValue() === "win32"
     ? [" report.txt"]
@@ -479,12 +482,12 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
         );
         yield* writeTextFile(sibling, "plan.md", "ordinary");
         yield* writeTextFile(cwd, "plan.md", "whitespace");
-        const read = yield* Schema.decodeUnknownEffect(ProjectReadFileInput)({
+        const read = yield* decodeProjectReadFileInput({
           cwd,
           relativePath: "plan.md",
         });
         expect((yield* workspaceFileSystem.readFile(read)).contents).toBe("whitespace");
-        const write = yield* Schema.decodeUnknownEffect(ProjectWriteFileInput)({
+        const write = yield* decodeProjectWriteFileInput({
           cwd,
           relativePath: "plan.md",
           contents: "edited",
@@ -492,7 +495,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
         yield* workspaceFileSystem.writeFile(write);
         expect(yield* fileSystem.readFileString(path.join(cwd, "plan.md"))).toBe("edited");
         expect(yield* fileSystem.readFileString(path.join(sibling, "plan.md"))).toBe("ordinary");
-        const traversal = yield* Schema.decodeUnknownEffect(ProjectWriteFileInput)({
+        const traversal = yield* decodeProjectWriteFileInput({
           cwd,
           relativePath: "../subrepo/plan.md",
           contents: "nope",
