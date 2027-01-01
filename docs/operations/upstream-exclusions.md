@@ -5196,3 +5196,29 @@ All four commits accounted for: all seven changed paths integrated verbatim, no 
 - `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
 
 One commit accounted for: one explicit hold.
+
+## Range 37: adbfb095…99b12c10 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/adbfb095bedc1a5977de1d4121886e6cd39270e9...99b12c103209ec8aae42bd07cff4f7c4d14f41cb)
+
+### Integrated behavior
+
+- [99b12c10](https://github.com/pingdotgg/t3code/commit/99b12c103209ec8aae42bd07cff4f7c4d14f41cb) — retain horizontal scroll position for table previews using the existing scoped, bounded position memory.
+
+### Excluded behavior
+
+#### [40ddb7aa](https://github.com/pingdotgg/t3code/commit/40ddb7aa7eea89f6e4aefa4dae6ba2f19d9dbc2b) — Nitro links to folders (#70515)
+
+**Excluded.** A linked absolute directory becomes the cwd for listing, search and recursive opens, which requires explicit proof of workspace authorization and machine isolation rather than broadening the fork's existing file routing. Verify same-machine and linked-environment workspace containment, symlink/parent traversal, read-denied and no hidden probes; the fork's path/import/footer context also differs.
+
+- `apps/mobile-nitro/src/features/files/FileScreen.tsx`
+- `apps/mobile-nitro/src/features/files/FilesScreen.tsx`
+
+#### [d04c19ed](https://github.com/pingdotgg/t3code/commit/d04c19ed666ef3c8d4b6ae3a2afa14a6b0cc69bb) — preserve task checkboxes when pasting plain text (#70588)
+
+**Excluded.** The shared listPaste module depends on a previously held editor refactor and is absent. Adapt the fork's existing implementation as a coherent source/test change, covering checked/unchecked, replace/empty, multiline trailing-newline, IME and citation regressions.
+
+- `apps/web/src/components/ComposerPromptEditorTiptap.input.browser.test.tsx`
+- `packages/client-runtime/src/composerEditor/listPaste.ts`
+
+All three commits accounted for: one integrated, two explicit holds.
