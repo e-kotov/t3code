@@ -15,6 +15,7 @@ import {
   useEffect,
   useEffectEvent,
   useState,
+  useRef,
   type Dispatch,
   type ReactNode,
   type RefObject,
@@ -24,15 +25,39 @@ import {
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { environmentCatalog } from "../../connection/catalog";
-import { forkDesktopTrafficAvailable, forkTrafficCounter } from "../../connection/forkTraffic";
+import {
+  forkDesktopTrafficAvailable,
+  forkTrafficCounter,
+  forkTrafficHistory,
+} from "../../connection/forkTraffic";
+import type { TrafficHistoryRead } from "../../connection/forkTrafficHistory";
+import { type Filters, safeId, oldestBucket } from "../../connection/forkTrafficHistoryModel";
+import { environmentProjects } from "../../state/projects";
+import { PROVIDER_PRESENTATION, PROVIDER_ORDER } from "./usageProviders";
+import { ForkTrafficOverview } from "./ForkTrafficOverview";
+import { RefreshIcon } from "../ui/refresh-icon";
+import { Button } from "../ui/button";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import {
+  WorkspaceBreadcrumb,
+  WorkspaceBreadcrumbItem,
+  WorkspaceBreadcrumbSeparator,
+} from "../WorkspaceBreadcrumb";
+import { formatDayShort, makeWindow } from "@t3tools/shared/usageFormat";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { usePrimarySettings } from "../../hooks/useSettings";
+import { textDirection } from "../../textDirection";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { AppRouteModalClose } from "../AppRouteModal";
 import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
-import { METRIC_OPTIONS, resolveUsageShortcut, type UsageMetric } from "./usageShortcuts";
+import {
+  METRIC_OPTIONS,
+  WINDOW_OPTIONS,
+  resolveUsageShortcut,
+  type UsageMetric,
+} from "./usageShortcuts";
 import {
   readUsagePagePreferences,
   saveUsagePagePreferences,
@@ -41,6 +66,10 @@ import {
 
 /** Presentation capability; transport measurement remains independently desktop-gated. */
 export const ForkTrafficCapability = createContext(forkDesktopTrafficAvailable);
+export const ForkTrafficHistorySource = createContext<Pick<
+  NonNullable<typeof forkTrafficHistory>,
+  "read"
+> | null>(forkTrafficHistory);
 
 type UsagePreferenceState = readonly [
   UsagePagePreferences,
@@ -292,16 +321,71 @@ function ForkTrafficPage({
   readonly actionsRef: RefObject<DialogPrimitive.Root.Actions | null>;
 }) {
   const gt = useGT();
+  const locale = useLocale();
   const m = useMessages();
+  const [preferences, setPreferences] = useForkUsagePrefs();
+  const { windowDays } = preferences;
+  const source = use(ForkTrafficHistorySource);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  const projects = useAtomValue(environmentProjects.projectsAtom);
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const [filters, setFilters] = useState<Filters>({});
+  const [history, setHistory] = useState<{
+    days: typeof windowDays;
+    result: TrafficHistoryRead;
+  } | null>(null);
+  const [historyError, setHistoryError] = useState(false);
+  const fallback = !source || historyError;
+  const [refreshing, setRefreshing] = useState(false);
   const [snapshot, setSnapshot] = useState(forkTrafficCounter.snapshot);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sample local totals only while this page is mounted, not for each WebSocket frame
+  const [readAt, setReadAt] = useState(() => Date.now());
+  const readNow = useRef<() => void>(() => undefined);
+  const selectPeriod = (days: UsagePagePreferences["windowDays"]) => {
+    setPreferences((current) => ({ ...current, windowDays: days }));
+    saveUsagePagePreferences({ windowDays: days });
+  };
+
+  // A single local read in flight. Changing period or closing the pane invalidates older replies.
+  // Local counters continue in the renderer; the pane never opens usage or history RPCs.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- read the local history periodically only while Traffic is visible
   useEffect(() => {
-    const timerId = window.setInterval(() => setSnapshot(forkTrafficCounter.snapshot()), 1_000);
-    return () => window.clearInterval(timerId);
-  }, []);
+    let cancelled = false;
+    let inFlight = false;
+    const read = () => {
+      setSnapshot(forkTrafficCounter.snapshot());
+      setReadAt(Date.now());
+      if (!source || inFlight) return;
+      inFlight = true;
+      setRefreshing(true);
+      void source
+        .read(windowDays)
+        .then(
+          (result) => {
+            if (!cancelled) {
+              setHistory({ days: windowDays, result });
+              setHistoryError(false);
+            }
+          },
+          () => {
+            if (!cancelled) setHistoryError(true);
+          },
+        )
+        .finally(() => {
+          inFlight = false;
+          if (!cancelled) setRefreshing(false);
+        });
+    };
+    readNow.current = read;
+    read();
+    const timerId = window.setInterval(read, 3_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timerId);
+      readNow.current = () => undefined;
+    };
+  }, [source, windowDays]);
+
   const onUsageKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||
@@ -320,52 +404,310 @@ function ForkTrafficPage({
       return;
     }
     const option = METRIC_OPTIONS.find((candidate) => candidate.command === command);
-    if (option === undefined) return;
+    const period = WINDOW_OPTIONS.find((candidate) => candidate.command === command);
+    if (!option && (!period || fallback)) return;
     event.preventDefault();
     event.stopPropagation();
-    onMetric(option.value);
+    if (option) onMetric(option.value);
+    if (period && !fallback) selectPeriod(period.days);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- usage route owns keyboard shortcuts while its traffic pane is active
   useEffect(() => {
     window.addEventListener("keydown", onUsageKeyDown, true);
     return () => window.removeEventListener("keydown", onUsageKeyDown, true);
   }, []);
+
   const environmentLabels = new Map<string, string>();
   for (const [id, entry] of catalog.entries) environmentLabels.set(id, entry.target.label);
+  const projectLabels = new Map<string, { project: string; machine: string }>();
+  for (const project of projects) {
+    const environment = safeId(project.environmentId);
+    const id = safeId(project.id);
+    if (environment && id)
+      projectLabels.set(`${environment}/${id}`, {
+        project: project.title,
+        machine: environmentLabels.get(environment) ?? environment,
+      });
+  }
+  const shown = history?.days === windowDays ? history.result : null;
+  const machines = new Set<string>();
+  for (const [id, entry] of catalog.entries)
+    if (entry.target._tag !== "PrimaryConnectionTarget" && safeId(id)) machines.add(id);
+  for (const bucket of shown?.buckets ?? [])
+    for (const row of bucket.rows) if (safeId(row.machine)) machines.add(row.machine);
+  if (filters.machine) machines.add(filters.machine);
+  const selectedHarness = PROVIDER_ORDER.find((provider) => provider === filters.harness);
+  const dataNow = shown?.updatedAt ?? readAt;
+  const selectedWindow = makeWindow(
+    windowDays,
+    new Date(dataNow),
+    windowDays === 1 ? "hour" : "day",
+  );
+  const periodLabel =
+    windowDays === 1
+      ? gt`${{ start: formatDateTimeTimestamp(new Date(oldestBucket(dataNow, "hour")).toISOString(), timestampFormat) }} to ${{ end: formatDateTimeTimestamp(new Date(dataNow).toISOString(), timestampFormat) }}`
+      : gt`${{ start: formatDayShort(selectedWindow.sinceDay, locale) }} to ${{ end: formatDayShort(selectedWindow.untilDay, locale) }}`;
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b ps-5 pe-2">
-        <h1 className="me-auto">
-          <T>Usage</T>
-        </h1>
-        <ToggleGroup
-          aria-label={gt`Usage metric`}
-          variant="segmented"
-          value={["traffic"]}
-          onValueChange={(next) => {
-            const option = METRIC_OPTIONS.find((candidate) => candidate.value === next[0]);
-            if (option !== undefined) onMetric(option.value);
-          }}
-        >
-          {METRIC_OPTIONS.map((option) => (
-            <Toggle key={option.value} value={option.value}>
-              {m(option.label)}
-            </Toggle>
-          ))}
-          <Toggle value="traffic">
-            <T>Traffic</T>
-          </Toggle>
-        </ToggleGroup>
+      <header className="@container/usage-header flex min-h-12 shrink-0 flex-wrap items-center gap-1 border-b ps-5 pe-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 py-2">
+          <WorkspaceBreadcrumb ariaLabel={gt`Usage breadcrumb`}>
+            <WorkspaceBreadcrumbItem>
+              <h1>
+                <T>Usage</T>
+              </h1>
+            </WorkspaceBreadcrumbItem>
+            <WorkspaceBreadcrumbSeparator />
+            <WorkspaceBreadcrumbItem className="min-w-10 shrink">
+              <Select
+                value={fallback ? "" : (filters.machine ?? "")}
+                disabled={fallback}
+                onValueChange={(value) => {
+                  setFilters((current) => {
+                    const { machine: _old, ...rest } = current;
+                    return value ? { ...rest, machine: value } : rest;
+                  });
+                }}
+              >
+                <SelectTrigger
+                  aria-label={gt`Traffic environment`}
+                  size="compact"
+                  variant="ghost"
+                  className="w-auto min-w-0 max-w-36"
+                >
+                  <SelectValue>
+                    {!fallback && filters.machine ? (
+                      <bdi
+                        dir={textDirection(
+                          environmentLabels.get(filters.machine) ?? filters.machine,
+                        )}
+                      >
+                        {environmentLabels.get(filters.machine) ?? filters.machine}
+                      </bdi>
+                    ) : (
+                      gt`All environments`
+                    )}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup alignItemWithTrigger={false}>
+                  <SelectItem value="">{gt`All environments`}</SelectItem>
+                  {[...machines].map((id) => (
+                    <SelectItem key={id} value={id}>
+                      <bdi dir={textDirection(environmentLabels.get(id) ?? id)}>
+                        {environmentLabels.get(id) ?? id}
+                      </bdi>
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </WorkspaceBreadcrumbItem>
+            <WorkspaceBreadcrumbSeparator />
+            <WorkspaceBreadcrumbItem className="min-w-10 shrink" current>
+              <Select
+                value={fallback ? "" : (filters.harness ?? "")}
+                disabled={fallback}
+                onValueChange={(value) => {
+                  setFilters((current) => {
+                    const { harness: _old, ...rest } = current;
+                    return value ? { ...rest, harness: value } : rest;
+                  });
+                }}
+              >
+                <SelectTrigger
+                  aria-label={gt`Traffic harness`}
+                  size="compact"
+                  variant="ghost"
+                  className="w-auto min-w-0 max-w-36"
+                >
+                  <SelectValue>
+                    {!fallback && selectedHarness
+                      ? PROVIDER_PRESENTATION[selectedHarness].label
+                      : gt`All harnesses`}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup alignItemWithTrigger={false}>
+                  <SelectItem value="">{gt`All harnesses`}</SelectItem>
+                  {PROVIDER_ORDER.map((provider) => (
+                    <SelectItem key={provider} value={provider}>
+                      {PROVIDER_PRESENTATION[provider].label}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </WorkspaceBreadcrumbItem>
+          </WorkspaceBreadcrumb>
+          <span className="hidden min-w-0 truncate text-xs text-muted-foreground @7xl/usage-header:block">
+            {fallback ? gt`Current window only` : periodLabel}
+          </span>
+          <div className="ms-auto hidden shrink-0 flex-wrap items-center justify-end gap-2 @4xl/usage-header:flex">
+            {!fallback ? (
+              <ToggleGroup
+                aria-label={gt`Usage period`}
+                variant="segmented"
+                value={[String(windowDays)]}
+                onValueChange={(next) => {
+                  const option = WINDOW_OPTIONS.find(
+                    (candidate) => String(candidate.days) === next[0],
+                  );
+                  if (option) selectPeriod(option.days);
+                }}
+              >
+                {WINDOW_OPTIONS.map((option) => (
+                  <Toggle
+                    key={option.days}
+                    value={String(option.days)}
+                    title={
+                      option.days === 1 ? gt`Current and previous 23 hourly buckets` : undefined
+                    }
+                  >
+                    {m(option.label)}
+                  </Toggle>
+                ))}
+              </ToggleGroup>
+            ) : null}
+            <ToggleGroup
+              aria-label={gt`Usage metric`}
+              variant="segmented"
+              value={["traffic"]}
+              onValueChange={(next) => {
+                const option = METRIC_OPTIONS.find((candidate) => candidate.value === next[0]);
+                if (option) onMetric(option.value);
+              }}
+            >
+              {METRIC_OPTIONS.map((option) => (
+                <Toggle key={option.value} value={option.value}>
+                  {m(option.label)}
+                </Toggle>
+              ))}
+              <Toggle value="traffic">
+                <T>Traffic</T>
+              </Toggle>
+            </ToggleGroup>
+            <Button
+              onClick={() => readNow.current()}
+              aria-label={gt`Refresh traffic`}
+              aria-busy={refreshing}
+              disabled={refreshing}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <RefreshIcon size="sm" refreshing={refreshing} />
+            </Button>
+          </div>
+          <div className="ms-auto flex shrink-0 items-center gap-1 @4xl/usage-header:hidden">
+            {!fallback ? (
+              <Select
+                value={String(windowDays)}
+                onValueChange={(value) => {
+                  const option = WINDOW_OPTIONS.find(
+                    (candidate) => String(candidate.days) === value,
+                  );
+                  if (option) selectPeriod(option.days);
+                }}
+              >
+                <SelectTrigger
+                  aria-label={gt`Usage period`}
+                  size="compact"
+                  variant="ghost"
+                  className="w-auto min-w-0"
+                >
+                  <SelectValue>
+                    {m(WINDOW_OPTIONS.find((option) => option.days === windowDays)!.label)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {WINDOW_OPTIONS.map((option) => (
+                    <SelectItem key={option.days} value={String(option.days)}>
+                      {m(option.label)}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            ) : null}
+            <Select<UsageMetric | "traffic">
+              value="traffic"
+              onValueChange={(value) => {
+                if (value !== null && value !== "traffic") onMetric(value);
+              }}
+            >
+              <SelectTrigger
+                aria-label={gt`Usage metric`}
+                size="compact"
+                variant="ghost"
+                className="w-auto min-w-0"
+              >
+                <SelectValue>{gt`Traffic`}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {METRIC_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {m(option.label)}
+                  </SelectItem>
+                ))}
+                <SelectItem value="traffic">
+                  <T>Traffic</T>
+                </SelectItem>
+              </SelectPopup>
+            </Select>
+            <Button
+              onClick={() => readNow.current()}
+              aria-label={gt`Refresh traffic`}
+              aria-busy={refreshing}
+              disabled={refreshing}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <RefreshIcon size="sm" refreshing={refreshing} />
+            </Button>
+          </div>
+        </div>
         <AppRouteModalClose />
       </header>
       <div className="min-h-0 min-w-0 flex-1">
         <ScrollArea observeContent>
           <WorkspacePageContainer width="wide">
-            <ForkTrafficSummary
-              snapshot={snapshot}
-              environmentLabels={environmentLabels}
-              timestampFormat={timestampFormat}
-            />
+            {fallback ? (
+              <p role="status" className="text-sm text-destructive">
+                <T>
+                  Local traffic history is unavailable. Showing unfiltered current-window counters;
+                  historical periods and filters do not apply.
+                </T>
+              </p>
+            ) : null}
+            {source && !historyError ? (
+              shown ? (
+                <>
+                  <h2 className="sr-only">
+                    <T>Traffic</T>
+                  </h2>
+                  <ForkTrafficOverview
+                    buckets={shown.buckets}
+                    days={windowDays}
+                    updatedAt={shown.updatedAt}
+                    incomplete={shown.incomplete}
+                    filters={filters}
+                    machineLabels={environmentLabels}
+                    projectLabels={projectLabels}
+                    timestampFormat={timestampFormat}
+                  />
+                </>
+              ) : (
+                <>
+                  <h2 className="sr-only">
+                    <T>Traffic</T>
+                  </h2>
+                  <p aria-live="polite" className="text-sm text-muted-foreground">
+                    <T>Reading local traffic history…</T>
+                  </p>
+                </>
+              )
+            ) : (
+              <ForkTrafficSummary
+                snapshot={snapshot}
+                environmentLabels={environmentLabels}
+                timestampFormat={timestampFormat}
+              />
+            )}
           </WorkspacePageContainer>
         </ScrollArea>
       </div>

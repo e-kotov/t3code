@@ -40,6 +40,7 @@ import { environmentSession } from "./session";
 import {
   forkDesktopTrafficAvailable,
   createForkTrafficOrdinaryStateAtom,
+  createForkTrafficMetadataStateAtom,
   forkTrafficKeepAliveReader,
 } from "../connection/forkTraffic";
 
@@ -57,8 +58,11 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
   environmentShell.commandHistoryAtom,
 );
 const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRuntime);
+const observedThreadStateAtom = forkDesktopTrafficAvailable
+  ? createForkTrafficMetadataStateAtom(environmentThreads.stateAtom)
+  : environmentThreads.stateAtom;
 export const environmentThreadStateAtom = forkDesktopTrafficAvailable
-  ? createForkTrafficOrdinaryStateAtom(environmentThreads.stateAtom)
+  ? createForkTrafficOrdinaryStateAtom(observedThreadStateAtom)
   : environmentThreads.stateAtom;
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   environmentThreadStateAtom,
@@ -243,7 +247,7 @@ export function createRunningThreadKeepAliveAtom<E>(input: {
 export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   environmentIdsAtom: createLocalKeepAliveEnvironmentIdsAtom(environmentCatalog.catalogValueAtom),
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
-  stateAtom: environmentThreads.stateAtom,
+  stateAtom: observedThreadStateAtom,
   ...(forkDesktopTrafficAvailable ? { observeKeepAlive: forkTrafficKeepAliveReader } : {}),
 });
 
@@ -255,7 +259,7 @@ export const remoteRunningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom
     sessionStateAtom: environmentSession.sessionStateAtom,
   }),
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
-  stateAtom: environmentThreads.stateAtom,
+  stateAtom: observedThreadStateAtom,
   ...(forkDesktopTrafficAvailable ? { observeKeepAlive: forkTrafficKeepAliveReader } : {}),
 });
 

@@ -557,3 +557,61 @@ it.effect(
       });
     }),
 );
+
+it("reports separate physical receipt corrections to history, preserving split marker and unknown frames", () => {
+  const readers = createForkTrafficReadership();
+  const counter = createForkTrafficCounter(0);
+  const receipts: Array<{
+    bytes: number;
+    classified: number;
+    category?: string;
+    project?: string;
+  }> = [];
+  let metadataVersion = 0;
+  const socket = createForkSocketAttribution("remote", {
+    ...readers,
+    classifyReceived: counter.classifyReceived,
+    metadataVersion: () => metadataVersion,
+    threadMetadata: () => ({ harness: "codex", project: "project-a" }),
+    observePhysicalReceived: (_environment, bytes) => {
+      const row = { bytes, classified: 0 } as (typeof receipts)[number];
+      receipts.push(row);
+      return (amount, category, meta) => {
+        row.classified += amount;
+        row.category = category;
+        if (meta?.project) row.project = meta.project;
+      };
+    },
+  });
+  const release = readers.retain("remote", "thread", "keepAlive");
+  socket.encoded({
+    _tag: "Request",
+    id: "1",
+    tag: ORCHESTRATION_V2_WS_METHODS.subscribeThread,
+    payload: { threadId: "thread" },
+  });
+  const chunk = { _tag: "Chunk", requestId: "1" };
+  const receive = (wire: string, decoded: string, messages: readonly unknown[]) => {
+    const bytes = socketPayloadBytes(wire);
+    counter.record("remote", "received", bytes);
+    socket.received(wire, bytes);
+    socket.decoded(decoded, messages);
+  };
+  receive("\u001eé", '{"_tag":"Pong"}', [{ _tag: "Pong" }]);
+  receive("😀", "é😀", [chunk]);
+  expect(receipts.slice(0, 2)).toEqual([
+    { bytes: 3, classified: 2, category: "backgroundOnly", project: "project-a" },
+    { bytes: 4, classified: 4, category: "backgroundOnly", project: "project-a" },
+  ]);
+  counter.record("remote", "received", 3);
+  socket.received("abc", 3);
+  metadataVersion++;
+  socket.decoded("abc", [chunk]);
+  expect(receipts[2]).toEqual({ bytes: 3, classified: 3, category: "backgroundOnly" });
+  socket.disable();
+  receive("z", "z", [chunk]);
+  expect(receipts[3]).toEqual({ bytes: 1, classified: 0 });
+  expect(counter.snapshot().total.received).toBe(11n);
+  expect(counter.snapshot().received.total.backgroundOnly).toBe(9n);
+  release();
+});
