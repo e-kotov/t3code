@@ -90,6 +90,7 @@ describe("classifyChangedFile", () => {
     ["spec/models/user_spec_helper.rb", "tests"],
     ["spec/openapi.yaml", "code"],
     ["spec/dummy/spec/openapi.yaml", "tests"],
+    ["spec/swagger.json", "code"],
     ["spec/service-openapi.JSON", "code"],
     ["test/spec/openapi.yaml", "tests"],
     ["spec/fixtures/openapi.yaml", "mocks"],

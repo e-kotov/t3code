@@ -15,8 +15,10 @@ import {
   useEffect,
   useEffectEvent,
   useState,
+  type Dispatch,
   type ReactNode,
   type RefObject,
+  type SetStateAction,
 } from "react";
 
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
@@ -42,7 +44,7 @@ export const ForkTrafficCapability = createContext(forkDesktopTrafficAvailable);
 
 type UsagePreferenceState = readonly [
   UsagePagePreferences,
-  (preferences: UsagePagePreferences) => void,
+  Dispatch<SetStateAction<UsagePagePreferences>>,
 ];
 const ForkUsagePreferences = createContext<UsagePreferenceState | null>(null);
 
@@ -64,9 +66,8 @@ export function ForkUsageTrafficSwitch({
   const [traffic, setTraffic] = useState(false);
   const [preferences, setPreferences] = useState(readUsagePagePreferences);
   const returnToMetric = (metric: UsageMetric) => {
-    const next = { ...preferences, metric };
-    setPreferences(next);
-    saveUsagePagePreferences(next);
+    setPreferences((current) => ({ ...current, metric }));
+    saveUsagePagePreferences({ metric });
     setTraffic(false);
   };
   // The pane switch survives either pane's unmount, even when persistence fails.

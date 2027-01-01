@@ -322,7 +322,15 @@ describe("GitHub repository page URLs", () => {
     );
     expect(repositoryUrl("https://github.com/o/r.git?ref=main")).toBe("https://github.com/o/r.git");
     expect(repositoryUrl("https://github.com/o/r/pulls")).toBe("https://github.com/o/r");
-    for (const page of ["rules", "contributors"]) {
+    for (const page of [
+      "rules",
+      "contributors",
+      "archive/refs/heads/main.zip",
+      "tarball/main",
+      "zipball/main",
+      "releases.atom",
+      "tags.atom",
+    ]) {
       expect(repositoryUrl(`https://github.com/o/r/${page}`), page).toBe("https://github.com/o/r");
       expect(repositoryUrl(`https://github.com/settings/r/${page}`), page).toBeNull();
       expect(repositoryUrl(`https://github.com/o%2Fr/r/${page}`), page).toBeNull();

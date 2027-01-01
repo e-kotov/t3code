@@ -13,6 +13,7 @@ const {
   onceMock,
   mkdirSyncMock,
   writeFileSyncMock,
+  renameSyncMock,
   copyFileSyncMock,
   execFileSyncMock,
   readFileSyncMock,
@@ -27,6 +28,7 @@ const {
   onceMock: vi.fn<(event: string, callback: () => void) => void>(),
   mkdirSyncMock: vi.fn(),
   writeFileSyncMock: vi.fn(),
+  renameSyncMock: vi.fn(),
   copyFileSyncMock: vi.fn(),
   execFileSyncMock: vi.fn(),
   readFileSyncMock: vi.fn(),
@@ -58,6 +60,7 @@ vi.mock("node:fs", () => ({
   existsSync: () => false,
   mkdirSync: mkdirSyncMock,
   writeFileSync: writeFileSyncMock,
+  renameSync: renameSyncMock,
   copyFileSync: copyFileSyncMock,
   symlinkSync: symlinkSyncMock,
   readlinkSync: readlinkSyncMock,
@@ -80,6 +83,7 @@ describe("DesktopPreReadyPlatform", () => {
     onceMock.mockReset();
     mkdirSyncMock.mockReset();
     writeFileSyncMock.mockReset();
+    renameSyncMock.mockReset();
     copyFileSyncMock.mockReset();
     execFileSyncMock.mockReset();
     readFileSyncMock.mockReset().mockReturnValue("{}");
@@ -131,6 +135,7 @@ describe("DesktopPreReadyPlatform", () => {
     getSwitchValueMock.mockReturnValue("");
     let desktopName = "t3code.desktop";
     let desktopEntry = previousEntry;
+    let stagedEntry: string | undefined;
     let iconInstalled = false;
     let handler: string | undefined;
     const iconSource = "/tmp/.mount_T3/resources/app.asar/apps/desktop/prod-resources/icon.png";
@@ -144,9 +149,12 @@ describe("DesktopPreReadyPlatform", () => {
       desktopName = name;
     });
     writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
-      if (path === "/xdg/applications/com.t3tools.T3Code.desktop") desktopEntry = String(contents);
+      if (path.endsWith(".tmp")) stagedEntry = String(contents);
       if (path === "/xdg/com.t3tools.T3Code/open-url") handler = String(contents);
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
+    });
+    renameSyncMock.mockImplementation((_from: string, to: string) => {
+      if (to === "/xdg/applications/com.t3tools.T3Code.desktop") desktopEntry = stagedEntry;
     });
 
     return Effect.scoped(
@@ -202,6 +210,13 @@ describe("DesktopPreReadyPlatform", () => {
       writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
         files.set(path, String(contents));
       });
+      renameSyncMock.mockImplementation((from: string, to: string) => {
+        const value = files.get(from);
+        if (value !== undefined) {
+          files.set(to, value);
+          files.delete(from);
+        }
+      });
 
       return Effect.scoped(
         Effect.gen(function* () {
@@ -247,7 +262,7 @@ describe("DesktopPreReadyPlatform", () => {
             Layer.provide(DesktopConfig.layerTest({ XDG_DATA_HOME: "/xdg" })),
           ),
         );
-        const entry = writeFileSyncMock.mock.calls.find(([path]) => path.endsWith(".desktop"))?.[1];
+        const entry = writeFileSyncMock.mock.calls.find(([path]) => path.endsWith(".tmp"))?.[1];
         assert.include(String(entry), "Exec=/xdg/com.t3tools.T3Code/t3code %U");
       }),
     ).pipe(
@@ -273,10 +288,10 @@ describe("DesktopPreReadyPlatform", () => {
             Layer.provide(DesktopConfig.layerTest({ XDG_DATA_HOME: "data" })),
           ),
         );
-        const entryPath = writeFileSyncMock.mock.calls.find(([path]) =>
-          path.endsWith(".desktop"),
-        )?.[0];
-        assert.equal(entryPath, "/home/alice/.local/share/applications/com.t3tools.T3Code.desktop");
+        assert.equal(
+          renameSyncMock.mock.calls[0]?.[1],
+          "/home/alice/.local/share/applications/com.t3tools.T3Code.desktop",
+        );
       }),
     ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
   });
