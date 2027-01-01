@@ -687,6 +687,26 @@ async function focusAt(editor: Editor, position: number | "end") {
   vi.runOnlyPendingTimers();
 }
 
+it.each([true, false])(
+  "keeps a terminal blank paragraph on forward Delete (rich text: %s)",
+  async (richTextEnabled) => {
+    await using screen = await mountEditor("First", richTextEnabled);
+    const { editor } = screen;
+    await focusAt(editor, "end");
+    await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
+    await vi.waitFor(() => expect(editor.state.doc.childCount).toBe(2));
+    expect(editor.state.doc.lastChild?.textContent).toBe("");
+    const before = editor.state.doc.toJSON();
+    const caret = editor.state.selection.head;
+    await userEvent.keyboard("{Delete}{Delete}");
+    expect(editor.state.doc.toJSON()).toEqual(before);
+    expect(editor.state.selection.head).toBe(caret);
+    await userEvent.keyboard("X");
+    await vi.waitFor(() => expect(editor.state.doc.lastChild?.textContent).toBe("X"));
+    expect(editor.state.doc.childCount).toBe(2);
+  },
+);
+
 describe("Markdown markers around styled text", () => {
   it.each([
     {

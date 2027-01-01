@@ -2110,6 +2110,28 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
+  it.effect.each([false, true])(
+    "does not look up a local unpublished branch (dot remote: %s)",
+    (dotRemote) =>
+      Effect.gen(function* () {
+        const repoDir = yield* makeTempDir("t3code-git-manager-");
+        yield* initRepo(repoDir);
+        const remoteDir = yield* createBareRemote();
+        yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+        yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
+        yield* runGit(repoDir, ["checkout", "-b", "feature/local-only"]);
+        if (dotRemote) {
+          yield* runGit(repoDir, ["config", "branch.feature/local-only.remote", "."]);
+          yield* runGit(repoDir, ["config", "branch.feature/local-only.merge", "refs/heads/main"]);
+        }
+        const { manager, providerCalls } = yield* makeManager({});
+        expect(
+          yield* manager.branchPullRequest({ cwd: repoDir, branch: "feature/local-only" }),
+        ).toBeNull();
+        expect(listed(providerCalls)).toHaveLength(0);
+      }),
+  );
+
   it.effect("branch PR lookup in a fork checkout follows the branch's own published ref", () =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("t3code-git-manager-");
