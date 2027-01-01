@@ -24,6 +24,41 @@ export function sidebarMachineScopeIds(value: SidebarMachineScope): readonly Env
   );
 }
 
+export function makeSidebarMachineScopeItems(
+  environments: readonly { readonly environmentId: EnvironmentId; readonly label: string }[],
+  allLabel: string,
+) {
+  return [
+    {
+      kind: "machine" as const,
+      value: "all-machines",
+      label: allLabel,
+      environmentId: null,
+    },
+    ...environments.map((environment) => ({
+      kind: "machine" as const,
+      value: `machine:${environment.environmentId}`,
+      label: environment.label,
+      environmentId: environment.environmentId,
+    })),
+  ];
+}
+
+export function selectedSidebarMachineIds(
+  machineScopeItems: ReturnType<typeof makeSidebarMachineScopeItems>,
+  scope: SidebarMachineScope,
+): readonly EnvironmentId[] {
+  const chosenEnvironmentScopes = machineScopeItems.filter(
+    (item) =>
+      item.kind === "machine" &&
+      item.environmentId !== null &&
+      sidebarMachineScopeIds(scope).includes(item.environmentId),
+  );
+  return chosenEnvironmentScopes.flatMap((item) =>
+    item.kind === "machine" && item.environmentId !== null ? [item.environmentId] : [],
+  );
+}
+
 export function toggleSidebarMachineScope(ids: readonly EnvironmentId[], id: EnvironmentId) {
   return ids.includes(id) ? ids.filter((candidate) => candidate !== id) : [...ids, id];
 }
