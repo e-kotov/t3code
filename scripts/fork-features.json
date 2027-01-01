@@ -381,6 +381,13 @@
       "tests": ["apps/mobile/src/features/settings/components/BranchNamingSettings.test.tsx"]
     },
     {
+      "id": "mobile-legacy-native-socket",
+      "group": "Devices and Android",
+      "summary": "retain native iOS WebSocket lifecycle and framing coverage while the upstream socket migration is held",
+      "readme": false,
+      "tests": ["apps/mobile/src/native/nativeWebSocket.ios.test.ts"]
+    },
+    {
       "id": "citations",
       "group": "Everyday tools",
       "summary": "assistant citations with in-place comments, Android passage reveal, and mobile table text selection",
