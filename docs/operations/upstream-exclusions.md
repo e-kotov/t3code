@@ -5397,3 +5397,33 @@ Both commits accounted for: two integrated, no new holds.
 - [7ff05f55](https://github.com/pingdotgg/t3code/commit/7ff05f556d75b9fee302f4ebf54fb25c0645f154) — refresh the Nitro PR review guide notice when its title, description or action changes; preserve retry and write-access guards.
 
 Both commits accounted for: two integrated, no new holds.
+
+## Range 49: 7ff05f55…a0010462 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/7ff05f556d75b9fee302f4ebf54fb25c0645f154...a001046277e0b6c602a79ca8067e5b04808ba3de)
+
+### Integrated behavior
+
+- [73d69616](https://github.com/pingdotgg/t3code/commit/73d696160608b3d6baa6ec1fdefa1a45e5af8143) — allow an explicitly requested preview recording when reading the overlay settings fails; default key and mouse overlays remain off, with existing capture permissions unchanged.
+- [a0010462](https://github.com/pingdotgg/t3code/commit/a001046277e0b6c602a79ca8067e5b04808ba3de) — pause cloud link state reads when the owning window is hidden, refresh on return, and continue reading while an explicit connection is pending. Preserve existing configuration and scope checks; no new tunnel, discovery or lifecycle action.
+
+Both commits accounted for: two integrated, no new holds.
+
+## Range 50: a0010462…dd61eb9d (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/a001046277e0b6c602a79ca8067e5b04808ba3de...dd61eb9db1f5f9bc246111a1ebe1d7028f18c97b)
+
+### Integrated behavior
+
+- [4546d06f](https://github.com/pingdotgg/t3code/commit/4546d06f68940a1f4e4e3191abfcdbd742353699) — unwrap the IPv6 hostname for the Electron development TCP readiness probe, without changing the dev server's binding or exposure.
+
+### Excluded behavior
+
+#### [dd61eb9d](https://github.com/pingdotgg/t3code/commit/dd61eb9db1f5f9bc246111a1ebe1d7028f18c97b) — share Cursor SDK platforms for workspace model catalog caching (#70693)
+
+**Excluded.** The platform promise is keyed by workspace/store lease, not verified account or credential identity, and cached catalogs lack an explicit freshness/invalidation contract. A shared pending platform creation may race interrupted lease disposal; the upstream source also presupposes previously held fork-agent resumption. Verify account-specific catalog isolation and SDK credential behavior, rejection/retry and cancellation/disposal synchronization, freshness, and preserve the fork's current lifecycle before integration.
+
+- `packages/provider-cursor/src/server/CursorAgentSdk.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdk.test.ts`
+
+Both commits accounted for: one integrated, one explicit hold.
