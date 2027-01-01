@@ -21,7 +21,7 @@ import * as ConnectionPlatform from "./platform";
 import {
   forkDesktopTrafficAvailable,
   forkTrafficAttribution,
-  forkTrafficCounter,
+  forkTrafficRecordSocket,
 } from "./forkTraffic";
 
 /** Only the local machine's environment feeds theme palettes; skip remote theme streams unless local is off and host lookup runs asynchronously. */
@@ -71,7 +71,7 @@ const layerProvidedClientConnection = layerClientState.pipe(
       ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
       pingInterval: "10 seconds",
       ...(forkDesktopTrafficAvailable
-        ? { onForkSocketTraffic: forkTrafficCounter.record, forkTrafficAttribution }
+        ? { onForkSocketTraffic: forkTrafficRecordSocket, forkTrafficAttribution }
         : {}),
     }),
   ),

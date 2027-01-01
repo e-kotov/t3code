@@ -288,7 +288,23 @@ export function createForkTrafficReadership(maxEntries = 4096) {
   };
 }
 
+export type ForkTrafficThreadMetadata = Readonly<{ project?: string; harness?: string }>;
+export type ForkTrafficReceipt = (
+  bytes: number,
+  category: ForkTrafficCategory,
+  metadata?: ForkTrafficThreadMetadata,
+) => void;
+
 export interface ForkTrafficAttribution {
+  readonly observePhysicalReceived?: (
+    environmentId: string,
+    bytes: number,
+  ) => ForkTrafficReceipt | undefined;
+  readonly metadataVersion?: () => number;
+  readonly threadMetadata?: (
+    environmentId: string,
+    threadId: string,
+  ) => ForkTrafficThreadMetadata | undefined;
   readonly version: () => number;
   readonly classifyThread: (environmentId: string, threadId: string) => ForkTrafficCategory;
   readonly classifyReceived: (
@@ -298,8 +314,18 @@ export interface ForkTrafficAttribution {
   ) => void;
 }
 
-type FrameMeta = { readonly bytes: number; readonly part: boolean; readonly version: number };
-type RequestKind = { readonly threadId: string } | "onDemand" | "otherRpc" | "unclassified";
+type FrameMeta = {
+  readonly bytes: number;
+  readonly part: boolean;
+  readonly version: number;
+  readonly history?: ForkTrafficReceipt;
+  readonly metadataVersion?: number;
+};
+type RequestKind =
+  | { readonly threadId: string; readonly kind: "subscribe" | "onDemand" }
+  | "onDemand"
+  | "otherRpc"
+  | "unclassified";
 const onDemandMethods: ReadonlySet<string> = new Set([
   ORCHESTRATION_V2_WS_METHODS.getThreadProjection,
   ORCHESTRATION_V2_WS_METHODS.getTurnItem,
@@ -329,6 +355,12 @@ export function createForkSocketAttribution(
   const requests = new Map<string | number, RequestKind>();
   let pendingBytes = 0;
   let pendingVersion: number | undefined;
+  let pendingHistory: Array<{
+    receipt: ForkTrafficReceipt;
+    bytes: number;
+    metadataVersion?: number;
+  }> = [];
+  let pendingHistoryOverflow = false;
   let enabled = true;
   const disable = () => {
     enabled = false;
@@ -336,17 +368,35 @@ export function createForkSocketAttribution(
     requests.clear();
     pendingBytes = 0;
     pendingVersion = undefined;
+    pendingHistory = [];
+    pendingHistoryOverflow = false;
   };
   return {
     disable,
     received(data: unknown, bytes: number) {
+      // Record the physical frame even if parser pairing has been disabled.
+      let history: ForkTrafficReceipt | undefined;
+      let metadataVersion: number | undefined;
+      try {
+        if (Number.isSafeInteger(bytes) && bytes > 0)
+          history = attribution.observePhysicalReceived?.(environmentId, bytes);
+        metadataVersion = attribution.metadataVersion?.();
+      } catch {
+        /* History must not affect the transport. */
+      }
       if (!enabled) return;
       if (typeof data !== "string" || queue.length >= 512) {
         disable();
         return;
       }
       try {
-        queue.push({ bytes, part: data.startsWith("\u001e"), version: attribution.version() });
+        queue.push({
+          bytes,
+          part: data.startsWith("\u001e"),
+          version: attribution.version(),
+          ...(history ? { history } : {}),
+          ...(metadataVersion !== undefined ? { metadataVersion } : {}),
+        });
       } catch {
         disable();
       }
@@ -373,9 +423,11 @@ export function createForkSocketAttribution(
         message.tag === ORCHESTRATION_V2_WS_METHODS.subscribeThread
           ? threadId === undefined
             ? "unclassified"
-            : { threadId }
+            : { threadId, kind: "subscribe" as const }
           : onDemandMethods.has(message.tag)
-            ? "onDemand"
+            ? threadId === undefined
+              ? "onDemand"
+              : { threadId, kind: "onDemand" as const }
             : "otherRpc";
       requests.set(message.id, kind);
     },
@@ -399,9 +451,26 @@ export function createForkSocketAttribution(
           return;
         }
         pendingVersion = version;
+        if (frame.history && !pendingHistoryOverflow) {
+          if (pendingHistory.length >= 512) {
+            pendingHistory = [];
+            pendingHistoryOverflow = true;
+          } else
+            pendingHistory.push({
+              receipt: frame.history,
+              bytes: Math.max(0, frame.bytes - 1),
+              ...(frame.metadataVersion !== undefined
+                ? { metadataVersion: frame.metadataVersion }
+                : {}),
+            });
+        }
         return;
       }
       const bytes = pendingBytes + frame.bytes;
+      const historyParts = pendingHistory;
+      const historyOverflow = pendingHistoryOverflow;
+      pendingHistory = [];
+      pendingHistoryOverflow = false;
       pendingBytes = 0;
       pendingVersion = undefined;
       const message = messages.length === 1 && isRecord(messages[0]) ? messages[0] : undefined;
@@ -417,10 +486,30 @@ export function createForkSocketAttribution(
           const category =
             typeof request === "string"
               ? request
-              : version === attribution.version()
-                ? attribution.classifyThread(environmentId, request.threadId)
-                : "unclassified";
+              : request.kind === "onDemand"
+                ? "onDemand"
+                : version === attribution.version()
+                  ? attribution.classifyThread(environmentId, request.threadId)
+                  : "unclassified";
           attribution.classifyReceived(environmentId, bytes, category);
+          // The existing physical total remains authoritative. Keep the split marker unknown,
+          // and attribute only receipts belonging to this exact verified envelope.
+          try {
+            const currentVersion = attribution.metadataVersion?.();
+            const metadata =
+              typeof request !== "string" &&
+              currentVersion !== undefined &&
+              frame.metadataVersion === currentVersion &&
+              !historyOverflow &&
+              historyParts.every((part) => part.metadataVersion === currentVersion)
+                ? attribution.threadMetadata?.(environmentId, request.threadId)
+                : undefined;
+            if (!historyOverflow)
+              for (const part of historyParts) part.receipt(part.bytes, category, metadata);
+            frame.history?.(frame.bytes, category, metadata);
+          } catch {
+            /* History must not affect transport. */
+          }
         }
       }
       for (const item of messages) {
@@ -472,10 +561,34 @@ export function createForkTrafficHttpFetch(
   fetch: typeof globalThis.fetch,
   classifyThread: ForkTrafficAttribution["classifyThread"],
   recordHttp: (environmentId: string, bytes: number, category: ForkTrafficCategory) => void,
+  history?: {
+    metadataVersion: () => number;
+    threadMetadata: (
+      environmentId: string,
+      threadId: string,
+    ) => ForkTrafficThreadMetadata | undefined;
+    recordHttp: (
+      environmentId: string,
+      bytes: number,
+      category: ForkTrafficCategory,
+      metadata?: ForkTrafficThreadMetadata,
+    ) => void;
+  },
 ): typeof globalThis.fetch {
   return (input, init) => {
+    let observedMetadataVersion: number | undefined;
+    try {
+      observedMetadataVersion = history?.metadataVersion();
+    } catch {
+      /* Optional metadata cannot disable byte counting. */
+    }
     let observation:
-      | { readonly environmentId: string; readonly category: ForkTrafficCategory }
+      | {
+          readonly environmentId: string;
+          readonly category: ForkTrafficCategory;
+          readonly threadId: string;
+          readonly metadataVersion?: number;
+        }
       | undefined;
     try {
       const fiber = Fiber.getCurrent();
@@ -489,12 +602,16 @@ export function createForkTrafficHttpFetch(
       ) {
         observation = {
           environmentId: scope.environmentId,
+          threadId: scope.threadId,
           category:
             scope.kind === "prefetch"
               ? "prefetch"
               : scope.kind === "history"
                 ? "onDemand"
                 : classifyThread(scope.environmentId, scope.threadId),
+          ...(observedMetadataVersion !== undefined
+            ? { metadataVersion: observedMetadataVersion }
+            : {}),
         };
       }
     } catch {
@@ -502,13 +619,26 @@ export function createForkTrafficHttpFetch(
     }
     const response = fetch(input, init);
     if (observation === undefined) return response;
-    const { environmentId, category } = observation;
+    const { environmentId, category, threadId, metadataVersion } = observation;
     return response.then((value) =>
       value.redirected
         ? value
-        : observeForkHttpBody(value, (bytes) =>
-            recordHttp(environmentId, bytes, value.ok ? category : "unclassified"),
-          ),
+        : observeForkHttpBody(value, (bytes) => {
+            const classified = value.ok ? category : "unclassified";
+            recordHttp(environmentId, bytes, classified);
+            try {
+              const metadata =
+                value.ok &&
+                history &&
+                metadataVersion !== undefined &&
+                metadataVersion === history.metadataVersion()
+                  ? history.threadMetadata(environmentId, threadId)
+                  : undefined;
+              history?.recordHttp(environmentId, bytes, classified, metadata);
+            } catch {
+              /* History must not affect response consumption. */
+            }
+          }),
     );
   };
 }
