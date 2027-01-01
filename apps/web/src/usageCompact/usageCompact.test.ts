@@ -9,6 +9,8 @@ import {
   groupUsageWindows,
 } from "./usageCompact";
 
+import { positiveTightest, quotaPercentLabel } from "./quotaDisplay";
+
 const now = Date.parse("2026-10-26T12:00:00Z");
 
 function account(driver: string, used: number, key = driver): LimitAccount {
@@ -596,5 +598,81 @@ describe("compact usage", () => {
       "Month (25k/1.3M)",
       "Week 2026",
     ]);
+  });
+});
+
+it("distinguishes confirmed lock from fractional daily quota even with an expired hour", () => {
+  const make = (usedPercent: number) => ({
+    id: UsageLimitSourceId.make("saia"),
+    key: "saia",
+    kind: "http" as const,
+    label: "SAIA",
+    checkedAt: "2026-10-26T11:59:00Z",
+    accounts: [],
+    quotaAccounts: [
+      {
+        id: "saia",
+        label: "SAIA",
+        windows: [
+          {
+            id: "hour",
+            kind: "other" as const,
+            label: "Hour",
+            usedPercent: 0,
+            resetsAt: "2026-10-26T11:00:00Z",
+          },
+          {
+            id: "day",
+            kind: "other" as const,
+            label: "Day",
+            usedPercent,
+            resetsAt: "2026-10-27T00:00:00Z",
+          },
+        ],
+      },
+    ],
+  });
+  expect(compactHttpQuotas([make(100)], now)[0]?.bars).toEqual([
+    { label: "1h", remaining: 0, blocked: true },
+    { label: "d", remaining: 0 },
+  ]);
+  expect(compactHttpQuotas([make(100)], now)[0]?.windows[0]).toMatchObject({
+    remainingPercent: 100,
+    shortReadingExpired: true,
+    blockedBy: "Day",
+  });
+  expect(compactHttpQuotas([make(99.6)], now)[0]?.bars).toEqual([
+    { label: "1h", remaining: 100 },
+    { label: "d", remaining: 0, positiveRemainder: true },
+  ]);
+  expect(compactHttpQuotas([make(1)], now)[0]?.bars).toEqual([
+    { label: "1h", remaining: 100 },
+    { label: "d", remaining: 99 },
+  ]);
+  expect(compactHttpQuotas([make(100)], Date.parse("2026-10-27T00:00:00Z"))[0]?.bars[0]).toEqual({
+    label: "1h",
+    remaining: 100,
+  });
+});
+
+describe("display quota percentages", () => {
+  it("keeps fractional and exhausted readings distinct, including used mode", () => {
+    expect(quotaPercentLabel(0, true)).toBe("<1%");
+    expect(quotaPercentLabel(0)).toBe("0%");
+    expect(quotaPercentLabel(0, true, true)).toBe(">99%");
+    expect(quotaPercentLabel(100)).toBe("100%");
+    expect(quotaPercentLabel(null)).toBe("?");
+    expect(
+      positiveTightest(
+        [{ remainingPercent: 0, positiveRemainder: true }, { remainingPercent: 80 }],
+        0,
+      ),
+    ).toBe(true);
+    expect(
+      positiveTightest(
+        [{ remainingPercent: 0, positiveRemainder: true }, { remainingPercent: 0 }],
+        0,
+      ),
+    ).toBe(false);
   });
 });

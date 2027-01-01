@@ -210,3 +210,135 @@ describe("effective short-window quota", () => {
     ).toBeUndefined();
   });
 });
+
+describe("desktop dependent-window presentation", () => {
+  const options = { honorLongGateAfterShortExpiry: true } as const;
+  it("preserves conservative default while recognizing a current hard gate on an expired short reading", () => {
+    const expired = { ...short("gemini-5h", 0), resetsAt: checkedAt };
+    const blocker = long("gemini-weekly");
+    const read = snapshot([expired, blocker]);
+    expect(blockingQuotaWindow("antigravity", read, expired, now)).toBeUndefined();
+    expect(blockingQuotaWindow("antigravity", read, expired, now, options)).toBe(blocker);
+    for (const other of [
+      long("gemini-weekly", 99.6),
+      { ...blocker, resetsAt: checkedAt },
+      { ...blocker, resetsAt: undefined },
+      { ...blocker, overageAllowed: true },
+      { ...blocker, modelIds: ["other"] },
+      { ...blocker, providerIds: ["other"] },
+    ]) {
+      expect(
+        blockingQuotaWindow("antigravity", snapshot([expired, other]), expired, now, options),
+      ).toBeUndefined();
+    }
+    expect(
+      blockingQuotaWindow(
+        "antigravity",
+        snapshot([expired, blocker, blocker]),
+        expired,
+        now,
+        options,
+      ),
+    ).toBeUndefined();
+    const invalid = { ...expired, resetsAt: "invalid" };
+    expect(
+      blockingQuotaWindow("antigravity", snapshot([invalid, blocker]), invalid, now, options),
+    ).toBeUndefined();
+    const separate = { ...expired, id: "3p-5h" };
+    expect(
+      blockingQuotaWindow("antigravity", snapshot([separate, blocker]), separate, now, options),
+    ).toBeUndefined();
+  });
+
+  it("distinguishes rounded weekly zero from exact exhaustion and keeps the original weights", () => {
+    const accounts = (weeklyUsed: number, expired: boolean): LimitAccount[] =>
+      ["A1", "A2"].map((key, index) => ({
+        key,
+        driver: ProviderDriverKind.make("antigravity"),
+        quotaPlan: { preset: index === 0 ? "ai-ultra" : "ai-pro" },
+        displayName: key,
+        email: undefined,
+        plan: undefined,
+        accentColor: undefined,
+        environments: [],
+        sourceLabel: null,
+        redeem: null,
+        limits: snapshot([
+          { ...short("gemini-5h", 0), resetsAt: index === 0 && expired ? checkedAt : undefined },
+          long("gemini-weekly", index === 0 ? weeklyUsed : 100),
+          { ...short("3p-5h", 0), resetsAt: undefined },
+          long("3p-weekly", 40),
+        ]),
+      }));
+    const fractional = collectLimitPools(accounts(99.6, false), now, options)[0]!;
+    expect(fractional.windows.find((w) => w.id === "gemini-5h")?.remainingPercent).toBe(80);
+    expect(fractional.windows.find((w) => w.id === "gemini-weekly")).toMatchObject({
+      remainingPercent: 0,
+      positiveRemainder: true,
+    });
+    const blockedAccounts = accounts(100, true);
+    const original = structuredClone(blockedAccounts);
+    const pool = collectLimitPools(blockedAccounts, now, options)[0]!;
+    const session = pool.windows.find((w) => w.id === "gemini-5h")!;
+    expect(session).toMatchObject({ remainingPercent: 0, reportedUsedPercent: 0, pace: null });
+    expect(session.positiveRemainder).toBeUndefined();
+    expect(session.currentMembers).toHaveLength(2);
+    expect(session.members.every((member) => member.blockedBy !== undefined)).toBe(true);
+    expect(session.members.find((member) => member.account.key === "A1")).toMatchObject({
+      shortReadingExpired: true,
+      reported: { usedPercent: 0 },
+      window: { usedPercent: 100 },
+      refillPercent: 0,
+    });
+    expect(pool.windows.find((w) => w.id === "3p-5h")?.remainingPercent).toBe(100);
+    expect(pool.windows.find((w) => w.id === "3p-weekly")?.remainingPercent).toBe(60);
+    expect(blockedAccounts).toEqual(original);
+    const currentRawUsed = blockedAccounts.map((account) =>
+      account.key === "A2"
+        ? {
+            ...account,
+            limits: {
+              ...account.limits,
+              windows: account.limits.windows.map((w) =>
+                w.id === "gemini-5h" ? { ...w, usedPercent: 80, resetsAt: sessionReset } : w,
+              ),
+            },
+          }
+        : account,
+    );
+    expect(
+      collectLimitPools(currentRawUsed, now, options)[0]?.windows.find((w) => w.id === "gemini-5h"),
+    ).toMatchObject({ remainingPercent: 0, reportedUsedPercent: 80 });
+
+    const afterReset = Date.parse(weeklyReset);
+    const released = collectLimitPools(blockedAccounts, afterReset, options)[0]!;
+    expect(
+      released.windows
+        .find((w) => w.id === "gemini-5h")
+        ?.members.every((member) => member.blockedBy === undefined),
+    ).toBe(true);
+  });
+
+  it("recognizes a known daily gate even after the displayed hour expired, without blocking a near-zero day", () => {
+    const hour = {
+      id: "hour",
+      kind: "other" as const,
+      label: "Hour",
+      usedPercent: 0,
+      resetsAt: checkedAt,
+    };
+    const day = { ...long("day"), kind: "other" as const, label: "Day" };
+    const account = { id: "saia", label: "SAIA", windows: [hour, day] };
+    expect(blockingHttpQuotaWindow({ checkedAt }, account, hour, now)).toBeUndefined();
+    expect(blockingHttpQuotaWindow({ checkedAt }, account, hour, now, options)).toBe(day);
+    expect(
+      blockingHttpQuotaWindow(
+        { checkedAt },
+        { ...account, windows: [hour, { ...day, usedPercent: 99.6 }] },
+        hour,
+        now,
+        options,
+      ),
+    ).toBeUndefined();
+  });
+});

@@ -68,6 +68,7 @@
       "summary": "provider and HTTP quota readouts in the chat header with 5-hour and weekly bars, model-aware switching and a compact popup, plus quota-source bars on the Usage page",
       "tests": [
         "apps/web/src/usageCompact/UsageAvailability.app.browser.test.tsx",
+        "apps/web/src/components/usage/ForkDependentQuotaDisplay.browser.test.tsx",
         "scripts/fork-usage-baseline.test.py",
         "apps/web/src/usageCompact/resetAvailability.logic.test.ts",
         "apps/web/src/usageCompact/CompactUsageControl.browser.test.tsx",

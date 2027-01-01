@@ -129,3 +129,56 @@ it("updates both the text and bar width when the usage display setting changes",
   expect(region.getByText("20%", { exact: true }).elements()).toHaveLength(2);
   expect(fill?.style.width).toBe("20%");
 });
+
+it.each([100, 99.6, 1])(
+  "greys an expired hour only for a genuinely exhausted day (%s used)",
+  async (usedPercent) => {
+    const previous = getClientSettings();
+    using cleanup = new DisposableStack();
+    cleanup.defer(() => __setClientSettingsForTests(previous));
+    __setClientSettingsForTests({ ...previous, usageLimitsShowUsed: false });
+    await using screen = await render(
+      <HttpQuotaCards
+        sources={[
+          source([
+            {
+              id: "saia",
+              label: "SAIA",
+              windows: [
+                {
+                  id: "hour",
+                  kind: "other",
+                  label: "Hour",
+                  usedPercent: 0,
+                  resetsAt: new Date(NOW - 60_000).toISOString(),
+                },
+                {
+                  id: "day",
+                  kind: "other",
+                  label: "Day",
+                  usedPercent,
+                  resetsAt: new Date(NOW + 86_400_000).toISOString(),
+                },
+              ],
+            },
+          ]),
+        ]}
+        now={NOW}
+      />,
+    );
+    const region = screen.getByRole("region", { name: "Lab quota" });
+    const blocked = region.element().querySelector('[data-quota-blocked="true"]');
+    if (usedPercent === 100) {
+      expect(blocked?.getAttribute("data-quota-stale")).toBe("true");
+      expect(blocked?.textContent).toContain("100%");
+      expect(blocked?.textContent).toContain("Unavailable · Day · Outdated");
+      await expect.element(region.getByText("0%", { exact: true }).first()).toBeVisible();
+    } else {
+      expect(blocked).toBeNull();
+      await expect
+        .element(region.getByText(usedPercent === 99.6 ? "<1%" : "99%", { exact: true }).first())
+        .toBeVisible();
+      await expect.element(region.getByText("100%", { exact: true }).first()).toBeVisible();
+    }
+  },
+);

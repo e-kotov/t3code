@@ -14,6 +14,18 @@ function currentReading(
   return Number.isFinite(reset) && reset > cutoff;
 }
 
+export interface ForkQuotaDisplayOptions {
+  readonly honorLongGateAfterShortExpiry?: boolean;
+}
+
+export function shortQuotaReadingExpired(
+  window: Pick<ServerProviderUsageWindow, "resetsAt">,
+  cutoff: number,
+): boolean {
+  const reset = window.resetsAt === undefined ? NaN : Date.parse(window.resetsAt);
+  return Number.isFinite(reset) && reset <= cutoff;
+}
+
 function knownFutureReset(window: Pick<ServerProviderUsageWindow, "resetsAt">, cutoff: number) {
   return window.resetsAt !== undefined && currentReading(window, cutoff);
 }
@@ -33,6 +45,7 @@ export function blockingQuotaWindow(
   limits: ServerProviderUsageLimits,
   reported: ServerProviderUsageWindow,
   now: number,
+  options?: ForkQuotaDisplayOptions,
 ): ServerProviderUsageWindow | undefined {
   const checkedAt = Date.parse(limits.checkedAt);
   // Clients display a minute clock; a reading within that minute is already current.
@@ -44,7 +57,8 @@ export function blockingQuotaWindow(
     limits.unavailable ||
     limits.needsUsageAccess ||
     reported.kind !== "session" ||
-    !currentReading(reported, cutoff)
+    (!currentReading(reported, cutoff) &&
+      !(options?.honorLongGateAfterShortExpiry && shortQuotaReadingExpired(reported, cutoff)))
   ) {
     return undefined;
   }
@@ -84,6 +98,7 @@ export function blockingHttpQuotaWindow(
   account: typeof HttpQuotaAccount.Type,
   reported: (typeof HttpQuotaAccount.Type)["windows"][number],
   now: number,
+  options?: ForkQuotaDisplayOptions,
 ) {
   const checkedAt = Date.parse(source.checkedAt);
   const cutoff = Math.max(now, checkedAt);
@@ -97,7 +112,8 @@ export function blockingHttpQuotaWindow(
     hours.length !== 1 ||
     hours[0] !== reported ||
     days.length !== 1 ||
-    !currentReading(reported, cutoff)
+    (!currentReading(reported, cutoff) &&
+      !(options?.honorLongGateAfterShortExpiry && shortQuotaReadingExpired(reported, cutoff)))
   ) {
     return undefined;
   }
