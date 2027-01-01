@@ -2,7 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
@@ -109,8 +109,8 @@ it.each([false, true])("shows genuine availability with both hard-blocked=%s", a
     expect(a1.element().getAttribute("data-quota-stale")).toBe("true");
     await a1.hover();
     const panel = () => page.getByRole("dialog").query()?.querySelector("[data-current]");
-    await expect.poll(() => panel()?.textContent).toContain("Outdated");
-    await expect.poll(() => panel()?.textContent).toContain("Weekly");
+    await vi.waitFor(() => expect(panel()?.textContent).toContain("Outdated"));
+    await vi.waitFor(() => expect(panel()?.textContent).toContain("Weekly"));
   } else {
     await expect
       .element(screen.getByRole("button", { name: /A1: <1% left/ }).first())
