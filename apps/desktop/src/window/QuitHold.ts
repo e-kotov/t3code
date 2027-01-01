@@ -8,7 +8,7 @@ export const QUIT_HOLD_DURATION_MS = 1200;
 export const QUIT_DOUBLE_PRESS_MS = 500;
 // An auto-repeat keydown or the system key state proves the hold: macOS drops a letter keyUp
 // while Command is down, so a release-based timer would quit anyway. Once held, quitting waits
-// for Q keyUp or a quiet grace period so trailing repeats cannot reach the next app.
+// for the original keyUp or positive native release evidence so trailing repeats cannot reach the next app.
 const QUIT_HOLD_RELEASE_GRACE_MS = 600;
 // A slow repeat rate can exceed the fixed grace. Waiting for two observed
 // cadences keeps the timer behind the next repeat without slowing normal rates.
@@ -25,11 +25,16 @@ export interface QuitHoldKeyInput {
   readonly isAutoRepeat: boolean;
 }
 
+export interface QuitHoldWatch {
+  readonly isStillHeld: () => boolean;
+  readonly releaseState: () => "held" | "released" | "unknown" | "unavailable";
+}
+
 export interface QuitShortcutOptions {
   readonly platform: NodeJS.Platform;
   readonly getMode: () => Promise<QuitConfirmationMode>;
-  /** Starts at a press; the result says whether the key has stayed down since. */
-  readonly watchKeyHold?: (() => () => boolean) | undefined;
+  /** Independent continuous-hold qualification and positive release evidence. */
+  readonly watchKeyHold?: (() => QuitHoldWatch) | undefined;
   readonly notify: (event: QuitShortcutHintEvent) => void;
   readonly concealWindow: () => void;
   readonly quit: () => void;
@@ -46,7 +51,11 @@ export function makeQuitShortcutHandler(
   let armed = false;
   let quitOnRelease = false;
   let heldSince = 0;
-  let isStillHeld = () => false;
+  let holdWatch: QuitHoldWatch | undefined;
+  let heldKeyCode = "";
+  let cancelledHold: { code: string; watch: QuitHoldWatch | undefined } | undefined;
+  let cancelledWatchdog: NodeJS.Timeout | undefined;
+  const isStillHeld = () => holdWatch?.isStillHeld() === true;
   let lastPressAt: number | undefined;
   let lastRepeatAt = 0;
   let repeatCadenceMs = 0;
@@ -67,6 +76,8 @@ export function makeQuitShortcutHandler(
     holding = false;
     armed = false;
     quitOnRelease = false;
+    holdWatch = undefined;
+    heldKeyCode = "";
     lastRepeatAt = 0;
     repeatCadenceMs = 0;
     if (keepHint) return;
@@ -79,28 +90,62 @@ export function makeQuitShortcutHandler(
     }
   };
 
+  const clearCancelledHold = () => {
+    clearTimeout(cancelledWatchdog);
+    cancelledWatchdog = undefined;
+    cancelledHold = undefined;
+  };
+  const pollCancelledRelease = () => {
+    const state = cancelledHold?.watch?.releaseState();
+    if (state === "released") clearCancelledHold();
+    else if (state === "held" || state === "unknown") {
+      cancelledWatchdog = setTimeout(pollCancelledRelease, QUIT_HOLD_RELEASE_GRACE_MS);
+    }
+  };
+  const cancelHold = () => {
+    if (holding) {
+      clearCancelledHold();
+      cancelledHold = { code: heldKeyCode, watch: holdWatch };
+    }
+    release();
+    lastPressAt = undefined;
+    pollCancelledRelease();
+  };
+
   const quitNow = () => {
     release();
     lastPressAt = undefined;
     options.quit();
   };
 
+  const quitHeldNow = () => {
+    options.concealWindow();
+    quitNow();
+  };
+
   const quitAfterQuietPeriod = () => {
     clearWatchdog();
+    // Other platforms use the explicit keyUp event; silence is not release evidence.
+    if (!holdWatch) return;
     const quietPeriodMs = Math.max(
       QUIT_HOLD_RELEASE_GRACE_MS,
       repeatCadenceMs * QUIT_HOLD_REPEAT_CADENCE_MULTIPLIER,
     );
     watchdog = setTimeout(() => {
-      if (isStillHeld()) quitAfterQuietPeriod();
-      else quitNow();
+      const state = holdWatch?.releaseState();
+      if (state === "released") quitHeldNow();
+      else if (state === "held") quitAfterQuietPeriod();
+      else {
+        // Missing/failed native state cannot prove release. Cancel visibly and allow a retry.
+        cancelHold();
+      }
     }, quietPeriodMs);
   };
 
   const completeHold = () => {
     armed = false;
     quitOnRelease = true;
-    options.concealWindow();
+    // Keep the window visible and focused while waiting for positive release evidence.
     quitAfterQuietPeriod();
   };
 
@@ -118,14 +163,27 @@ export function makeQuitShortcutHandler(
         shiftKey: input.shift,
         altKey: input.alt,
       }).has("q");
+    const matchesKey = (code: string) => (code ? input.code === code : isQ);
+    if (cancelledHold) {
+      if (input.type === "keyUp" && matchesKey(cancelledHold.code)) {
+        clearCancelledHold();
+        return;
+      }
+      if (input.type === "keyDown" && (matchesKey(cancelledHold.code) || isQ)) {
+        // macOS may report repeats as fresh keydowns; a cancelled hold must not rearm.
+        event.preventDefault();
+        return;
+      }
+    }
+    const sameQuitKey = matchesKey(heldKeyCode);
     if (input.type === "keyUp") {
-      if (isQ) {
-        const shouldQuit = quitOnRelease;
-        release(false, true);
-        if (shouldQuit) options.quit();
+      if (sameQuitKey) {
+        if (quitOnRelease) quitHeldNow();
+        else release(false, true);
       } else if (key === modifierKey) {
         if (!quitOnRelease) {
-          release(false, true);
+          if (holding && mode === "hold") cancelHold();
+          else release(false, true);
         } else {
           quitAfterQuietPeriod();
         }
@@ -133,6 +191,10 @@ export function makeQuitShortcutHandler(
       return;
     }
     if (input.type !== "keyDown") return;
+    if (holding && isQ && !sameQuitKey) {
+      event.preventDefault();
+      return;
+    }
 
     const modifierDown = options.platform === "darwin" ? input.meta : input.control;
     const extraModifierDown =
@@ -150,6 +212,10 @@ export function makeQuitShortcutHandler(
     }
     if (quitOnRelease) {
       event.preventDefault();
+      if (key === "escape" && !input.isAutoRepeat) {
+        cancelHold();
+        return;
+      }
       if (isQ) quitAfterQuietPeriod();
       return;
     }
@@ -159,8 +225,11 @@ export function makeQuitShortcutHandler(
 
       // release() also runs on fresh keydown after a missing macOS keyUp.
       if (!input.isAutoRepeat) {
-        lastPressAt = undefined;
-        release();
+        if (holding && mode !== "double-click") cancelHold();
+        else {
+          lastPressAt = undefined;
+          release();
+        }
       }
       return;
     }
@@ -191,7 +260,8 @@ export function makeQuitShortcutHandler(
     const pressGeneration = generation;
     holding = true;
     heldSince = now;
-    isStillHeld = options.watchKeyHold?.() ?? (() => false);
+    heldKeyCode = input.code === "Unidentified" ? "" : input.code;
+    holdWatch = options.watchKeyHold?.();
     void options.getMode().then(
       (resolvedMode) => {
         if (generation !== pressGeneration) return;
@@ -223,14 +293,16 @@ export function makeQuitShortcutHandler(
         options.notify({ state: "down", mode: resolvedMode });
 
         armed = true;
+        const remainingMs = Math.max(0, QUIT_HOLD_DURATION_MS - (performance.now() - heldSince));
         watchdog = setTimeout(() => {
           if (isStillHeld()) completeHold();
-          else watchdog = setTimeout(release, QUIT_HOLD_RELEASE_GRACE_MS);
-        }, QUIT_HOLD_DURATION_MS);
+          else watchdog = setTimeout(cancelHold, QUIT_HOLD_RELEASE_GRACE_MS);
+        }, remainingMs);
       },
       () => {
         if (generation !== pressGeneration) return;
-        quitNow();
+        // A failed settings read is not permission to quit with an unknown mode.
+        cancelHold();
       },
     );
   };

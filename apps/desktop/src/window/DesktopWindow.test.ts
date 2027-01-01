@@ -1227,7 +1227,7 @@ describe("DesktopWindow", () => {
       }),
   );
 
-  it.effect("conceals pop-out windows with the main window during hold-to-quit", () =>
+  it.effect("conceals pop-out windows with the main window only after hold-to-quit release", () =>
     Effect.gen(function* () {
       vi.useFakeTimers();
       const fakeWindow = makeFakeBrowserWindow();
@@ -1274,6 +1274,9 @@ describe("DesktopWindow", () => {
         vi.advanceTimersByTime(QUIT_HOLD_DURATION_MS);
         popoutBeforeInput({ preventDefault: vi.fn() }, { ...keyDown, isAutoRepeat: true });
 
+        assert.deepEqual(fakeWindow.setOpacity.mock.calls, []);
+        assert.deepEqual(popout.setOpacity.mock.calls, []);
+        popoutBeforeInput({ preventDefault: vi.fn() }, { ...keyDown, type: "keyUp" });
         assert.deepEqual(fakeWindow.setOpacity.mock.calls, [[0]]);
         assert.deepEqual(popout.setOpacity.mock.calls, [[0]]);
       }).pipe(Effect.provide(layer), Effect.ensuring(Effect.sync(() => vi.useRealTimers())));
