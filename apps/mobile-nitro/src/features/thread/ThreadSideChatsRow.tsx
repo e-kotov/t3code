@@ -12,6 +12,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { confirmDeleteThread } from "../home/threadListActions.ts";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
+import { forkSideChatIsRunning } from "@t3tools/client-runtime/state/fork-side-chat-status";
 
 /**
  * apps/mobile's ThreadSideChatsRow: the parent thread's side chats. Each opens as a normal thread
@@ -58,6 +59,7 @@ export function ThreadSideChatsRow(props: {
         >
           {sideChats.map((sideChat) => {
             const needs = resolveThreadRequest(sideChat);
+            const running = needs === null && forkSideChatIsRunning(sideChat);
             return (
               <ContextMenu
                 key={sideChat.id}
@@ -103,11 +105,15 @@ export function ThreadSideChatsRow(props: {
                   }}
                   style={{ background: theme.subtle, cornerRadius: 13 }}
                 >
-                  {needs === null ? null : (
+                  {needs === null && !running ? null : (
                     <View
                       layout={{ width: 6, height: 6 }}
                       style={{
-                        background: needs === "approval" ? theme.warningForeground : theme.input,
+                        background: running
+                          ? theme.muted
+                          : needs === "approval"
+                            ? theme.warningForeground
+                            : theme.input,
                         cornerRadius: 3,
                       }}
                     />

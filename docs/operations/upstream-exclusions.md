@@ -5323,3 +5323,35 @@ All four commits accounted for: two integrated, two explicit holds.
 - `apps/server/src/mcp/WorktreeMcpService.test.ts`
 
 All three commits accounted for: two integrated, one explicit hold.
+
+## Range 44: 74e989c5…b6a49a3a (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/74e989c5e9c1b17ef46eaa4b5b1c91b993fb437c...b6a49a3a5c22d3ecd49eff5ddc5ec824d8836961)
+
+### Integrated behavior
+
+- [d12c7092](https://github.com/pingdotgg/t3code/commit/d12c7092bcfbd4cea00a76dd53d31ec3b09e81c7) — use the existing background/remote-working signal for side-chat indicators on web, React Native and Nitro. The fork parity adaptation shares the running predicate and refreshes the side-chat row projection on status changes, without changing lifecycle or request precedence.
+- [05b01ffe](https://github.com/pingdotgg/t3code/commit/05b01ffe5419edd80db5d481ed4cccb1eb73516d) — preserve unsaved PR comment edits while paging or folding conversation groups. Narrow context adaptations keep the fork view key and linked-row key extractor, clear only the matching saved draft and preserve existing tests and scoped mutation permissions.
+
+### Excluded behavior
+
+#### [b6a49a3a](https://github.com/pingdotgg/t3code/commit/b6a49a3a5c22d3ecd49eff5ddc5ec824d8836961) — scheduled tasks sole local branch (#70615)
+
+**Excluded.** Server fallback uses the only local branch when no primary remote is resolved, but clients may treat a single remote or incomplete paginated branch result as authoritative. Verify complete ref inventory, coherent local/remote behavior on web and both mobile clients, explicit branch identity at task execution/removal, project scope, and no silent fallback to a different checkout.
+
+- `apps/server/src/mcp/OrchestratorMcpService.ts`
+- `apps/server/src/mcp/OrchestratorMcpService.test.ts`
+- `packages/client-runtime/src/scheduledTaskWorktree.ts`
+- `packages/client-runtime/src/scheduledTaskWorktree.test.ts`
+
+All three commits accounted for: two integrated, one explicit hold.
+
+## Range 45: b6a49a3a…845c0654 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/b6a49a3a5c22d3ecd49eff5ddc5ec824d8836961...845c0654f4619daa7cc706b47bb4c8193bd8c5f7)
+
+### Integrated behavior
+
+- [845c0654](https://github.com/pingdotgg/t3code/commit/845c0654f4619daa7cc706b47bb4c8193bd8c5f7) — recognize empty structured results and wrapped text content, preserving existing tool-result compaction, bounded parsing, field whitelists and failure summaries.
+
+All one commit accounted for: one integrated, no new holds.
