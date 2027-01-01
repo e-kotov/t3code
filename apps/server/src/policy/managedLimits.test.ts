@@ -427,3 +427,21 @@ it.effect(
     }).pipe(Effect.provideService(NetService.NetService, portFree));
   },
 );
+
+it.effect("reports an occupied IPv6 bind address without touching Tailscale routes", () =>
+  Effect.gen(function* () {
+    const portHeld = { ...NetService.make(), canListenOnHost: () => Effect.succeed(false) };
+    const error = yield* ManagedLimits.closeTailscaleServeTo(desktopAndLocal, {
+      host: "::1",
+      port: 3773,
+    }).pipe(
+      Effect.provideService(NetService.NetService, portHeld),
+      Effect.provideService(
+        ChildProcessSpawner.ChildProcessSpawner,
+        ChildProcessSpawner.make(() => Effect.die(new Error("Unexpected Tailscale spawn"))),
+      ),
+      Effect.flip,
+    );
+    assert.include(error.message, "while it cannot bind [::1]:3773");
+  }),
+);

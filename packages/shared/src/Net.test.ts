@@ -49,6 +49,23 @@ const ownIpv4 = Object.values(NodeOS.networkInterfaces())
   .flatMap((entries) => entries ?? [])
   .find((entry) => entry.family === "IPv4" && !entry.internal)?.address;
 
+describe("listen error addresses", () => {
+  it.each([
+    ["2001:db8::1", "[2001:db8::1]"],
+    ["::1", "[::1]"],
+    ["[::1]", "[::1]"],
+    ["127.0.0.1", "127.0.0.1"],
+  ] as const)("formats %s unambiguously", (host, formatted) => {
+    const error = new NetService.NetListenError({
+      host,
+      port: 3773,
+      code: "EADDRINUSE",
+      cause: new Error("occupied"),
+    });
+    assert.equal(error.message, `Cannot listen on ${formatted}:3773 (EADDRINUSE).`);
+  });
+});
+
 it.layer(NetService.layer)("NetService", (it) => {
   describe("Net helpers", () => {
     it.effect.each(["EAFNOSUPPORT"])(

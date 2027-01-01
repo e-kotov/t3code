@@ -4820,3 +4820,36 @@ All eight commits accounted for: five compatible integrations, three explicit ho
 - `apps/mobile-nitro/src/ui/useInputSaveLock.ts`
 
 All ten commits accounted for: two compatible integrations, one partial integration with explicit exclusions, seven explicit holds.
+
+## Range 23: 43814169…890b3d08 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/438141693a715950f6425385ab6096bbabb5942f...890b3d0835437944f9bfcb6c26437706b5d62a4a)
+
+### Excluded behavior
+
+#### [9b8c8fdd](https://github.com/pingdotgg/t3code/commit/9b8c8fddc5b8f1fd023ddbd42f61a5551b0f061a) — retain stale dictation for retry (#70450)
+
+**Excluded.** Shared voice lifecycle and three client adapters must be ported together; four hunks conflict with held disconnected-destination support. Preserve existing fork retry, ownership, cancellation and pending-send behavior until a coherent adaptation is verified across clients: retained cleaned transcript/no retranscribe, same-owner and different-owner isolation, URI cleanup/cancellation, switching raw audio models, streaming/no-URI retry, late stale commit and draft/citation selection behavior.
+
+- `apps/mobile-nitro/src/features/thread/Composer.tsx`
+- `apps/mobile-nitro/src/features/thread/dictation.ts`
+- `apps/mobile-nitro/src/features/voice/voiceSession.ts`
+- `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx`
+- `apps/mobile/src/features/voice-input/useVoiceInputController.ts`
+- `apps/mobile/src/features/voice-input/voiceInputSession.test.ts`
+- `apps/mobile/src/features/voice-input/voiceInputSession.ts`
+- `apps/web/src/components/chat/ComposerSpeechButton.tsx`
+- `apps/web/src/components/chat/GlobalVoiceInputIndicator.tsx`
+- `apps/web/src/components/chat/VoiceInputErrorPill.tsx`
+- `apps/web/src/speech/useEnvironmentSpeechInput.ts`
+- `packages/client-runtime/src/voice-input/controller.test.ts`
+- `packages/client-runtime/src/voice-input/controller.ts`
+- `packages/client-runtime/src/voice-input/index.ts`
+
+### Partial integration
+
+- [890b3d08](https://github.com/pingdotgg/t3code/commit/890b3d0835437944f9bfcb6c26437706b5d62a4a): Accept exact IPv6 host formatting in shared NetListenError and the managed-policy refusal message only; verify bracketed/unbracketed IPv6 and IPv4, plus a mocked occupied-port refusal without a Tailscale spawn. No changes to binding, policy decisions, routing or authorization. **Excluded:** CLI startup error wrapper adaptation because the retained server startup lacks the upstream ServeError→CliError.UserError mapping and imports; both hunks conflict. Revisit with actual CLI bind-error and missing-host cases.
+  - `apps/server/src/serverStartup.ts`
+  - `apps/server/src/entrypoint.test.ts`
+
+Both commits accounted for: one partial integration with explicit exclusions and one explicit hold.
