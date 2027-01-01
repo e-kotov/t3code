@@ -87,6 +87,20 @@ describe("resolveInlineCodeFileLinkMeta", () => {
 describe("chat file chip paths", () => {
   const cwd = String.raw`C:\Users\alice\project`;
 
+  it("keeps a matched filename that ends in a literal range", async () => {
+    const meta = resolveMarkdownFileLinkMeta("report.txt", "/workspace");
+    if (!meta) throw new Error("Expected a file link");
+    const hostPath = await resolveMarkdownFileHostPath({
+      meta,
+      cwd: "/workspace",
+      findWorkspaceMatch: async () => "reports/report.txt:12-15",
+    });
+    expect(hostPath).toEqual({
+      absolutePath: "/workspace/reports/report.txt:12-15",
+      matched: true,
+    });
+  });
+
   it("opens and copies the indexed file for a bare filename, preserving its line and column", async () => {
     const meta = resolveMarkdownFileLinkMeta("user.ts:261:7", cwd);
     if (!meta) throw new Error("Expected a file link");

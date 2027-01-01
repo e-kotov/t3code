@@ -543,6 +543,20 @@ describe("document preview contents", () => {
         String.raw`{\rtf1\mac\ansicpg10008 \'81\'a0\'a0ABC}`,
         `${new TextDecoder("gbk").decode(Uint8Array.of(0x81, 0xa0))}\u00a0ABC`,
       ],
+      [String.raw`{\rtf1\mac\ansicpg10008 \'fd\'fe\'ff}`, "©™…"],
+      [
+        String.raw`{\rtf1\mac\ansicpg10008 \'81\'fd\'81\'fe\'fd\'ff}`,
+        `${new TextDecoder("gbk").decode(Uint8Array.of(0x81, 0xfd, 0x81, 0xfe))}©…`,
+      ],
+      [String.raw`{\rtf1\mac\ansicpg10008 \'81\'ff}`, "�…"],
+      [
+        String.raw`{\rtf1\ansi\ansicpg936 \'fd\'fe\'ff}`,
+        new TextDecoder("gbk").decode(Uint8Array.of(0xfd, 0xfe, 0xff)),
+      ],
+      [
+        String.raw`{\rtf1\mac\ansicpg10001 \'fd\'fe\'ff}`,
+        new TextDecoder("shift_jis").decode(Uint8Array.of(0xfd, 0xfe, 0xff)),
+      ],
       [String.raw`{\rtf1\ansi\ansicpg932 \'82\'a0ABC}`, "あABC"],
       [String.raw`{\rtf1\mac\ansicpg10002 \'a4\'a4\'a4\'e5}`, "中文"],
       [String.raw`{\rtf1\mac\ansicpg10003 \'c7\'d1\'b1\'db}`, "한글"],

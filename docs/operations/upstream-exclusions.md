@@ -5568,3 +5568,52 @@ Retained fork branding and accessibility paths:
 - `apps/mobile-nitro/android/app/src/main/res/layout/widget_agent_activity.xml`
 
 One upstream commit accounted for: one compatible overlap-preserving integration.
+
+## Range 58: 1c08bdd7…425c97c7 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/1c08bdd7211ae4c370c7fc643e3c3573553aeb00...425c97c74cf9cf6ed2333b9739f73564eca6dd01)
+
+### Compatible and overlap-preserving changes
+
+- [425c97c7](https://github.com/pingdotgg/t3code/commit/425c97c74cf9cf6ed2333b9739f73564eca6dd01) — resolve literal filenames returned by the workspace index or selected in previews, preserving a literal colon suffix such as `report:12-15` when saving or opening. Reuse the fork's existing network-root boundary and POSIX backslash safeguards; preserve existing positional-link resolution, no new decoding. Browser and focused path tests cover literal suffixes, encoded text, Windows and symlink behavior. Native drag portion held below.
+
+### Excluded behavior
+
+#### [0764a494](https://github.com/pingdotgg/t3code/commit/0764a4943bf16de5d0afa882a3ebb98fa75b9d58) — retry interrupted scheduled tasks after a failed startup write (#70750)
+
+**Excluded.** Depends on absent upstream release-key, activation and polling architecture. Preserve the fork's receipt/slot/webhook recovery and current startup behavior until retry provably retains active reservation/run provenance, accepted command receipts and atomicity. Verify same-timestamp clock, receipt database unavailability, manual/webhook/scheduled cases, fork DueHint polling wake and fault injection without duplicate dispatch.
+
+- `apps/server/src/scheduledTasks/ScheduledTaskService.test.ts`
+- `apps/server/src/scheduledTasks/ScheduledTaskService.ts`
+
+#### Native drag fallback portion of [425c97c7](https://github.com/pingdotgg/t3code/commit/425c97c74cf9cf6ed2333b9739f73564eca6dd01)
+
+**Excluded portion.** Retain existing fork pagehide, detached source and closed-window cancellation guards. The second positional attempt needs explicit ambiguous-link provenance and a verified negative result distinguishing a missing literal from permission/machine/bridge errors; real filenames must not be stripped. Verify cancellation during both async attempts, host and operate scope and all native bridge callers before adding fallback.
+
+- `apps/web/src/components/ChatMarkdown.tsx`
+- `apps/web/src/components/ComposerPromptEditorTiptap.tsx`
+- `apps/web/src/components/chat/UserMessageContextChips.tsx`
+- `apps/web/src/useNativeFileDrag.ts`
+
+Two upstream commits accounted for: one partial compatible integration with explicit held portion, one explicit hold.
+
+## Range 59: 425c97c7…36fdf064 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/425c97c74cf9cf6ed2333b9739f73564eca6dd01...36fdf064722f3274af8a25c165ae299017f1a01f)
+
+### Integrated behavior
+
+- [36fdf064](https://github.com/pingdotgg/t3code/commit/36fdf064722f3274af8a25c165ae299017f1a01f) — index sidebar project scope keys and use Set membership for filtering and new-thread shortcuts. Preserve saved selection order, pinned ordering, scratch aliases, archived/missing behavior, environment-scoped members and the fork's extracted sidebar scope mount. Import-context adaptation does not restore the retired shared resolver import.
+
+One upstream commit accounted for: one integrated, no new holds.
+
+## Range 60: 36fdf064…8a2b6af0 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/36fdf064722f3274af8a25c165ae299017f1a01f...8a2b6af0c54b34a7159592d0ef87848cb2f5d658)
+
+### Integrated behavior
+
+- [9fc90d62](https://github.com/pingdotgg/t3code/commit/9fc90d629ed7a8e684011f6aab8ee685cc29852f) — wake an existing authorized watched-PR thread when its merged/closed state is saved, using the existing serialized pass and one-second debounce. Current watch/project identity, fresh read, settlement/handoff, own-merge and launch deduplication safeguards unchanged. No quota auto-resume change.
+- [8a2b6af0](https://github.com/pingdotgg/t3code/commit/8a2b6af0c54b34a7159592d0ef87848cb2f5d658) — decode lone Mac Simplified Chinese FD–FF symbols, retaining the fork's GBK lower lead range, valid-trail and bounds checks, and existing paired-A0 compatibility. Preserve valid FD/FE trail bytes, ordinary GBK and Japanese behavior; add focused parser regressions.
+
+Two upstream commits accounted for: two integrated, no new holds.
