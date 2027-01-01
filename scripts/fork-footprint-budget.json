@@ -1361,7 +1361,7 @@
     "apps/web/src/components/CommandPalette.composition.browser.test.tsx": 76,
     "apps/web/src/components/CommandPalette.logic.test.ts": 41,
     "apps/web/src/components/CommandPalette.logic.ts": 1,
-    "apps/web/src/components/CommandPalette.tsx": 107,
+    "apps/web/src/components/CommandPalette.tsx": 114,
     "apps/web/src/components/CommandPaletteAddProject.tsx": 9,
     "apps/web/src/components/CommandPaletteResults.tsx": 8,
     "apps/web/src/components/CommandPaletteThreadItems.tsx": 1,
