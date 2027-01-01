@@ -5533,3 +5533,37 @@ One upstream commit accounted for: one explicit hold; no runtime changes.
 - `pnpm-lock.yaml`
 
 Three upstream commits accounted for: two integrated, one explicit hold.
+
+## Range 56: d7c5fdb3…09d57f3b (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/d7c5fdb3d61cf45af8ca3d2446e61d5d8a3a73a4...09d57f3b2ca930cef3bb9e81353b30138422c032)
+
+### Integrated behavior
+
+- [40084d87](https://github.com/pingdotgg/t3code/commit/40084d870b8e55fa99dfee4f3e60aed58ed811d1) — make the existing issue description edit pencil visible on hover of its section heading. Preserve title and description edit/focus behavior and all permission checks. Adapt the upstream browser regression to the existing fixture and move the pointer away before the initial opacity check.
+
+### Excluded behavior
+
+#### [09d57f3b](https://github.com/pingdotgg/t3code/commit/09d57f3b2ca930cef3bb9e81353b30138422c032) — Claude side chats keep the full conversation after many workflows are stopped (#70892)
+
+**Excluded.** Its extended stopped-workflow cursor walk and earlier-turn projection depend on the absent upstream `readEarlierTurn` resolver/callback and prior native context/message provenance changes. Applying only the SQL filter would leave dead behavior; switching to the new walk without its complete identity and rollback semantics risks an incorrect side-chat source. Keep current provider-thread-scoped, fail-closed resolver. Verify more than four stopped workflows, actual source cursor/run/user message identity, rollback/synthetic boundary, later active work, cross-provider/thread isolation and bounded query count before integrating.
+
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`
+
+Two upstream commits accounted for: one integrated, one explicit hold.
+
+## Range 57: 09d57f3b…1c08bdd7 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/09d57f3b2ca930cef3bb9e81353b30138422c032...1c08bdd7211ae4c370c7fc643e3c3573553aeb00)
+
+### Compatible and overlap-preserving changes
+
+- [1c08bdd7](https://github.com/pingdotgg/t3code/commit/1c08bdd7211ae4c370c7fc643e3c3573553aeb00) — use the new distinct Android Nitro vector launcher artwork and monochrome adaptive icon. Remove the replaced PNG to avoid competing resources. Preserve the existing fork-specific `T3C Nitro` app label and resource-backed widget accessibility name rather than replacing them with upstream `T3Nitro` and a hard-coded `T3 Code` label. Package, signing, deep-link and update identity unchanged.
+
+Retained fork branding and accessibility paths:
+- `apps/mobile-nitro/android/app/src/main/res/values/strings.xml`
+- `apps/mobile-nitro/android/app/src/main/res/layout/widget_agent_activity.xml`
+
+One upstream commit accounted for: one compatible overlap-preserving integration.
