@@ -4664,3 +4664,32 @@ The upstream tip is a genuine merge parent. Preserve the existing fork controls 
 - [744fae77](https://github.com/pingdotgg/t3code/commit/744fae771e504fbaa8d83ed8f42d49471ab58138): Guest event cards without a thread reference are inherited and cannot present actions for secrets or other requests.
 
 All seven commits accounted for: five compatible integrations, two explicit holds.
+
+## Range 20: 744fae77…69e5da3b (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/744fae771e504fbaa8d83ed8f42d49471ab58138...69e5da3bb17ec0cc74a6922f76e1736a57f5cd54)
+
+The upstream tip is a genuine merge parent. Preserve the existing fork controls and the previous exclusions.
+
+### Excluded behavior
+
+#### [3ee62c3e](https://github.com/pingdotgg/t3code/commit/3ee62c3e5aff78e16ead9499a328bb7eb09bd30f) — keep failed threads failed after delegated task answers (#70663)
+
+**Excluded.** Calls a cancellation helper with an endedAt argument absent in the fork and changes completion ordering. Preserve existing failed-run, snooze, quota and delegation lifecycle until the helper and local/remote answer/cancellation regressions can be reviewed together.
+
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/RemoteDelegatedTask.test.ts`
+- `apps/server/src/orchestration-v2/runtimeLayer.test.ts`
+
+#### [58ecc69f](https://github.com/pingdotgg/t3code/commit/58ecc69f6548b46b22f4126ad0ba6a66776477ea) — OpenCode reconnect during message submission (#70670)
+
+**Excluded.** Overlaps with held reconnect/background settlement and missing stopped-awaiting-approval state. Retaining an active submitting turn alone could still discard its background work. Hold pending coherent reconnect, explicit Stop, aborted/failed submission, late acceptance and duplicate submission regressions.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+### Compatible integration
+
+- [69e5da3b](https://github.com/pingdotgg/t3code/commit/69e5da3bb17ec0cc74a6922f76e1736a57f5cd54): Preserve already-queued provider events during server shutdown with a bounded drain and consumer completion acknowledgement, using the existing restart recovery path. Preserve normal provider Stop and failure handling. Include the upstream locked-database restart recovery story and story runner support.
+
+All three commits accounted for: one compatible integration and two explicit holds.
