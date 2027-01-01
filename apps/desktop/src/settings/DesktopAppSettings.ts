@@ -26,6 +26,7 @@ import {
 } from "../linuxSecretStorage.ts";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { isValidDistroName } from "../wsl/wslPathParsing.ts";
+import { keepDesktopSettingsMode } from "./forkDesktopSettingsMode.ts";
 
 const CustomFrontend = Schema.Union([
   Schema.Struct({ directory: Schema.NonEmptyString }),
@@ -477,6 +478,16 @@ const writeSettings = Effect.fn("desktop.settings.writeSettings")(function* (inp
   );
   yield* Effect.gen(function* () {
     yield* input.fileSystem.writeFileString(tempPath, `${encoded}\n`).pipe(
+      Effect.mapError(
+        (cause) =>
+          new DesktopSettingsWriteError({
+            operation: "write-temporary-file",
+            path: tempPath,
+            cause,
+          }),
+      ),
+    );
+    yield* keepDesktopSettingsMode(input.fileSystem, tempPath, targetPath).pipe(
       Effect.mapError(
         (cause) =>
           new DesktopSettingsWriteError({

@@ -79,6 +79,7 @@
     "apps/desktop/src/preview/PickTarget.test.ts": 1,
     "apps/desktop/src/preview/restoreHostFocus.js": 11,
     "apps/desktop/src/preview/saveHostFocus.js": 24,
+    "apps/desktop/src/settings/DesktopAppSettings.ts": 11,
     "apps/desktop/src/snapShot/DesktopSnapShot.test.ts": 145,
     "apps/desktop/src/snapShot/DesktopSnapShot.ts": 24,
     "apps/desktop/src/snapShot/GnomeCaptureSetup.test.ts": 21,
