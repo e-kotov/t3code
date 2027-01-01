@@ -5757,3 +5757,56 @@ Three upstream commits accounted for: three integrated, no new holds.
 - `packages/provider-core/src/server/orchestrationInstructions.ts`
 
 Two upstream commits accounted for: one integrated, one explicit hold.
+
+## Range 70: 0795591d…5183ba43 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/0795591d0ced1cb65110f50fbd49d1f3ceb73bbe...5183ba43786856f4333995c576acbc6734c1411c)
+
+### Excluded behavior
+
+#### [5183ba43](https://github.com/pingdotgg/t3code/commit/5183ba43786856f4333995c576acbc6734c1411c) — fix(server): threads, workflow steps and scheduled tasks start without a saved default model (#71024)
+
+**Excluded.** Replaces the existing missing-default refusal with the first listed provider's default across available instances, without a preferred or explicitly authorized account. The displayed-model predicate alone does not establish billing authorization, managed-policy admission, or usable quota; the automatic fallback check only considers exhaustion when a configured fallback exists. An unbound MCP scheduled task can persist that arbitrary selection for repeated runs. Preserve existing explicit/inherited model selection, saved/hidden default handling and configured fallback; no silent model/account selection or quota autoresume change. Revisit with explicit opt-in or default, deterministic authorized instance/model selection, project and managed policy, exhausted/unknown quota, no paid-provider fallback without consent, unbound scheduled-task persistence/replay, and workflow/client/MCP authorization regressions covering multiple providers. The new one-provider positive tests do not establish these boundaries.
+
+- `apps/server/src/mcp/OrchestratorMcpService.ts`
+- `apps/server/src/mcp/toolkits/project/handlers.test.ts`
+- `apps/server/src/mcp/toolkits/project/handlers.ts`
+- `apps/server/src/orchestration-v2/runtimeLayer.test.ts`
+- `apps/server/src/workflows/WorkflowAgentThreads.ts`
+
+One upstream commit accounted for: one explicit hold, no integrated behavior.
+
+## Range 71: 5183ba43…0e6b9894 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/5183ba43786856f4333995c576acbc6734c1411c...0e6b9894ac3af7dffc245c73b8c21a2b5136168d)
+
+### Integrated behavior
+
+- [793ff124](https://github.com/pingdotgg/t3code/commit/793ff124172f00e5035bf94c15ed5dc1b8247899) — flatten the PR detail read-version atom family only, using the existing canonical source/answer pair so a mounted read retains its last settled version across GC during refresh. Preserve existing equality/version/TTL, mutation, routing and authorization behavior. Integrate exact story and testkit accessor; the unrelated atom-family conversions remain held below.
+- [0e6b9894](https://github.com/pingdotgg/t3code/commit/0e6b9894ac3af7dffc245c73b8c21a2b5136168d) — preserve rendered `<br>` line breaks and literal whitespace when copying full or partial preformatted commands. Adapt the sole-pre branch to the existing fork scanner rather than reintroducing held inline-code selection behavior. Preserve existing citation, math, diagram, sanitization and non-pre serialization; integrate exact unit/browser regression cases.
+
+### Excluded behavior
+
+#### [446e57fd](https://github.com/pingdotgg/t3code/commit/446e57fd306b7f6d77fab82f91417e14a560dfa8) — perf(server): resolve loose SHA-1 checkpoint refs without spawning Git (#70770)
+
+**Excluded.** The worker reads Git directories and loose refs directly, bypassing the existing strict Git verification and repository ownership, safe-directory, redirect and realpath protections. A textual HEAD prefix, path/ref string and SHA-1/header checks do not prove Git-equivalent validity; a stat-then-read size bound also permits a concurrent replacement. Preserve the existing strict Git resolution and unreadable/redirect propagation. Revisit with Git-equivalent repository admission/ownership and ref validation, symlink/commondir/redirect and packed/ref-storage handling, malformed HEAD/ref/object rejection, bounded race-safe reads and actual Git parity tests.
+
+- `apps/server/src/vcs/GitVcsDriver.ts`
+- `apps/server/src/vcs/gitLooseCheckpointRef.test.ts`
+- `apps/server/src/vcs/gitLooseCheckpointRef.ts`
+- `apps/server/src/vcs/looseCheckpointRef.raw.cjs`
+
+#### [793ff124](https://github.com/pingdotgg/t3code/commit/793ff124172f00e5035bf94c15ed5dc1b8247899) — other atom-family conversions in the PR checkbox refresh fix (#70822)
+
+**Partially excluded.** The shared PR detail read-version fix is independent and integrated above. Other tuple/object-key conversions affect single-use device tickets, permission-scope caching and mobile project/workspace-mode state with fork-specific caller differences. Retain the current per-viewer, environment/project and scope ownership until coherent structural-key reuse, collection/lifetime, viewer reentry/ticket invalidation, permission revoke/connection switch and project/workspace behavior are covered across both mobile clients. Do not mix in their call sites or test mock changes.
+
+- `apps/mobile-nitro/src/features/newChat/newChatContext.ts`
+- `apps/mobile-nitro/src/state/device.ts`
+- `apps/mobile-nitro/src/state/newChat.test.ts`
+- `apps/mobile-nitro/src/state/newChat.ts`
+- `apps/mobile/src/state/device.ts`
+- `apps/mobile/src/state/project-has-threads.ts`
+- `packages/client-runtime/src/state/commandPermissions.ts`
+- `packages/client-runtime/src/state/olderSettledThreads.ts`
+
+Three upstream commits accounted for: one fully integrated, one partially integrated and one fully held.
