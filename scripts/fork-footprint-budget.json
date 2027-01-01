@@ -1384,7 +1384,7 @@
     "apps/web/src/components/HistorySwipeNavigation.tsx": 8,
     "apps/web/src/components/ProjectScriptsControl.tsx": 6,
     "apps/web/src/components/RightPanelSheet.tsx": 9,
-    "apps/web/src/components/RightPanelTabs.browser.test.tsx": 86,
+    "apps/web/src/components/RightPanelTabs.browser.test.tsx": 121,
     "apps/web/src/components/RightPanelTabs.tsx": 112,
     "apps/web/src/components/Sidebar.browser.test.tsx": 363,
     "apps/web/src/components/Sidebar.drag.test.ts": 124,
