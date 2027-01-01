@@ -5222,3 +5222,13 @@ One commit accounted for: one explicit hold.
 - `packages/client-runtime/src/composerEditor/listPaste.ts`
 
 All three commits accounted for: one integrated, two explicit holds.
+
+## Range 38: 99b12c10…1f2682bc (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/99b12c103209ec8aae42bd07cff4f7c4d14f41cb...1f2682bc40f6c64041ed3c1430f045b928fc7e19)
+
+### Integrated behavior
+
+- [1f2682bc](https://github.com/pingdotgg/t3code/commit/1f2682bc40f6c64041ed3c1430f045b928fc7e19) — recompute managed installation removal availability after cancellation/failure across Antigravity, Codex and vendor fallback. All five source/test paths integrated, with the Codex helper inserted at the fork's existing install boundary without adopting the previously held deferred prune implementation. Existing cleanup/lease/routing behavior unchanged.
+
+One commit accounted for: one integrated, no new hold.
