@@ -137,7 +137,7 @@ import {
   useOpenInPreferredEditor,
   usePreferredEditor,
 } from "../editorPreferences";
-import { openInEditorMenuLabel } from "../editorLabels";
+import { resolveConfiguredOpenInEditorMenuLabel } from "../forkEditorLabels";
 import { useDiffThemeName } from "../lib/diffRendering";
 import { RenderErrorBoundary } from "./RenderErrorBoundary";
 import { useRenderedAppearance } from "../hooks/useTheme";
@@ -965,16 +965,13 @@ function useChatMarkdownState(
         ? issueTrackerEnvironment.connections({ environmentId, input: {} })
         : null,
     ).data ?? undefined;
-  const [preferredEditor, , configuredEditorMenuLabel] = usePreferredEditor(
+  const [editor, , label] = usePreferredEditor(availableEditors, environmentId);
+  const preferredEditorMenuLabel = resolveConfiguredOpenInEditorMenuLabel(
+    label,
     availableEditors,
-    environmentId,
+    editor,
+    messages,
   );
-  const preferredEditorMenuLabel =
-    configuredEditorMenuLabel ??
-    openInEditorMenuLabel(
-      availableEditors.find((editor) => editor === preferredEditor) ?? null,
-      messages,
-    );
   const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
     reportFailure: false,
