@@ -5427,3 +5427,15 @@ Both commits accounted for: two integrated, no new holds.
 - `packages/provider-cursor/src/server/CursorAgentSdk.test.ts`
 
 Both commits accounted for: one integrated, one explicit hold.
+
+## Range 51: dd61eb9d…03159956 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/dd61eb9db1f5f9bc246111a1ebe1d7028f18c97b...03159956aed25a53837f445751a1be249b1b0d60)
+
+### Integrated behavior
+
+- [03159956](https://github.com/pingdotgg/t3code/commit/03159956aed25a53837f445751a1be249b1b0d60) — split the remote prefix before extracting the repository path, so bracketed IPv6 hosts do not become path components. Existing host/provider validation, native hash/query handling and permissions remain unchanged.
+
+Follow-up to range 50: bracket IPv6 in the development readiness timeout message only, preserving the unwrapped socket target and non-IPv6 diagnostics (review of fork PR #520).
+
+One upstream commit integrated; no new holds.

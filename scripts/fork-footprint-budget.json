@@ -28,6 +28,7 @@
     "apps/desktop/scripts/dev-electron.mjs": 5,
     "apps/desktop/scripts/mac-modifier-pair-native.test.mjs": 45,
     "apps/desktop/scripts/start-electron.mjs": 5,
+    "apps/desktop/scripts/wait-for-resources.mjs": 3,
     "apps/desktop/src/app/DesktopApp.test.ts": 52,
     "apps/desktop/src/app/DesktopApp.ts": 4,
     "apps/desktop/src/app/DesktopAppIdentity.test.ts": 38,
