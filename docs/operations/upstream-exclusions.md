@@ -5439,3 +5439,74 @@ Both commits accounted for: one integrated, one explicit hold.
 Follow-up to range 50: bracket IPv6 in the development readiness timeout message only, preserving the unwrapped socket target and non-IPv6 diagnostics (review of fork PR #520).
 
 One upstream commit integrated; no new holds.
+
+## Range 52: 03159956…2bdfd379 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/03159956aed25a53837f445751a1be249b1b0d60...2bdfd3794dfc8f5f0bcb8322cf4dbc67f50ded52)
+
+### Excluded behavior
+
+#### [2bdfd379](https://github.com/pingdotgg/t3code/commit/2bdfd3794dfc8f5f0bcb8322cf4dbc67f50ded52) — a subagent's failure notice keeps its own task name (#70784)
+
+**Excluded.** The completion cutoff depends on upstream historical provider-native run selection absent from the retained fork, including the previously held background settlement/link delivery chain. Preserve explicit task ID and existing child-thread matching and remote routing. The cutoff alone cannot establish the correct historical run, especially for a later run with a null completion timestamp. Verify same-child multiple native runs, late finish notices, null completion timestamps, explicit task IDs and remote child/owner routing together before integrating.
+
+- `apps/web/src/components/chat/V2LifecycleRow.tsx`
+
+One upstream commit accounted for: one explicit hold; no runtime changes.
+
+## Range 53: 2bdfd379…d12c2983 (6 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/2bdfd3794dfc8f5f0bcb8322cf4dbc67f50ded52...d12c29836a70eec96e093ce5f502ca0942df3d6d)
+
+### Integrated behavior
+
+- [582599eb](https://github.com/pingdotgg/t3code/commit/582599ebde76dd3e8ccb4a3964477561b5e30285) — classify generated auto-import, auto_route and Flutter localization files in diff summaries and ordering. Preserve additional fork classifier fixtures.
+- [a87f2c6a](https://github.com/pingdotgg/t3code/commit/a87f2c6a5e6d3fc311a5af59e4b36aecd7ed6d7c) — show the existing IPC error message formatter's concise reason on CLI install and PATH failures; no command or permission change.
+- [d12c2983](https://github.com/pingdotgg/t3code/commit/d12c29836a70eec96e093ce5f502ca0942df3d6d) — already implemented by the fork; retain Nitro's unique export directories with finally cleanup and React Native's unique-directory helper for both save and share, including failed writes. No source replacement.
+
+### Excluded behavior
+
+#### [d22c7265](https://github.com/pingdotgg/t3code/commit/d22c726575520520ee879a0af1a7583f3ff2fb37) — count each agent once across multiple tasks (#70606)
+
+**Excluded.** Depends on held workflow counts and historical provider-native identity/settlement. The fork already deduplicates linked remote follow-ups; local child IDs can represent multiple historical tasks. Preserve identity and settlement until same-child multiple runs, mixed live/terminal/workflow counts and remote environment identities are tested together.
+
+- `packages/client-runtime/src/state/subagentDisplay.ts`
+- `packages/client-runtime/src/state/subagentRuntime.ts`
+- `packages/client-runtime/src/work-log/threadFeed.test.ts`
+- `packages/client-runtime/src/work-log/threadFeed.ts`
+- `packages/shared/src/orchestrationV2PendingBackgroundWork.ts`
+
+#### [1d557ba6](https://github.com/pingdotgg/t3code/commit/1d557ba679c9b45b652a009aeeb373fffba21043) — use the folder shown after pasting a path (#70715)
+
+**Excluded.** Native callback/ref attachment and queued submit can race environment switches or stale native text, especially before selecting a clone/worktree location. Preserve existing behavior pending iOS/Android paste, environment switch, browse and submit tests, programmatic callback suppression and correct environment ownership.
+
+- `apps/mobile-nitro/src/features/projects/AddProjectScreens.tsx`
+- `apps/mobile-nitro/src/features/settings/ScheduledTasksScreen.tsx`
+
+#### [536bf758](https://github.com/pingdotgg/t3code/commit/536bf7580d782e264580a34336d3ff02f501c72a) — agent tabs use the default browser viewport (#70726)
+
+**Excluded.** One server-global last-reported viewport persists after disconnect; the desktop-only client predicate is not a server authorization or precedence rule. Verify owner/scope/default precedence, dimensions bounds, multi-client/disconnect behavior and existing preview controls before changing agent tab defaults.
+
+- `apps/server/src/preview/ServerBrowser.test.ts`
+- `apps/server/src/preview/ServerBrowser.ts`
+- `apps/web/src/browser/BrowserProfileReporter.test.ts`
+- `apps/web/src/browser/BrowserProfileReporter.ts`
+- `packages/contracts/src/preview.ts`
+
+Six upstream commits accounted for: two integrated, one already implemented and retained, three explicit holds.
+
+## Range 54: d12c2983…16857e17 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/d12c29836a70eec96e093ce5f502ca0942df3d6d...16857e17e06ae5db33887fa58f66ba5967f464d9)
+
+### Excluded behavior
+
+#### [16857e17](https://github.com/pingdotgg/t3code/commit/16857e17e06ae5db33887fa58f66ba5967f464d9) — pulling keeps an ignored local file the new commits would replace (#70736)
+
+**Excluded.** A legal branch containing an equals sign uses the environment config mechanism, which Git before 2.31 silently ignores; the old-Git regression exercises only the command-line config path on an ordinary branch. Config-read errors or truncated output can also discard effective merge options, while the retry reads configuration again but reuses the captured options. Do not claim ignored-file protection until fail-closed effective config validation and consistent retry/branch ownership are proven. Test equals-sign branches on old/current Git, overwrite-ignore precedence, config failure/truncation, GIT_CONFIG overrides, both attempts and branch switches. Preserve current fork behavior and documentation.
+
+- `apps/server/src/vcs/GitVcsDriverCore.test.ts`
+- `apps/server/src/vcs/GitVcsDriverCore.ts`
+- `docs/user/project-settings.md`
+
+One upstream commit accounted for: one explicit hold; no runtime changes.
