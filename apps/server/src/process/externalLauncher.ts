@@ -20,6 +20,7 @@ import { customEditorLaunch, expandLaunchEditorInput } from "./customEditorLaunc
 import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
 import { resolveEditorCommand } from "@t3tools/shared/editor";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { gitBashPathToWindows } from "@t3tools/shared/path";
 import { isCommandAvailable, resolveSpawnCommand, withPathScanIndex } from "@t3tools/shared/shell";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -1139,9 +1140,13 @@ const launchEditor = Effect.fn("externalLauncher.launchEditor")(function* (
 ) {
   // Clients send `~/` host paths as written, and launches run without a shell to expand them.
   const home = yield* HostProcess.HomeDirectory;
-  const launch = yield* resolveEditorLaunch(expandLaunchEditorInput(input, home, expandHomePath));
+  const platform = yield* HostProcess.Platform;
+  const launch = yield* resolveEditorLaunch(
+    expandLaunchEditorInput(input, home, (value, home) =>
+      expandHomePath(platform === "win32" ? gitBashPathToWindows(value) : value, home),
+    ),
+  );
   if (input.editor === "file-manager" && input.reveal === true) {
-    const platform = yield* HostProcess.Platform;
     if (
       platform === "linux" &&
       launch.command === "xdg-open" &&

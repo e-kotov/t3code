@@ -4619,3 +4619,48 @@ Genuine merge of upstream ancestry while retaining specifically excluded behavio
 - [ed46676a](https://github.com/pingdotgg/t3code/commit/ed46676af827f42bf93ce3c8fc8ca054a4233e1e): Clear the existing draft-scoped not-sent toast only after a successful draft send.
 
 All 25 commits accounted for: nine compatible integrations, 16 explicit holds. Existing permission, quota, scheduling, release, telemetry and cross-machine transfer controls remain unchanged.
+
+## Range 19: ed46676a…744fae77 (7 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/ed46676af827f42bf93ce3c8fc8ca054a4233e1e...744fae771e504fbaa8d83ed8f42d49471ab58138)
+
+The upstream tip is a genuine merge parent. Preserve the existing fork controls and the previous exclusions.
+
+### Excluded behavior
+
+#### [e7bc9e78](https://github.com/pingdotgg/t3code/commit/e7bc9e781c13e4ab89025d919899fbd41349ab45) — shared OpenCode MCP server lifecycle (#70299)
+
+**Excluded.** Depends on deferred serialized MCP writes and target tracking. Reference counting alone does not protect credential rotations, reconciliation, or late startup after unload. Hold until the shared server lifecycle has focused concurrency, credential rotation and unload/restart tests.
+
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts`
+- `packages/provider-opencode/src/server/v2/adapter.ts`
+
+#### [f43e8aa5](https://github.com/pingdotgg/t3code/commit/f43e8aa5c9bae1ea7aca192f5253cf602f20a91b) — cross-project delegation on one machine (#70330)
+
+**Excluded.** Expands delegation to a different project based on existence rather than an explicit caller grant; changes project/workspace authorization, allocation and cross-project deletion/settlement. Preserve existing project-scoped delegation and locking. Revisit with explicit scope, project access validation, cross-project lineage/deletion and recovery tests.
+
+- `apps/server/src/mcp/OrchestratorMcpService.test.ts`
+- `apps/server/src/mcp/OrchestratorMcpService.ts`
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `apps/server/src/orchestration-v2/ThreadCommandExecutor.ts`
+- `apps/server/src/orchestration-v2/ThreadLaunchService.ts`
+- `apps/server/src/orchestration-v2/ThreadManagementService.ts`
+- `apps/server/src/orchestration-v2/runtimeLayer.test.ts`
+- `apps/server/src/project/ProjectService.ts`
+- `apps/server/src/serverRuntimeStartup.test.ts`
+- `apps/server/src/storageCleanup.test.ts`
+- `apps/server/src/storageCleanup.ts`
+- `docs/user/subagents.md`
+- `packages/contracts/src/orchestrationV2.ts`
+- `packages/contracts/src/orchestratorMcp.ts`
+
+### Compatible integrations
+
+- [89425029](https://github.com/pingdotgg/t3code/commit/8942502939211bdca700525c9e716083b58d4d8b): Display raw DEL as a visible character in queued message text without changing the underlying payload; inline the small conversion instead of depending on deferred context handoff code.
+- [2a5c9491](https://github.com/pingdotgg/t3code/commit/2a5c9491266b74141a1d13c0bf6312259faa2d32): Keep immutable pull request row identities stable when line counts arrive.
+- [11367034](https://github.com/pingdotgg/t3code/commit/113670341c588ceac3cc2f752c3836284e3781af): Hide disabled models from web and Nitro model mentions while retaining an already selected model.
+- [82ec1148](https://github.com/pingdotgg/t3code/commit/82ec1148d5c797d786757756c7e50d5aa7caa599): Normalize Git Bash drive paths only on Windows, adapting the path callback to preserve the fork's custom editor helper.
+- [744fae77](https://github.com/pingdotgg/t3code/commit/744fae771e504fbaa8d83ed8f42d49471ab58138): Guest event cards without a thread reference are inherited and cannot present actions for secrets or other requests.
+
+All seven commits accounted for: five compatible integrations, two explicit holds.
