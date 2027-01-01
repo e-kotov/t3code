@@ -46,7 +46,8 @@ import {
 import { formatDayShort, makeWindow } from "@t3tools/shared/usageFormat";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { usePrimarySettings } from "../../hooks/useSettings";
-import { formatDateTimeTimestamp, resolveHour12 } from "../../timestampFormat";
+import { textDirection } from "../../textDirection";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { AppRouteModalClose } from "../AppRouteModal";
 import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -418,15 +419,15 @@ function ForkTrafficPage({
 
   const environmentLabels = new Map<string, string>();
   for (const [id, entry] of catalog.entries) environmentLabels.set(id, entry.target.label);
-  const projectLabels = new Map<string, string>();
+  const projectLabels = new Map<string, { project: string; machine: string }>();
   for (const project of projects) {
     const environment = safeId(project.environmentId);
     const id = safeId(project.id);
     if (environment && id)
-      projectLabels.set(
-        `${environment}/${id}`,
-        `${project.title} · ${environmentLabels.get(environment) ?? environment}`,
-      );
+      projectLabels.set(`${environment}/${id}`, {
+        project: project.title,
+        machine: environmentLabels.get(environment) ?? environment,
+      });
   }
   const shown = history?.days === windowDays ? history.result : null;
   const machines = new Set<string>();
@@ -435,6 +436,7 @@ function ForkTrafficPage({
   for (const bucket of shown?.buckets ?? [])
     for (const row of bucket.rows) if (safeId(row.machine)) machines.add(row.machine);
   if (filters.machine) machines.add(filters.machine);
+  const selectedHarness = PROVIDER_ORDER.find((provider) => provider === filters.harness);
   const dataNow = shown?.updatedAt ?? readAt;
   const selectedWindow = makeWindow(
     windowDays,
@@ -457,49 +459,81 @@ function ForkTrafficPage({
             </WorkspaceBreadcrumbItem>
             <WorkspaceBreadcrumbSeparator />
             <WorkspaceBreadcrumbItem className="min-w-10 shrink">
-              <select
-                aria-label={gt`Traffic environment`}
-                className="h-8 max-w-36 min-w-0 truncate rounded-md bg-transparent px-1 text-sm text-foreground"
-                disabled={fallback}
+              <Select
                 value={fallback ? "" : (filters.machine ?? "")}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
+                disabled={fallback}
+                onValueChange={(value) => {
                   setFilters((current) => {
                     const { machine: _old, ...rest } = current;
                     return value ? { ...rest, machine: value } : rest;
                   });
                 }}
               >
-                <option value="">{gt`All environments`}</option>
-                {[...machines].map((id) => (
-                  <option key={id} value={id}>
-                    {environmentLabels.get(id) ?? id}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  aria-label={gt`Traffic environment`}
+                  size="compact"
+                  variant="ghost"
+                  className="w-auto min-w-0 max-w-36"
+                >
+                  <SelectValue>
+                    {!fallback && filters.machine ? (
+                      <bdi
+                        dir={textDirection(
+                          environmentLabels.get(filters.machine) ?? filters.machine,
+                        )}
+                      >
+                        {environmentLabels.get(filters.machine) ?? filters.machine}
+                      </bdi>
+                    ) : (
+                      gt`All environments`
+                    )}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup alignItemWithTrigger={false}>
+                  <SelectItem value="">{gt`All environments`}</SelectItem>
+                  {[...machines].map((id) => (
+                    <SelectItem key={id} value={id}>
+                      <bdi dir={textDirection(environmentLabels.get(id) ?? id)}>
+                        {environmentLabels.get(id) ?? id}
+                      </bdi>
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
             </WorkspaceBreadcrumbItem>
             <WorkspaceBreadcrumbSeparator />
             <WorkspaceBreadcrumbItem className="min-w-10 shrink" current>
-              <select
-                aria-label={gt`Traffic harness`}
-                className="h-8 max-w-36 min-w-0 truncate rounded-md bg-transparent px-1 text-sm text-foreground"
-                disabled={fallback}
+              <Select
                 value={fallback ? "" : (filters.harness ?? "")}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
+                disabled={fallback}
+                onValueChange={(value) => {
                   setFilters((current) => {
                     const { harness: _old, ...rest } = current;
                     return value ? { ...rest, harness: value } : rest;
                   });
                 }}
               >
-                <option value="">{gt`All harnesses`}</option>
-                {PROVIDER_ORDER.map((provider) => (
-                  <option key={provider} value={provider}>
-                    {PROVIDER_PRESENTATION[provider].label}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  aria-label={gt`Traffic harness`}
+                  size="compact"
+                  variant="ghost"
+                  className="w-auto min-w-0 max-w-36"
+                >
+                  <SelectValue>
+                    {!fallback && selectedHarness
+                      ? PROVIDER_PRESENTATION[selectedHarness].label
+                      : gt`All harnesses`}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup alignItemWithTrigger={false}>
+                  <SelectItem value="">{gt`All harnesses`}</SelectItem>
+                  {PROVIDER_ORDER.map((provider) => (
+                    <SelectItem key={provider} value={provider}>
+                      {PROVIDER_PRESENTATION[provider].label}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
           <span className="hidden min-w-0 truncate text-xs text-muted-foreground @7xl/usage-header:block">
@@ -654,7 +688,7 @@ function ForkTrafficPage({
                     filters={filters}
                     machineLabels={environmentLabels}
                     projectLabels={projectLabels}
-                    hour12={resolveHour12(timestampFormat)}
+                    timestampFormat={timestampFormat}
                   />
                 </>
               ) : (

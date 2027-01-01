@@ -87,6 +87,10 @@ it("observes only already-mounted live projections, scopes metadata by environme
       project: "p-b",
       harness: "claude",
     });
+    const original = lookupForkTrafficThreadMetadata(envA, thread);
+    registry.set(a, live("p-a", ["codex"]));
+    flush();
+    expect(lookupForkTrafficThreadMetadata(envA, thread)).toBe(original);
     registry.set(a, live("p-changed", ["codex", "claudeAgent"]));
     flush();
     expect(lookupForkTrafficThreadMetadata(envA, thread)).toEqual({

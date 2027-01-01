@@ -220,7 +220,9 @@ export function ForkTrafficChart({
               <p className="mb-1 text-muted-foreground">{labels[hovered]}</p>
               {series.map((s) => (
                 <div key={s.key} className="flex items-center justify-between gap-3">
-                  <span className="truncate text-muted-foreground">{s.label}</span>
+                  <span className="truncate text-muted-foreground">
+                    <bdi>{s.label}</bdi>
+                  </span>
                   <span className="shrink-0 tabular-nums">
                     {s.values[hovered] === null || s.values[hovered] === undefined
                       ? gt`Not recorded`

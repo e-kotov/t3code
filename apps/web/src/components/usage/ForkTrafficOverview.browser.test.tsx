@@ -26,8 +26,8 @@ it("renders local history with the usage chart, exact totals and machine, harnes
       incomplete={false}
       filters={{}}
       machineLabels={new Map([["a", "Lab server"]])}
-      projectLabels={new Map([["a/p", "Test project"]])}
-      hour12={false}
+      projectLabels={new Map([["a/p", { project: "مشروع", machine: "Lab server" }]])}
+      timestampFormat="24-hour"
     />,
   );
   await expect
@@ -53,5 +53,6 @@ it("renders local history with the usage chart, exact totals and machine, harnes
     .getByRole("group", { name: "Traffic breakdown grouping" })
     .getByRole("button", { name: "Project", exact: true })
     .click();
-  await expect.element(screen.getByRole("rowheader", { name: "Test project" })).toBeVisible();
+  await expect.element(screen.getByRole("rowheader", { name: "مشروع · Lab server" })).toBeVisible();
+  await expect.element(screen.getByText("مشروع", { exact: true })).toHaveAttribute("dir", "rtl");
 });

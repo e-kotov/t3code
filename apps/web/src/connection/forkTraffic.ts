@@ -24,7 +24,13 @@ export const forkTrafficCounter = createForkTrafficCounter(Date.now());
 export const forkTrafficHistory = forkDesktopTrafficAvailable
   ? createForkTrafficHistory(() => globalThis.indexedDB)
   : null;
-if (forkTrafficHistory && typeof window !== "undefined") {
+if (
+  forkTrafficHistory &&
+  typeof window !== "undefined" &&
+  typeof window.addEventListener === "function" &&
+  typeof document !== "undefined" &&
+  typeof document.addEventListener === "function"
+) {
   const history = forkTrafficHistory;
   const flush = () => {
     void history.flush().catch(() => undefined);
@@ -93,9 +99,20 @@ export function createForkTrafficMetadataStateAtom<E>(
     threadId: ThreadId,
   ) => Atom.Atom<AsyncResult.AsyncResult<EnvironmentThreadState, E>>,
 ) {
+  // Lifecycle cleanup belongs to a stable dependency, not a projection evaluation.
+  const lifetime = Atom.family((key: string) =>
+    Atom.make((get) => {
+      const { environmentId, threadId } = parseThreadKey(key);
+      const cacheKey = keyOf(environmentId, threadId);
+      get.addFinalizer(() => {
+        if (metadata.delete(cacheKey)) metadataGeneration++;
+      });
+    }).pipe(Atom.setIdleTTL(0)),
+  );
   const family = Atom.family((key: string) => {
     const { environmentId, threadId } = parseThreadKey(key);
     return Atom.make((get) => {
+      get(lifetime(key));
       const state = get(stateAtom(environmentId, threadId));
       const cacheKey = keyOf(environmentId, threadId);
       const next = AsyncResult.isSuccess(state)
@@ -107,9 +124,6 @@ export function createForkTrafficMetadataStateAtom<E>(
           metadata.set(cacheKey, next);
           metadataGeneration++;
         }
-        get.addFinalizer(() => {
-          if (metadata.delete(cacheKey)) metadataGeneration++;
-        });
       } else if (metadata.delete(cacheKey)) metadataGeneration++;
       return state;
     }).pipe(Atom.setIdleTTL(0));

@@ -203,9 +203,8 @@ it.live(
         await expect
           .element(page.getByRole("rowheader", { name: "traffic-remote-fixture" }))
           .toBeVisible();
-        await page
-          .getByRole("combobox", { name: "Traffic environment" })
-          .selectOptions("second-remote");
+        await page.getByRole("combobox", { name: "Traffic environment" }).click();
+        await page.getByRole("option", { name: "second-remote" }).click();
         await expect
           .element(page.getByRole("rowheader", { name: "traffic-remote-fixture" }))
           .not.toBeInTheDocument();
@@ -214,6 +213,11 @@ it.live(
             page.getByRole("row", { name: /second-remote/ }).getByText("512 B", { exact: true }),
           )
           .toBeVisible();
+        await page.getByRole("combobox", { name: "Traffic harness" }).click();
+        await page.getByRole("option", { name: "Codex", exact: true }).click();
+        await expect.element(page.getByRole("rowheader", { name: "second-remote" })).toBeVisible();
+        await page.getByRole("combobox", { name: "Traffic harness" }).click();
+        await page.getByRole("option", { name: "All harnesses" }).click();
         historyUnavailable = true;
         await expect.element(page.getByRole("button", { name: "Refresh traffic" })).toBeEnabled();
         await page.getByRole("button", { name: "Refresh traffic" }).click();
@@ -229,7 +233,8 @@ it.live(
         await expect
           .element(page.getByRole("heading", { name: "Daily received traffic" }))
           .toBeVisible();
-        await page.getByRole("combobox", { name: "Traffic environment" }).selectOptions("");
+        await page.getByRole("combobox", { name: "Traffic environment" }).click();
+        await page.getByRole("option", { name: "All environments" }).click();
         await page.getByRole("button", { name: "Past 24h", exact: true }).click();
         await expect
           .element(page.getByRole("heading", { name: "Hourly received traffic" }))
@@ -352,4 +357,6 @@ it.live(
         expect(window.localStorage.getItem(storageKey)).toBe(stored);
       });
     }),
+  // The full route scenario includes real polling, popup selection, and multiple pane switches.
+  30_000,
 );

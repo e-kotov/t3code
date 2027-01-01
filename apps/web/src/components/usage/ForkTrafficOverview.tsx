@@ -1,4 +1,5 @@
 import { formatForkTrafficBytes } from "@t3tools/client-runtime/fork-socket-traffic";
+import type { TimestampFormat } from "@t3tools/contracts/settings";
 import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import { formatPercent } from "@t3tools/shared/usageFormat";
 import { T, useGT, useLocale } from "gt-react";
@@ -20,6 +21,8 @@ import {
   type Filters,
   type Resolution,
 } from "../../connection/forkTrafficHistoryModel";
+import { textDirection, textDirectionIsolate, POP_DIRECTIONAL_ISOLATE } from "../../textDirection";
+import { formatDateTimeTimestamp, formatFullTimestamp } from "../../timestampFormat";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
 import { ForkTrafficChart, type TrafficSeries } from "./ForkTrafficChart";
@@ -131,7 +134,7 @@ export function ForkTrafficOverview({
   filters,
   machineLabels,
   projectLabels,
-  hour12,
+  timestampFormat,
 }: {
   readonly buckets: readonly Bucket[];
   readonly days: 1 | 7 | 30 | 90;
@@ -139,8 +142,8 @@ export function ForkTrafficOverview({
   readonly incomplete: boolean;
   readonly filters: Filters;
   readonly machineLabels: ReadonlyMap<string, string>;
-  readonly projectLabels: ReadonlyMap<string, string>;
-  readonly hour12: boolean;
+  readonly projectLabels: ReadonlyMap<string, { project: string; machine: string }>;
+  readonly timestampFormat: TimestampFormat;
 }) {
   const gt = useGT();
   const locale = useLocale();
@@ -157,17 +160,36 @@ export function ForkTrafficOverview({
   const numberBytes = (value: number) => bytes(BigInt(Math.round(value)));
   const percentage = (value: bigint, total: bigint) =>
     formatPercent(bytesShare(value, total), 0, locale);
+  const isolate = (name: string) =>
+    `${textDirectionIsolate(name)}${name}${POP_DIRECTIONAL_ISOLATE}`;
   const label = (group: Dimension, key: string): string => {
     if (key === OVERFLOW) return gt`Other / overflow`;
     if (key === UNKNOWN) return gt`Unattributed / shared`;
     if (key === MIXED) return gt`Mixed harnesses`;
-    if (group === "machine") return machineLabels.get(key) ?? key;
-    if (group === "project")
-      return (
-        projectLabels.get(key) ??
-        gt`Unavailable project ${{ id: key.split("/").at(-1)?.slice(-8) ?? key }} · ${{ machine: machineLabels.get(key.split("/")[0] ?? "") ?? key.split("/")[0] ?? "" }}`
-      );
+    if (group === "machine") return isolate(machineLabels.get(key) ?? key);
+    if (group === "project") {
+      const known = projectLabels.get(key);
+      if (known) return `${isolate(known.project)} · ${isolate(known.machine)}`;
+      return gt`Unavailable project ${{ id: isolate(key.split("/").at(-1)?.slice(-8) ?? key) }} · ${{ machine: isolate(machineLabels.get(key.split("/")[0] ?? "") ?? key.split("/")[0] ?? "") }}`;
+    }
     return isHarness(key) ? PROVIDER_PRESENTATION[key].label : gt`Unattributed harness`;
+  };
+  const renderLabel = (group: Dimension, key: string) => {
+    const known = group === "project" ? projectLabels.get(key) : undefined;
+    if (known)
+      return (
+        <>
+          <bdi dir={textDirection(known.project)}>{known.project}</bdi> ·{" "}
+          <bdi dir={textDirection(known.machine)}>{known.machine}</bdi>
+        </>
+      );
+    if (group === "machine" && key !== UNKNOWN && key !== OVERFLOW && key !== MIXED)
+      return (
+        <bdi dir={textDirection(machineLabels.get(key) ?? key)}>
+          {machineLabels.get(key) ?? key}
+        </bdi>
+      );
+    return label(group, key);
   };
   const color = (group: Dimension, key: string, index: number) =>
     key === UNKNOWN || key === OVERFLOW || key === MIXED
@@ -183,20 +205,21 @@ export function ForkTrafficOverview({
     { length: Math.floor((last - first) / step) + 1 },
     (_, i) => first + step * i,
   );
-  const periodLabel = (start: number) =>
-    new Intl.DateTimeFormat(
-      locale,
-      resolution === "hour"
-        ? {
-            month: "short",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-            hour12,
-            timeZoneName: "short",
-          }
-        : { month: "short", day: "numeric", timeZone: "UTC" },
-    ).format(new Date(start));
+  const periodLabel = (start: number) => {
+    const date = new Date(start);
+    if (resolution === "hour") {
+      // Preserve the zone abbreviation so repeated wall-clock hours remain distinct.
+      const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+        .formatToParts(date)
+        .find((part) => part.type === "timeZoneName")?.value;
+      return `${formatDateTimeTimestamp(date.toISOString(), timestampFormat)} ${zone ?? ""}`.trim();
+    }
+    return new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(date);
+  };
   const labels = starts.map(periodLabel);
   const { total, unattributed, groups, perPeriod } = summarizeTraffic(buckets, filters);
   const active = sorted(groups[chartGroup === "activity" ? "machine" : chartGroup]);
@@ -255,7 +278,7 @@ export function ForkTrafficOverview({
         <p>
           <T>Remote payload traffic recorded on this desktop. Only recorded data is shown.</T>
         </p>
-        <p>{gt`Updated ${{ time: new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", second: "2-digit", hour12 }).format(new Date(updatedAt)) }}`}</p>
+        <p>{gt`Updated ${{ time: formatFullTimestamp(new Date(updatedAt).toISOString(), timestampFormat) }}`}</p>
       </div>
       {incomplete ? (
         <p role="status" className="text-sm text-destructive">
@@ -337,7 +360,7 @@ export function ForkTrafficOverview({
               {series.map((s) => (
                 <span key={s.key} className="flex items-center gap-1.5">
                   <i className="size-2 rounded-full" style={{ backgroundColor: s.color }} />
-                  {s.label}
+                  {s.key === "chart-other" ? s.label : renderLabel(chartGroup, s.key)}
                 </span>
               ))}
             </div>
@@ -466,7 +489,7 @@ export function ForkTrafficOverview({
                   <th scope="row" className="py-2.5 text-start font-normal text-foreground">
                     {tableGroup === "time"
                       ? periodLabel(Number(row.key))
-                      : label(tableGroup, row.key)}
+                      : renderLabel(tableGroup, row.key)}
                     {row.counts.received > 0n && peak > 0n ? (
                       <div className="mt-1.5 h-0.5 max-w-48">
                         <div
