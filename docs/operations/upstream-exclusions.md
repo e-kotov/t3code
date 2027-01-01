@@ -5683,3 +5683,46 @@ Three upstream commits accounted for: one integrated, two explicit holds.
 - [267eb755](https://github.com/pingdotgg/t3code/commit/267eb755a7a4442a624e463bedbfd9907bc9bf8e) — inhibit the panel's Add surface shortcut while its owner window's responsive mobile sidebar is open or closing. Keep desktop and mounted closed sidebar behavior, existing modal guards, focus and keyboard checks; add browser regression cases for all four sidebar states.
 
 One upstream commit accounted for: one integrated, no new holds.
+
+## Range 65: 267eb755…3b481c83 (4 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/267eb755a7a4442a624e463bedbfd9907bc9bf8e...3b481c830908fc31f714a4f2679bdabfb9390e6c)
+
+### Integrated behavior
+
+- [ef801c8e](https://github.com/pingdotgg/t3code/commit/ef801c8eb31d25348ff3271c46dcef557b7384d2) — use a 1047 round trip to reset inherited terminal input modes without saving the main cursor. Preserve the fork's actual inherited alternate exit, cursor save before that exit, input reset flags and reserved byte/window limits. Add cold history regression cases for main and inherited 47, 1047, 1049 modes.
+- [5afc5673](https://github.com/pingdotgg/t3code/commit/5afc567317941257b8f7f14cd4d750728e5eba8b) — recognize whitespace before the single-line Hyprland Lua bind/global calls. Preserve app-specific removal, other bindings, conflict detection and complex Lua refusal. Add targeted spaced-call edit regression.
+- [3b481c83](https://github.com/pingdotgg/t3code/commit/3b481c830908fc31f714a4f2679bdabfb9390e6c) — preserve the answering-thread link from the existing orchestrator-recorded request-matched answer when the adapter omits it. Keep current thread/item/request identity checks, answer content, authorization, event routing and transaction/receipt behavior; integrate upstream live-question regression.
+
+### Excluded behavior
+
+#### [3d97149f](https://github.com/pingdotgg/t3code/commit/3d97149f1160374c429e315370b26051e64252dc) — stop Usage from reopening model details on its own (#70805)
+
+**Excluded.** The global keep-alive selection may already refer to a missing model on mount, and cleanup restricted to an open model does not clear that stale selection. An unguarded cleanup can also erase a newly selected model when the prior model disappears. Preserve the fork's current Traffic/Limits and model identity behavior until an owner-scoped selection cleanup clears only the still-matching stale key, including initially missing usage, disappearing/reappearing models, A-to-B selection during cleanup and deliberate reselection after route/filter/refresh changes. Require actual browser coverage with the fork's additional tabs and price dialog behavior.
+
+- `apps/web/src/components/usage/UsagePage.tsx`
+
+Four upstream commits accounted for: three integrated, one explicit hold.
+
+## Range 66: 3b481c83…2aa04a00 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/3b481c830908fc31f714a4f2679bdabfb9390e6c...2aa04a00a704cc0be7f8bfbfbf1c543602f4c23b)
+
+### Integrated behavior
+
+- [58c732d7](https://github.com/pingdotgg/t3code/commit/58c732d7b516a50e10bb3252ae3f377b00a52e29) — handle failed helper IPC writes when the parent server dies during command startup, allowing existing disconnect cleanup to kill referenced process groups. Preserve the fork's explicit Ref/Close/unreference ownership, bounded test waits and helper PID checks. Adapt the exact upstream patch hunks and preload regression to the existing fork patch, recomputing its full SHA-256 lockfile hash. Require actual Linux launcher/group-kill and unreferenced/close regressions plus frozen installation; local socket setup is unavailable in the restricted runner.
+- [f5db1351](https://github.com/pingdotgg/t3code/commit/f5db13519afeb5c841dc6a9b24ff0f348ace9e8c) — test-only optional hook synchronizes Antigravity's parked-worker test with transcript polling. Preserve absent-hook production cadence, existing interrupt/exit behavior, ACP ownership and compaction hold.
+- [2aa04a00](https://github.com/pingdotgg/t3code/commit/2aa04a00a704cc0be7f8bfbfbf1c543602f4c23b) — reuse negative repository cache for ordinary detection while checkpoint strict unreadable handling retries once only on the work-tree probe error. Preserve ancestor scan/realpath, requested kind, redirect and path safeguards; propagate strict unreadable/redirect errors rather than treating them as repository absence. Integrate exact checkpoint and VCS registry regressions.
+
+Three upstream commits accounted for: three integrated, no new holds.
+
+## Range 67: 2aa04a00…dd67cea4 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/2aa04a00a704cc0be7f8bfbfbf1c543602f4c23b...dd67cea4a38f83c77e65247652996848a1fcd047)
+
+### Integrated behavior
+
+- [4d28ceba](https://github.com/pingdotgg/t3code/commit/4d28ceba5cf6182b18ecce6ba41b8fa410178534) — keep already completed screenshot bytes when the optional final window enumeration fails. Preserve prior lock checks, initial window lookup and capture failure handling, exact address/identity matching, cleanup and absence of text/metadata when identity cannot be verified; integrate Niri regression and exact Hyprland native change. Require actual compositor fixtures and Rust compile/test in hosted CI.
+- [dd67cea4](https://github.com/pingdotgg/t3code/commit/dd67cea4a38f83c77e65247652996848a1fcd047) — extract the first real image alt attribute for shortened status comments without letting title/data-alt text spoof build status. Adapt to the fork's bounded deterministic details parser rather than importing another regex: quote-aware bounded tag scan, opening tags consumed whole, first exact case-insensitive alt, malformed/oversize tag leaves block intact. Preserve collapsed length and fullTextCursor, open details and existing multiline title behavior; add focused quoted/unquoted, false/duplicate alt, nested tag/title and malformed/oversize regressions.
+
+Two upstream commits accounted for: two integrated, no new holds.

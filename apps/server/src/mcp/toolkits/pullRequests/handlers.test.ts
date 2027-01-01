@@ -76,6 +76,51 @@ describe("shortenStatusComment", () => {
     expect(shortenStatusComment(body)).toBe(body.replace(collapsed, marker));
   });
 
+  it.each([
+    ["<img title='Was alt=\"Passed\"' data-alt=\"Passed\" alt='Failed'>", "Failed"],
+    ['<IMG ALT=Failed alt="Passed"/>', "Failed"],
+    [`<span title='<img alt="Passed">'></span><img alt="Failed">`, "Failed"],
+    [`<img data-alt="Passed" title='alt="Passed"'>`, ""],
+    [`<span title="Was > Passed"><img alt='Failed'></span><br/>`, "Failed"],
+    ['<img alt="First" ALT="Second">', "First"],
+  ])("reads only the real first image alt: %s", (tag, status) => {
+    const body = `<details><summary>${tag} Build</summary>${"x".repeat(500)}</details>`;
+    const summary = `${status} Build`.trim();
+    expect(shortenStatusComment(body)).toBe(
+      `[${summary}: ${body.length} characters left out, read with fullTextCursor]`,
+    );
+  });
+
+  it.each([
+    '<img title="unterminated <img alt=Failed>',
+    `<img title="${"<img ".repeat(4_000)}" alt="Failed">`,
+  ])("leaves a malformed or oversized image tag intact", (tag) => {
+    const body = `<details><summary>${tag} Build</summary>${"x".repeat(500)}</details>`;
+    expect(shortenStatusComment(body)).toBe(body);
+  });
+
+  it("does not read images or summary closers from the summary title", () => {
+    const body = `<details><summary title="x > <img alt=Passed>"><img alt=Failed><span title="</summary>"> Build</span></summary>${"x".repeat(500)}</details>`;
+    expect(shortenStatusComment(body)).toBe(
+      `[Failed Build: ${body.length} characters left out, read with fullTextCursor]`,
+    );
+  });
+
+  it("does not read a summary from a quoted outer details attribute", () => {
+    const body = `<details title="<summary>Passed</summary>"><summary><img alt=Failed> Build</summary>${"x".repeat(500)}</details>`;
+    expect(shortenStatusComment(body)).toBe(
+      `[Failed Build: ${body.length} characters left out, read with fullTextCursor]`,
+    );
+  });
+
+  it.each([
+    '<summary title="unterminated > <img alt=Passed>',
+    `<summary title="${"<img ".repeat(4_000)}">`,
+  ])("leaves a malformed or oversized summary opening tag intact", (tag) => {
+    const body = `<details>${tag}<img alt=Failed> Build</summary>${"x".repeat(500)}</details>`;
+    expect(shortenStatusComment(body)).toBe(body);
+  });
+
   it("keeps collapsed parents collapsed and never treats code or comments as opening tags", () => {
     const inner = `<details open><summary>Inner</summary>${"x".repeat(500)}</details>`;
     const outer = `<details><summary>Outer</summary>${inner}</details>`;
@@ -1130,7 +1175,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
 
     it.effect("keeps a bot's open details blocks and shortens the collapsed ones in them", () =>
       Effect.gen(function* () {
-        const collapsed = `<details class="open" open-x="1" title= open><summary>Log</summary>${"x".repeat(500)}</details>`;
+        const collapsed = `<details class="open" open-x="1" title= open><summary><img title='Was alt="Passed"' data-alt="Passed" alt='Failed'> Build</summary>${"x".repeat(500)}</details>`;
         const body = ['<details class="files" open>', '<details title="1 < 2\n > 0" open>']
           .map((tag) => `${tag}\nNeeds approval: **pkg/proxy/OWNERS**\n\n${collapsed}\n</details>`)
           .join("\n\n");
@@ -1158,7 +1203,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           },
         });
         const read = yield* harness.call("pull_request_read", { include: ["comments"] });
-        const marker = `[Log: ${collapsed.length} characters left out, read with fullTextCursor]`;
+        const marker = `[Failed Build: ${collapsed.length} characters left out, read with fullTextCursor]`;
         expect(read.conversation?.comments?.[0]?.body).toBe(body.replaceAll(collapsed, marker));
       }),
     );

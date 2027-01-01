@@ -1691,6 +1691,23 @@ it.layer(
     }),
   );
 
+  it.effect.each([undefined, 47, 1047, 1049] as const)(
+    "cold history resets input without an extra saved main cursor (inherited alternate %s)",
+    (mode) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { manager, logsDir } = yield* createManager();
+        const history = (mode === undefined ? "" : `\u001b[?${mode}h`) + "\u001b[31mred\u001b[0m";
+        yield* fs.makeDirectory(logsDir, { recursive: true });
+        yield* fs.writeFileString(yield* historyLogPath(logsDir), history);
+        const snapshot = yield* manager.open(openInput());
+        const leave = mode === undefined ? "" : `\u001b7\u001b[?${mode}l`;
+        const reset = "\u001b[?1047h\u001b[<100u\u001b[=0;1u\u001b[?1047l";
+        expect(snapshot.history.startsWith(history + leave + reset)).toBe(true);
+        expect(snapshot.history.slice((history + leave).length)).not.toContain("\u001b[?1049h");
+      }),
+  );
+
   it.effect("bounds persisted and attached history without truncating live output", () =>
     Effect.gen(function* () {
       const { manager, ptyAdapter, logsDir } = yield* createManager(5, { historyByteLimit: 10 });
