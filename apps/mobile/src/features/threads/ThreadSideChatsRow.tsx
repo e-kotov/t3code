@@ -1,6 +1,6 @@
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { T, useGT } from "gt-react-native";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -9,6 +9,7 @@ import { Menu } from "../../components/ui/Menu";
 import { cn } from "../../lib/cn";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
+import { forkSideChatIsRunning } from "@t3tools/client-runtime/state/fork-side-chat-status";
 
 /**
  * The thread's side chats. Each opens as a normal thread, so its approvals and questions can be
@@ -22,6 +23,7 @@ export function ThreadSideChatsRow(props: {
   const openLinkedThread = useOpenLinkedThread();
   const { confirmDeleteThread } = useThreadListActions();
   const gt = useGT();
+  const m = useMessages();
   if (sideChats.length === 0) return null;
   return (
     <View
@@ -52,6 +54,7 @@ export function ThreadSideChatsRow(props: {
         <View className="flex-row gap-1 pr-4">
           {sideChats.map((sideChat) => {
             const needs = resolveThreadRequest(sideChat);
+            const running = needs === null && forkSideChatIsRunning(sideChat);
             return (
               <Menu
                 key={sideChat.id}
@@ -78,6 +81,11 @@ export function ThreadSideChatsRow(props: {
                         ? gt`Open side chat ${{ title: sideChat.title }}, needs approval`
                         : gt`Open side chat ${{ title: sideChat.title }}, needs input`
                   }
+                  {...(running
+                    ? {
+                        accessibilityValue: { text: m(msg({ context: "thread status" })`Working`) },
+                      }
+                    : {})}
                   className="max-w-48 flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 py-1"
                   accessibilityActions={[{ name: "delete", label: gt`Delete side chat` }]}
                   onAccessibilityAction={(event) => {
@@ -91,13 +99,15 @@ export function ThreadSideChatsRow(props: {
                     });
                   }}
                 >
-                  {needs === null ? null : (
+                  {needs === null && !running ? null : (
                     <View
                       className={cn(
                         "h-1.5 w-1.5 shrink-0 rounded-full",
-                        needs === "approval"
-                          ? "bg-warning-foreground"
-                          : "bg-adaptive-indigo-600-300",
+                        running
+                          ? "bg-foreground-muted"
+                          : needs === "approval"
+                            ? "bg-warning-foreground"
+                            : "bg-adaptive-indigo-600-300",
                       )}
                     />
                   )}

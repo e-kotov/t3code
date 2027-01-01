@@ -41,6 +41,8 @@ import {
   threadRefsEqual,
 } from "./entities.ts";
 
+import { forkSideChatIsRunning } from "./forkSideChatStatus.ts";
+
 const EMPTY_THREADS: ReadonlyArray<OrchestrationV2ThreadShell> = Object.freeze([]);
 const EMPTY_SCOPED_THREAD_REFS: ReadonlyArray<ScopedThreadRef> = Object.freeze([]);
 const EMPTY_THREAD_INDEX: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell> = new Map();
@@ -1078,7 +1080,7 @@ export function createEnvironmentThreadShellAtoms(input: {
     }).pipe(Atom.withLabel(`environment-child-thread-inputs:${key}`));
   });
 
-  // A parent's side chats. Rows read only ids, titles and whether one needs the user, so
+  // A parent's side chats. Rows read ids, titles, requests and the running indicator, so
   // streaming updates keep the old array.
   const sideChatsAtomFamily = Atom.family((key: string) => {
     const ref = parseThreadKey(key);
@@ -1090,12 +1092,14 @@ export function createEnvironmentThreadShellAtoms(input: {
         return previous;
       }
       const subagentRequests = get(pendingSubagentRequestsAtom(ref.environmentId));
+      const remote = get(remoteWorkAtom);
       const next = sideChats.map((thread) =>
         scopedThread(
           ref.environmentId,
           thread,
           subagentRequests,
           get(input.connectionPhaseAtom(ref.environmentId)),
+          remote,
         ),
       );
       if (
@@ -1107,7 +1111,8 @@ export function createEnvironmentThreadShellAtoms(input: {
             thread.hasPendingApprovals === next[index]?.hasPendingApprovals &&
             thread.hasPendingUserInput === next[index]?.hasPendingUserInput &&
             thread.pendingGuestMessageCount === next[index]?.pendingGuestMessageCount &&
-            thread.pendingSubagentRequest === next[index]?.pendingSubagentRequest,
+            thread.pendingSubagentRequest === next[index]?.pendingSubagentRequest &&
+            forkSideChatIsRunning(thread) === forkSideChatIsRunning(next[index]),
         )
       ) {
         return previous;

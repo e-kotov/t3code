@@ -5330,7 +5330,7 @@ All three commits accounted for: two integrated, one explicit hold.
 
 ### Integrated behavior
 
-- [d12c7092](https://github.com/pingdotgg/t3code/commit/d12c7092bcfbd4cea00a76dd53d31ec3b09e81c7) — use the existing background/remote-working signal for side-chat tab indicators without changing lifecycle or input precedence.
+- [d12c7092](https://github.com/pingdotgg/t3code/commit/d12c7092bcfbd4cea00a76dd53d31ec3b09e81c7) — use the existing background/remote-working signal for side-chat indicators on web, React Native and Nitro. The fork parity adaptation shares the running predicate and refreshes the side-chat row projection on status changes, without changing lifecycle or request precedence.
 - [05b01ffe](https://github.com/pingdotgg/t3code/commit/05b01ffe5419edd80db5d481ed4cccb1eb73516d) — preserve unsaved PR comment edits while paging or folding conversation groups. Narrow context adaptations keep the fork view key and linked-row key extractor, clear only the matching saved draft and preserve existing tests and scoped mutation permissions.
 
 ### Excluded behavior
