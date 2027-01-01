@@ -4402,3 +4402,220 @@ Genuine merge of upstream ancestry while retaining the fork for specifically ide
 All 110 commits are accounted for: 55 compatible/contextually adapted integrations, one equivalent, 54 explicit behavioral exclusions. Existing permission, quota, scheduling, release, telemetry, browser/file, and cross-machine transfer controls remain unchanged.
 
 The upstream pin no longer contains three formerly budgeted paths: `apps/mobile/src/features/settings/useHiddenSettings.ts`, `packages/client-runtime/src/hiddenSettings.ts`, and `apps/mobile/src/native/nativeWebSocket.ios.ts`. The first two were already absent from the fork before this range; the last remains byte-identical to the prior fork. Their former 34, 25 and 34-line allowances retire because upstream no longer owns those comparison paths. No fork source or feature is deleted by retiring the obsolete entries.
+
+## Range 18 — 628b3b6b through ed46676a (25 commits)
+
+Genuine merge of upstream ancestry while retaining specifically excluded behavior. Nine compatible integrations, 16 explicit behavioral exclusions. Exclusive held paths remain identical to the fork base; overlapping paths receive only independent accepted hunks.
+
+### Behavioral exclusions
+
+#### [628b3b6b](https://github.com/pingdotgg/t3code/commit/628b3b6b6f68c4672b82aeafb46017483cb1542c) — fix(cursor): Grok Build agents honor disabled skills (#70591)
+
+**Excluded.** Changes disabled-skill filtering in the held Cursor/Grok SDK chain. Keep fork provider and tool availability semantics until the complete provider adaptation is independently reviewed and restricted-skill tests pass.
+
+- `docs/user/tools.md`
+- `packages/provider-cursor/src/server/adapter.test.ts`
+- `packages/provider-cursor/src/server/adapter.ts`
+- `packages/provider-cursor/src/server/disabledSkills.ts`
+- `packages/provider-cursor/src/server/requestContext.ts`
+- `packages/provider-cursor/src/server/skills.ts`
+
+#### [e03a219c](https://github.com/pingdotgg/t3code/commit/e03a219cc19bb8c6e743fa99b79240610924cccd) — feat(cursor): show and control Grok Build goals (#70578)
+
+**Excluded.** Adds native Cursor/Grok goals through the previously held SDK and lifecycle chain. Keep existing goal and command behavior until corresponding provider contracts, persistence and interruption tests pass.
+
+- `apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts`
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`
+- `docs/user/composer.md`
+- `packages/contracts/src/orchestrationV2.ts`
+- `packages/provider-cursor/src/client.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdk.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkProcessRunner.test.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkProcessRunner.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkWorker.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkWorkerProtocol.ts`
+- `packages/provider-cursor/src/server/adapter.test.ts`
+- `packages/provider-cursor/src/server/adapter.ts`
+- `packages/provider-cursor/src/server/capabilities.ts`
+- `packages/provider-cursor/src/server/cursorFork.ts`
+- `packages/provider-cursor/src/server/fakeCursorRunner.ts`
+- `packages/provider-cursor/src/server/goals.ts`
+- `packages/provider-cursor/src/server/nativeGoal.ts`
+- `packages/provider-cursor/src/server/skills.test.ts`
+- `packages/provider-cursor/src/server/skills.ts`
+- `packages/provider-cursor/src/server/status.test.ts`
+- `packages/provider-cursor/src/server/status.ts`
+- `patches/@cursor__sdk@1.7.0.patch`
+- `pnpm-lock.yaml`
+
+#### [eb37942e](https://github.com/pingdotgg/t3code/commit/eb37942e251251dd51ae3d783bb6f7836dde9948) — fix(cursor): Grok Build loads project rules below Full access (#70596)
+
+**Excluded.** Loads project rules below Full access, changing restricted provider context with the held Cursor SDK chain. Preserve existing permission policy until mode and rule-source isolation are verified.
+
+- `packages/provider-cursor/src/server/adapter.test.ts`
+- `packages/provider-cursor/src/server/adapter.ts`
+- `packages/provider-cursor/src/server/projectRules.ts`
+- `packages/provider-cursor/src/server/requestContext.ts`
+- `patches/@cursor__sdk@1.7.0.patch`
+- `pnpm-lock.yaml`
+
+#### [b9bd069b](https://github.com/pingdotgg/t3code/commit/b9bd069ba2f80d7bd6c710e02fb9efb39732cc39) — fix(server): a finished command no longer shows as running after a refused message (#70498)
+
+**Excluded.** Persists background-task roster changes across refused messages in fork run lifecycle. Existing RunExecutionService differs; retain current command ownership, idle and wake behavior pending terminal and refused-message tests.
+
+- `apps/server/src/orchestration-v2/EventSink.ts`
+- `apps/server/src/orchestration-v2/RunExecutionService.ts`
+
+#### [32634c67](https://github.com/pingdotgg/t3code/commit/32634c67eb5bd4c4321c918859baeadade608506) — feat(cursor): let Grok Build models write review guides (#70587)
+
+**Excluded.** Adds Cursor/Grok review guide generation through the held native goals and SDK chain. Keep existing provider behavior pending coherent permission, context and file-write tests.
+
+- `apps/server/src/textGeneration/TextGeneration.ts`
+- `apps/web/src/components/settings/SourceControlWritingSettings.tsx`
+- `apps/web/src/i18n/translations/de.json`
+- `apps/web/src/i18n/translations/en.json`
+- `apps/web/src/i18n/translations/es.json`
+- `apps/web/src/i18n/translations/fr.json`
+- `apps/web/src/i18n/translations/ja.json`
+- `apps/web/src/i18n/translations/ko.json`
+- `apps/web/src/i18n/translations/pl.json`
+- `apps/web/src/i18n/translations/pt-BR.json`
+- `apps/web/src/i18n/translations/ru.json`
+- `apps/web/src/i18n/translations/sv.json`
+- `apps/web/src/i18n/translations/zh.json`
+- `docs/user/source-control.md`
+- `docs/user/text-generation.md`
+- `packages/provider-cursor/src/server/CursorAgentSdk.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkProcessRunner.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkWorker.ts`
+- `packages/provider-cursor/src/server/checkoutInvestigation.ts`
+- `packages/provider-cursor/src/server/driver.ts`
+- `packages/provider-cursor/src/server/textGeneration.test.ts`
+- `packages/provider-cursor/src/server/textGeneration.ts`
+
+#### [d1446b4d](https://github.com/pingdotgg/t3code/commit/d1446b4dc110e7208fed5cdda38e01b7c6f8df08) — fix(server): a stalled Antigravity turn with a blank reply no longer counts as completed (#70490)
+
+**Excluded.** Changes Antigravity blank retirement and reach classification using promptFinished where the fork uses plannerFinal. Retain existing ACP outcome and quota/wake lifecycle pending joint blank, abort, completion and recovery tests.
+
+- `apps/server/src/orchestration-v2/Adapters/AcpAdapter.test.ts`
+- `apps/server/src/provider/acp/AntigravityTurnOutcome.test.ts`
+- `apps/server/src/provider/acp/AntigravityTurnOutcome.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+
+#### [cfc350d0](https://github.com/pingdotgg/t3code/commit/cfc350d0f833bf66f3db26ce21ed3dea0d98cc51) — fix(server): steering no longer waits on other threads or queued commands (#70573)
+
+**Excluded.** Broad peer-thread fast steering rewrite affects Claude/MCP and queued/scheduled/wake policy; full fork ownership parity is unverified. Retain existing steering until concurrent thread, pending steer, wake and provider policy regressions pass.
+
+- `apps/server/src/mcp/OrchestratorMcpService.activity.test.ts`
+- `apps/server/src/mcp/OrchestratorMcpService.test.ts`
+- `apps/server/src/mcp/OrchestratorMcpService.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.test.ts`
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`
+- `apps/server/src/orchestration-v2/CommandPolicy.ts`
+- `apps/server/src/orchestration-v2/ThreadManagementService.test.ts`
+- `apps/server/src/orchestration-v2/ThreadManagementService.ts`
+- `apps/server/src/peer/PeerForwarding.test.ts`
+- `apps/server/src/peer/PeerForwarding.ts`
+- `apps/server/testkit/PersistenceFixtures.ts`
+
+#### [d89d9077](https://github.com/pingdotgg/t3code/commit/d89d9077b8155d1c2339241cd40c36989caad3ea) — perf(server): automatic pull starts fewer Git processes for up-to-date projects (#64141)
+
+**Excluded.** Changes automatic background Git pull and hook policy, including same-ref optimization. Retain current background pull and hook execution semantics pending exact worktree/ref, hook and failure tests.
+
+- `apps/server/src/vcs/GitVcsDriverCore.test.ts`
+- `apps/server/src/vcs/GitVcsDriverCore.ts`
+
+#### [4456599e](https://github.com/pingdotgg/t3code/commit/4456599eef4ba4a92e5958fc17ed08319998b866) — perf(server): skip sibling result reads until a delegated wake is dispatched (#68982)
+
+**Excluded.** Skips sibling result reads before delegated wake dispatch. Pending-event reduction and delegated lifecycle interact with fork scheduling; retain existing behavior pending focused dispatch, no-delivery, sibling completion and wake tests.
+
+- `apps/server/src/orchestration-v2/Orchestrator.ts`
+
+#### [62085a36](https://github.com/pingdotgg/t3code/commit/62085a36559ce7256fe05cb58aece3321aa58aa8) — perf(server): leftover subagent settlement only reads its target provider thread (#70592)
+
+**Excluded.** Scopes native leftover subagent settlement reads to target provider thread. Production and two test-fixture hunks conflict with fork lifecycle; retain current settlement pending lifetime, cancellation, stale and cross-thread ownership tests.
+
+- `apps/server/src/orchestration-v2/ProviderSessionManager.test.ts`
+- `apps/server/src/orchestration-v2/ProviderSessionManager.ts`
+
+#### [a5b705d1](https://github.com/pingdotgg/t3code/commit/a5b705d19c1d6f459ad7d1c0fdcfacda219a685b) — perf(server): MCP sign-in and app requests only read the target provider thread (#70553)
+
+**Excluded.** Scopes MCP sign-in and app-request reads to target provider thread, bypassing undecodable sibling records. Authorization checks remain in the patch but sign-in is sensitive; retain existing behavior until focused account and gateway authorization tests pass.
+
+- `apps/server/src/mcpApps/McpAppRequests.test.ts`
+- `apps/server/src/mcpApps/McpAppRequests.ts`
+- `apps/server/src/mcpApps/McpSignIn.test.ts`
+- `apps/server/src/mcpApps/McpSignIn.ts`
+
+#### [ef91503a](https://github.com/pingdotgg/t3code/commit/ef91503a166a39939733db32a36b7ec71d2c5d25) — feat(cursor): Grok Build agents can ask structured questions (#70608)
+
+**Excluded.** Adds Cursor structured questions and EffectOutbox runtime-request priority that can bypass steering/title commands. Depends on held Cursor SDK chain; retain current provider/queue behavior pending question, response order, mode and permission tests.
+
+- `apps/server/src/orchestration-v2/EffectOutbox.ts`
+- `apps/server/stories/SteeringAndStop.story.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdk.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkProcessRunner.test.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkProcessRunner.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkWorker.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkWorkerProtocol.ts`
+- `packages/provider-cursor/src/server/adapter.test.ts`
+- `packages/provider-cursor/src/server/adapter.ts`
+- `packages/provider-cursor/src/server/approvals.ts`
+- `packages/provider-cursor/src/server/capabilities.ts`
+- `packages/provider-cursor/src/server/deliveredInstructions.ts`
+- `packages/provider-cursor/src/server/questions.ts`
+
+#### [0cf84e1a](https://github.com/pingdotgg/t3code/commit/0cf84e1ad12a83a22fb2eb6d9066a5bb750085cb) — fix(server): serve external project favicons when workspace root is missing (#70396)
+
+**Excluded.** Allows externally configured favicon when workspace root normalization fails. Existing explicit path/image checks remain but changes authorization precondition; retain existing checks until malformed path, pending clone, symlink, remote and stale grant tests pass.
+
+- `apps/server/src/assets/AssetAccess.test.ts`
+- `apps/server/src/assets/AssetAccess.ts`
+
+#### [4c93ae9d](https://github.com/pingdotgg/t3code/commit/4c93ae9de367aa3f6889af92fb5dff145bda5dc1) — fix(mobile-nitro): long-pressing an Android text field opens the text menu (#70584)
+
+**Excluded.** Changes Nitro Android native EditText attach/cursor behavior to restore long-press menu; all twelve lock hash contexts differ. Retain current native renderer until exact frozen install and device gesture/edit/paste/selection tests pass.
+
+- `patches/nitro-ui-renderer@0.6.1.patch`
+- `pnpm-lock.yaml`
+
+#### [807c78a5](https://github.com/pingdotgg/t3code/commit/807c78a52d13112f16a7090ae1124e0ebda54591) — fix(antigravity): stop continuing aborted planner streams and recover stuck EOF sessions (#70231)
+
+**Excluded.** Changes Antigravity aborted planner and consecutive EOF recovery, dependent on held blank-retirement and promptFinished schema. Retain ACP lifecycle and wake controls pending tests of detached schedules, commands, reuse and broken-state recovery.
+
+- `apps/server/src/orchestration-v2/Adapters/AntigravityAdapter.test.ts`
+- `apps/server/src/provider/acp/AntigravityTurnOutcome.test.ts`
+- `apps/server/src/provider/acp/AntigravityTurnOutcome.ts`
+- `packages/provider-acp/src/server/adapter.ts`
+
+#### [2ea4a99f](https://github.com/pingdotgg/t3code/commit/2ea4a99ff17b0d4af9dce3dc02368df6ef58b872) — feat(cursor): images and files can be attached when steering a Grok Build turn (#70619)
+
+**Excluded.** Adds Cursor/Grok attachment steering via held SDK, worker and protocol changes, including new blob-store transport. Retain the fork’s existing attachment and steering behavior pending a coherent provider adaptation with scoped attachment authorization and concurrent steer tests.
+
+- `docs/user/providers-grok.md`
+- `packages/provider-cursor/src/server/CursorAgentSdk.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkProcessRunner.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkWorker.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdkWorkerProtocol.ts`
+- `packages/provider-cursor/src/server/adapter.test.ts`
+- `packages/provider-cursor/src/server/adapter.ts`
+- `packages/provider-cursor/src/server/capabilities.ts`
+- `packages/provider-cursor/src/server/steerImages.ts`
+- `patches/@cursor__sdk@1.7.0.patch`
+- `pnpm-lock.yaml`
+
+### Compatible integrations
+
+- [65b7432e](https://github.com/pingdotgg/t3code/commit/65b7432e9dca8cae6d433b9cb91e1ce4d2253796): Keep Update Everything checking until every overlapping check ends.
+- [687b3cb8](https://github.com/pingdotgg/t3code/commit/687b3cb81b7e0980dcbcce2dddefbaf42dc92532): Add Space shortcut accessibility metadata consistent with the accepted folded-message behavior.
+- [7944f847](https://github.com/pingdotgg/t3code/commit/7944f8472fd7e81435090aeb3ffa43401efbac14): Bound Git index scans for untracked workspace children, retaining ignored paths and path safety checks.
+- [9e9089ce](https://github.com/pingdotgg/t3code/commit/9e9089ce597911a0794fe5d6cd1374fe8097bce7): Dismiss sidebar row tooltips when scrolling; retain the fork sidebar input fixture and add regression.
+- [dca73dab](https://github.com/pingdotgg/t3code/commit/dca73dabba1ad9d728d9280b03db9d224f75c226): Keep voice settings search targets pending while catalog loads.
+- [3685215c](https://github.com/pingdotgg/t3code/commit/3685215c7bf1ea430be171cf17ceef0524f2b67f): Skip Git branch probe only for newly allocated Scratch folder launch.
+- [00157701](https://github.com/pingdotgg/t3code/commit/00157701801f28944467926bdf8a6432d9413f49): Use existing delegated-task index scoped to child thread and task, retaining ownership checks.
+- [1a6ee3e4](https://github.com/pingdotgg/t3code/commit/1a6ee3e42cf90f2b676d22ae6f9b5aa4ee1cb01d): Share full thread snapshot reads already queued per thread, retain per-request scope and freshness.
+
+- [ed46676a](https://github.com/pingdotgg/t3code/commit/ed46676af827f42bf93ce3c8fc8ca054a4233e1e): Clear the existing draft-scoped not-sent toast only after a successful draft send.
+
+All 25 commits accounted for: nine compatible integrations, 16 explicit holds. Existing permission, quota, scheduling, release, telemetry and cross-machine transfer controls remain unchanged.
