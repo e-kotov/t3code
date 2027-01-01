@@ -38,11 +38,9 @@ describe("buildModelOptions", () => {
   it("keeps a selected hidden model listed", () => {
     const config = makeConfig(["c"]);
     buildModelOptions(config, select("a"), null);
-    expect(keys(buildModelOptions(config, select("c"), null))).toEqual([
-      "codex:a",
-      "codex:b",
-      "codex:c",
-    ]);
+    const options = buildModelOptions(config, select("c"), null);
+    expect(keys(options)).toEqual(["codex:a", "codex:b", "codex:c"]);
+    expect(options.map((option) => option.isHidden)).toEqual([false, false, true]);
     expect(keys(buildModelOptions(config, select("b"), null))).toEqual(["codex:a", "codex:b"]);
   });
 
