@@ -5510,3 +5510,26 @@ Six upstream commits accounted for: two integrated, one already implemented and 
 - `docs/user/project-settings.md`
 
 One upstream commit accounted for: one explicit hold; no runtime changes.
+
+## Range 55: 16857e17…d7c5fdb3 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/16857e17e06ae5db33887fa58f66ba5967f464d9...d7c5fdb3d61cf45af8ca3d2446e61d5d8a3a73a4)
+
+### Integrated behavior
+
+- [11979bcb](https://github.com/pingdotgg/t3code/commit/11979bcb4eb5fa23f64d229550146b7cacca4067) — name and highlight .NET notebook cells using saved per-cell language. Apply the existing safe language-character whitelist and length bound to unknown per-cell metadata before making a display-only source name; preserve inert markdown, size limits and known aliases.
+- [d7c5fdb3](https://github.com/pingdotgg/t3code/commit/d7c5fdb3d61cf45af8ca3d2446e61d5d8a3a73a4) — React Native queued-run edit saving state survives thread reopen using existing scoped store. Existing environment/run/message identity, attachment upload and permission checks remain in force.
+
+### Excluded behavior
+
+#### [7a93e6fa](https://github.com/pingdotgg/t3code/commit/7a93e6fa8d66ee4c6ff4ba14a35730295b1de382) — skip duplicate plugin requests during Grok Build startup (#70724)
+
+**Excluded.** Depends on previously held Cursor SDK platform/lease and fork-session behavior absent from the retained adapter, and its SDK patch and lockfile do not match the fork. Verify actual patched SDK request ownership, per-send scope, cancellation and prompt-ready behavior across accounts before integrating; preserve existing SDK and lockfile.
+
+- `packages/provider-cursor/src/server/CursorAgentSdk.test.ts`
+- `packages/provider-cursor/src/server/CursorAgentSdk.ts`
+- `packages/provider-cursor/src/server/startupRequests.ts`
+- `patches/@cursor__sdk@1.7.0.patch`
+- `pnpm-lock.yaml`
+
+Three upstream commits accounted for: two integrated, one explicit hold.
