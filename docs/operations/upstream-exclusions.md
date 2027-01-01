@@ -5355,3 +5355,45 @@ All three commits accounted for: two integrated, one explicit hold.
 - [845c0654](https://github.com/pingdotgg/t3code/commit/845c0654f4619daa7cc706b47bb4c8193bd8c5f7) — recognize empty structured results and wrapped text content, preserving existing tool-result compaction, bounded parsing, field whitelists and failure summaries.
 
 All one commit accounted for: one integrated, no new holds.
+
+## Range 46: 845c0654…3167f189 (4 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/845c0654f4619daa7cc706b47bb4c8193bd8c5f7...3167f189774be4ee090182b67bdd43b5382c7188)
+
+### Integrated behavior
+
+- [3b6bfc1c](https://github.com/pingdotgg/t3code/commit/3b6bfc1c7c26c59c8cd5962f07497758767e4285) — exclude an earlier run's prompt from a turn-fold duration across a history gap; preserve the fork reply timing and TPS metrics.
+- [0167fb5b](https://github.com/pingdotgg/t3code/commit/0167fb5b98c3cfacb24a0dc02c4b0fbeb157444d) — retain original prompt time when an early steer belongs to the same run in mobile work-log folds; no provider timing or routing change.
+- [3167f189](https://github.com/pingdotgg/t3code/commit/3167f189774be4ee090182b67bdd43b5382c7188) — avoid obscuring code while the already-loaded highlighter becomes available; preserve the fork attachment context import and existing streaming, sanitizer and parser behavior.
+
+### Excluded behavior
+
+#### [2a52dbe9](https://github.com/pingdotgg/t3code/commit/2a52dbe942ec3ae65fda413ecd06a0aad00115e2) — thread action shortcuts in the palette (#70665)
+
+**Excluded.** Newly activated thread action shortcuts have no repeated-key guard or regression test; held keys can re-invoke toggling commands before closing the palette. Verify nonrepeat behavior, disabled and scoped actions, highlighted item and search freshness, focus/IME, and no regression of existing fork shortcuts before integrating.
+
+- `apps/web/src/components/CommandPalette.tsx`
+
+All four commits accounted for: three integrated, one explicit hold.
+
+## Range 47: 3167f189…fc8ffe1e (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/3167f189774be4ee090182b67bdd43b5382c7188...fc8ffe1ebd2322209407cd8f6ae3f35c49c04160)
+
+### Integrated behavior
+
+- [53ac2019](https://github.com/pingdotgg/t3code/commit/53ac2019426cf0d997a620dff753eefe16e6ae05) — include the secondary text color in Nitro's empty Usage Limits card signature; no quota calculation or policy change.
+- [fc8ffe1e](https://github.com/pingdotgg/t3code/commit/fc8ffe1ebd2322209407cd8f6ae3f35c49c04160) — distinguish short same-origin thread routes from ordinary web/download links by the UUID environment ID. Legacy non-UUID short routes fall back to ordinary web links; canonical thread links and machine-aware file permissions remain unchanged.
+
+Both commits accounted for: two integrated, no new holds.
+
+## Range 48: fc8ffe1e…7ff05f55 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/fc8ffe1ebd2322209407cd8f6ae3f35c49c04160...7ff05f556d75b9fee302f4ebf54fb25c0645f154)
+
+### Integrated behavior
+
+- [96a13f07](https://github.com/pingdotgg/t3code/commit/96a13f07a875039e1df2962104f5fd7fce900227) — use opaque theme surfaces for readable Nitro preview control contrast without changing page-color priority, file access or device routing.
+- [7ff05f55](https://github.com/pingdotgg/t3code/commit/7ff05f556d75b9fee302f4ebf54fb25c0645f154) — refresh the Nitro PR review guide notice when its title, description or action changes; preserve retry and write-access guards.
+
+Both commits accounted for: two integrated, no new holds.
