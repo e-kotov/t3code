@@ -157,6 +157,47 @@ async function pressModT() {
 }
 
 describe("add surface launcher", () => {
+  it.each([
+    { scenario: "open mobile sidebar", mobile: true, open: true, ending: false, blocked: true },
+    { scenario: "closing mobile sidebar", mobile: true, open: false, ending: true, blocked: true },
+    {
+      scenario: "mounted closed mobile sidebar",
+      mobile: true,
+      open: false,
+      ending: false,
+      blocked: false,
+    },
+    { scenario: "open desktop sidebar", mobile: false, open: true, ending: false, blocked: false },
+  ])("handles the Add shortcut behind $scenario", async ({ mobile, open, ending, blocked }) => {
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    await using _screen = await render(
+      <>
+        <div
+          data-slot="sidebar"
+          data-mobile={mobile ? "true" : undefined}
+          data-open={open ? "" : undefined}
+          data-ending-style={ending ? "" : undefined}
+        />
+        <RightPanelTabs
+          {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+          open
+          surfaces={[]}
+          activeSurfaceId={null}
+          keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        >
+          {null}
+        </RightPanelTabs>
+      </>,
+    );
+    expect(await pressModT()).toBe(!blocked);
+    const menu = page.getByRole("menu");
+    if (blocked) {
+      await expect.element(menu).not.toBeInTheDocument();
+    } else {
+      await expect.element(menu).toBeVisible();
+    }
+  });
+
   it("keeps menu focus and surface shortcuts working when Mod+T is pressed again while the Add menu is open", async () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     const onAddFiles = vi.fn();

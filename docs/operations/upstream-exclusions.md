@@ -5673,3 +5673,13 @@ One upstream commit accounted for: one explicit hold.
 - `apps/server/stories/SteeringAndStop.story.ts`
 
 Three upstream commits accounted for: one integrated, two explicit holds.
+
+## Range 64: ba07c538…267eb755 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/ba07c538512067aafd5467eb362d6da71957566b...267eb755a7a4442a624e463bedbfd9907bc9bf8e)
+
+### Integrated behavior
+
+- [267eb755](https://github.com/pingdotgg/t3code/commit/267eb755a7a4442a624e463bedbfd9907bc9bf8e) — inhibit the panel's Add surface shortcut while its owner window's responsive mobile sidebar is open or closing. Keep desktop and mounted closed sidebar behavior, existing modal guards, focus and keyboard checks; add browser regression cases for all four sidebar states.
+
+One upstream commit accounted for: one integrated, no new holds.
