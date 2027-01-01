@@ -1275,7 +1275,7 @@
     "apps/server/src/workspace/WorkspaceEntries.test.ts": 50,
     "apps/server/src/workspace/WorkspaceEntries.ts": 51,
     "apps/server/src/workspace/WorkspaceFileSystem.test.ts": 43,
-    "apps/server/src/workspace/WorkspaceSearchIndex.test.ts": 32,
+    "apps/server/src/workspace/WorkspaceSearchIndex.test.ts": 42,
     "apps/server/src/workspace/WorkspaceSearchIndex.ts": 111,
     "apps/server/src/workspace/effectRealPath.test.ts": 47,
     "apps/server/src/workspace/restoreMissingWorktree.ts": 49,

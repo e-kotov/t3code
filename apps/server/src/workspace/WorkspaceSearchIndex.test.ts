@@ -938,9 +938,17 @@ it.live(
         });
       });
       // A raw Git cap spent on rejected rows must wait for the native index.
+      const waitForNative = FileFinder.prototype.waitForIndexReady;
+      const waitForReady = vi
+        .spyOn(FileFinder.prototype, "waitForIndexReady")
+        .mockImplementationOnce(function (this: FileFinder, timeout) {
+          scanProgress.mockRestore();
+          return waitForNative.call(this, timeout);
+        });
       yield* checkPathRegex();
+      expect(waitForReady).toHaveBeenCalledTimes(1);
       expect(grep).toHaveBeenCalled();
-      scanProgress.mockRestore();
+      waitForReady.mockRestore();
       const finder = create.mock.results[0]?.value;
       if (!finder?.ok) return yield* Effect.die("Could not get the native content index");
       expect(yield* Effect.promise(() => finder.value.waitForIndexReady(15_000))).toEqual({
