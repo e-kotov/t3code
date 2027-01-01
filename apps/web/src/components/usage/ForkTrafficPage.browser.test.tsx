@@ -3,6 +3,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { render } from "../../../test/render";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import type { UsageMetric } from "./usageShortcuts";
+import { readUsagePagePreferences, saveUsagePagePreferences } from "./usagePagePreferences";
 import {
   ForkTrafficCapability,
   ForkTrafficSummary,
@@ -43,6 +44,42 @@ it("mounts the traffic pane only on desktop and unmounts the metrics reader whil
   expect(metrics).not.toHaveBeenCalled();
   await screen.getByRole("button", { name: "Return to usage" }).click();
   await expect.element(screen.getByText("Usage reader")).toBeVisible();
+});
+
+it("returning from Traffic does not overwrite preferences saved by another tab", async () => {
+  const key = "t3code:usage-page-preferences:v1";
+  const previous = localStorage.getItem(key);
+  using _storage = {
+    [Symbol.dispose]: () => {
+      if (previous === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, previous);
+    },
+  };
+  saveUsagePagePreferences({ metric: "cost", windowDays: 7, hiddenProviders: [] });
+  await using screen = await render(
+    <ForkTrafficCapability value={true}>
+      <ForkUsageTrafficSwitch
+        renderMetrics={(openTraffic) => (
+          <button type="button" onClick={openTraffic}>
+            Traffic
+          </button>
+        )}
+        renderTraffic={(onMetric) => (
+          <button type="button" onClick={() => onMetric("tokens")}>
+            Return to usage
+          </button>
+        )}
+      />
+    </ForkTrafficCapability>,
+  );
+  await screen.getByRole("button", { name: "Traffic" }).click();
+  saveUsagePagePreferences({ windowDays: 30, hiddenProviders: ["codex"] });
+  await screen.getByRole("button", { name: "Return to usage" }).click();
+  expect(readUsagePagePreferences()).toEqual({
+    metric: "tokens",
+    windowDays: 30,
+    hiddenProviders: ["codex"],
+  });
 });
 
 it("shows per-environment received and sent data and inclusive totals with scope", async () => {
