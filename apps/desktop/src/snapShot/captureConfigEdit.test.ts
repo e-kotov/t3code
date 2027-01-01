@@ -107,6 +107,18 @@ describe("Hyprland capture config edits", () => {
       expect(editCaptureConfig(before, format, app, "remove").after).toBe(unrelated);
     },
   );
+  it("recognizes spaced Lua capture calls while preserving unrelated binds", () => {
+    const capture = `hl.bind \t("LOGO CTRL Y", hl.dsp.global ("${app}:capture-window"))\n`;
+    const unrelated =
+      'hl.bind ("CTRL SHIFT 2", hl.dsp.exec_cmd("kitty"))\n' +
+      'hl.bind ("LOGO CTRL U", hl.dsp.global ("com.t3tools.Other:capture-window"))\n';
+    const before = unrelated + capture;
+    expect(editCaptureConfig(before, "hyprland-lua", app, "install").after).toBe(before);
+    expect(editCaptureConfig(before, "hyprland-lua", app, "remove").after).toBe(unrelated);
+    expect(() => editCaptureConfig(unrelated, "hyprland-lua", app, "install")).toThrow(
+      "already used",
+    );
+  });
   it("recognizes a described binding as this app's capture binding", () => {
     const source = `bindd = CTRL SHIFT, 2, Capture window, global, ${app}:capture-window\n`;
     expect(editCaptureConfig(source, "hyprland", app, "install").after).toBe(source);
