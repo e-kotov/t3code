@@ -615,10 +615,7 @@ function SegmentTriggers({
               )}
             >
               {blockedBy ? (
-                <span
-                  className="flex min-w-0 items-center gap-1 text-muted-foreground"
-                  title={blockedBy}
-                >
+                <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
                   <LockKeyholeIcon className="size-3 shrink-0" aria-hidden />
                   <span className="truncate">
                     {gt`Unavailable`} · {blockedBy}
