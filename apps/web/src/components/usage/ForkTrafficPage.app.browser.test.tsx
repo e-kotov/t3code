@@ -6,7 +6,6 @@ import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { USAGE_CONTRACT_VERSION, UsageSummaryInput } from "@t3tools/contracts/usage";
-import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -138,9 +137,24 @@ it.live(
         const { AppRoot } = await import("~/AppRoot");
         const { __setClientSettingsForTests } = await import("~/hooks/useSettings");
         const { getRouter } = await import("~/router");
-        const { ForkTrafficCapability } = await import("./ForkTrafficPage");
-        const { forkTrafficCounter } = await import("../../connection/forkTraffic");
-        const { formatDateTimeTimestamp } = await import("../../timestampFormat");
+        const { ForkTrafficCapability, ForkTrafficHistorySource } =
+          await import("./ForkTrafficPage");
+        const { createForkTrafficHistory } = await import("../../connection/forkTrafficHistory");
+        const name = `traffic-route-${crypto.randomUUID()}`;
+        const history = createForkTrafficHistory(() => indexedDB, Date.now, name);
+        let historyUnavailable = false;
+        const historySource = {
+          read: (days: number) =>
+            historyUnavailable
+              ? Promise.reject(new Error("Fixture history unavailable"))
+              : history.read(days),
+        };
+        await using _history = {
+          [Symbol.asyncDispose]: async () => {
+            await history.close();
+            indexedDB.deleteDatabase(name);
+          },
+        };
         const { saveUsagePagePreferences } = await import("./usagePagePreferences");
         saveUsagePagePreferences({ metric: "limits", windowDays: 30 });
         __setClientSettingsForTests({
@@ -153,7 +167,9 @@ it.live(
         await router.load();
         await using _app = await render(
           <ForkTrafficCapability value={true}>
-            <AppRoot router={router} />
+            <ForkTrafficHistorySource value={historySource}>
+              <AppRoot router={router} />
+            </ForkTrafficHistorySource>
           </ForkTrafficCapability>,
           { router: false },
         );
@@ -173,30 +189,65 @@ it.live(
 
         await page.getByRole("button", { name: "Traffic", exact: true }).click();
         await expect
-          .element(page.getByRole("heading", { name: "Traffic", exact: true }))
+          .element(page.getByRole("heading", { name: "Daily received traffic", exact: true }))
           .toBeVisible();
         await expect
           .element(page.getByRole("button", { name: "Refresh limits" }))
           .not.toBeInTheDocument();
         expect(router.state.location.pathname).toBe("/usage");
-        const since = formatDateTimeTimestamp(
-          DateTime.formatIso(DateTime.makeUnsafe(forkTrafficCounter.snapshot().since)),
-          "24-hour",
-        );
-        await expect
-          .element(page.getByText(`This desktop window since ${since}.`, { exact: true }))
-          .toBeVisible();
-        forkTrafficCounter.record("traffic-remote-fixture", "received", 2048);
+        history.receive("traffic-remote-fixture", 2048);
+        history.http("second-remote", 512, "onDemand", { harness: "codex", project: "p" });
+        await expect.element(page.getByRole("button", { name: "Refresh traffic" })).toBeEnabled();
+        await page.getByRole("button", { name: "Refresh traffic" }).click();
         await expect
           .element(page.getByRole("rowheader", { name: "traffic-remote-fixture" }))
           .toBeVisible();
+        await page
+          .getByRole("combobox", { name: "Traffic environment" })
+          .selectOptions("second-remote");
+        await expect
+          .element(page.getByRole("rowheader", { name: "traffic-remote-fixture" }))
+          .not.toBeInTheDocument();
+        await expect
+          .element(
+            page.getByRole("row", { name: /second-remote/ }).getByText("512 B", { exact: true }),
+          )
+          .toBeVisible();
+        historyUnavailable = true;
+        await expect.element(page.getByRole("button", { name: "Refresh traffic" })).toBeEnabled();
+        await page.getByRole("button", { name: "Refresh traffic" }).click();
+        await expect
+          .element(page.getByText(/historical periods and filters do not apply/))
+          .toBeVisible();
+        await expect
+          .element(page.getByRole("combobox", { name: "Traffic environment" }))
+          .toBeDisabled();
+        historyUnavailable = false;
+        await expect.element(page.getByRole("button", { name: "Refresh traffic" })).toBeEnabled();
+        await page.getByRole("button", { name: "Refresh traffic" }).click();
+        await expect
+          .element(page.getByRole("heading", { name: "Daily received traffic" }))
+          .toBeVisible();
+        await page.getByRole("combobox", { name: "Traffic environment" }).selectOptions("");
+        await page.getByRole("button", { name: "Past 24h", exact: true }).click();
+        await expect
+          .element(page.getByRole("heading", { name: "Hourly received traffic" }))
+          .toBeVisible();
+        await page.getByRole("button", { name: "30 days", exact: true }).click();
+        await expect
+          .element(page.getByRole("heading", { name: "Daily received traffic" }))
+          .toBeVisible();
+        await page.viewport(600, 800);
+        await expect.element(page.getByRole("combobox", { name: "Usage period" })).toBeVisible();
+        await expect.element(page.getByRole("combobox", { name: "Usage metric" })).toBeVisible();
+        await page.viewport(1440, 1000);
         expect(usageReads).toBe(usageBefore);
         expect(limitsReads).toBe(limitsBefore);
         expect(ratesReads).toBe(ratesBefore);
 
         await page.getByRole("button", { name: "Tokens", exact: true }).click();
         await expect
-          .element(page.getByRole("heading", { name: "Traffic", exact: true }))
+          .element(page.getByRole("heading", { name: "Daily received traffic", exact: true }))
           .not.toBeInTheDocument();
         await expect.element(page.getByRole("button", { name: "Refresh usage" })).toBeEnabled();
         await page.getByRole("button", { name: "Refresh usage" }).click();
@@ -265,10 +316,10 @@ it.live(
           .toHaveAttribute("aria-pressed", "true");
         await page.getByRole("button", { name: "Traffic", exact: true }).click();
         await expect
-          .element(page.getByRole("heading", { name: "Traffic", exact: true }))
+          .element(page.getByRole("heading", { name: "Daily received traffic", exact: true }))
           .toBeVisible();
         for (let index = 0; index < 32; index++) {
-          forkTrafficCounter.record(`scroll-fixture-${index}`, "received", 1);
+          history.receive(`scroll-fixture-${index}`, 1);
         }
         await expect
           .element(page.getByRole("rowheader", { name: "scroll-fixture-31" }))

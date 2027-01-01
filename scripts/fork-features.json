@@ -123,8 +123,12 @@
       "summary": "local desktop window RPC WebSocket payload traffic totals for environments other than the primary connection",
       "tests": [
         "packages/client-runtime/src/rpc/forkSocketTraffic.test.ts",
+        "apps/web/src/connection/forkTrafficHistoryModel.test.ts",
+        "apps/web/src/connection/forkTrafficMetadata.test.ts",
+        "apps/web/src/connection/forkTrafficHistory.browser.test.ts",
         "packages/client-runtime/stories/ForkSocketTraffic.story.ts",
         "apps/web/src/components/usage/ForkTrafficPage.browser.test.tsx",
+        "apps/web/src/components/usage/ForkTrafficOverview.browser.test.tsx",
         "apps/web/src/components/usage/ForkTrafficPage.app.browser.test.tsx"
       ]
     },
