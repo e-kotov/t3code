@@ -7704,3 +7704,107 @@ One upstream commit accounted for: integrated.
 - HOLD remaining mobile scheduled-task editors, last-run navigation, external links, useGuardedDraft/useLeaveGuard global hold/reopen, cross-environment subscriptions and translations. Existing #402 exact environment/task identity and thread menus must remain; new links could replace dirty editor or surface cached unauthorized records without fresh scoped permission/session/generation checks. Require two-client dirty-edit cancellation/reopen, session and stale link handling, task revocation/offline/cross-machine, current run identity, deep link and native tests; no server or ownership changes.
 
 One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 223: dfa2d46e…0937ede2 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/dfa2d46eef4836422a2bc14cf47e78fd107dd78e...0937ede2a8cff1104a1d82b218ed8ee1ac61208b)
+
+### Excluded behavior
+
+- [0937ede2](https://github.com/pingdotgg/t3code/commit/0937ede2a8cff1104a1d82b218ed8ee1ac61208b) — HOLD 54 mobile webhook delivery/signature migration paths; depends on held R222 navigation, R218 clock/UI and earlier scoped settings/Cloud Link. Delivery screens render headers/query/body/prompt and copy, acceptAnyOutcome: require current authorized environment/task/delivery identity, no stale cached payload after permission loss/disconnect, server redaction/no secret persistence. Signature draft global session mutation and rebase stored scheme+write-only secret need same task/env/revision checks, no stale secret across route; safe toggle off/on, whitespace semantics, revocation/concurrent edits, independent native links and mobile permission/secret retention tests. No unused helper/labels or broad changes. Preserve existing mobile task menus, scheduler, webhook/server rules and permission behavior.
+
+- Obsolete comparison allowance: upstream renamed scheduledTaskForm.test.ts to packages/client-runtime/src/scheduledTaskSchedule.test.ts; the fork retains apps/mobile-nitro/src/features/settings/scheduledTaskForm.test.ts byte-identically (f8c2c1160a0c430d9f38fc0ebd18685e5a4fdc1e), now a fork-owned added path. Retire only the old 26-line comparison allowance, not the test or behavior; record the retained original test in the fork feature manifest as an explicit legacy coverage requirement.
+
+One upstream commit accounted for: held.
+
+## Range 224: 0937ede2…29b90c8f (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/0937ede2a8cff1104a1d82b218ed8ee1ac61208b...29b90c8ffe7d556bc9a8349db14072c807eb1533)
+
+### Excluded behavior
+
+- [29b90c8f](https://github.com/pingdotgg/t3code/commit/29b90c8ffe7d556bc9a8349db14072c807eb1533) — HOLD RemoteDelegation source/test. Required held a81ac923 prelaunch IdAllocator delegatedTaskNode lookup, taskReplayConflict and delegateLocks absent; fork determines local command ID after remote forwarding. Preserve existing remote namespace/session, replay event projection, peer forwarding and scope protections. Require immutable durable caller namespace/thread/command ID + destination environment/project/model/options/modes/isolation/task reservation, keyed lock before remote launch and recovery after forwarding before record; same-target retry no new launch, different-target/task/project/provider/options reject, concurrent/restart/missing projection/revoked link and permissions tests. No partial machine check without coherent replay identity.
+
+One upstream commit accounted for: held.
+
+## Range 225: 29b90c8f…3d4c83d9 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/29b90c8ffe7d556bc9a8349db14072c807eb1533...3d4c83d93896b1a3fa39a15ef1c4543e1f223e65)
+
+### Excluded behavior
+
+- [3d4c83d9](https://github.com/pingdotgg/t3code/commit/3d4c83d93896b1a3fa39a15ef1c4543e1f223e65) — HOLD both server delegated Scratch launch paths. Fork ThreadLaunchService has no admitChild API or scheduleRunPreparation reservation; delegateTask selects worktree for isolation, otherwise inherits shared parent workspace, no fresh Scratch child admission. Inferring from existing_worktree would suppress actual Git branch probe for existing/reused checkout. Preserve existing top-level Scratch optimization 3685215c and source behavior. Need explicit fresh Scratch allocation provenance owned by same project/thread/command receipt, confinement/atomic claim, dedup and retry, shared/worktree/remote distinction and current caller/project/instance/policy guards. Tests genuine existing Git worktree probes, fresh Scratch child skips, retry after Git init probes, duplicate/reused receipt, wrong project/remote, stop/interruption and revoked provider/permission.
+
+One upstream commit accounted for: held.
+
+## Range 226: 3d4c83d9…67364a9d (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/3d4c83d93896b1a3fa39a15ef1c4543e1f223e65...67364a9d0ce477b625a23b5d4982b1bcbb8a3744)
+
+### Integrated behavior
+
+- [67364a9d](https://github.com/pingdotgg/t3code/commit/67364a9d0ce477b625a23b5d4982b1bcbb8a3744) — Exact one-line Nitro forge-media attachment identity includes URL so changed attachment at same positional ID remounts preview and resets stale knownKind detection/player. Existing fork markup parsing, environment/location, asset/proxy authority, URL resolution and gallery behavior unchanged. No claim of native gesture/render proof or broader same-URL environment-cache change.
+
+One upstream commit accounted for: integrated.
+
+## Range 227: 67364a9d…92dec959 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/67364a9d0ce477b625a23b5d4982b1bcbb8a3744...92dec9590e664bc31f91f0127896241186e66152)
+
+### Integrated behavior
+
+- [92dec959](https://github.com/pingdotgg/t3code/commit/92dec9590e664bc31f91f0127896241186e66152) — Narrow local create_threads replay prompt-conflict check with existing stable per-session/index message and dispatch command IDs. Compare retained immutable receipt message.updated event for matching ID before fallback dispatch; omitted prompt conflicts if fallback accepted; compare captured replay dispatch result before parent recording. Preserve intentional empty→first prompt activation, target rechecks, direct dispatch, runtime/interaction permission limits, current group/run selection and original session scope. Regression both provider branches tests exact retry, changed/omitted prompt refusal, no new run/message; initial prompted and empty-then-prompt cases.
+
+### Excluded behavior
+
+- HOLD broader upstream besideLinkedLaunches/run-replay selection and durable full-request conflict assumptions; pruned events deliberately may replay without proof and batches are not atomic across earlier indices. No remote delegation or held lifecycle change.
+
+One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 228: 92dec959…49b41bb7 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/92dec9590e664bc31f91f0127896241186e66152...49b41bb7e33473db18c93732b3df6b778ee13e5d)
+
+### Integrated behavior
+
+- [49b41bb7](https://github.com/pingdotgg/t3code/commit/49b41bb7e33473db18c93732b3df6b778ee13e5d) — Exact web Button icon variants and ThreadDetailsControl icon/secondary mark icon-only and avoid hover scale prepromotion; preserve active scale, text hover, popup/disabled gates, aria, touch targets, fork styling and handlers. Fractional zoom computed style regression covers icon versus text versus popup; no physical pixel/device claim.
+
+One upstream commit accounted for: integrated.
+
+## Range 229: 49b41bb7…b09e0913 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/49b41bb7e33473db18c93732b3df6b778ee13e5d...b09e0913746ae9333dc2eb12af08f0890e058a0a)
+
+### Integrated behavior
+
+- [b09e0913](https://github.com/pingdotgg/t3code/commit/b09e0913746ae9333dc2eb12af08f0890e058a0a) — Nitro thread-file parser preserves one raw leading empty path segment for POSIX absolute file URLs, only nonempty decoded safe segments without slash/backslash/control or dot traversal; prevent triple slash/UNC and malformed encoding from producing a new absolute target. Existing relative, encoded absolute and Windows paths remain exact; parse once, host allowlist and environment/thread identity unchanged; invalid new routes fall back to thread as before. Focused actual parser tests cover spaces/Unicode/%25/%23, same thread other env, malformed/traversal/control, exact host/port/userinfo refusal and unsupported draft route. Preserve existing FileScreen read access and server resource authorization.
+
+### Excluded behavior
+
+- HOLD RN generic raw absolute URL rewrite/subscription migration: fork uses raw launch identity/Android notification consumption and Android-only subscribe, upstream broad regex accepts arbitrary schemes/hosts and changes native initial/warm listener semantics. Require exact allowed prefix/same scoped path normalization only after raw identity checks, native Android/iOS cold/warm exactly-once and draft identity tests; no new filesystem authority or machine-aware reference/citation changes.
+
+One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 230: b09e0913…5dd9e515 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/b09e0913746ae9333dc2eb12af08f0890e058a0a...5dd9e515901942ff0c1a0416d90ad169db02ed4b)
+
+### Integrated behavior
+
+- [5dd9e515](https://github.com/pingdotgg/t3code/commit/5dd9e515901942ff0c1a0416d90ad169db02ed4b) — Exact OpenCode file metadata and search-root edge whitespace preservation with three shared wire codec fields using existing NonBlankString. Keep blank names rejected, ordinary rename unchanged, literal paths resolved as originally supplied, prior fork timeout classification and grammar/citation limits unchanged. Actual codec roundtrip of spaced paths and rename, blank-path rejection/fallback and ordinary rename tests. No new file access, authority, adapter or parser grammar changes.
+
+One upstream commit accounted for: integrated.
+
+## Range 231: 5dd9e515…c533128b (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/5dd9e515901942ff0c1a0416d90ad169db02ed4b...c533128bc909702724adbe23c0b065b8b7ef3957)
+
+### Integrated behavior
+
+- [c533128b](https://github.com/pingdotgg/t3code/commit/c533128bc909702724adbe23c0b065b8b7ef3957) — Scoped startup recovery of a deleted child with still-active app-owned task on a live parent. Exact candidate-only SQL extension preserves project filters and other recovery categories. Fork adapts internal recovery to canonical thread record (public shell hides deleted children) and checks deleted child's live parent within existing parent dispatch lock; existing finalizer lineage, ownership, result and delivery dedup guards unchanged. Derive inactive nested work only for deleted child's progress in the existing held-message reader, without mutating actual nested records or changing live child progress. Actual Node26 runtime tests cover nested live task stays running, deleted child candidate, active live parent becomes cancelled once, repeat recovery exact subagents/messages/transfers, deleted parent excluded and unchanged. No public visibility, permission, scope or other run/queue/continuation changes.
+
+### Excluded behavior
+
+- HOLD upstream limited-run/readDelegatedWaitState continuation reshaping; fork retains existing held-message and bounded/full child control fallback, ownership, current result and delivery lifecycle.
+
+One upstream commit accounted for: partial integration with explicit holds.

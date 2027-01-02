@@ -385,6 +385,13 @@
       ]
     },
     {
+      "id": "mobile-legacy-scheduled-task-form",
+      "group": "Devices and Android",
+      "summary": "retain Nitro schedule draft, webhook filter, dedupe and write-only signature coverage while upstream scheduled task migration is held",
+      "readme": false,
+      "tests": ["apps/mobile-nitro/src/features/settings/scheduledTaskForm.test.ts"]
+    },
+    {
       "id": "mobile-legacy-branch-naming",
       "group": "Devices and Android",
       "summary": "retain mobile branch naming settings coverage while the upstream worktree settings migration is held",

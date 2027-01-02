@@ -3279,6 +3279,18 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           assert.deepEqual(before.runs[0]?.modelSelection, savedSelection);
           assert.deepEqual(before.thread.launchedFrom, { threadId: scope.thread!.threadId });
           assert.equal(before.messages.length, 1);
+          assert.deepEqual(yield* service.createThreads(scope, withPrompt), started);
+          for (const conflicting of [
+            { ...request, threads: [{ ...request.threads[0]!, prompt: "Different work." }] },
+            request,
+          ]) {
+            const conflict = yield* service.createThreads(scope, conflicting).pipe(Effect.flip);
+            assert.equal(conflict.code, "invalid_request");
+            assert.include(conflict.message, "different prompt");
+          }
+          const afterConflict = yield* orchestrator.getThreadProjection(child.threadId);
+          assert.deepEqual(afterConflict.runs, before.runs);
+          assert.deepEqual(afterConflict.messages, before.messages);
           const emptyRequest = { ...request, clientRequestId: "empty" };
           const empty = yield* service.createThreads(scope, emptyRequest);
           const raised = yield* service.createThreads(scope, {
@@ -3307,6 +3319,25 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
               emojiAtLimit.threads[0]!.threadId,
             );
             assert.equal(titled.thread.title, `${"a".repeat(76)}...`);
+            const firstPrompt = {
+              ...withPrompt,
+              clientRequestId: "first-prompt-conflict",
+            };
+            const firstPrompted = yield* service.createThreads(scope, firstPrompt);
+            const firstPromptedId = firstPrompted.threads[0]!.threadId;
+            const initial = yield* orchestrator.getThreadProjection(firstPromptedId);
+            assert.deepEqual(yield* service.createThreads(scope, firstPrompt), firstPrompted);
+            for (const conflicting of [
+              { ...firstPrompt, threads: [{ ...request.threads[0]!, prompt: "Different work." }] },
+              { ...request, clientRequestId: firstPrompt.clientRequestId },
+            ]) {
+              const conflict = yield* service.createThreads(scope, conflicting).pipe(Effect.flip);
+              assert.equal(conflict.code, "invalid_request");
+              assert.include(conflict.message, "different prompt");
+            }
+            const afterConflict = yield* orchestrator.getThreadProjection(firstPromptedId);
+            assert.deepEqual(afterConflict.runs, initial.runs);
+            assert.deepEqual(afterConflict.messages, initial.messages);
             // One commit holds a prompted thread and its run, so no client sees it idle between.
             const promptedCommits = yield* orchestrator
               .streamStoredEventsFrom({ threadId: titled.thread.id })
