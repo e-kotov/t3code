@@ -145,6 +145,27 @@ async function render(value = detail) {
   });
 }
 
+it("draws the keyboard focus outline above sticky headings without intercepting clicks", async () => {
+  setup();
+  await using screen = await renderUi(<div className="relative h-40">{tab()}</div>);
+  const scroller = screen.container.querySelector<HTMLElement>(
+    "[data-pull-request-summary-scroll]",
+  )!;
+  scroller.setAttribute("data-workspace-keyboard-focus", "");
+  scroller.focus();
+  expect(document.activeElement).toBe(scroller);
+  const outline = getComputedStyle(scroller, "::after");
+  expect(outline.position).toBe("absolute");
+  expect(outline.zIndex).toBe("20");
+  expect(outline.pointerEvents).toBe("none");
+  expect(outline.outlineWidth).toBe("2px");
+  expect(outline.outlineStyle).toBe("solid");
+  scroller.scrollTop = scroller.scrollHeight;
+  expect(getComputedStyle(scroller, "::after").outlineWidth).toBe("2px");
+  scroller.blur();
+  expect(getComputedStyle(scroller, "::after").outlineStyle).toBe("none");
+});
+
 it("keeps an unsaved description when collapsed and reopened, and after a failed save", async () => {
   setup();
   state.update.mockResolvedValue({ _tag: "Failure", cause: new Error("offline") });

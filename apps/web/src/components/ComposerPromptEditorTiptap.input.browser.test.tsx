@@ -707,6 +707,30 @@ it.each([true, false])(
   },
 );
 
+it("focuses the editor when a screen reader activates the placeholder text", async () => {
+  await using screen = await render(
+    <Composer value="" richTextEnabled skills={[]} placeholder="Ask anything" />,
+  );
+  screen
+    .getByText("Ask anything", { exact: true })
+    .element()
+    .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  await expect.element(screen.getByRole("textbox")).toHaveFocus();
+  await userEvent.keyboard("hi");
+  await expect.element(screen.getByRole("textbox")).toHaveTextContent("hi");
+});
+
+it("does not focus the editor when a disabled placeholder is activated", async () => {
+  await using screen = await render(
+    <Composer value="" richTextEnabled skills={[]} placeholder="Ask anything" disabled />,
+  );
+  screen
+    .getByText("Ask anything", { exact: true })
+    .element()
+    .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  await expect.element(screen.getByRole("textbox")).not.toHaveFocus();
+});
+
 describe("Markdown markers around styled text", () => {
   it.each([
     {

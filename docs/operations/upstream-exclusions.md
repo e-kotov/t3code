@@ -7376,3 +7376,43 @@ One upstream commit accounted for: integrated.
 - [2f3f49ef](https://github.com/pingdotgg/t3code/commit/2f3f49ef429da6bda064ce8d7b36ded4c07fdf6b) — HOLD ACP refused-selection reconciliation and supporting schema/ingestor/story changes as a coherent unit. Existing fork writeOption/permission ownership differs; shared pending IDs and live config read do not establish native session, account, run/model and current option category identity after a provider switch. Require per-session/attempt generation, final live category and policy-owned option checks, stale same-model/value ABA and account/model switch tests, resume/fork/cancel and ordinary effort refusal coverage. Keep existing policy/auth/network failure semantics untouched.
 
 One upstream commit accounted for: held.
+
+## Range 194: 2f3f49ef…3298732d (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/2f3f49ef429da6bda064ce8d7b36ded4c07fdf6b...3298732d250a87407f639f93ba4899e0ed2847d9)
+
+### Excluded behavior
+
+- [3298732d](https://github.com/pingdotgg/t3code/commit/3298732d250a87407f639f93ba4899e0ed2847d9) — HOLD captain-specific failed-thread timestamp display. Captains remain explicitly held and CaptainThreadsPanel is absent; do not introduce a placeholder or alter ordinary thread timing.
+
+One upstream commit accounted for: held.
+
+## Range 195: 3298732d…85974ea9 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/3298732d250a87407f639f93ba4899e0ed2847d9...85974ea9577cf4fb431268d811013603f874da7b)
+
+### Integrated behavior
+
+- [85974ea9](https://github.com/pingdotgg/t3code/commit/85974ea9577cf4fb431268d811013603f874da7b) — Adapt screen-reader browse-mode activation of the composer placeholder to the existing fork editor. Only the placeholder itself may focus an enabled, editable editor; retain pointer-event handling, descendant behavior, disabled/read-only state, and all fork context/citation and input behavior. Browser tests cover direct activation, typing and disabled activation.
+
+One upstream commit accounted for: integrated.
+
+## Range 196: 85974ea9…628861e1 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/85974ea9577cf4fb431268d811013603f874da7b...628861e16b78bf78ad2f6135f8ee952466596b2f)
+
+### Integrated behavior
+
+- [628861e1](https://github.com/pingdotgg/t3code/commit/628861e16b78bf78ad2f6135f8ee952466596b2f) — Apply the exact upstream PR summary keyboard-focus outline above sticky headings; existing absolute tab wrapper anchors it, and pointer events remain disabled on the decoration. Browser regression covers focus, outline style, scroll and blur; no authorization, navigation or content changes.
+
+One upstream commit accounted for: integrated.
+
+## Range 197: 628861e1…6ed043bb (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/628861e16b78bf78ad2f6135f8ee952466596b2f...6ed043bb0f8969693bc13e8e9546ef8f9663f5bf)
+
+### Integrated behavior
+
+- [6ed043bb](https://github.com/pingdotgg/t3code/commit/6ed043bb0f8969693bc13e8e9546ef8f9663f5bf) — Count successful PR read pages by reported host/repository/number or compact input environment/repository/number (including branch default). Keep failures and unidentified calls distinct, preserve the existing attempted/completed summary behavior. Display-only; no PR routing, permissions, credential or network changes.
+
+One upstream commit accounted for: integrated.
