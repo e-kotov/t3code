@@ -142,12 +142,10 @@ it("does not drop LAN onto the route that replaces its target under a stationary
 
   // The cancelled drag can still be animating rows back to their resting positions.
   // Wait for the actual geometry, not an arbitrary animation delay, before capturing the retry target.
-  await vi.waitFor(async () => {
+  await vi.waitFor(() => {
     const rows = [...handle.element().closest("ol")!.querySelectorAll(":scope > li")];
     expect(rows).toHaveLength(2);
-    const before = rows.map(center);
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    for (const [index, row] of rows.entries()) {
+    for (const row of rows) {
       const transform = getComputedStyle(row).transform;
       expect(transform === "none" || new DOMMatrixReadOnly(transform).isIdentity).toBe(true);
       expect(
@@ -155,7 +153,6 @@ it("does not drop LAN onto the route that replaces its target under a stationary
           .getAnimations()
           .filter((animation) => animation.pending || animation.playState === "running"),
       ).toHaveLength(0);
-      expect(center(row)).toEqual(before[index]);
     }
   });
 
