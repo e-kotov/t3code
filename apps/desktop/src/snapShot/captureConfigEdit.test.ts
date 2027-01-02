@@ -45,6 +45,16 @@ describe("Niri capture config edits", () => {
     const removed = editCaptureConfig(result.after, "niri", app, "remove");
     expect(removed.after).toBe(`binds {\n    ${other}\n}\n`);
   });
+  it("preserves Niri blank lines and inline sibling text when removing a capture", () => {
+    const before = `binds {\n    ${binding}\n\n    Mod+Q { spawn "kitty"; } // keep\n}\n`;
+    expect(editCaptureConfig(before, "niri", app, "remove").after).toBe(
+      'binds {\n\n    Mod+Q { spawn "kitty"; } // keep\n}\n',
+    );
+    const inline = `binds { ${binding}; Mod+Q { spawn "kitty"; } }`;
+    expect(editCaptureConfig(inline, "niri", app, "remove").after).toContain(
+      'Mod+Q { spawn "kitty"; }',
+    );
+  });
   it("refuses occupied keys regardless of modifier order, without removing them", () => {
     const before = "binds { Shift+Control+2 { quit; } }";
     expect(niriConfigConflict(before, app, "Ctrl+Shift+2")).toBe(true);
@@ -72,6 +82,22 @@ describe("Hyprland capture config edits", () => {
       expect(editCaptureConfig(changed.after, format, app, "remove").after.trim()).toBe(
         before.trim(),
       );
+    },
+  );
+  it.each(["hyprland", "hyprland-lua"] as const)(
+    "preserves surrounding blank lines and unrelated text when removing %s captures",
+    (format) => {
+      const capture = captureConfigBinding(format, app, "Ctrl+Shift+2");
+      const second = captureConfigBinding(format, app, "Ctrl+Alt+Y");
+      const keep = format === "hyprland" ? "# Keep preferences" : "-- Keep preferences";
+      for (const newline of ["\n", "\r\n"]) {
+        const before = ["", keep, capture, "", "  ", second, "", keep, ""].join(newline);
+        const expected = ["", keep, "", "  ", "", keep, ""].join(newline);
+        expect(editCaptureConfig(before, format, app, "remove").after).toBe(expected);
+        expect(editCaptureConfig(`${keep}${newline}${capture}`, format, app, "remove").after).toBe(
+          `${keep}${newline}`,
+        );
+      }
     },
   );
   it.each([

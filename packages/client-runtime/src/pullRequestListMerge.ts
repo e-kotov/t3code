@@ -24,6 +24,29 @@ export interface EnvironmentPullRequestError extends PullRequestListProjectError
 export const pullRequestProjectRefKey = (environmentId: EnvironmentId, projectId: ProjectId) =>
   JSON.stringify([environmentId, projectId]);
 
+/** Display dedup only: public GitHub owner/repository spellings are case-insensitive. */
+export function pullRequestListUrlKey(entry: PullRequestListEntry): string {
+  if (entry.provider === "github" && entry.host.toLowerCase() === "github.com") {
+    const match = /^https:\/\/([^/]+)\/([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)$/u.exec(
+      entry.url,
+    );
+    if (match) {
+      const [, host, owner, repository, number] = match;
+      if (
+        host?.toLowerCase() === "github.com" &&
+        repository !== "." &&
+        repository !== ".." &&
+        `${owner}/${repository}`.toLowerCase() === entry.repository.toLowerCase() &&
+        Number.isSafeInteger(entry.number) &&
+        Number(number) === entry.number
+      )
+        return `github:${entry.url.toLowerCase()}`;
+    }
+  }
+  // Other providers, hosts, and opaque URL suffixes retain their exact spelling.
+  return `raw:${entry.url}`;
+}
+
 /** Newest update first; a row without a readable time goes last. */
 export function comparePullRequestsByRecency(
   left: PullRequestListEntry,
@@ -102,12 +125,13 @@ export function mergePullRequestLists(
       );
     }
     for (const entry of answer.entries) {
-      const held = entries.get(entry.url);
+      const key = pullRequestListUrlKey(entry);
+      const held = entries.get(key);
       if (
         held === undefined ||
         (held.environmentId === environmentId && comparePullRequestsByRecency(entry, held) < 0)
       ) {
-        entries.set(entry.url, { ...entry, environmentId });
+        entries.set(key, { ...entry, environmentId });
       }
     }
     errors.push(...answer.errors.map((error) => ({ ...error, environmentId })));

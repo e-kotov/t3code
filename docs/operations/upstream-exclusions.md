@@ -7512,3 +7512,81 @@ One upstream commit accounted for: partial integration with explicit holds.
 - [299dde93](https://github.com/pingdotgg/t3code/commit/299dde93c443b92ca11d666cda7cb555cb07acea) — HOLD React Native damaged-draft empty-state reset, reporter, translations and tests as a coherent unit. Catching arbitrary parse/decode failure and returning empty state can overwrite recoverable truncated or intact-but-incompatible drafts, unreadable records, signed-out cloud archives, account and attachment ownership and share receipts; numeric mismatched-version check is insufficient, no immutable backup, and the reporter prerequisite is held. Nitro is not covered; do not make persistence loss consistent across clients. Preserve current fail-closed fork behavior. Require coordinated RN/Nitro durable quarantine of original bytes before replacement, no reset on unreadable/unsupported/missing/string schema or backup failure, no raw draft logging, account/attachment/share ownership retention and restart/concurrency/cleanup tests. Notification-only improvement may be separately reviewed without storage changes.
 
 One upstream commit accounted for: held.
+
+## Range 206: 299dde93…c9479f79 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/299dde93c443b92ca11d666cda7cb555cb07acea...c9479f79aee7ec2b57b110c21049a1cbd8ea3ff8)
+
+### Integrated behavior
+
+- [c9479f79](https://github.com/pingdotgg/t3code/commit/c9479f79aee7ec2b57b110c21049a1cbd8ea3ff8) — Shared display-only key for verified canonical public GitHub PR URLs: provider and row host match github.com, exact HTTPS owner/repo/pull/positive integer route, row repository and number match; reject dot segments, unknown host and opaque suffix. Fold case only for that validated key; retain original row, URL, viewer/account and first-environment precedence with same-environment recency. Priority list uses the same key. Tests retain reversed batches and newer second environment and cover both case spellings, different hosts/providers/repos/numbers, non-GitHub path case, query and port distinctions.
+
+### Excluded behavior
+
+- HOLD blanket whole-URL lowercasing across providers, self-hosted/mounted authorities, opaque paths and queries. Their case equivalence is not proven and could collapse distinct scoped results. Existing reference parser and action/permission routing unchanged.
+
+One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 207: c9479f79…0fe34128 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/c9479f79aee7ec2b57b110c21049a1cbd8ea3ff8...0fe341284863c85ef2d210635232da0f450d2e26)
+
+### Excluded behavior
+
+- [0fe34128](https://github.com/pingdotgg/t3code/commit/0fe341284863c85ef2d210635232da0f450d2e26) — HOLD automatic queued user-message release after restart continuation (source/story/docs). Fork lacks the prerequisite restart-only held-run provenance (unheldQueuedRunIds absent) and helpers; queueHeld conflates user Stop/rehold, quota, rollback, worktree setup and provider failure. Preserve existing releaseUnattendedHolds guards, user queue pause, worktree and provider gate and limit recovery. Require durable exact hold ownership before recovery, invalidation on later Stop/rehold/account/permission change, successful latest continuation with compaction failure checks, mixed queue, retry/second restart, stale completion and ordered at-most-once tests across providers.
+
+One upstream commit accounted for: held.
+
+## Range 208: 0fe34128…4222d503 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/0fe341284863c85ef2d210635232da0f450d2e26...4222d503d09eecb3fec5e927fe82f16a20b2fd43)
+
+### Excluded behavior
+
+- [4222d503](https://github.com/pingdotgg/t3code/commit/4222d503d09eecb3fec5e927fe82f16a20b2fd43) — HOLD parent follow-up refusal dedup. The fork lacks notifyUndeliveredMessageSenders/refusedMessageId and held refusal lifecycle fbe592ac/aa36ff42. Existing notifyDroppedSteerSenders has distinct cancellation semantics; applying stored-run task lookups to it could suppress a legitimate notice. Require coherent persisted thread/run/task ownership, current authorized parent/delivery identity, completion-vs-refusal exact-once notification, non-parent sender and dropped-steer distinction, missing/stale record and restart/retry regressions. No change to source or story.
+
+One upstream commit accounted for: held.
+
+## Range 209: 4222d503…169ff706 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/4222d503d09eecb3fec5e927fe82f16a20b2fd43...169ff7069fcfe40405b227888621314370305174)
+
+### Integrated behavior
+
+- [169ff706](https://github.com/pingdotgg/t3code/commit/169ff7069fcfe40405b227888621314370305174) — Narrow client-only fallback for canonical HTTPS public TanStack Source PR links from the explicitly scoped originating GitHub checkout when lending is enabled and no existing repository/host target exists. Use existing strict provider parser, exact public host/path, safe positive number, no userinfo, port, opaque query or other environment. Existing matched checkout takes precedence; preserve private companion parser normalization and preview rules. Server already supports checkout-free public host routing through its provider-owned capability. No server, provider registry, credential/account selection, RPC read/write scope or action permissions changes. Client tests verify scoped origin, same-ID remote exclusion, config unavailable, false lending, exact checkout precedence, unsupported hosts/URL variants, companion normalization and preview unaffected.
+
+### Excluded behavior
+
+- HOLD the broad public-host cross-provider lending and server-to-shared capability relocation across GitHub/Bitbucket/Forgejo/TanStack. Shared static hint cannot substitute server provider availability, host/account/credential scope and read versus write authorization. Require coherent actual read-only route, denied mutation, host/account mismatch, self-host/port, cross-environment and native-client regression before generalizing. Preserve existing server flags and strict GitHub URL fallback.
+
+One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 210: 169ff706…464cafd2 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/169ff7069fcfe40405b227888621314370305174...464cafd21d47abb79e317253fb7c0ac5c6c81417)
+
+### Excluded behavior
+
+- [464cafd2](https://github.com/pingdotgg/t3code/commit/464cafd21d47abb79e317253fb7c0ac5c6c81417) — HOLD remote-browser non-Latin clipboard shortcut translation. Recomputing normalized keys on keyup when modifier release arrives first can send mismatched down/up (and an unmatched paste keyup); existing fork hidden-input sentinel/controller and SSH fallback behavior differs, and RN/Nitro hardware paste-event delivery is unproven. Require per-pressed-key normalized identity through up/blur, suppressed paste pairing, AltGraph/IME/229 preservation, actual Chromium remote copy/cut/paste exactly once, modifier-release-first and watcher refusal, actual Android/iOS WebView tests for both mobile clients. Keep existing native clipboard/guest/controller permissions and fork SSH fallback.
+
+One upstream commit accounted for: held.
+
+## Range 211: 464cafd2…8c38e71e (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/464cafd21d47abb79e317253fb7c0ac5c6c81417...8c38e71e0041b94e1ce49b5c44c9ce5678c084ce)
+
+### Excluded behavior
+
+- [8c38e71e](https://github.com/pingdotgg/t3code/commit/8c38e71e0041b94e1ce49b5c44c9ce5678c084ce) — HOLD all five SQLite atomic-read/projection wave paths. Fork has exclusive reader admission and writer-only batch protocol; shared reader claim/reassignment/deferred begin prerequisites and earlier atomic EventSink/projection changes held. New protocol and broad ProjectionStore read waves span permission/lineage, quota/queue gates, thread shell/timeline/PR/pending guests/handoffs and recovery. No unused or partially applied reader API. Require actual Node26 worker snapshot interleaving, cancellation/backpressure/rollback/stale reader relocation, nested transaction/read-your-writes, full fork projection parity and ownership/recovery, actual query-count/wait and cold/large history memory/performance benchmarks and persistence regressions.
+
+One upstream commit accounted for: held.
+
+## Range 212: 8c38e71e…af1335cd (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/8c38e71e0041b94e1ce49b5c44c9ce5678c084ce...af1335cdd4aa8b1047366b0d01c7500dd13c8ed2)
+
+### Integrated behavior
+
+- [af1335cd](https://github.com/pingdotgg/t3code/commit/af1335cdd4aa8b1047366b0d01c7500dd13c8ed2) — Exact pure capture-config edit finds the newline inside existing Hyprland/Lua ranges, rather than consuming the following blank line. Preserve unrelated lines/whitespace, CRLF, multiple captures, final line without newline and Niri inline/sibling structure. Exact-string tests fail before fix and pass after. No change to native capture, permissions, routing or real configuration.
+
+One upstream commit accounted for: integrated.
