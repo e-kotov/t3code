@@ -1192,7 +1192,7 @@
     "apps/server/src/peer/PeerLinks.ts": 247,
     "apps/server/src/peer/PeerMcpClient.test.ts": 1,
     "apps/server/src/peer/PeerMcpClient.ts": 156,
-    "apps/server/src/peer/RemoteDelegation.test.ts": 319,
+    "apps/server/src/peer/RemoteDelegation.test.ts": 392,
     "apps/server/src/peer/RemoteDelegation.ts": 347,
     "apps/server/src/peer/handoff/HandoffGit.test.ts": 242,
     "apps/server/src/peer/handoff/HandoffGit.ts": 210,

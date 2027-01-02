@@ -108,6 +108,7 @@ interface TimelineEntry {
   readonly runId: RunId;
   readonly text: string;
   readonly type: "assistant_message" | "error";
+  readonly updatedAt?: number;
 }
 
 interface BoxThread {
@@ -515,11 +516,20 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
                     runId,
                     text: reply,
                     type: "assistant_message",
+                    updatedAt: 0,
                   },
                 ]),
             ...(error === null
               ? []
-              : [{ id: TurnItemId.make("item:error"), runId, text: error, type: "error" }]),
+              : [
+                  {
+                    id: TurnItemId.make("item:error"),
+                    runId,
+                    text: error,
+                    type: "error",
+                    updatedAt: 0,
+                  },
+                ]),
             ...(later === null
               ? []
               : [
@@ -528,6 +538,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
                     runId: boxLaterRunId,
                     text: later,
                     type: "assistant_message",
+                    updatedAt: 0,
                   },
                 ]),
             ...(wakeReply === null
@@ -538,6 +549,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
                     runId: wakeRunId,
                     text: wakeReply,
                     type: "assistant_message",
+                    updatedAt: 0,
                   },
                 ]),
           ]
@@ -558,7 +570,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
                 .slice(0, pageSize)
             : visible.filter((entry) => entry.position < beforePosition).slice(-pageSize);
         return {
-          items: matching.map(({ id, runId: itemRunId, text, position, type }) => {
+          items: matching.map(({ id, runId: itemRunId, text, position, type, updatedAt }) => {
             const baseItem = {
               id,
               threadId,
@@ -573,7 +585,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
               title: null,
               startedAt: DateTime.makeUnsafe(0),
               completedAt: DateTime.makeUnsafe(0),
-              updatedAt: DateTime.makeUnsafe(0),
+              updatedAt: DateTime.makeUnsafe(updatedAt ?? 0),
             };
             const item: OrchestrationV2TurnItem =
               type === "error"
@@ -2086,6 +2098,61 @@ const steppedRetries = Effect.gen(function* () {
   );
   return { failed, retry, schedule };
 });
+
+it.effect.each(["missing", "changed"] as const)(
+  "retries a delegated reply that is %s during refill without committing partial text",
+  (scenario) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const thread = yield* makeBoxThread;
+        const b = yield* serveBox(thread);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const retries = yield* steppedRetries;
+        const a = yield* makeLaptop(database, offers).pipe(
+          Effect.provideService(RemoteDelegation.FollowRetrySchedule, retries.schedule),
+        );
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedParent(a);
+        const delegated = yield* delegateToBox(a);
+        const original: TimelineEntry = {
+          id: TurnItemId.make("selected"),
+          runId: boxRunId,
+          text: "original ".repeat(6_000),
+          type: "assistant_message",
+        };
+        const replacement = { ...original, text: "replacement ".repeat(6_000), updatedAt: 1 };
+        yield* Ref.set(thread.timeline, [original]);
+        yield* Ref.set(thread.holdRefill, true);
+        yield* Ref.set(thread.status, "completed");
+        yield* Deferred.succeed(thread.finished, undefined);
+        yield* Deferred.await(thread.readStarted);
+        yield* Ref.set(thread.timeline, scenario === "missing" ? [] : [replacement]);
+        yield* Deferred.succeed(thread.releaseRead, undefined);
+        yield* Queue.take(retries.failed);
+        const projection = yield* a.orchestrator.getThreadProjection(parentThreadId);
+        expect(projection.subagents.find((task) => task.id === delegated.taskId)).toMatchObject({
+          result: null,
+        });
+        expect(yield* SubscriptionRef.get(offers)).toEqual([]);
+
+        yield* Ref.set(thread.timeline, [replacement]);
+        yield* Ref.set(thread.holdRefill, false);
+        yield* Queue.offer(retries.retry, undefined);
+        expect(yield* taskResult(a, delegated.taskId)).toMatchObject({
+          status: "completed",
+          result: replacement.text,
+        });
+        const offered = yield* SubscriptionRef.changes(offers).pipe(
+          Stream.filter((seen) => seen.some((offer) => offer.threadId === parentThreadId)),
+          Stream.runHead,
+        );
+        expect(Option.isSome(offered)).toBe(true);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
 
 it.effect("a follower that keeps hitting defects fails the task and wakes the parent", () =>
   Effect.scoped(
