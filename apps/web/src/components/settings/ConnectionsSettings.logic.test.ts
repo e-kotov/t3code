@@ -2,6 +2,7 @@ import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 import {
   isServerNetworkAccessible,
+  parseManualDesktopSshTarget,
   resolveLocalVersionStatusLabel,
 } from "./ConnectionsSettings.logic";
 
@@ -13,6 +14,44 @@ describe("isServerNetworkAccessible", () => {
     { authPolicy: "loopback-browser", directEndpoints: served, expected: true },
   ] as const)("$authPolicy with $directEndpoints.length endpoints", (row) => {
     expect(isServerNetworkAccessible(row)).toBe(row.expected);
+  });
+});
+
+describe("parseManualDesktopSshTarget", () => {
+  it.each(["22", "۲۲", "٢٢", "۲٢"])("reads port %s as 22", (port) => {
+    expect(parseManualDesktopSshTarget({ host: "example.com", username: "", port }).port).toBe(22);
+  });
+
+  it.each([
+    { host: "myalias:۲٢", hostname: "myalias", username: null },
+    { host: "ssh://a%20b@example.com:٢۲/", hostname: "example.com", username: "a b" },
+    { host: "user@[2001:db8::1]:۲۲", hostname: "2001:db8::1", username: "user" },
+  ])("normalizes explicit ports in $host", ({ host, hostname, username }) => {
+    expect(parseManualDesktopSshTarget({ host, username: "", port: "" })).toEqual({
+      alias: hostname,
+      hostname,
+      username,
+      port: 22,
+    });
+  });
+
+  it("preserves an unbracketed IPv6 host and explicit field precedence", () => {
+    expect(
+      parseManualDesktopSshTarget({ host: "2001:db8::۲۲", username: "", port: "" }),
+    ).toMatchObject({ hostname: "2001:db8::۲۲", port: null });
+    expect(
+      parseManualDesktopSshTarget({
+        host: "inline@example.com:٢٢",
+        username: "explicit",
+        port: "۸۰",
+      }),
+    ).toMatchObject({ hostname: "example.com", username: "explicit", port: 80 });
+  });
+
+  it.each(["۰", "۶۵۵۳۶", "۲x", "-٢"])("rejects invalid explicit port %s", (port) => {
+    expect(() =>
+      parseManualDesktopSshTarget({ host: "example.com", username: "", port }),
+    ).toThrow();
   });
 });
 
