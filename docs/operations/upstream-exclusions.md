@@ -6640,3 +6640,53 @@ One upstream commit accounted for: integrated.
 - [5f14d993](https://github.com/pingdotgg/t3code/commit/5f14d99378289d8ece9a79b9a22d530c6e6b3495) — HOLD. New feedback insertion deletes records at least 90 days old except pending user-requested cards, including unsent local-only reports and historical per-run quota records. Fork telemetry stays off and existing local archives remain; do not silently change retention or erase the per-run report count for continuing/resumable runs. Require an explicit retention decision, durable quota counter or active-run exclusion, multi-environment, denied-insert/no-deletion and local-only regression tests. No migration or transmission policy adopted.
 
 One upstream commit accounted for: held.
+
+## Range 122: 5f14d993…51fc4dbf (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/5f14d99378289d8ece9a79b9a22d530c6e6b3495...51fc4dbf8399e214786a56aa3086cc009506ca35)
+
+### Integrated behavior
+
+- [51fc4dbf](https://github.com/pingdotgg/t3code/commit/51fc4dbf8399e214786a56aa3086cc009506ca35) — Exact Nitro issue-row redraw fix compares the rendered author login/avatar and ordered label names/colors using a shared helper. PR row comparison retains its existing field and environment/project/repository identity checks. No change to queries, permissions, routing or fork mobile behavior. Regression covers same-count name/color changes, order and author changes.
+
+One upstream commit accounted for: integrated.
+
+## Range 123: 51fc4dbf…4b9174cb (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/51fc4dbf8399e214786a56aa3086cc009506ca35...4b9174cb5add2854acd315a84799a54c1c206486)
+
+### Integrated behavior
+
+- [4b9174cb](https://github.com/pingdotgg/t3code/commit/4b9174cb5add2854acd315a84799a54c1c206486) — Narrow direct loopback descriptor timeout fix keeps ordinary ten-second timeout while directly connected LAN endpoints retain three seconds. Preserve the fork's URL parsing, bounded descriptor cache and expected-environment checks, bearer/DPoP and route identity, and SSH/tailnet behavior. The exact upstream story verifies all four address classes; existing cache and impersonation coverage remains.
+
+One upstream commit accounted for: integrated.
+
+## Range 124: 4b9174cb…3656982b (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/4b9174cb5add2854acd315a84799a54c1c206486...3656982b69851cce1fa5032327e2a26950a2b121)
+
+### Excluded behavior
+
+- [3656982b](https://github.com/pingdotgg/t3code/commit/3656982b69851cce1fa5032327e2a26950a2b121) — HOLD. Shared parent CPU/memory readings are useful but this rewrite also changes the fork's pressure sampling. CPU still includes the server's own quota when agents run in a sibling slice; memory correctly excludes an unshared cap. Require tests of server-only CPU and memory caps, shared ancestor headroom, affinity, changing quotas, counter resets and missing samples, and existing pressure/disk concurrency behavior. Preserve current resource admission and wake policies. A separate display-only memory change may be reviewed without changing pressure sampling.
+
+One upstream commit accounted for: held.
+
+## Range 125: 3656982b…10bb13d5 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/3656982b69851cce1fa5032327e2a26950a2b121...10bb13d54859aa099d4fe7ac57c51eb7eb833053)
+
+### Excluded behavior
+
+- [10bb13d5](https://github.com/pingdotgg/t3code/commit/10bb13d54859aa099d4fe7ac57c51eb7eb833053) — HOLD. The fork uses persisted sequence replay and stronger close-after-run guards. The upstream live filter can treat any interrupt event as Stop even if unrelated to the requested or completed run. Require exact-run completed Stop correlation with replay cursor and retry ordering, natural provider/delegated finish vs Stop, stale or newer runs, explicit unsettle, PR watch, queued/new messages and restart continuation. Preserve ownership, scheduled quota recovery and Captains hold. Do not import the incompatible subscription rewrite or weaken existing tests.
+
+One upstream commit accounted for: held.
+
+## Range 126: 10bb13d5…375e97d8 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/10bb13d54859aa099d4fe7ac57c51eb7eb833053...375e97d85ebd27ead3c525089b814879e002cd0c)
+
+### Integrated behavior
+
+- [375e97d8](https://github.com/pingdotgg/t3code/commit/375e97d85ebd27ead3c525089b814879e002cd0c) — Exact clipboard serialization fix retains local built-in editor file URLs using the existing local-editor allowlist. Bare editor links remain explicit Markdown anchors. Remote, credential-bearing, unknown and custom links are not promoted; code remains literal and existing machine/PDF/citation copy overrides retain priority. No file opening, routing or authorization change.
+
+One upstream commit accounted for: integrated.

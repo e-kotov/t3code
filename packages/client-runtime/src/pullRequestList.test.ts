@@ -6,6 +6,8 @@ import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import {
   DEFAULT_PR_LIST_CONTROLS,
   filterPullRequestList,
+  forgeRowAuthorAndLabelsAreEqual,
+  pullRequestListRowsAreEqual,
   type PullRequestListControls,
 } from "./pullRequestList.ts";
 
@@ -84,5 +86,47 @@ describe("filterPullRequestList", () => {
     expect(filtered("review:approved")).toEqual([2]);
     expect(filtered("review:changes-requested")).toEqual([]);
     expect(filtered("review:none")).toEqual([1]);
+  });
+});
+
+describe("forge row redraw equality", () => {
+  const row = {
+    ...entry(1, "2026-01-03T00:00:00Z", "2026-02-01T00:00:00Z", ["Bug", "Docs"]),
+    author: { login: "author", name: null, avatarUrl: "https://example.com/avatar" },
+    environmentId: "machine-a",
+  };
+
+  it("detects changes to rendered authors and ordered labels even at the same count", () => {
+    const changes = [
+      { author: null },
+      { author: { ...row.author, login: "other" } },
+      { author: { ...row.author, avatarUrl: null } },
+      {
+        labels: [
+          { name: "Renamed", color: null },
+          { name: "Docs", color: null },
+        ],
+      },
+      {
+        labels: [
+          { name: "Bug", color: "ff0000" },
+          { name: "Docs", color: null },
+        ],
+      },
+      { labels: [...row.labels].reverse() },
+      { labels: row.labels.slice(0, 1) },
+    ];
+    expect(forgeRowAuthorAndLabelsAreEqual(row, { ...row })).toBe(true);
+    expect(pullRequestListRowsAreEqual(row, { ...row })).toBe(true);
+    for (const change of changes) {
+      expect(forgeRowAuthorAndLabelsAreEqual(row, { ...row, ...change })).toBe(false);
+      expect(pullRequestListRowsAreEqual(row, { ...row, ...change })).toBe(false);
+    }
+  });
+
+  it("retains pull request identity checks beyond author and labels", () => {
+    expect(pullRequestListRowsAreEqual(row, { ...row, environmentId: "machine-b" })).toBe(false);
+    expect(pullRequestListRowsAreEqual(row, { ...row, repository: "other/repo" })).toBe(false);
+    expect(pullRequestListRowsAreEqual(row, { ...row, number: 2 })).toBe(false);
   });
 });

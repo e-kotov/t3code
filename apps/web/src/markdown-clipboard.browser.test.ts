@@ -98,6 +98,41 @@ it.each(["- [x] **Parent**\n  - Child\n- Next", "- [x] Parent\n\n  - Child\n- Ne
   },
 );
 
+describe("local editor file links on the clipboard", () => {
+  const local = "vscode://file/workspace/example.ts:12:3";
+  it.each(["example.ts:12:3", local])("keeps the explicit destination for %s", (label) => {
+    const root = document.createElement("div");
+    root.innerHTML = `<p><a href="${local}">${label}</a></p>`;
+    const expected = `[${label}](${local})`;
+    expect(serializeRenderedMarkdownFragment(root)).toBe(expected);
+    expect(restorePastedMarkdownLinks(label, root.innerHTML)).toBe(expected);
+  });
+
+  it.each([
+    "vscode://vscode-remote/ssh-remote+host/workspace/file.ts",
+    "vscode://user:password@file/workspace/file.ts",
+    "vscode://file/",
+    "custom://file/workspace/file.ts",
+    "t3-file://machine/workspace/file.ts",
+  ])("does not introduce an unapproved pasted/copied destination: %s", (href) => {
+    const root = document.createElement("div");
+    root.innerHTML = `<p><a href="${href}">File</a></p>`;
+    expect(serializeRenderedMarkdownFragment(root)).toBe("File");
+    expect(restorePastedMarkdownLinks("File", root.innerHTML)).toBe("File");
+  });
+
+  it("preserves explicit machine-reference copy metadata and literal linked code", () => {
+    const root = document.createElement("div");
+    root.innerHTML = `<p><a href="${local}" data-markdown-copy="[Remote](t3-file://machine/workspace/file.ts)">File</a></p>`;
+    expect(serializeRenderedMarkdownFragment(root)).toBe(
+      "[Remote](t3-file://machine/workspace/file.ts)",
+    );
+    expect(
+      restorePastedMarkdownLinks("File", `<pre><code><a href="${local}">File</a></code></pre>`),
+    ).toBe("File");
+  });
+});
+
 describe("restoring pasted Markdown links", () => {
   it.each([
     {
