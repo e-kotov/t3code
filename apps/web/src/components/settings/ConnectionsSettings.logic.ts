@@ -1,3 +1,4 @@
+import { toAsciiDigits } from "@t3tools/client-runtime/ascii-digits";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { mSource, msg } from "gt-react";
@@ -150,21 +151,24 @@ export function parseManualDesktopSshTarget(
     }
   }
 
-  const bracketedHostMatch = /^\[([^\]]+)\](?::(\d+))?$/u.exec(hostname);
+  const bracketedHostMatch = /^\[([^\]]+)\](?::([\d\u0660-\u0669\u06f0-\u06f9]+))?$/u.exec(
+    hostname,
+  );
   if (bracketedHostMatch) {
     hostname = bracketedHostMatch[1]!.trim();
     if (bracketedHostMatch[2]) {
-      port = Number.parseInt(bracketedHostMatch[2], 10);
+      port = Number.parseInt(toAsciiDigits(bracketedHostMatch[2]), 10);
     }
   } else {
     const colonSegments = hostname.split(":");
-    if (colonSegments.length === 2 && /^\d+$/u.test(colonSegments[1] ?? "")) {
+    const inlinePort = toAsciiDigits(colonSegments[1] ?? "");
+    if (colonSegments.length === 2 && /^\d+$/u.test(inlinePort)) {
       hostname = colonSegments[0]!.trim();
-      port = Number.parseInt(colonSegments[1]!, 10);
+      port = Number.parseInt(inlinePort, 10);
     }
   }
 
-  const rawPort = input.port.trim();
+  const rawPort = toAsciiDigits(input.port.trim());
   if (rawPort.length > 0) {
     port = /^\d+$/u.test(rawPort) ? Number.parseInt(rawPort, 10) : Number.NaN;
   }

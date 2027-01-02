@@ -2108,6 +2108,30 @@ describe("PiAdapter", () => {
   );
 
   piEach(
+    [
+      { commands: [], enabled: true },
+      { commands: [{ name: PI_T3_COMPACTION_POINT_COMMAND, source: "skill" }], enabled: true },
+      { commands: undefined, enabled: true },
+      { commands: [{ name: PI_T3_COMPACTION_POINT_COMMAND, source: "extension" }], enabled: false },
+    ],
+    "does not send a compaction-point prompt without enabled extension evidence: $commands",
+    ({ commands, enabled }) =>
+      Effect.gen(function* () {
+        const fake = yield* makeFakePi({
+          override: (req, res) =>
+            Effect.succeed(req["type"] === "get_commands" ? { ...res, data: { commands } } : res),
+        });
+        const { thread } = yield* openPi({ fake, backgroundCompaction: Effect.succeed(enabled) });
+        yield* thread.startTurn("Hello pi");
+        const prompt = yield* fake.takeRequest("prompt");
+        assert.equal(prompt["message"], "Hello pi");
+        assert.isFalse(
+          fake.allRequests().some((req) => req["message"] === `/${PI_T3_COMPACTION_POINT_COMMAND}`),
+        );
+      }),
+  );
+
+  piEach(
     [{ listed: true }, { listed: false }],
     "[#65641] holds pending context back only from a grouped command Pi lists: $listed",
     ({ listed }) =>
