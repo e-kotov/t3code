@@ -63,10 +63,78 @@ describe("readFilePreviewResponse", () => {
         cancelled = true;
       },
     });
-    const result = await readFilePreviewResponse(new Response(body), new AbortController().signal);
+    const size = FILE_TEXT_PREVIEW_MAX_BYTES * 3;
+    const result = await readFilePreviewResponse(
+      new Response(body, { headers: { "Content-Length": String(size) } }),
+      new AbortController().signal,
+    );
     expect(result.text.length).toBe(FILE_TEXT_PREVIEW_MAX_BYTES);
     expect(result.truncated).toBe(true);
     expect(cancelled).toBe(true);
+  });
+
+  it.each([
+    [200, { "Content-Length": "8" }],
+    [206, { "Content-Range": "bytes 0-7/8" }],
+  ] as const)(
+    "rejects an incomplete %s response with a known header size",
+    async (status, headers) => {
+      await expect(
+        readFilePreviewResponse(
+          new Response("half", { status, headers }),
+          new AbortController().signal,
+        ),
+      ).rejects.toThrow("could not be loaded");
+    },
+  );
+
+  it("accepts a complete partial response containing the bounded prefix", async () => {
+    const size = FILE_TEXT_PREVIEW_MAX_BYTES;
+    const result = await readFilePreviewResponse(
+      new Response(new Uint8Array(size + 1).fill(97), {
+        status: 206,
+        headers: { "Content-Range": `bytes 0-${size}/${size * 3}` },
+      }),
+      new AbortController().signal,
+    );
+    expect(result.text).toBe("a".repeat(size));
+    expect(result.truncated).toBe(true);
+  });
+
+  it("ignores compressed and missing response lengths but keeps known attachment sizes", async () => {
+    const signal = new AbortController().signal;
+    const compressed = () =>
+      new Response("half", {
+        headers: { "Content-Encoding": "gzip", "Content-Length": "8" },
+      });
+    const content = { text: "half", truncated: false };
+    await expect(readFilePreviewResponse(compressed(), signal)).resolves.toEqual(content);
+    await expect(readFilePreviewResponse(new Response("half"), signal)).resolves.toEqual(content);
+    await expect(readFilePreviewResponse(compressed(), signal, 8)).rejects.toThrow(
+      "could not be loaded",
+    );
+  });
+
+  it("rejects cancellation before and during a body read", async () => {
+    const cancelled = new AbortController();
+    cancelled.abort();
+    await expect(readFilePreviewResponse(new Response("half"), cancelled.signal)).rejects.toThrow(
+      "Preview cancelled",
+    );
+    const ongoing = new AbortController();
+    let released = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull() {
+        ongoing.abort();
+      },
+      cancel() {
+        released = true;
+      },
+    });
+    await expect(readFilePreviewResponse(new Response(body), ongoing.signal)).rejects.toThrow(
+      "Preview cancelled",
+    );
+    expect(released).toBe(true);
   });
 
   it("rejects a file that ends before its known size", async () => {
@@ -74,6 +142,11 @@ describe("readFilePreviewResponse", () => {
     await expect(readFilePreviewResponse(new Response("half"), signal, 8)).rejects.toThrow(
       "could not be loaded",
     );
+    const cut = new Response("half", {
+      status: 206,
+      headers: { "Content-Range": "bytes 0-7/8" },
+    });
+    await expect(readFilePreviewResponse(cut, signal)).rejects.toThrow("could not be loaded");
   });
 });
 

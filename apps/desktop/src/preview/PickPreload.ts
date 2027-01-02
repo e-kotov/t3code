@@ -1133,10 +1133,17 @@ function startAnnotation(
     }
   };
 
+  // The style controls show the first selection, so removing a later one must keep unsaved input.
+  const deselect = (target: SelectedElement): void => {
+    const wasFirst = selected.values().next().value === target;
+    removeSelected(target);
+    if (wasFirst && editorExpanded) syncStyleControls();
+  };
+
   const toggleSelected = (element: Element, additive: boolean): void => {
     const existing = selected.get(element);
     if (existing) {
-      removeSelected(existing);
+      deselect(existing);
     } else {
       if (!additive) {
         for (const target of Array.from(selected.values())) removeSelected(target);
@@ -1596,7 +1603,7 @@ function startAnnotation(
         return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
       });
     const removeTarget = (target: SelectedElement): boolean => {
-      removeSelected(target);
+      deselect(target);
       updateStatus();
       return true;
     };

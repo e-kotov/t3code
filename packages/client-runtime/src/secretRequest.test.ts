@@ -17,6 +17,9 @@ import {
   secretRequestPrivacyNote,
   secretRequestReasonLinks,
   secretRequestReasonParts,
+  secretRequestReference,
+  secretSettingDraftValue,
+  settingSecretSources,
   configuredSecretSources,
 } from "./secretRequest.ts";
 
@@ -228,7 +231,7 @@ describe("configuredSecretSources", () => {
       secretRequestAnswerInput(item, {
         type: "reference",
         source,
-        reference: " op://vault/item/field ",
+        reference: ' "op://vault/item/field" ',
       })?.answer,
     ).toEqual({
       type: "reference",
@@ -245,6 +248,45 @@ describe("configuredSecretSources", () => {
         { type: "reference", source, reference: "op://vault/item/field" },
       ),
     ).toBeNull();
+  });
+
+  it.each([
+    ['  "op://vault/item/field"\r\n', "op://vault/item/field"],
+    ["op://vault/item/field", "op://vault/item/field"],
+    [
+      '"op://vault/item/Section 1/field?attribute=otp"',
+      "op://vault/item/Section 1/field?attribute=otp",
+    ],
+  ])("accepts a valid clipboard reference %j", (text, reference) => {
+    const [source] = configuredSecretSources(providers);
+    expect(secretRequestReference(source!, text)).toEqual({ provider: onePassword, reference });
+  });
+
+  it.each([
+    '"op://vault/item"',
+    '"op://vault/item/field',
+    'op://vault/item/field"',
+    '""op://vault/item/field""',
+    "'op://vault/item/field'",
+    "“op://vault/item/field”",
+    '"op://vault/item/field\n"',
+    '"op://vault/item/field\r\n"',
+    '"op://vault/it\nem/field"',
+    '"op://vault/item/field }} {{ op://vault/other/field"',
+    '"https://example.test/vault/item/field"',
+    '"--help"',
+    `"op://vault/item/${"x".repeat(1024)}"`,
+  ])("rejects malformed or unsafe clipboard references %j", (text) => {
+    const [source] = configuredSecretSources(providers);
+    expect(secretRequestReference(source!, text)).toBeUndefined();
+  });
+
+  it("keeps literal secrets and opaque references from an unavailable provider unchanged", () => {
+    const text = '"op://vault/item/field"';
+    const saved = { provider: SecretProviderId.make("later"), reference: text };
+    const sources = settingSecretSources(null, saved);
+    expect(secretSettingDraftValue({ sourceId: null, text }, sources)).toBe(text);
+    expect(secretSettingDraftValue({ sourceId: saved.provider, text }, sources)).toEqual(saved);
   });
 });
 

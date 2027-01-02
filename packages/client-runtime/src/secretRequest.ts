@@ -295,12 +295,30 @@ export function configuredSecretSources(
 
 const decodeSecretReference = Schema.decodeUnknownOption(SecretReference);
 
+/** Remove the clipboard's outer quotes only for a valid 1Password reference. */
+export function secretReferenceText(
+  text: string,
+  isReference?: (reference: string) => boolean,
+): string {
+  const trimmed = text.trim();
+  if (trimmed.startsWith('"op://') && trimmed.endsWith('"')) {
+    const raw = trimmed.slice(1, -1);
+    if (!/[\r\n]/u.test(raw) && isReference?.(raw) === true && !isReference(trimmed)) {
+      return raw;
+    }
+  }
+  return trimmed;
+}
+
 /** The reference `text` names, or undefined when it is not `source`'s syntax. */
 export function secretRequestReference(
   source: SecretRequestSource,
   text: string,
 ): SecretReference | undefined {
-  const decoded = decodeSecretReference({ provider: source.id, reference: text.trim() });
+  const decoded = decodeSecretReference({
+    provider: source.id,
+    reference: secretReferenceText(text, source.isReference),
+  });
   return Option.isSome(decoded) && source.isReference(decoded.value.reference)
     ? decoded.value
     : undefined;

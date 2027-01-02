@@ -53,12 +53,34 @@ describe("SecretSourceInput", () => {
     await expect
       .element(screen.getByRole("alert"))
       .toHaveTextContent("Use a 1Password reference like op://vault/item/field.");
-    await commitReference(screen, "op://Private/OpenAI/replacement");
+    await commitReference(screen, '"op://Private/OpenAI/replacement');
+    expect(onSecretChange).not.toHaveBeenCalled();
+    expect(onValidityChange).toHaveBeenLastCalledWith(false);
+    // "Copy Secret Reference" in 1Password puts the quotes on the clipboard.
+    await commitReference(screen, '"op://Private/OpenAI/replacement"');
     expect(onValidityChange).toHaveBeenLastCalledWith(true);
     expect(onSecretChange).toHaveBeenCalledExactlyOnceWith({
       provider: personal,
       reference: "op://Private/OpenAI/replacement",
     });
     await expect.element(reference(screen)).toHaveAccessibleDescription("Used for completions.");
+  });
+
+  it("leaves a reference from an unavailable provider unchanged", async () => {
+    const later = SecretProviderId.make("later");
+    const onSecretChange = vi.fn();
+    await using screen = await render(
+      <SecretSourceInput
+        aria-label="API key"
+        value={{ provider: later, reference: "opaque" }}
+        sources={[]}
+        onCommit={() => {}}
+        onSecretChange={onSecretChange}
+      />,
+    );
+
+    const opaque = '"op://vault/item/field"';
+    await commitReference(screen, opaque);
+    expect(onSecretChange).toHaveBeenCalledExactlyOnceWith({ provider: later, reference: opaque });
   });
 });
