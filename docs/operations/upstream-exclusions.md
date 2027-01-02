@@ -5836,3 +5836,15 @@ One upstream commit accounted for: one integrated, no new holds.
 **Excluded.** The fork already exposes Fold Background Updates with the other visible beta preferences (including remote thread live updates). The upstream revert introduces hidden-settings state, schema and search-phrase gating, which would hide an existing discoverable preference. Preserve the current visible setting and search. Revisit only with a deliberate change to Labs discoverability and coverage of existing stored settings and search navigation. All 19 upstream paths remain unchanged or absent.
 
 Two upstream commits accounted for: one integrated and one fully held.
+
+## Range 74: 7a598f56…9e8bbe7f (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/7a598f56cbda60a1cf890bfa94c026a7b23bd15b...9e8bbe7f053a316f06aaf06ac26027a24cd8e1a0)
+
+### Excluded behavior
+
+#### [9e8bbe7f](https://github.com/pingdotgg/t3code/commit/9e8bbe7f053a316f06aaf06ac26027a24cd8e1a0) — Captains run other threads (Labs) (#67294)
+
+**Excluded as a coherent feature.** Captains changes agent ownership, thread visibility and takeovers; it expands interception of messages, approvals and questions, scheduling/turn dispatch and handoff, MCP command authorization, orchestration policy/projection and relay behavior across desktop/web, React Native, Nitro and provider adapters. Its hidden-Labs dependency and several altered orchestration/provider paths overlap previously held or fork-owned behavior. Preserve all existing thread ownership, permissions, quota and selected-provider/account decisions, workflow and scheduler behavior, fork UI and existing authorization checks; do not introduce a partial or hidden feature by carrying over UI or wire types alone. Revisit as a dedicated reviewed feature only after a product decision, with explicit opt-in, same-/cross-environment and project boundaries, guest/MCP scopes, provider/account/billing constraints, approval and question forwarding ownership, durable handoff/recovery, cancellation/retry, and native client behavior validated end to end. All 257 changed upstream paths are retained exactly as on the fork parent or remain absent. The upstream commit is accounted for in genuine Git ancestry, but its behavior is not integrated.
+
+One upstream commit accounted for: one fully held.
