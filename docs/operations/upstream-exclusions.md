@@ -7070,3 +7070,95 @@ One upstream commit accounted for: held.
 - [bdf3825e](https://github.com/pingdotgg/t3code/commit/bdf3825e3da19bddbf50c5b7c32d977eb5461fca) — Recognize skill triggers after full-width punctuation following a path. Preserve existing file/PR and path detection, currency guards, completed mention handling and command behavior.
 
 One upstream commit accounted for: integrated.
+
+## Range 164: bdf3825e…a345924e (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/bdf3825e3da19bddbf50c5b7c32d977eb5461fca...a345924eff403b961b64603061d1df01c2730b94)
+
+### Integrated behavior
+
+- [a345924e](https://github.com/pingdotgg/t3code/commit/a345924eff403b961b64603061d1df01c2730b94) — Suppress shared transcript-directory warnings only for Cursor account synthetic source identifiers, without changing source claiming, physical identity, supplemental partial cells, cost, sessions or cross-environment accounting. Tests keep distinct accounts and actual directory warnings.
+
+One upstream commit accounted for: integrated.
+
+## Range 165: a345924e…7c6d59f6 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/a345924eff403b961b64603061d1df01c2730b94...7c6d59f64c1f40dad100bfa90c207eeceadef439)
+
+### Integrated behavior
+
+- [7c6d59f6](https://github.com/pingdotgg/t3code/commit/7c6d59f64c1f40dad100bfa90c207eeceadef439) — Recognize no-space PowerShell assignments for syntax highlighting while retaining Bash case-arm detection; no execution parser or command behavior changed.
+
+One upstream commit accounted for: integrated.
+
+## Range 166: 7c6d59f6…2190fda4 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/7c6d59f64c1f40dad100bfa90c207eeceadef439...2190fda47aadb2bf46d81c084afad1b638c86c84)
+
+### Excluded behavior
+
+- [2190fda4](https://github.com/pingdotgg/t3code/commit/2190fda47aadb2bf46d81c084afad1b638c86c84) — HOLD Linux frame nudge subscription redesign. WeakSet membership is not ownership or generation; old deferred callback or detached tab cleanup can end a replacement subscription on the same WebContents, and synchronous begin/end failures can break nudging. Require token-scoped ownership, stale/deferred callback and detach/reopen tests, exception cleanup, overlapping screenshot/focus coordination and actual Linux Electron proof. Preserve existing preview behavior and permissions.
+
+One upstream commit accounted for: held.
+
+## Range 167: 2190fda4…637f48a3 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/2190fda47aadb2bf46d81c084afad1b638c86c84...637f48a391f6bced309a453878bdc556703bb214)
+
+### Integrated behavior
+
+- [637f48a3](https://github.com/pingdotgg/t3code/commit/637f48a391f6bced309a453878bdc556703bb214) — Use confirmed returned branch name and existing expected-branch commit guard after feature branch creation. Verify actual post-checkout branch before recording checkout, retain existing lease and lock scope, and reject checkout hook or pre-staging switch back to main; actual Git tests assert original branch and index untouched.
+
+One upstream commit accounted for: integrated.
+
+## Range 168: 637f48a3…9f16c821 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/637f48a391f6bced309a453878bdc556703bb214...9f16c82132d2cda850f5adb69309ec1785b6cc7b)
+
+### Integrated behavior
+
+- [9f16c821](https://github.com/pingdotgg/t3code/commit/9f16c82132d2cda850f5adb69309ec1785b6cc7b) — Use safe center alignment for a short scrollable right-panel launcher, preserving normal centering, actions and permissions. Browser regression verifies the first action is reachable in an overflowing short panel.
+
+One upstream commit accounted for: integrated.
+
+## Range 169: 9f16c821…fad518ed (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/9f16c82132d2cda850f5adb69309ec1785b6cc7b...fad518edce23a8f58209b9d03fefcbb2fd6df098)
+
+### Excluded behavior
+
+- [fad518ed](https://github.com/pingdotgg/t3code/commit/fad518edce23a8f58209b9d03fefcbb2fd6df098) — HOLD TIFF LZW early-width EOI heuristic. At width transition, widened data code 514 or 515 can share old-width 257 prefix; pinned tiff 7.1.3 decoder may expand additional data until EOI beyond validator-verified output. Require exact decoder parity or normalized bounded termination, malformed/truncated/nonzero pad, partial strip/tile and all width transitions with existing limits intact. No proven exploit claimed; preserve existing validation and worker isolation.
+
+One upstream commit accounted for: held.
+
+## Range 170: fad518ed…50315d89 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/fad518edce23a8f58209b9d03fefcbb2fd6df098...50315d89a6bc80ff668e0a90ee28ba39f88392ec)
+
+### Excluded behavior
+
+- [50315d89](https://github.com/pingdotgg/t3code/commit/50315d89a6bc80ff668e0a90ee28ba39f88392ec) — HOLD Nitro native bottom-sheet touch/scroll renderer patch and lockfile changes pending actual native Android proof. New sheet behavior disables nested refresh handling, so require physical/instrumented scroll up versus dismiss, drag handle, normal refresh outside sheet, repeated reparent and signed build; no lockfile-only import.
+
+One upstream commit accounted for: held.
+
+## Range 171: 50315d89…e9567a9f (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/50315d89a6bc80ff668e0a90ee28ba39f88392ec...e9567a9f0b81a238fc96640b88e102d9dcf48aac)
+
+### Excluded behavior
+
+- [e9567a9f](https://github.com/pingdotgg/t3code/commit/e9567a9f0b81a238fc96640b88e102d9dcf48aac) — HOLD moved-copy resync change. Actual added Registry regression failed when destination was disabled then immediately re-enabled while synchronizing: stale remembered negative answer still hides reachable source despite idle TTL 0. Require explicit Registry-local source/destination identity-bound evidence reset on disable, listed continuation, offline/error, identity changes; tests for different environments and pending/failed family reads. Restore both original paths; no route/auth/identity changes.
+
+One upstream commit accounted for: held.
+
+## Range 172: e9567a9f…a88fb80b (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/e9567a9f0b81a238fc96640b88e102d9dcf48aac...a88fb80b926c2781fff210832e6d585682da7d33)
+
+### Excluded behavior
+
+- [a88fb80b](https://github.com/pingdotgg/t3code/commit/a88fb80b926c2781fff210832e6d585682da7d33) — Old-server safety is already equivalent across web, React Native and Nitro: side chats cannot continue without project. HOLD upstream relaxation depending on scratchHandoffGzip and held compression; preserve strict existing lineage and permission gates. Ported only the old-server browser regression and fake capability fixture; actual browser regression passed.
+
+One upstream commit accounted for: held.
+
+R172 footprint retirement: ThreadWorkspaceDialog.tsx is now byte-identical between fork main and upstream a88fb80b (blob 24addcdf4d8f7ccff5d83b0520fb51168d7edc9e). Retire only the obsolete 18-line mount baseline; no source or feature is removed.

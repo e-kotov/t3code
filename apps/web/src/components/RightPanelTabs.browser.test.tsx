@@ -157,6 +157,34 @@ async function pressModT() {
 }
 
 describe("add surface launcher", () => {
+  it("keeps the first launcher action reachable in a short panel", async () => {
+    const onAddBrowser = vi.fn();
+    await using _screen = await render(
+      <div style={{ display: "flex", width: 480, height: 160 }}>
+        <RightPanelTabs
+          {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+          open
+          surfaces={[]}
+          activeSurfaceId={null}
+          onAddBrowser={onAddBrowser}
+        >
+          {null}
+        </RightPanelTabs>
+      </div>,
+    );
+    const launcher = page.getByRole("group", { name: "Open a surface" });
+    const browser = launcher.getByRole("button", { name: /Browser/ });
+    await vi.waitFor(() => {
+      const container = launcher.element();
+      expect(container.scrollHeight).toBeGreaterThan(container.clientHeight);
+      expect(browser.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        container.getBoundingClientRect().top,
+      );
+    });
+    await browser.click();
+    expect(onAddBrowser).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     { scenario: "open mobile sidebar", mobile: true, open: true, ending: false, blocked: true },
     { scenario: "closing mobile sidebar", mobile: true, open: false, ending: true, blocked: true },
