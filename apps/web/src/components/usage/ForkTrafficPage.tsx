@@ -34,7 +34,7 @@ import type { TrafficHistoryRead } from "../../connection/forkTrafficHistory";
 import { type Filters, safeId, oldestBucket } from "../../connection/forkTrafficHistoryModel";
 import { environmentProjects } from "../../state/projects";
 import { PROVIDER_PRESENTATION, PROVIDER_ORDER } from "./usageProviders";
-import { ForkTrafficOverview } from "./ForkTrafficOverview";
+import { ForkTrafficOverview, type ChartGroup, type TableGroup } from "./ForkTrafficOverview";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -331,6 +331,9 @@ function ForkTrafficPage({
   const projects = useAtomValue(environmentProjects.projectsAtom);
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const [filters, setFilters] = useState<Filters>({});
+  // The overview can unmount while a new period loads or history is unavailable.
+  const [chartGroup, setChartGroup] = useState<ChartGroup>("activity");
+  const [tableGroup, setTableGroup] = useState<TableGroup>("machine");
   const [history, setHistory] = useState<{
     days: typeof windowDays;
     result: TrafficHistoryRead;
@@ -689,6 +692,10 @@ function ForkTrafficPage({
                     machineLabels={environmentLabels}
                     projectLabels={projectLabels}
                     timestampFormat={timestampFormat}
+                    chartGroup={chartGroup}
+                    tableGroup={tableGroup}
+                    onChartGroupChange={setChartGroup}
+                    onTableGroupChange={setTableGroup}
                   />
                 </>
               ) : (

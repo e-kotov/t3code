@@ -231,13 +231,40 @@ export const runForkTrafficRouteScenario = Effect.fn("runForkTrafficRouteScenari
         .toBeVisible();
       await page.getByRole("combobox", { name: "Traffic environment" }).click();
       await page.getByRole("option", { name: "All environments" }).click();
+      const chartMachine = page
+        .getByRole("group", { name: "Traffic chart grouping" })
+        .getByRole("button", { name: "Machine", exact: true });
+      const breakdown = page.getByRole("group", { name: "Traffic breakdown grouping" });
+      const breakdownProject = breakdown.getByRole("button", { name: "Project", exact: true });
+      const breakdownMachine = breakdown.getByRole("button", { name: "Machine", exact: true });
+      const projectRow = page.getByRole("row", { name: /Unavailable project.*second-remote/ });
+      await chartMachine.click();
+      await breakdownProject.click();
+      await expect.element(projectRow.getByText("512 B", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Past 24h", exact: true }).click();
       await expect
         .element(page.getByRole("heading", { name: "Hourly received traffic" }))
         .toBeVisible();
+      await expect.element(chartMachine).toHaveAttribute("aria-pressed", "true");
+      await expect.element(breakdownProject).toHaveAttribute("aria-pressed", "true");
+      await expect.element(projectRow.getByText("512 B", { exact: true })).toBeVisible();
+      history.http("second-remote", 1024, "onDemand", { harness: "codex", project: "p" });
+      await expect.element(page.getByRole("button", { name: "Refresh traffic" })).toBeEnabled();
+      await page.getByRole("button", { name: "Refresh traffic" }).click();
+      await expect.element(projectRow.getByText("1.5 KiB", { exact: true })).toBeVisible();
+      await expect.element(chartMachine).toHaveAttribute("aria-pressed", "true");
+      await expect.element(breakdownProject).toHaveAttribute("aria-pressed", "true");
+      await breakdownMachine.click();
       await page.getByRole("button", { name: "30 days", exact: true }).click();
       await expect
         .element(page.getByRole("heading", { name: "Daily received traffic" }))
+        .toBeVisible();
+      await expect.element(chartMachine).toHaveAttribute("aria-pressed", "true");
+      await expect.element(breakdownMachine).toHaveAttribute("aria-pressed", "true");
+      await expect
+        .element(
+          page.getByRole("row", { name: /second-remote/ }).getByText("1.5 KiB", { exact: true }),
+        )
         .toBeVisible();
       await page.viewport(600, 800);
       await expect.element(page.getByRole("combobox", { name: "Usage period" })).toBeVisible();
