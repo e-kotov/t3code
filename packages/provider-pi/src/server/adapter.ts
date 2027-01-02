@@ -356,6 +356,7 @@ interface ActivePiTurn {
   latestCompactionAfterTokens: number | null;
   lastLiveUsedTokens: number | null;
   lastMessageUsage: PiMessageTokenUsage | undefined;
+  lastPromptCacheTtlMs: number | undefined;
   /** Summed over the turn's assistant messages; `counted` of `messages` reported their tokens. */
   readonly usage: {
     messages: number;
@@ -1029,6 +1030,14 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         };
       };
 
+      // Retain the last observed cache lifetime independently of the context breakdown.
+      // Compaction invalidates the breakdown, but a subsequent actual read can reuse that lifetime.
+      const rememberMessageUsage = (turn: ActivePiTurn, usage: unknown) => {
+        const report = withPiCacheUsage(piMessageTokenUsage(usage), usage, turn);
+        turn.lastMessageUsage = report;
+        turn.lastPromptCacheTtlMs = report.promptCacheTtlMs;
+      };
+
       const addMessageUsage = (turn: ActivePiTurn, usage: unknown) => {
         const input = nonNegativeInteger(usage, "input");
         const output = nonNegativeInteger(usage, "output");
@@ -1036,7 +1045,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         if (input === undefined || output === undefined) return;
         // Final-only usage must survive even when live compaction reporting is disabled.
         if ((nonNegativeInteger(usage, "totalTokens") ?? 0) > 0) {
-          turn.lastMessageUsage = withPiCacheUsage(piMessageTokenUsage(usage), usage, turn);
+          rememberMessageUsage(turn, usage);
         }
         turn.usage.counted += 1;
         turn.usage.input += input;
@@ -1193,7 +1202,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         Effect.fnUntraced(function* (turn: ActivePiTurn, usage: unknown) {
           const usedTokens = nonNegativeInteger(usage, "totalTokens");
           if (usedTokens !== undefined && usedTokens > 0) {
-            turn.lastMessageUsage = withPiCacheUsage(piMessageTokenUsage(usage), usage, turn);
+            rememberMessageUsage(turn, usage);
           }
           if (
             usedTokens === undefined ||
@@ -2832,6 +2841,8 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             }
             // Clear overflow failures only when compaction will retry; ordinary compaction must retain exhausted retries.
             if (event["willRetry"] === true) turn.failure = null;
+            turn.lastMessageUsage = undefined;
+            turn.lastLiveUsedTokens = null;
             turn.latestCompactionAfterTokens =
               nonNegativeInteger(result, "estimatedTokensAfter") ?? null;
             const summary = recordString(result, "summary");
@@ -4512,6 +4523,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               latestCompactionAfterTokens: null,
               lastLiveUsedTokens: null,
               lastMessageUsage: undefined,
+              lastPromptCacheTtlMs: undefined,
               usage: { messages: 0, counted: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
               usedSubagents: false,
               settleProbeGeneration: 0,

@@ -3394,6 +3394,21 @@ describe("PiAdapter", () => {
     Effect.gen(function* () {
       const { fake, harness, thread } = yield* openPi();
       const turn = yield* beginTurn(thread, fake);
+      fake.queueStats({ contextUsage: { tokens: null, contextWindow: 240_000 } });
+      yield* fake.emit({
+        type: "message_end",
+        message: {
+          role: "assistant",
+          usage: {
+            input: 196_000,
+            cacheRead: 2_000,
+            cacheWrite: 1_000,
+            cacheWrite1h: 1_000,
+            output: 1_000,
+            totalTokens: 200_000,
+          },
+        },
+      });
       yield* fake.emit(pi.compactStart("threshold"));
       const { node: runningNode } = yield* harness.awaitEventOf(
         "node.updated",
@@ -3427,7 +3442,64 @@ describe("PiAdapter", () => {
       });
 
       yield* fake.emit(pi.settled());
+      const terminal = yield* turn.awaitTerminal();
+      assert.equal(terminal.status, "completed");
+      const completed = harness.eventsOf("provider_turn.updated").at(-1)?.providerTurn;
+      assert.equal(completed?.tokenUsage?.usedTokens, 3_400);
+      assert.isUndefined(completed?.tokenUsage?.inputTokens);
+      assert.isUndefined(completed?.tokenUsage?.cachedInputTokens);
+      assert.isUndefined(completed?.tokenUsage?.cacheCreationTokens);
+      assert.isUndefined(completed?.tokenUsage?.promptCacheTtlMs);
+      assert.equal(completed?.turnTokenUsage?.inputTokens, 199_000);
+      assert.equal(completed?.turnTokenUsage?.cachedInputTokens, 2_000);
+      assert.equal(completed?.turnTokenUsage?.cacheCreationTokens, 1_000);
+    }),
+  );
+
+  piTest(
+    "preserves the observed cache lifetime for a new read after compaction",
+    Effect.gen(function* () {
+      const { fake, harness, thread } = yield* openPi();
+      const turn = yield* beginTurn(thread, fake);
+      yield* fake.emit({
+        type: "message_end",
+        message: {
+          role: "assistant",
+          usage: {
+            input: 1_000,
+            cacheWrite: 2_000,
+            cacheWrite1h: 2_000,
+            output: 100,
+            totalTokens: 3_100,
+          },
+        },
+      });
+      yield* fake.emit(pi.compactStart("threshold"));
+      yield* awaitItem(harness, "compaction");
+      const fresh = afterEvents(harness);
+      yield* fake.emit(
+        pi.compactEnd({
+          reason: "threshold",
+          result: { summary: "smaller", tokensBefore: 3_100, estimatedTokensAfter: 500 },
+        }),
+      );
+      yield* awaitItem(harness, "compaction", undefined, fresh);
+      fake.queueStats({ contextUsage: { tokens: 900, contextWindow: 240_000 } });
+      yield* fake.emit({
+        type: "message_end",
+        message: {
+          role: "assistant",
+          usage: { input: 200, cacheRead: 600, cacheWrite: 0, output: 100, totalTokens: 900 },
+        },
+      });
+      yield* fake.emit(pi.settled());
       assert.equal((yield* turn.awaitTerminal()).status, "completed");
+      const completed = harness.eventsOf("provider_turn.updated").at(-1)?.providerTurn;
+      assert.equal(completed?.tokenUsage?.usedTokens, 900);
+      assert.equal(completed?.tokenUsage?.cachedInputTokens, 600);
+      assert.equal(completed?.tokenUsage?.promptCacheTtlMs, 60 * 60_000);
+      assert.equal(completed?.turnTokenUsage?.cacheCreationTokens, 2_000);
+      assert.equal(completed?.turnTokenUsage?.cachedInputTokens, 600);
     }),
   );
 
