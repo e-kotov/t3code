@@ -90,6 +90,55 @@ describe("parseAppLink", () => {
     expect(parseAppLink("t3code://utilities/not-a-page")).toBeNull();
   });
 
+  it("preserves a single raw leading slash in scoped absolute file links", () => {
+    const scope = { environmentId: "env-1", threadId: "thread-1" };
+    for (const prefix of ["t3nitro://", "t3code://", "https://app.t3.codes/", "/"]) {
+      const base = `${prefix}threads/env-1/thread-1/files/`;
+      expect(parseAppLink(`${base}/home/me/a%20%E2%98%83%25%23.ts`)).toEqual({
+        kind: "thread-file",
+        ...scope,
+        path: "/home/me/a ☃%#.ts",
+      });
+      expect(parseAppLink(`${base}%2Fhome%2Fme%2Fa.ts`)).toEqual({
+        kind: "thread-file",
+        ...scope,
+        path: "/home/me/a.ts",
+      });
+      expect(parseAppLink(`${base}src/a%2520.ts`)).toEqual({
+        kind: "thread-file",
+        ...scope,
+        path: "src/a%20.ts",
+      });
+      expect(parseAppLink(`${base}C%3A%5Cwork%5Ca.ts`)).toEqual({
+        kind: "thread-file",
+        ...scope,
+        path: "C:\\work\\a.ts",
+      });
+      for (const invalid of [
+        "//host/share/file",
+        "/%2Fhost/share/file",
+        "/%5Chost/share/file",
+        "/home/../file",
+        "/home/%2e%2e/file",
+        "/home/%00file",
+        "/home/%ZZ",
+        "/home//file",
+      ]) {
+        expect(parseAppLink(`${base}${invalid}`)).toEqual({ kind: "thread", ...scope });
+      }
+    }
+    expect(parseAppLink("t3code://threads/env-2/thread-1/files//home/me/a.ts")).toEqual({
+      kind: "thread-file",
+      environmentId: "env-2",
+      threadId: "thread-1",
+      path: "/home/me/a.ts",
+    });
+    expect(parseAppLink("https://app.t3.codes.evil/threads/env-1/thread-1/files//a")).toBeNull();
+    expect(parseAppLink("https://app.t3.codes:444/threads/env-1/thread-1/files//a")).toBeNull();
+    expect(parseAppLink("https://user@app.t3.codes/threads/env-1/thread-1/files//a")).toBeNull();
+    expect(parseAppLink("t3nitro://new/draft/files//home/a.ts")).toBeNull();
+  });
+
   it("parses workflow runs and all thread sub-routes", () => {
     expect(parseAppLink("https://app.t3.codes/workflows/env-1/run-9")).toEqual({
       kind: "workflow-run",

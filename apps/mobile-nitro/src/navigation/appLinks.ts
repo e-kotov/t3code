@@ -218,13 +218,24 @@ function decode(segment: string | undefined): string | null {
 
 function decodePathSegments(segments: ReadonlyArray<string>): string | null {
   if (segments.length === 0) return null;
+  // One empty leading segment is the slash of a POSIX absolute file path.
+  const absolute = segments.length > 1 && segments[0] === "";
   const decoded: string[] = [];
-  for (const segment of segments) {
+  for (const segment of absolute ? segments.slice(1) : segments) {
     const part = decode(segment);
     if (part === null) return null;
+    if (
+      absolute &&
+      (part === "." ||
+        part === ".." ||
+        part.includes("/") ||
+        part.includes("\\") ||
+        [...part].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127))
+    )
+      return null;
     decoded.push(part);
   }
-  return decoded.join("/");
+  return `${absolute ? "/" : ""}${decoded.join("/")}`;
 }
 
 function withHost<A extends object>(link: A, host: string | null): A & { readonly host?: string } {

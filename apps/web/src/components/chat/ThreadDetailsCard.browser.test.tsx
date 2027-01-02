@@ -6,12 +6,47 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { PopoverCreateHandle } from "../ui/popover";
+import { Button } from "../ui/button";
+import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import { shouldTypeToFocusComposer } from "./composerFocusRedirect";
 import "~/index.css";
+
+it("keeps hovered icon controls unpromoted while text buttons retain their press hint", async () => {
+  await using screen = await render(
+    <div style={{ zoom: 1.25, display: "flex", gap: 16 }}>
+      <Button size="icon" aria-label="Toolbar icon">
+        <span>+</span>
+      </Button>
+      <Button>Text action</Button>
+      <ThreadDetailsControl part="icon" aria-label="Details icon">
+        <span>+</span>
+      </ThreadDetailsControl>
+      <ThreadDetailsControl part="secondary" aria-label="Details secondary">
+        <span>+</span>
+      </ThreadDetailsControl>
+      <ThreadDetailsControl part="primary">Details action</ThreadDetailsControl>
+      <Button aria-haspopup="menu">Popup action</Button>
+    </div>,
+  );
+  for (const [name, expected] of [
+    ["Toolbar icon", "auto"],
+    ["Text action", "scale"],
+    ["Details icon", "auto"],
+    ["Details secondary", "auto"],
+    ["Details action", "scale"],
+    ["Popup action", "auto"],
+  ] as const) {
+    const control = screen.getByRole("button", { name });
+    await userEvent.hover(control);
+    await vi.waitFor(() => {
+      expect(getComputedStyle(control.element()).willChange).toBe(expected);
+    });
+  }
+});
 
 vi.mock(import("~/state/query"), async (original) => ({
   ...(await original()),

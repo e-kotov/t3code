@@ -5231,6 +5231,140 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         });
       }),
   );
+
+  it.effect.each(["live parent", "deleted parent excluded"] as const)(
+    "startup recovery cancels a task whose thread was deleted right before the stop (%s)",
+    (parentCase) =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const parentThreadId = ThreadId.make(
+          `delegate-deleted-before-stop:${parentCase === "live parent" ? "live" : "deleted"}`,
+        );
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make(`${parentThreadId}:create`),
+          threadId: parentThreadId,
+          projectId: ProjectId.make(`${parentThreadId}:project`),
+          title: "Delegating parent",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: process.cwd(),
+        });
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make(`${parentThreadId}:message`),
+          threadId: parentThreadId,
+          messageId: MessageId.make(`${parentThreadId}:message`),
+          text: "Delegate a review",
+          attachments: [],
+          modelSelection,
+          dispatchMode: { type: "start_immediately" },
+        });
+        const parentRun = (yield* orchestrator.getThreadProjection(parentThreadId)).runs[0]!;
+        yield* orchestrator.dispatch({
+          type: "delegated_task.request",
+          commandId: CommandId.make(`${parentThreadId}:delegate`),
+          parentThreadId,
+          parentRunId: parentRun.id,
+          parentNodeId: parentRun.rootNodeId!,
+          task: "Review the diff",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          completionWake: "always",
+          createdBy: "agent",
+          creationSource: "mcp",
+        });
+        const childThreadId = (yield* orchestrator.getThreadProjection(parentThreadId))
+          .subagents[0]!.childThreadId!;
+        // The task's own delegate is deleted with it and must not hold its result back.
+        const childRun = (yield* orchestrator.getThreadProjection(childThreadId)).runs[0]!;
+        yield* orchestrator.dispatch({
+          type: "delegated_task.request",
+          commandId: CommandId.make(`${childThreadId}:delegate`),
+          parentThreadId: childThreadId,
+          parentRunId: childRun.id,
+          parentNodeId: childRun.rootNodeId!,
+          task: "Review the tests",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          completionWake: "always",
+          createdBy: "agent",
+          creationSource: "mcp",
+        });
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        assert.notInclude(
+          yield* projections.getRecoveryThreadIds("subagent-results"),
+          childThreadId,
+        );
+        yield* orchestrator.recoverDelegatedTasks;
+        assert.deepEqual(
+          (yield* orchestrator.getThreadProjection(parentThreadId)).subagents.map(
+            (task) => task.status,
+          ),
+          ["running"],
+        );
+        // Startup recovery's command prefix skips the reaction that tells the parent, as a stop does.
+        yield* orchestrator.dispatch({
+          type: "thread.delete",
+          commandId: CommandId.make(`command:runtime-reconcile:${childThreadId}:delete`),
+          threadId: childThreadId,
+        });
+        const child = yield* orchestrator.getThreadProjection(childThreadId);
+        assert.isNotNull(child.thread.deletedAt);
+        assert.deepEqual(
+          child.runs.map((run) => run.status),
+          ["cancelled"],
+        );
+
+        assert.include(yield* projections.getRecoveryThreadIds("subagent-results"), childThreadId);
+        if (parentCase === "deleted parent excluded") {
+          yield* orchestrator.dispatch({
+            type: "thread.delete",
+            commandId: CommandId.make(`command:runtime-reconcile:${parentThreadId}:delete`),
+            threadId: parentThreadId,
+          });
+          const deleted = yield* orchestrator.getThreadProjection(parentThreadId);
+          assert.isNotNull(deleted.thread.deletedAt);
+          assert.deepEqual(
+            deleted.subagents.map((task) => task.status),
+            ["running"],
+          );
+          assert.notInclude(
+            yield* projections.getRecoveryThreadIds("subagent-results"),
+            childThreadId,
+          );
+          yield* orchestrator.recoverDelegatedTasks;
+          const recovered = yield* orchestrator.getThreadProjection(parentThreadId);
+          assert.deepEqual(recovered.subagents, deleted.subagents);
+          assert.deepEqual(recovered.messages, deleted.messages);
+          assert.deepEqual(recovered.contextTransfers, deleted.contextTransfers);
+          return;
+        }
+        yield* orchestrator.recoverDelegatedTasks;
+        const parent = yield* orchestrator.getThreadProjection(parentThreadId);
+        assert.deepEqual(
+          parent.subagents.map((task) => task.status),
+          ["cancelled"],
+        );
+        yield* orchestrator.recoverDelegatedTasks;
+        const repeated = yield* orchestrator.getThreadProjection(parentThreadId);
+        assert.deepEqual(repeated.subagents, parent.subagents);
+        assert.deepEqual(repeated.messages, parent.messages);
+        assert.deepEqual(repeated.contextTransfers, parent.contextTransfers);
+        assert.notInclude(
+          yield* projections.getRecoveryThreadIds("subagent-results"),
+          childThreadId,
+        );
+      }),
+  );
 });
 
 const layerWorkflowAgentThreadsDependencies = Layer.mergeAll(

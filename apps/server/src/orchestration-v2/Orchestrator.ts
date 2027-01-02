@@ -18665,15 +18665,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const withHeldMessages = Effect.fn("Orchestrator.readHeldRunMessages")(function* <
         A extends Omit<DelegatedChildControls, "runsFloor">,
       >(read: A) {
+        // A stop can leave a deleted thread's nested work active with nothing left to end it.
+        const liveRead =
+          read.thread.deletedAt === null ? read : { ...read, subagents: [], providerThreads: [] };
         const heldRunIds = read.runs.flatMap((run) =>
           run.status === "queued" && run.queueHeld === true ? [run.id] : [],
         );
-        if (heldRunIds.length === 0) return read;
+        if (heldRunIds.length === 0) return liveRead;
         const { messages } = yield* projectionStore.getThreadRecords(childThreadId, ["messages"], {
           messageRoles: ["user"],
           messageRunIds: heldRunIds,
         });
-        return { ...read, messages: [...read.messages, ...messages] };
+        return { ...liveRead, messages: [...read.messages, ...messages] };
       });
       const controls: DelegatedChildControls = yield* withHeldMessages(
         yield* projectionStore.getDelegatedChildControls(childThreadId, {
@@ -21496,10 +21499,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           threadIds,
           (threadId) =>
             Effect.gen(function* () {
-              const thread = yield* projectionStore.getThreadShell(threadId);
+              // Shell reads hide deleted threads, but an app-owned result can still be owed.
+              const { thread } = yield* projectionStore.getThreadRecords(threadId, []);
               const parentThreadId = thread?.lineage.parentThreadId;
               if (parentThreadId === undefined || parentThreadId === null) return;
-              yield* threadDispatch.withLock(parentThreadId, finalizeAppOwnedSubagent(threadId));
+              yield* threadDispatch.withLock(
+                parentThreadId,
+                Effect.gen(function* () {
+                  if (thread.deletedAt !== null) {
+                    const parent = yield* projectionStore.getThreadShell(parentThreadId);
+                    if (parent === null) return;
+                  }
+                  yield* finalizeAppOwnedSubagent(threadId);
+                }),
+              );
             }).pipe(
               Effect.catchCause((cause) =>
                 Effect.logWarning("Failed to recover terminal app-owned subagent", {
