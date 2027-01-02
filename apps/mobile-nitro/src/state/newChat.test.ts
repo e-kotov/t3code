@@ -133,6 +133,7 @@ vi.mock("./threads.ts", () => ({
   },
 }));
 
+import { forkDraftWorkspaceProject } from "../features/files/forkDraftWorkspaceProject.ts";
 import * as drafts from "./composerDrafts.ts";
 import {
   beginNewChat,
@@ -551,4 +552,20 @@ it("starts a new chat on the model and options the last one was sent with", asyn
   await send({ threadId: "unpicked" });
   expect(enqueueNewChat.mock.calls[0]?.[0].modelSelection).toEqual(lastUsed);
   expect(enqueueNewChat.mock.calls[1]?.[0].modelSelection).toEqual(lastUsed);
+});
+
+it("only uses a draft workspace project for the exact environment and thread", () => {
+  const environmentId = EnvironmentId.make("one");
+  const threadId = ThreadId.make("shared-id");
+  const projectId = ProjectId.make("project");
+  const ref = { environmentId, threadId };
+  const draft = { ...ref, projectId };
+  expect(forkDraftWorkspaceProject(draft, ref)).toBe(projectId);
+  expect(
+    forkDraftWorkspaceProject(draft, { ...ref, environmentId: EnvironmentId.make("two") }),
+  ).toBe(null);
+  expect(forkDraftWorkspaceProject(draft, { ...ref, threadId: ThreadId.make("other") })).toBe(null);
+  expect(forkDraftWorkspaceProject({ ...draft, environmentId: null }, ref)).toBe(null);
+  expect(forkDraftWorkspaceProject({ ...draft, projectId: null }, ref)).toBe(null);
+  expect(forkDraftWorkspaceProject(null, ref)).toBe(null);
 });

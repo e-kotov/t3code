@@ -31,6 +31,8 @@ const fencedHtmlAfterTwoBlocks = [
 
 const punctuatedHeadings = [
   "Step 1: Install",
+  "Research & Development",
+  "End &",
   "Edit `markdown-stream.ts` and **wordsHast**",
   "Move `src/a.ts:42` to `@scope/name`",
 ];
@@ -38,6 +40,8 @@ const punctuatedHeadings = [
 describe("splitMarkdownBlocks", () => {
   it.each([
     "# Title\n\nFirst paragraph with `code` and **bold**.\n\nSecond [link](https://example.com).",
+    "## Research & Development\n\nFirst paragraph.\n\nSecond paragraph.",
+    "## Research &amp; Development\n\n## Research & Development\n\n[back](#research--development-1)",
     "## Step 1: Install\n\n## Step 1: Install\n\n[second](#step-1-install-1)",
     "- one\n- two\n\n- loose three\n\n  continued\n\nAfter the list.",
     "1. first\n\n2. second\n\nText\n\n3) restarted",

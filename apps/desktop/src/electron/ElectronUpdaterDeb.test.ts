@@ -123,5 +123,52 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         assert.strictEqual(electronApp.relaunches, 1);
       }).pipe(Effect.provide([ElectronUpdater.layer, NodeServices.layer])),
     );
+
+    it.live("refuses an apt repair that would remove packages", () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-deb-repair-" });
+        const bin = path.join(dir, "bin");
+        const repair = path.join(dir, "repair");
+        yield* fileSystem.makeDirectory(bin);
+        const tools = {
+          pkexec: '[ "$1" = --disable-internal-agent ] && shift\nexec "$@"',
+          dpkg: "exit 1",
+          "apt-get": `echo "$@" > '${repair}'\nif [[ " $* " == *" --no-remove "* ]]; then exit 100; fi`,
+        };
+        for (const [name, script] of Object.entries(tools)) {
+          yield* fileSystem.writeFileString(path.join(bin, name), `#!/bin/bash\n${script}\n`);
+          yield* fileSystem.chmod(path.join(bin, name), 0o755);
+        }
+        yield* Effect.acquireRelease(
+          Effect.sync(() => vi.stubEnv("PATH", `${bin}:${inheritedPath}`)),
+          () => Effect.sync(() => vi.unstubAllEnvs()),
+        );
+        assert.instanceOf(autoUpdater, DebUpdater);
+        autoUpdater.logger = null;
+        electronApp.relaunches = 0;
+        Object.assign(autoUpdater, {
+          quitAndInstallCalled: false,
+          downloadedUpdateHelper: {
+            file: path.join(dir, "t3-code_1.0.1_amd64.deb"),
+            downloadedFileInfo: { isAdminRightsRequired: false },
+          },
+        });
+        const quit = yield* Deferred.make<void>();
+        electronApp.onQuit = () => Deferred.doneUnsafe(quit, Effect.void);
+        const updater = yield* ElectronUpdater.ElectronUpdater;
+        const failure = yield* Effect.flip(
+          updater.quitAndInstall({ isSilent: true, isForceRunAfter: true }),
+        );
+        assert.strictEqual(failure._tag, "ElectronUpdaterQuitAndInstallError");
+        assert.strictEqual(
+          (yield* fileSystem.readFileString(repair)).trim(),
+          "install -f -y --no-remove",
+        );
+        assert.isFalse(yield* Deferred.isDone(quit));
+        assert.strictEqual(electronApp.relaunches, 0);
+      }).pipe(Effect.provide([ElectronUpdater.layer, NodeServices.layer])),
+    );
   },
 );

@@ -3,6 +3,7 @@ import {
   getFilesystemBrowsePath,
 } from "@t3tools/client-runtime/state/filesystem";
 import {
+  addedTrackedFolders,
   appendBrowsePathSegment,
   ensureBrowseDirectoryPath,
   getBrowseParentPath,
@@ -149,7 +150,9 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
           <Button
             size="xs"
             variant="outline"
-            disabled={disabled || folders.length >= PROJECT_TRACKED_FOLDERS_MAX}
+            disabled={
+              disabled || addedTrackedFolders(folders).length >= PROJECT_TRACKED_FOLDERS_MAX
+            }
             onClick={() => setIsAddingFolder(true)}
           >
             <PlusIcon className="size-3.5" />

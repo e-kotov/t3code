@@ -6162,3 +6162,337 @@ Three upstream commits accounted for: three held.
 - [af48bd46](https://github.com/pingdotgg/t3code/commit/af48bd46632fef9a67406e2c7aaaa6037577629b) — HOLD all 17 font preview redesign paths. Replaces sandboxed iframe and CSP with host-document font registration and a main-thread parser; the compressed byte cap alone does not bound decompression, character-set enumeration or glyph lookup. Preserve current isolation and dependency lock. Require verified bounded parsing in sandbox or worker, cancellation, strict finite metadata/axis limits, no network/credential expansion and malformed/large font, local text, theme/pop-out, lifecycle and browser tests.
 
 Two upstream commits accounted for: two held.
+
+## Range 89: af48bd46…33f76c44 (20 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/af48bd46632fef9a67406e2c7aaaa6037577629b...33f76c44bb485c9acb85c0a6aa6e0e849360161e)
+
+### Integrated behavior
+
+- [d0417e4d](https://github.com/pingdotgg/t3code/commit/d0417e4dfe965ff1f0f6d79e91c15b659d9878d1) — Adapt exact empty Worked fold and per-segment agents changes to the fork's existing countLiveSubagentTurnItems signature; preserve current workflow exclusions and background fold settings. Existing test covers steering and agents.
+- [ff7393ec](https://github.com/pingdotgg/t3code/commit/ff7393ec492c7d3207ed8d9f6128e21dcf5fc089) — Exact web terminal reservation retains the original split surface resourceId and panes after closing the first pane, with regression test.
+- [72ad069a](https://github.com/pingdotgg/t3code/commit/72ad069a64e27292dff4c6a16d54ae350d8f0cde) — Adapt exact same-home service status comparison to render installed symlink spelling, preserving fork log-path handling, current realpath ownership gate and other status checks. Two-way space-containing symlink regression.
+- [5c6d04ca](https://github.com/pingdotgg/t3code/commit/5c6d04ca27074aa0b7e09a34788936ce2cbf2124) — Exact existing terminal drawer rendered ordering for neighbor selection after closing a tab while another is split.
+- [47dfe00e](https://github.com/pingdotgg/t3code/commit/47dfe00e4b111bab86ac72f7eff97e3016a63788) — Exact Markdown display equation boundary fix and shared regression tests, preserve offsets and existing citation behavior.
+- [22a7cf57](https://github.com/pingdotgg/t3code/commit/22a7cf57b88ee97bc9d4b55b64c4b0d918f655bc) — Equivalent or stronger already in fork: existing HandoffGit parent lstat directory and leaf File/SymbolicLink protection covers force-added links, tested symlink-parent and directory transitions. No product change.
+
+### Excluded behavior
+
+- [aaaea898](https://github.com/pingdotgg/t3code/commit/aaaea898466f426cef97a0bd6e8430fb50f145d4) — HOLD. Early quota auto-resume explicitly paused by owner; do not activate any early reset/wake or new retry/spend behavior.
+- [8fc5fd73](https://github.com/pingdotgg/t3code/commit/8fc5fd73b6b869eba0ef7b7f50339ca6b8f5ed73) — HOLD. Claude changes MCP/skill configuration while active background query; preserve existing permission, pending work and live process lifecycle until exact ownership and compatibility.
+- [248d9982](https://github.com/pingdotgg/t3code/commit/248d998237a9dd5653714873c497f8e5a20c111a) — HOLD. Nitro inline code/image gallery parser changes all three paths; nested native lookbehind/backreference and unbounded tick scans, escaped/mismatched delimiters and unsafe gallery destinations need Android/iOS parity and bounded tests.
+- [61c6f3ee](https://github.com/pingdotgg/t3code/commit/61c6f3ee1476eddf26cd2fa7003478a84c265a8f) — HOLD. Claude tools change with scheduled wake relies on held process and policy reconfiguration/restoration; require exact live query, pending wake and current credential evidence.
+- [aa36ff42](https://github.com/pingdotgg/t3code/commit/aa36ff42ed615bb1daeec252624455c6235b69c6) — HOLD. Claude background-work refusal reason depends on held query policy/restart lifecycle; preserve current message semantics.
+- [850dadca](https://github.com/pingdotgg/t3code/commit/850dadcad7ff11c6f39795fa17ae0dcd2161b316) — HOLD. Named project root feature changes settings/RPC/tool contract and allows arbitrary existing writable absolute/home-relative folder; require explicit machine/project target, symlink/ownership and consent validation.
+- [ac14bc44](https://github.com/pingdotgg/t3code/commit/ac14bc441c3ccb71e7ca27d25830d593c637e354) — HOLD. Dictation and approval changes can race newly shown approval/retained draft owner; preserve current microphone/input authorization and require stale callback/generation tests.
+- [850db0dd](https://github.com/pingdotgg/t3code/commit/850db0dd049deb274a9e03e9775a63b93fbc117a) — HOLD. Startup repository scan caching overlaps held checkpoint/worktree leases and predicted roots, potential reuse stale policy or checkout identity; require coherent ownership and invalidation.
+- [79a65b18](https://github.com/pingdotgg/t3code/commit/79a65b18e45484365ec3fbfcf3c12d69796c66e7) — HOLD. Project worktree status depends on missing own-checkout semantics, fork currently publishes only owned worktree branch; require exact subfolder/detached identity and no scope change.
+- [a81ac923](https://github.com/pingdotgg/t3code/commit/a81ac923899863932370a03da6f7bdc8a9661d68) — HOLD. Delegation clientRequestId compares prompt only before external launch, not full canonical durable identity; retain ownership until transaction, changed inputs and concurrent retries verified.
+- [8667b89d](https://github.com/pingdotgg/t3code/commit/8667b89d60511830b1007034b8eaa5a449e2e9db) — HOLD. Create threads replay run identity relies on held launch idempotency/event semantics; require exact receipt and current generation before returning run.
+- [e94028c4](https://github.com/pingdotgg/t3code/commit/e94028c497b7a16364cfffb87f0a2c9e700309f1) — HOLD. Captains message delivery and queue visibility depend entirely on held ownership/role feature.
+- [6014b6b1](https://github.com/pingdotgg/t3code/commit/6014b6b1df140991d130392e961849303f544bd5) — HOLD. Side-chat Working state depends on held moved-parent/connection visibility and cross-environment shell/list routing, requires exact current visibility and lifecycle tests.
+- [33f76c44](https://github.com/pingdotgg/t3code/commit/33f76c44bb485c9acb85c0a6aa6e0e849360161e) — HOLD. Delegation by driver refresh can reselect credentials/provider epoch and drive unrelated account quota; retain existing fork routing and paused autoresume, require exact selected account and generation.
+
+Twenty upstream commits accounted for: five integrated, one already equivalent and fourteen held.
+
+## Range 90: 33f76c44…50ec00bc (7 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/33f76c44bb485c9acb85c0a6aa6e0e849360161e...50ec00bce08a748d68181f005d93dba6d6dc9e12)
+
+### Integrated behavior
+
+- [c6939c16](https://github.com/pingdotgg/t3code/commit/c6939c16c90fffc6d5146a453f4d7f876885c1b1) — Exact thread search overlay visibility and recent-search dismissal in web, React Native and Nitro. Clearing restores the thread list; preserve actual query, membership, ordering, route and native toolbar ownership. Existing browser regression covers clearing and keyboard behavior; native validation required.
+
+### Excluded behavior
+
+- [4f198a36](https://github.com/pingdotgg/t3code/commit/4f198a36d7e267ad41c2972737eb818e72044c96) — HOLD T3 Connect VPN route-triggered managed tunnel restart/cooldown; require current authenticated tunnel identity, bounded retry and existing fork route lifecycle.
+- [e60c10df](https://github.com/pingdotgg/t3code/commit/e60c10df5e7f93c4018d9140bdfdd9e23c6bfdc2) — HOLD retained dictation after disconnect across 47 paths. Require exact owning draft, recording, environment and credential generation; no retries/new recording on stale input.
+- [8ba4f565](https://github.com/pingdotgg/t3code/commit/8ba4f565785bb3440e8771580a9f59d8368e1e86) — HOLD mobile launch deep-link cache/global resource prioritization, require current authorized thread and linked environment identity, safe cached projection/route and lifecycle.
+- [25498747](https://github.com/pingdotgg/t3code/commit/254987479bad338c8f9717110c16bc063b8b6bc3) — HOLD cross-version cached config digest/wire changes; previous settings defaults and current authorization policy need explicit version and cache validation before use.
+- [2792e9a7](https://github.com/pingdotgg/t3code/commit/2792e9a75e76f838b40d0946e670e211d49f8571) — HOLD delegated task omission and counts across shell snapshots, preserve fork grouping/visibility and historical identity.
+- [50ec00bc](https://github.com/pingdotgg/t3code/commit/50ec00bce08a748d68181f005d93dba6d6dc9e12) — HOLD Linux worker-based real Git index checkout changes; maintain fork fast-worktree lifecycle and prove lock, index, session and checkout ownership and failure rollback.
+
+Seven upstream commits accounted for: one integrated and six held.
+
+## Range 91: 50ec00bc…067a7e1e (8 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/50ec00bce08a748d68181f005d93dba6d6dc9e12...067a7e1ede38c7580077b7369251913a8cfe7219)
+
+### Integrated behavior
+
+- [30618b7f](https://github.com/pingdotgg/t3code/commit/30618b7f6c1da7ceaede17f0312ef798dce12d42) — Exact bounded per-Windows-scan install-directory cache and editor lookup, preserving fork macOS editor candidate import. Unreadable directories retain direct probes; test case, shared listing and next scan visibility. Native Windows verification required.
+- [ebee7715](https://github.com/pingdotgg/t3code/commit/ebee77156d869704e9fa35184d6096d65803f2e7) — Partial exact FeedbackReport and FeedbackService source/test. Clarify requested feedback stays local when telemetry is off or paused; no sending changes, new telemetry or policy changes. Hold eval runner and fixture, no paid evaluation.
+- [760f76ac](https://github.com/pingdotgg/t3code/commit/760f76ac12396a7d04bcc4af018bf0c877163c0e) — Exact desktop terminal CLI uninstall narrows marked symlinks to this home instead of other profiles, preserving explicit install replacement. Regression dual homes.
+
+### Excluded behavior
+
+- [ea9cf0e5](https://github.com/pingdotgg/t3code/commit/ea9cf0e5f04d98a184d7e4ef54d049374f345193) — HOLD mobile downloaded update/restart deferral depends on held retained dictation ownership; require exact draft/recording and app restart lifecycle.
+- [cc73f828](https://github.com/pingdotgg/t3code/commit/cc73f828216bcd610828e8a9a0f2c51451f3b325) — HOLD Claude coalescing update first snapshot and RunExecution contract; verify fork TPS/streaming event timings, current run ownership and no suppressed terminal or background events.
+- [8baa1db5](https://github.com/pingdotgg/t3code/commit/8baa1db57ef33aff589c2eff136997beb037459e) — HOLD Linux checkpoint raw reflog scans and listing fallback can misclassify concurrently changed refs not in snapshot; require exact revision/checkpoint ownership and concurrent fetch.
+- [394b7959](https://github.com/pingdotgg/t3code/commit/394b7959a16833d552c174bdf04b3f9478ffc29a) — HOLD background dictation recording retention by stop instead of cancel; require exact recording/draft lifecycle and no fresh recording or stale send.
+- [ebee7715](https://github.com/pingdotgg/t3code/commit/ebee77156d869704e9fa35184d6096d65803f2e7) — Partial hold eval fixture and runner; no paid or external evaluation authorized.
+- [067a7e1e](https://github.com/pingdotgg/t3code/commit/067a7e1ede38c7580077b7369251913a8cfe7219) — HOLD Captains settle visibility and wake; depends on excluded Captains ownership and lifecycle.
+
+Eight upstream commits accounted for: two integrated, one partial and five fully held.
+
+## Range 92: 067a7e1e…74f824ee (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/067a7e1ede38c7580077b7369251913a8cfe7219...74f824eee161908f8ed2e229d7825a4248e0a1ea)
+
+### Excluded behavior
+
+- [74f824ee](https://github.com/pingdotgg/t3code/commit/74f824eee161908f8ed2e229d7825a4248e0a1ea) — HOLD as a coherent feature all 92 paths of cross-machine Captains takeover, extending the previously held Captains feature and remote thread ownership, visibility, management, authorization and handoff. Preserve every fork product path and current Labs visibility. Require explicit product decision, same- and cross-environment current identity, authenticated link revocation and target owner, exact takeover/delivery generation, permission and provider/account boundaries, cancellation/recovery and end-to-end native client tests. Genuine ancestry records the upstream commit; no Captains functionality is introduced.
+
+One upstream commit accounted for: one held.
+
+## Range 93: 74f824ee…cb5dce05 (4 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/74f824eee161908f8ed2e229d7825a4248e0a1ea...cb5dce05e359b7c6203697f721fb48d64ab90c9a)
+
+### Integrated behavior
+
+- [cb5dce05](https://github.com/pingdotgg/t3code/commit/cb5dce05e359b7c6203697f721fb48d64ab90c9a) — Exact fixed Git authentication, host and remote-access failure guidance, with regression tests. No raw credentials, remote path or authority change.
+
+### Excluded behavior
+
+- [2912cd61](https://github.com/pingdotgg/t3code/commit/2912cd61bc3ae6099bd2abd1f95befe8cb9bff59) — HOLD batched provider persistence, Index193 migration, viewer-aware writes and background subscriptions; require exact durable order, shutdown/recovery, current ownership, no lost terminal or tool events.
+- [afd9248c](https://github.com/pingdotgg/t3code/commit/afd9248c1f6ea83410915aaedc3c9bb406574aac) — HOLD delta server update distribution and checksum/pinned CLI changes; preserve fork release policy, verify exact artifact identity, signed/checksum and rollback and platform compatibility.
+- [7b2cb0d5](https://github.com/pingdotgg/t3code/commit/7b2cb0d5180f1561d199142cdef55ce383b77f72) — HOLD showing cached desktop threads before authenticated local server connection; require exact current environment/authorization and no stale private projection or pasted secret handling before authenticated connection.
+
+Four upstream commits accounted for: one integrated and three held.
+
+## Range 94: cb5dce05…4701b070 (20 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/cb5dce05e359b7c6203697f721fb48d64ab90c9a...4701b0707c6d95d8abbf4a2843b900a794b43688)
+
+### Integrated behavior
+
+- [5e4a98f8](https://github.com/pingdotgg/t3code/commit/5e4a98f8c528baccdd69e3d16de618520d1ab163) — Exact Settings search opens existing environment-defaults Cleanup model row in All environments, no cleanup behavior changes.
+- [ff7780aa](https://github.com/pingdotgg/t3code/commit/ff7780aaea255bed3c153ca3cb480fec4aa0af17) — Exact SSH discovered port hint and comparison: preserve unknown conservative behavior and explicitly selectable alternative ports; no SSH command or authority change.
+- [c0f9c933](https://github.com/pingdotgg/t3code/commit/c0f9c933520e05190ea4c6aa224010f643fec7e3) — Exact web Find in Thread attachment link exclusion for matching reply highlight, existing citation and file handling retained.
+- [9259d580](https://github.com/pingdotgg/t3code/commit/9259d580b7e3c84bc57122340b0d5e00f751eae9) — Exact full-width punctuation mention parser and continuation regression tests; preserve existing composer ordering and explicit user invocation.
+- [06b17a4c](https://github.com/pingdotgg/t3code/commit/06b17a4c112c82286175e35d7345322b3a40d12c) — Exact shared terminal CSI 01K erase-left handling keeps output right of cursor, regression test.
+- [cc7753f2](https://github.com/pingdotgg/t3code/commit/cc7753f29d874d550d38286e762eef7df3f9255b) — Exact VS Code theme import collection separation; retain collection on rename and pair only within same collection, regression.
+- [fabf1dfd](https://github.com/pingdotgg/t3code/commit/fabf1dfd4f1539f337f75114520e7d759358ee96) — Exact thread search dotted-I normalization and source offset tests.
+- [63ffde08](https://github.com/pingdotgg/t3code/commit/63ffde085f56eb6a273631d098f5811c44b56b4d) — Exact independent terminal dimension clamp (1000 columns, 500 rows) with shared contract constants, workspace dependency and matching lock importer, surface regression.
+- [44016dd6](https://github.com/pingdotgg/t3code/commit/44016dd652d1b0ad8a488eadb023060f48a6777c) — Exact grep result summary discrimination for filenames beginning with a match count, regression.
+- [746a570d](https://github.com/pingdotgg/t3code/commit/746a570d8135bd8c8f8fbee570f6a6eda6e9b712) — Exact web Settings MCP warning row sizing aligned to other rows.
+- [4701b070](https://github.com/pingdotgg/t3code/commit/4701b0707c6d95d8abbf4a2843b900a794b43688) — Exact window title accessibility wording when an agent waits for user input.
+
+### Excluded behavior
+
+- [2c04584d](https://github.com/pingdotgg/t3code/commit/2c04584dba1ae368193abc440a426837985b1895) — HOLD. Machine rename menu/dialog selection conflicts with fork scope controls; need current machine key identity, switch and rename regression.
+- [a07e8086](https://github.com/pingdotgg/t3code/commit/a07e808629e856b5b0eff880ceb166cdc75ee43f) — HOLD. Real Git temporary-index optimization sets optional locks/autoRefreshIndex, may write nested repo or submodule; require actual no-write, stale map and concurrent index test.
+- [07091b4a](https://github.com/pingdotgg/t3code/commit/07091b4a24ebd6f077f87f1d6699a11adf5fa434) — HOLD. Same-byte real index replacement without reread changes CAS/lock/racy timestamps in divergent fork; require actual index ownership and concurrency proof.
+- [e66eb0e6](https://github.com/pingdotgg/t3code/commit/e66eb0e66a9de45da1e2190a1d0898e483ec7250) — HOLD. Nitro file link cache conflicts with fork machine-labelled and citation link handling; require scoped path/host and current source invalidation.
+- [ab9736fd](https://github.com/pingdotgg/t3code/commit/ab9736fd19287b4d3714ed795cf580cae686eabb) — HOLD. Cursor emphasized skill invocation changes prompt origin and explicit-only extraction with divergent adapter/skills patches, require disable/handoff provenance and token semantics.
+- [f6e11f4e](https://github.com/pingdotgg/t3code/commit/f6e11f4e1944bbd649bf9c0bf2ed8f3fe0a55f6f) — HOLD. OpenCode background reply settlement depends on held run/prompt delivery generation; preserve exact ownership and reconnect lifecycle.
+- [eca8061b](https://github.com/pingdotgg/t3code/commit/eca8061b96a62577f242ccb4f5f3bccc60515d74) — HOLD. Hosted startup connection scheduling and telemetry changes affect current authentication/cache and fork policy; require scope and no unauthorized early connection or telemetry.
+- [93d081a4](https://github.com/pingdotgg/t3code/commit/93d081a46f414a6692c6c5ec5ec0d61d3bb13881) — HOLD. PR update work queue no longer blocks messages changes wake/settlement ordering; preserve exact run generation, current ownership, no duplicate continuation.
+- [230e0969](https://github.com/pingdotgg/t3code/commit/230e0969e20c54f820c35c2c14fbb8067d367b40) — HOLD. ACP waiting-consent and subagent model projection changes interact with held provider selection/consent lifecycle; require exact child model/account and current interaction ownership.
+
+Twenty upstream commits accounted for: eleven integrated, nine held.
+
+## Range 95: 4701b070…dddfe845 (19 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/4701b0707c6d95d8abbf4a2843b900a794b43688...dddfe845495558534fb5cfe248d7d7b4a1869193)
+
+### Integrated behavior
+
+- [7c0728b4](https://github.com/pingdotgg/t3code/commit/7c0728b4b90aaae98bcf5057e148bb91b47d0420) — Exact webhook delivery history truncated marker at bounded code-unit limit with surrogate-safe truncation and test, log-only.
+- [ba21ae1d](https://github.com/pingdotgg/t3code/commit/ba21ae1db1e236f913c370b8cb53496a083e8fdc) — Exact compact composer Run on shortcut machine-menu availability tag, no new command or machine selection.
+- [ebbd9e74](https://github.com/pingdotgg/t3code/commit/ebbd9e74e607f7d5244286949e37afeffe13f2c0) — Adapt existing scalar issue-body editing state to revealCount, preserve fork issue edit ownership; browser collapsed-description editing regression.
+- [7c850d1a](https://github.com/pingdotgg/t3code/commit/7c850d1a0ba9e65d6429dcc81e9188bd067d1457) — Exact Git PR discovery branch/remote URL config read consolidation with repointing and cold-read test; preserves actual fetch-url semantics and current scope.
+- [e5c82574](https://github.com/pingdotgg/t3code/commit/e5c825742a1d693e092165ffd6a881ca8d43a49e) — Adapt exact no-overwrite-ignore checkout command and error argument context to existing fork fixed failure guidance. Git branch switch protects ignored local file from loss; regression.
+- [dddfe845](https://github.com/pingdotgg/t3code/commit/dddfe845495558534fb5cfe248d7d7b4a1869193) — Exact literal ampersand heading stream block reuse, preserve entities and existing cross-block fallback; add heading and stream parity fixtures.
+
+### Excluded behavior
+
+- [8088d543](https://github.com/pingdotgg/t3code/commit/8088d543c0531644c2ce5cc0e6fa0b87416c6f0c) — HOLD. Projection query optimization relies on absent remoteResult index and filter; preserve held subagent visibility and no Captains dependency.
+- [b77913f7](https://github.com/pingdotgg/t3code/commit/b77913f7ac57e857102851b44bc4b0125926cbf5) — HOLD. CLIProxyAPI8 changes mutation/reset API and quota behavior; paused quota reset work, require separate read-only compatibility and authorization proof.
+- [03895970](https://github.com/pingdotgg/t3code/commit/03895970524b70e5c4ebb07dbcf57450e59ead74) — HOLD. Desktop catalog atomicWrite can follow symlink target rather than prior rename and treats decode error as absence; require exact file ownership, durability and failure distinction.
+- [79368f29](https://github.com/pingdotgg/t3code/commit/79368f29f0dc3a7c3f23e1965344b741c35c45e0) — HOLD. Usage accessibility label adds raw source URL, potential credential exposure and different fork native usage row; require redacted metadata and matrix parity.
+- [bd4c055a](https://github.com/pingdotgg/t3code/commit/bd4c055aa57599507c1359827461eb3ef04368d7) — HOLD. Find in Thread SQL prefilter needs fork body, citation, file-link and offset parity including hidden items; preserve existing full query.
+- [c9f3213c](https://github.com/pingdotgg/t3code/commit/c9f3213ce9bf2ef5622353813e795679d4533cd3) — HOLD. Daily usage aggregation/cache changes multi-account/provider/machine cost and dedupe; require full stale/truncate/complete fixture and exact limits.
+- [b6c05ada](https://github.com/pingdotgg/t3code/commit/b6c05adad7fa2c6f22b27b7429f1022926d04cfc) — HOLD. Project tooltips click-through uses divergent fork mouse, wheel and selection lifecycle, browser fixture context differs; require opt-in pointer geometry, selectable tooltip preservation and row click regression before coherent port.
+- [78739766](https://github.com/pingdotgg/t3code/commit/7873976617295026447d42cc5227cbe91a688905) — HOLD. Checklist paste relies on held composer listPaste.ts helper absent in fork.
+- [8592cc8d](https://github.com/pingdotgg/t3code/commit/8592cc8d3a4d4a13d8e7b0c7a83a1e32ae2aa43a) — HOLD. Handoff retry changes destination selection and current moved-generation authorization; require exact machine identity and stale target handling.
+- [674ec3a9](https://github.com/pingdotgg/t3code/commit/674ec3a9c5367c8f26c2dee29cfbb310d5c3ccae) — HOLD. PR cancellations full notification summary depends on absent currentFailures contract; preserve blocking failure outcome and wake behavior, distinguish pure cancellation and mixed failures in dedicated tested path.
+- [b2684207](https://github.com/pingdotgg/t3code/commit/b2684207678c51b19b4ff61805a99ffd8520a620) — HOLD. Optimistic model favorites/default setting rewrite diverges fork provider/order controls; require scope write queue and rollback proof.
+- [55066b36](https://github.com/pingdotgg/t3code/commit/55066b36d9334b594733c627781eeb25c1d3d8d9) — HOLD. Group snooze individual wake clocks depend on current group membership and machine ownership; require exact fork manual-group and cross-client parity, no autonomous wake changes.
+- [c981e9cd](https://github.com/pingdotgg/t3code/commit/c981e9cdfbea52a9abe9647219b6dcc5d1d59a18) — HOLD. Right-panel terminal focus reparenting conflicts fork openScope/pop-out/IME safeguards; require scoped document/current owner and browser focus tests.
+
+Nineteen upstream commits accounted for: six integrated, thirteen held.
+
+## Range 96: dddfe845…bed079bb (23 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/dddfe845495558534fb5cfe248d7d7b4a1869193...bed079bb80995911435c243eee4b450fc74e799a)
+
+### Integrated behavior
+
+- [ab982c81](https://github.com/pingdotgg/t3code/commit/ab982c81668bc0baea01bbb2f01eb638016cff6e) — Exact icon search arrow aliases by lucide names and regression.
+- [70f738f6](https://github.com/pingdotgg/t3code/commit/70f738f6faaecdb6c99dad3bed944f08fbf0e8d0) — Exact web narrow settings search tab focus keeps focused control visible.
+- [3730b85e](https://github.com/pingdotgg/t3code/commit/3730b85e12ffb1492634789b1038fb058298602e) — Exact sidebar chip row-padding drop geometry and ordering parity, shared tests.
+- [31a36087](https://github.com/pingdotgg/t3code/commit/31a36087a88a6e26b2f392d6f924f6263483b241) — Exact web machine-load last sample retention prevents focus-return flash, no new polling.
+- [a7727f25](https://github.com/pingdotgg/t3code/commit/a7727f25d72bbfd8ec02d6062b21416e981fa4c9) — Exact Android download MIME handling for Office attachments, existing shared media metadata and tests.
+- [4ea92bc9](https://github.com/pingdotgg/t3code/commit/4ea92bc9f41a937cdcd58d9e81e9f70bb0386720) — Exact unreadable server settings fail-safe disables default destructive storage/worktree cleanup while retaining conservative local-file handling, regression.
+- [c0cacf85](https://github.com/pingdotgg/t3code/commit/c0cacf856c332c893cad3de0fe52eac8190b409e) — Partial exact mobile Nitro Home search and RN search match helper include environment name for older threads; retain web Sidebar fork machine scope (web hunk held).
+- [51e6c066](https://github.com/pingdotgg/t3code/commit/51e6c0665de52a3265fdfe7d4fccb6e0e4a62e83) — Exact existing preview-open response describes explicit reopen visibility correctly, preserve viewer pause/owner matching; regression.
+- [30ca2b4f](https://github.com/pingdotgg/t3code/commit/30ca2b4f39aa095b982413f5aafb944a978bf99b) — Exact --no-remove apt repair fallback, adapt regression on existing fork fake Linux updater harness verifying arguments, no real apt invocation, fail without relaunch or quit.
+- [97c5444b](https://github.com/pingdotgg/t3code/commit/97c5444befeacfd2c60fcde15aa7f7b8c805d538) — Exact GitLab MR checkout local option parsing and regression, repository override remains rejected.
+- [1d546286](https://github.com/pingdotgg/t3code/commit/1d5462865ddf91870ab753d1049cf293cbaad1a3) — Exact shared addedTrackedFolders helper and mobile use, adapt web import and disabled limit check to count only added, not discovered repositories; no access/creation change.
+- [fce87747](https://github.com/pingdotgg/t3code/commit/fce877478bc2ad6aa9c990766f8c8a96e3ba8cf9) — Exact scheduled task edit presentation retains only updated boolean when prompt truncated, existing wire and tool presentation tests, no task/run behavior change.
+
+### Excluded behavior
+
+- [bf8890c7](https://github.com/pingdotgg/t3code/commit/bf8890c785fe75336315fd16877a5e1bcaa471bd) — HOLD. Destructive detached unreachable worktree cleanup requires exact ownership, unpushed/ignored/local content and safe retention proof; do not broaden cleanup.
+- [9f27b343](https://github.com/pingdotgg/t3code/commit/9f27b34304245f0cdefb5c2b03124ca15998e2ef) — HOLD. Nitro swipe animator captures row translation after row may leave/recycle or start subsequent gesture, animator not retained/canceled; require scroll-away/reuse/native tests.
+- [b1a98b3a](https://github.com/pingdotgg/t3code/commit/b1a98b3ae6e314dac3e1cc39c2e17a377cb55c77) — HOLD. PR watch unknown-at-start notification can auto wake across held projection/ownership lifecycle; require exact watch generation and no duplicate wake.
+- [f4461856](https://github.com/pingdotgg/t3code/commit/f44618560865c7f1f3ea38c55e7fd458cae26fd9) — HOLD. Linked tab title update avoids render write but removes prior zero-idle-TTL wrapper and changes direct subscription; require scoped title, hidden/close unsubscribe and peer lifecycle tests.
+- [5fca181c](https://github.com/pingdotgg/t3code/commit/5fca181cb5dcdf91c3255b582052d7a8c233602f) — HOLD. Badge styling relies on previously held shared identity/branding changes; preserve fork custom badges and meaningful contrast until coherent parity.
+- [e2793156](https://github.com/pingdotgg/t3code/commit/e27931564f0c7652f70e02be4677a5df5ef44bf7) — HOLD. Remote lineage account tag propagation depends on held scoped account identity/projection, require authenticated visible source and stable account mapping.
+- [c0cacf85](https://github.com/pingdotgg/t3code/commit/c0cacf856c332c893cad3de0fe52eac8190b409e) — HOLD. PARTIAL HOLD web Sidebar search refactor; preserve fork machine scope and manual ordering until exact web cross-environment matching parity.
+- [29a3e280](https://github.com/pingdotgg/t3code/commit/29a3e280c22eee7f566deff365114189e7baaedc) — HOLD. Tool description title-only constraint is accurate but generated context budget differs; require exact regenerated fork budget before updating docs, no paid evaluation.
+- [e970abc2](https://github.com/pingdotgg/t3code/commit/e970abc24edf757011351fc53383f8fd41706ac3) — HOLD. Nested worktree branches/list status uses divergent worktree metadata and ref cleanup; require exact current owned checkout and no destructive behavior.
+- [9768f0b6](https://github.com/pingdotgg/t3code/commit/9768f0b64472bcfd5483b94ee3ab0d75c668cb61) — HOLD. Usage scan cache replacement detection depends on absent prior index and identity model; require actual same-size/mtime replacement and multi-account attribution correctness.
+- [c6ee1cb8](https://github.com/pingdotgg/t3code/commit/c6ee1cb8f30aa791bc7f00e9288107f4c76ed6e5) — HOLD. MCP OAuth adds offline_access and longer credential lifecycle; require explicit provider token scope, rotation/revocation and existing consent policy before enabling.
+- [bed079bb](https://github.com/pingdotgg/t3code/commit/bed079bb80995911435c243eee4b450fc74e799a) — HOLD. Captains next-prompt suggestions depend on fully held role, ownership and lifecycle changes.
+
+Twenty-three upstream commits accounted for: eleven integrated, one partial and eleven fully held.
+
+## Range 97: bed079bb…905cba1c (6 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/bed079bb80995911435c243eee4b450fc74e799a...905cba1cb60478152b3873bfba816f32d6cbaa55)
+
+### Integrated behavior
+
+- [ce1ab400](https://github.com/pingdotgg/t3code/commit/ce1ab400a0e8bfddb01a1d23ec1147702c5bce39) — Exact composer punctuation before non-image context links, retain image syntax and escaped/code spans, regression across desktop, mobile and persisted drafts.
+- [1472f8c3](https://github.com/pingdotgg/t3code/commit/1472f8c3219f58f4391151e0990b7403d22270bd) — Exact scoped thread metadata rename receipt rejects reused clientRequestId for a different title, preserves ordinary retry after later rename and existing projection behavior.
+
+### Excluded behavior
+
+- [8a03687b](https://github.com/pingdotgg/t3code/commit/8a03687bb73234661d0481d780bdfe0465cdb897) — HOLD. Nitro keyboard menu geometry can clip at negative available height and lacks proven fallback; require native keyboard open/close and screen-inset tests.
+- [fd1333d0](https://github.com/pingdotgg/t3code/commit/fd1333d0052bcc60a2a95971b73d64f755bd606f) — HOLD. Private GitCafe image requests change credential/header and redirect handling; require verified same-account repository authorization and redirect isolation.
+- [4f4fc455](https://github.com/pingdotgg/t3code/commit/4f4fc455081c41cec1f06a841da9214f2ab84937) — HOLD. Mobile global scheduler pacing changes connection lifecycle and launch ordering; require actual reconnect, cancellation and ownership tests.
+- [905cba1c](https://github.com/pingdotgg/t3code/commit/905cba1cb60478152b3873bfba816f32d6cbaa55) — HOLD. Native list recycling and menu ownership changes require actual menu anchor/recycling/scroll tests; do not widen list lifecycle without proof.
+
+Six upstream commits accounted for: two integrated, four held.
+
+## Range 98: 905cba1c…07258c35 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/905cba1cb60478152b3873bfba816f32d6cbaa55...07258c35caa0e28be29673b3aec44e550012ab62)
+
+### Excluded behavior
+
+- [07258c35](https://github.com/pingdotgg/t3code/commit/07258c35caa0e28be29673b3aec44e550012ab62) — HOLD. Provider progress batching changes event order, persistence, lifecycle and migrations; require exact fork event projection, recovery and cancellation parity before integrating. All product paths remain unchanged.
+
+One upstream commit accounted for: held.
+
+## Range 99: 07258c35…e2818560 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/07258c35caa0e28be29673b3aec44e550012ab62...e28185609176644ddfd02e4bed8fed1600b45eca)
+
+### Excluded behavior
+
+- [e2818560](https://github.com/pingdotgg/t3code/commit/e28185609176644ddfd02e4bed8fed1600b45eca) — HOLD. PDF stale grant refresh requires current authorization and actual revision test coverage of fork PDF comments, save visibility and read position, plus RN pending-grant lifecycle; no partial port until verified.
+
+One upstream commit accounted for: held.
+
+## Range 100: e2818560…d623a105 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/e28185609176644ddfd02e4bed8fed1600b45eca...d623a105fe6842e8d2c3e23552ed9f1e0994c6f1)
+
+### Excluded behavior
+
+- [d623a105](https://github.com/pingdotgg/t3code/commit/d623a105fe6842e8d2c3e23552ed9f1e0994c6f1) — HOLD. Captains can settle while working, bypassing ordinary blocking/queued/background work rules and altering session cleanup/restart, so preserve existing fork settle behavior and held Captains policy.
+
+One upstream commit accounted for: held.
+
+## Range 101: d623a105…b66a4daf (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/d623a105fe6842e8d2c3e23552ed9f1e0994c6f1...b66a4daf5084af722cc2f63a0e6d25d8d0f07ec4)
+
+### Integrated behavior
+
+- [b66a4daf](https://github.com/pingdotgg/t3code/commit/b66a4daf5084af722cc2f63a0e6d25d8d0f07ec4) — Exact RTF preview DOS encoding tables, CP864 percent exception and regression; preserve existing RTF parser and text-only preview. All 896 added high-half values independently verified.
+
+### Excluded behavior
+
+- [feeb3535](https://github.com/pingdotgg/t3code/commit/feeb3535488df6d950c161566bdf3498e9e6ec3f) — HOLD. Shared SQLite read-only admission and replay changes conflict with fork transaction/savepoint ownership, shared claims and worker lifetime. Require actual Node26 WAL, cancellation, worker failure, write rejection, nested savepoints and no shared transaction/replay leakage.
+
+Two upstream commits accounted for: one integrated, one held.
+
+## Range 102: b66a4daf…214032fb (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/b66a4daf5084af722cc2f63a0e6d25d8d0f07ec4...214032fbd925aeed4ae2653ec98ee390e23a12c2)
+
+### Excluded behavior
+
+- [214032fb](https://github.com/pingdotgg/t3code/commit/214032fbd925aeed4ae2653ec98ee390e23a12c2) — HOLD. Icon-font preview depends on already excluded font redesign; 40-icon limit bounds successes rather than attempted glyph outline parsing. Require isolated bounded decoding, finite glyph lookup/count/byte limits and cancellation with icon/color/ordinary/invalid-font fixtures. Preserve sandbox/CSP and no host font registration.
+
+One upstream commit accounted for: held.
+
+## Range 103: 214032fb…d3597c79 (4 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/214032fbd925aeed4ae2653ec98ee390e23a12c2...d3597c798924e38662bb64bc701dbe1b8a8ac035)
+
+### Integrated behavior
+
+- [291c910b](https://github.com/pingdotgg/t3code/commit/291c910b8f67f070e8a617c2662bf6e1107a740a) — Exact mobile RN and Nitro scheduled-task dirty signature ignores a retained Once timestamp only when not in Once mode; regressions ensure actual one-time dates, mode, title and prompt edits remain dirty. No change to scheduling or saves.
+
+### Excluded behavior
+
+- [3a2b4d54](https://github.com/pingdotgg/t3code/commit/3a2b4d542573cf4f480b061e14957603dc76bd5d) — HOLD. Non-Latin undo fix depends on previously held hidden input shortcut classifier; preserve fork browser input routing until actual IME, shortcut and hidden-input tests.
+- [9ddec70a](https://github.com/pingdotgg/t3code/commit/9ddec70a115febe6c57d8c4b9d534f23257096c5) — HOLD. Emoji paste depends on previously held environment identity and rename UI; preserve fork permission/identity behavior until coherent rename and grapheme limits tested.
+- [d3597c79](https://github.com/pingdotgg/t3code/commit/d3597c798924e38662bb64bc701dbe1b8a8ac035) — HOLD. T3 Connect offline list depends on absent cloud environment presentation and divergent account/lifecycle paths; preserve existing fork account ownership and connection state until coherent offline/empty/reconnect proof.
+
+Four upstream commits accounted for: one integrated, three held.
+
+## Range 104: d3597c79…9491c686 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/d3597c798924e38662bb64bc701dbe1b8a8ac035...9491c6860d0546a335398288f393ad598cebf3ce)
+
+### Integrated behavior
+
+- [9491c686](https://github.com/pingdotgg/t3code/commit/9491c6860d0546a335398288f393ad598cebf3ce) — Exact RN/Nitro diff-block comment range guard matches current row line-array identity, not same file path; parsed type-change regression verifies two blocks have distinct identities and correct lines while same-block selection retains shared lines. Existing diff scope and fork quote/access behavior retained.
+
+### Excluded behavior
+
+- [b8ead2ae](https://github.com/pingdotgg/t3code/commit/b8ead2aeed5b1541f6b60dae8403b8d35bdf0eda) — HOLD. T3 Connect listed-name refresh depends on previously held connected-endpoint optimization and divergent signed-status lifecycle. Preserve fork full refresh and validation; require moving-host URL, stale signed old endpoint, account switch/revoke and current guard proof before integration.
+
+Two upstream commits accounted for: one integrated, one held.
+
+## Range 105: 9491c686…310bebbe (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/9491c6860d0546a335398288f393ad598cebf3ce...310bebbef2596457db41ec7a2b4632ed66c0ae45)
+
+### Excluded behavior
+
+- [310bebbe](https://github.com/pingdotgg/t3code/commit/310bebbef2596457db41ec7a2b4632ed66c0ae45) — HOLD. UIKit search placeholder suppression assumes transition-coordinator completion while ignoring the registration result; a rejected registration can leave search missing until another update, across rail-compose tabs. Require native iOS pairing deep-link push/pop, accepted/rejected/cancelled transition, compact/Duo/iPad and search/filter/keyboard proof before guarded adaptation.
+
+One upstream commit accounted for: held.
+
+## Range 106: 310bebbe…893a90bd (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/310bebbef2596457db41ec7a2b4632ed66c0ae45...893a90bde897db80c783dc6499019c388530e5b5)
+
+### Integrated behavior
+
+- [acfa5be3](https://github.com/pingdotgg/t3code/commit/acfa5be3ea652b1a9d96b99daaff5bded7f7d8a2) — PARTIAL. Narrow workspace draft selector to exact environment and thread identity via a pure fork helper; keep existing real shell/thread precedence and no new asset grants or fields. Regression covers matching, cross-environment and nonmatching thread IDs, null environment/project and absent draft.
+- [893a90bd](https://github.com/pingdotgg/t3code/commit/893a90bde897db80c783dc6499019c388530e5b5) — Exact Nitro composer size heuristic and regression for first native measure before dictated/pasted text event. Existing empty-draft guard and send/paste ownership unchanged.
+
+### Excluded behavior
+
+- [acfa5be3](https://github.com/pingdotgg/t3code/commit/acfa5be3ea652b1a9d96b99daaff5bded7f7d8a2) — PARTIAL HOLD. Broad draft asset grant and mention-preview rewrite alters absolute/outside paths, no-thread resource selection, image/share URLs, media/workspace authority, path normalization and web PDF/file comments/citations. Preserve existing behavior; require coherent permission, preview/scope/cross-machine regressions before enabling.
+
+Two upstream commits accounted for: one partial and one integrated.
+
+## Range 107: 893a90bd…2a3d91c6 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/893a90bde897db80c783dc6499019c388530e5b5...2a3d91c61c8a473f3cf249dbca00f0f80fa55780)
+
+### Excluded behavior
+
+- [2a3d91c6](https://github.com/pingdotgg/t3code/commit/2a3d91c61c8a473f3cf249dbca00f0f80fa55780) — HOLD. Nitro visit tracking omits fork wake-aware watermark logic for scheduled wakes without updatedAt change, and changes inspector-preview read behavior. Require exact scoped identity, visible focus/AppState lifecycle, active/covered inspector semantics, return/reconnect/mark-unread/scheduled wake and grouped inbox ordering tests; preserve existing fork unread and navigation behavior.
+
+One upstream commit accounted for: held.

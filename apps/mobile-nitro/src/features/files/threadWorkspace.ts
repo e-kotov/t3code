@@ -5,6 +5,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useMessages } from "../../i18n/messages.ts";
 
 import { newChatDraftAtom } from "../../state/newChat.ts";
+import { forkDraftWorkspaceProject } from "./forkDraftWorkspaceProject.ts";
 import {
   environmentThreadDetails,
   environmentThreadShells,
@@ -21,7 +22,7 @@ export function useThreadWorkspace(threadRef: ScopedThreadRef) {
   const shell = useAtomValue(environmentThreadShells.quietThreadShellAtom(threadRef));
   const worktreePath = useAtomValue(environmentThreadDetails.worktreePathAtom(threadRef));
   const draftProjectId = useAtomValue(newChatDraftAtom, (draft) =>
-    draft?.threadId === threadRef.threadId ? draft.projectId : null,
+    forkDraftWorkspaceProject(draft, threadRef),
   );
   const projectId =
     shell?.projectId ?? thread?.projection.thread.projectId ?? draftProjectId ?? null;

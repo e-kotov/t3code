@@ -828,6 +828,13 @@
         "apps/desktop/src/window/forkMacKeyHoldWatch.test.ts",
         "apps/desktop/src/window/forkQuitRelease.test.ts"
       ]
+    },
+    {
+      "id": "retained-provider-commit-batching",
+      "group": "Providers and automations",
+      "summary": "preserve existing provider commit ordering, bounded batching and shutdown semantics while the upstream persistence rewrite is held",
+      "readme": false,
+      "tests": ["apps/server/src/orchestration-v2/ProviderCommitBatch.test.ts"]
     }
   ]
 }
