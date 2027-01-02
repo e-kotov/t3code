@@ -7646,3 +7646,47 @@ One upstream commit accounted for: partial integration with explicit holds.
 - [cf6b765b](https://github.com/pingdotgg/t3code/commit/cf6b765b2df0cf5048486d39cf8769c5257920aa) — HOLD Nitro send-time worktree repository filtering as written. Existing helper distinguishes explicit empty/default and drops removed repositories when choices are known; choice query can expose cached prior rows on waiting/failure/offline, so upstream may silently discard valid selection from stale snapshot. Require authoritative successful nonwaiting same-environment/project repository result, only current nonreference worktree launch, unknown/loading/failed/offline preserves original, persisted draft/share/attachment and outbox rollback unchanged. Test removed/surviving/all removed/default, stale/same-ID cross-machine, local/reference/scratch, and enqueue failure. RN's existing path remains unchanged.
 
 One upstream commit accounted for: held.
+
+## Range 218: cf6b765b…6f294bf1 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/cf6b765b2df0cf5048486d39cf8769c5257920aa...6f294bf1bec1a133aabd5afc251421697998f495)
+
+### Excluded behavior
+
+- [6f294bf1](https://github.com/pingdotgg/t3code/commit/6f294bf1bec1a133aabd5afc251421697998f495) — HOLD 89 mobile clock format, project order, confirmation and native notification paths as mixed migration. RN upstream replaces fork ConversationListOptions/defaults, working-first and expansion persistence, new device-global project sort does not preserve #384 server-owned manual group/thread order. Native all-thread notification suppression depends on held native lifecycle; write/revoke/stale after confirmation and bulk permission semantics unproven. Separate clock PR requires validated persistence and reactive startup/hydration, all snooze/task/timezone/localized labels, no desktop/global effects. Separate ordering preserve existing fork device and server-owned ordering, cross-machine/offline/pinned/archived/restart both clients. Separate confirmations preserve secure defaults and revalidate per-thread scope/permission, cancel/bulk partial failure, native tests. No source, contracts, translations or native changes; fork-public controls and Captains hold maintained.
+
+One upstream commit accounted for: held.
+
+## Range 219: 6f294bf1…f952b376 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/6f294bf1bec1a133aabd5afc251421697998f495...f952b376331838f223443dec2754081c9f89a4de)
+
+### Integrated behavior
+
+- [f952b376](https://github.com/pingdotgg/t3code/commit/f952b376331838f223443dec2754081c9f89a4de) — Exact incomplete workspace text preview detection uses advertised response size (identity encoding only) with existing explicit immutable size; bounded prefix and cancel, unchanged one-retry/refresh authorization and same environment/resource/revision. Existing range parser contract unchanged. RN comment only, shared tests cover incomplete 200/206, complete bounded prefix, compressed/missing headers and abort. No new transport, URL, credentials or permissions.
+
+One upstream commit accounted for: integrated.
+
+## Range 220: f952b376…8345b428 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/f952b376331838f223443dec2754081c9f89a4de...8345b42844c43c35f750d66e7779070bd6422ead)
+
+### Integrated behavior
+
+- [8345b428](https://github.com/pingdotgg/t3code/commit/8345b42844c43c35f750d66e7779070bd6422ead) — Allow a single copied 1Password double quote pair around a valid op:// reference only when recognized provider accepts raw and rejects quoted, without CR/LF inside. Shared and web paths retain schema/provider validation; unsupported/unknown provider opaque identity and literal secret input unchanged. Synthetic tests only.
+
+### Excluded behavior
+
+- HOLD generic quote stripping for arbitrary providers/opaque references because unknown provider fallback accepts raw identity; no server credential execution, policy or permission changes.
+
+One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 221: 8345b428…25bdd9a2 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/8345b42844c43c35f750d66e7779070bd6422ead...25bdd9a27087978e1c494c15f34ad64a4610aafc)
+
+### Integrated behavior
+
+- [25bdd9a2](https://github.com/pingdotgg/t3code/commit/25bdd9a27087978e1c494c15f34ad64a4610aafc) — Exact desktop preview annotation deselect refreshes controls only when first selection removed and style editor expanded; existing baseline restore, later selection unsaved input, last selection visibility and browser isolation unchanged. Real jsdom first and nonfirst removal via select/erase regression, baseline fails without fix. No native gesture, focus or permission changes.
+
+One upstream commit accounted for: integrated.

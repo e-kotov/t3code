@@ -107,6 +107,60 @@ it("restores an edited element's inline !important style when the annotation is 
   element.remove();
 });
 
+it.each(["select", "erase"] as const)(
+  "refreshes controls when the first target is removed by %s",
+  (tool) => {
+    const elements = ["red", "green", "blue"].map((color, i) => {
+      const element = document.body.appendChild(document.createElement("div"));
+      element.style.cssText = `color: ${color}; opacity: 0.5 !important`;
+      element.getBoundingClientRect = () => new DOMRect(10, 20 + i * 100, 100, 80);
+      return element;
+    });
+    const shadow = startAnnotation();
+    using _cleanup = {
+      [Symbol.dispose]: () => {
+        for (const listener of ipcListeners.get(CANCEL_PICK_CHANNEL) ?? []) listener({});
+        for (const element of elements) element.remove();
+      },
+    };
+    const press = (index: number, shiftKey = false) => {
+      const element = elements[index]!;
+      document.elementsFromPoint = () => [element];
+      element.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          button: 0,
+          clientX: 20,
+          clientY: 40 + index * 100,
+          shiftKey,
+          bubbles: true,
+        }),
+      );
+    };
+    press(0);
+    press(1, true);
+    press(2, true);
+    shadow
+      .querySelector<HTMLButtonElement>('button[aria-label="Expand annotation editor"]')!
+      .click();
+    const color = shadow.querySelector<HTMLInputElement>('input[aria-label="Text color value"]')!;
+    const opacity = shadow.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(color.value).toBe(getComputedStyle(elements[0]!).color);
+    opacity.value = "0.2";
+    opacity.dispatchEvent(new Event("input"));
+    color.value = "unsaved color";
+    if (tool === "erase")
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "e", code: "KeyE" }));
+    press(2);
+    expect(color.value).toBe("unsaved color");
+    expect(elements[2]!.style.opacity).toBe("0.5");
+    press(0);
+    expect(color.value).toBe(getComputedStyle(elements[1]!).color);
+    expect(elements[0]!.style.opacity).toBe("0.5");
+    expect(elements[0]!.style.getPropertyPriority("opacity")).toBe("important");
+    expect(elements[1]!.style.opacity).toBe("0.2");
+  },
+);
+
 it("starts on pages that require Trusted Types", () => {
   using _innerHTML = vi.spyOn(Element.prototype, "innerHTML", "set").mockImplementation(() => {
     throw new TypeError("This document requires 'TrustedHTML' assignment.");
