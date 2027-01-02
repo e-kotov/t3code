@@ -1196,7 +1196,7 @@
     "apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts": 478,
     "apps/server/src/orchestration-v2/Adapters/KiroAdapter.testkit.ts": 4,
     "apps/server/src/orchestration-v2/Adapters/MuseAdapter.testkit.ts": 21,
-    "apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts": 2439,
+    "apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts": 2441,
     "apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.testkit.ts": 14,
     "apps/server/src/orchestration-v2/Adapters/ProviderTextDeltaCoalescer.ts": 5,
     "apps/server/src/orchestration-v2/Adapters/claudeAutoMemoryRollback.test.ts": 4,
