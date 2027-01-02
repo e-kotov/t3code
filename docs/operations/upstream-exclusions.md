@@ -6119,3 +6119,46 @@ Twenty-one upstream commits accounted for: three integrated, one partial integra
 - [f036a113](https://github.com/pingdotgg/t3code/commit/f036a1136499b8685b8044b7ccc3ffa9b871e4fc) — HOLD Cursor runtime warm idle lifetime. Persistent Effect.never depends on held signout/settings/credential invalidation; require exact live-owner session and policy invalidation proof, no extra unauthorized persistence.
 
 Four upstream commits accounted for: one partially integrated and three held.
+
+## Range 86: f036a113…26633aa6 (8 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/f036a1136499b8685b8044b7ccc3ffa9b871e4fc...26633aa6653e097908e87081d0809249edaf53fd)
+
+### Integrated behavior
+
+- [56de7518](https://github.com/pingdotgg/t3code/commit/56de75180f701a85ad4cc80137004d878a3aa1d5) — Exact Cursor SDK AuthenticationError classification and fixed curated sign-in guidance. Existing sandbox and model error ordering, account selection and authentication behavior remain unchanged; regression checks raw rejection text is not shown.
+- [f02b571a](https://github.com/pingdotgg/t3code/commit/f02b571a0a9aa2efb28f6ea21b5d4dfa833dce31) — Update Grok Build MCP OAuth documentation to match Settings → Tools sign-in, explicitly scoped to enabled projects/worktrees on the owning environment; retain existing CLI fallback.
+
+### Excluded behavior
+
+- [2e0ddcd4](https://github.com/pingdotgg/t3code/commit/2e0ddcd4c7e333943b1abe5c9ddc765e1ee91f40) — HOLD five Cursor rate-limit paths. Fresh account usage on current credential may not represent the failing turn's account and epoch; resetAt/modelCooldown affect automatic wake and quota routing. Preserve the paused reset work.
+- [c743f24b](https://github.com/pingdotgg/t3code/commit/c743f24becc406844e3b7df6129a45ba698818da) — HOLD seven Cursor SDK crash recovery paths. Stale process group PID kill and implicit wake can affect reused or retired sessions. Require verified process identity, exact stopped generation, no duplicate continuation and real recovery tests.
+- [f870be89](https://github.com/pingdotgg/t3code/commit/f870be8912798743632f2a01fe7aac49e4225147) — HOLD six PR generated text range paths together. Need immutable upstream base proof, same-host authenticated actual target (including configured GitLab authority), origin ancestry and current remote identity; unknown target must preserve origin range. Do not change creation target or push access.
+- [c3a820b3](https://github.com/pingdotgg/t3code/commit/c3a820b38ea766bc336ef66255421abc594cebc1) — HOLD six Captains sidebar and ordering paths. Directly relies on excluded Captains visibility and may override fork manual group order.
+- [e86fb8c3](https://github.com/pingdotgg/t3code/commit/e86fb8c3cdcec953d82eb5718fc84c9dc9ca9543) — HOLD Copilot compaction accounting four paths. Compaction events omit session identity; copies before first root usage, child compaction and duplicate event IDs may misattribute tokens. Require positive original owner, cache/replay parity, no double billing attribution and actual input format verification.
+- [26633aa6](https://github.com/pingdotgg/t3code/commit/26633aa6653e097908e87081d0809249edaf53fd) — HOLD five delegated result handoff paths. Cross-machine forwarding needs exact immutable task/delivery generation and current destination authorization before forward and acknowledgment, re-move and revoked link/restart/cancel tests, citation and attachment scope preservation; stale handoff snapshots or arbitrary refusal text are not sufficient.
+
+Eight upstream commits accounted for: two integrated, six held.
+
+## Range 87: 26633aa6…974f78b3 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/26633aa6653e097908e87081d0809249edaf53fd...974f78b37fa67b55f25ff9f8ad73275bc9d53ca1)
+
+### Excluded behavior
+
+- [cd473e20](https://github.com/pingdotgg/t3code/commit/cd473e20e457f8343b5be780d61f25438601cd5d) — HOLD three launch idempotency paths. The mismatch is detected after accepted replay can resume preparation and only compares text, not attachments/context/model/other launch inputs; missing original event fails open. Require canonical durable receipt validation before any resumed preparation and authorization, concurrent retry/edit/attachment regression.
+- [27f9654d](https://github.com/pingdotgg/t3code/commit/27f9654d41c11b00c631651c169f4d3c96a00240) — HOLD five Cursor Captains tool and rule paths. Relies on excluded Captains role lifecycle and held Cursor plugin scopes. Require realpath and current owner proof including cross-drive Windows paths, no partial tool selection.
+- [974f78b3](https://github.com/pingdotgg/t3code/commit/974f78b37fa67b55f25ff9f8ad73275bc9d53ca1) — HOLD both file preview performance paths. Exact edit callback change removes fork subline citation tracking; stable reveal/copy callbacks require current environment/project/path identity and stale teardown isolation. Preserve current quote retention/demotion, current unsaved copy, save flush and pop-out repaint. Dedicated measured browser tests required before integrating.
+
+Three upstream commits accounted for: three held.
+
+## Range 88: 974f78b3…af48bd46 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/974f78b37fa67b55f25ff9f8ad73275bc9d53ca1...af48bd46632fef9a67406e2c7aaaa6037577629b)
+
+### Excluded behavior
+
+- [bd55d044](https://github.com/pingdotgg/t3code/commit/bd55d0446748b1a3b943bdace8cc61612603dbfa) — HOLD both delegate quota paths. Recheck assumes a different quota-wait contract, chooses a shared-pool reading without exact failed account/credential epoch, and can reconcile and release unrelated queued work after a detached refresh. Preserve current quota routing and paused automatic reset behavior. Require positive complete same-account/model evidence, current owner generation and cancellation/revocation checks before and after the read, no unrelated wake/requeue and no extra autonomous spend.
+- [af48bd46](https://github.com/pingdotgg/t3code/commit/af48bd46632fef9a67406e2c7aaaa6037577629b) — HOLD all 17 font preview redesign paths. Replaces sandboxed iframe and CSP with host-document font registration and a main-thread parser; the compressed byte cap alone does not bound decompression, character-set enumeration or glyph lookup. Preserve current isolation and dependency lock. Require verified bounded parsing in sandbox or worker, cancellation, strict finite metadata/axis limits, no network/credential expansion and malformed/large font, local text, theme/pop-out, lifecycle and browser tests.
+
+Two upstream commits accounted for: two held.
