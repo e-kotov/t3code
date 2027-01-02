@@ -7416,3 +7416,13 @@ One upstream commit accounted for: integrated.
 - [6ed043bb](https://github.com/pingdotgg/t3code/commit/6ed043bb0f8969693bc13e8e9546ef8f9663f5bf) — Count successful PR read pages by reported host/repository/number or compact input environment/repository/number (including branch default). Keep failures and unidentified calls distinct, preserve the existing attempted/completed summary behavior. Display-only; no PR routing, permissions, credential or network changes.
 
 One upstream commit accounted for: integrated.
+
+## Range 198: 6ed043bb…7a63e594 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/6ed043bb0f8969693bc13e8e9546ef8f9663f5bf...7a63e5940f72375f4c564493cafb7c63e91b57af)
+
+### Integrated behavior
+
+- [7a63e594](https://github.com/pingdotgg/t3code/commit/7a63e5940f72375f4c564493cafb7c63e91b57af) — Integrate narrow OpenCode nested subagent thread run ownership: a runless nested call inherits the caller's adopting run rather than following an ancestor's later call. A direct reattachment still uses existing child transfer semantics. Keep root/session identity, child derivation, policy writeRules, permission/request routing, reconnect, cancellation and all held lifecycle behavior unchanged. Strengthen upstream regression to assert Deep is accepted by Middle's original run only, rather than merely one run. Baseline regression reproduced lost Deep thread.
+
+One upstream commit accounted for: integrated.
