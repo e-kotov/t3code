@@ -16,13 +16,7 @@ import { collectStableLimitPools as collectLimitPools } from "@t3tools/shared/fo
 import { T, Var, useGT, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import {
-  AlertTriangleIcon,
-  ExternalLinkIcon,
-  InfoIcon,
-  LockKeyholeIcon,
-  TicketIcon,
-} from "lucide-react";
+import { AlertTriangleIcon, ExternalLinkIcon, InfoIcon, TicketIcon } from "lucide-react";
 import {
   createContext,
   Fragment,
@@ -53,7 +47,6 @@ import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../u
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import { UsagePaceLabel } from "../../usageCompact/UsagePaceLabel";
 import {
-  allQuotaMembersBlocked,
   desktopQuotaDisplayOptions,
   positiveQuotaRemainder,
   quotaPercentLabel,
@@ -61,6 +54,11 @@ import {
 } from "../../usageCompact/quotaDisplay";
 import { ForkAccountPlanValue } from "./ForkAccountPlanValue";
 import { ForkPoolQuotaSummary } from "./ForkPoolQuotaSummary";
+import {
+  ForkAccountQuotaPercent,
+  ForkBlockedQuotaCaption,
+  ForkPoolQuotaPercent,
+} from "./ForkPooledQuotaReadout";
 import { HttpQuotaCards, upstreamQuotaRows } from "../../usageCompact/HttpQuotaCards";
 import {
   collectExternalUsageLinks,
@@ -595,14 +593,12 @@ function SegmentTriggers({
           ) : null}
           {/* A single-account bar repeats the headline percentage. */}
           {showAccountName ? (
-            <span
-              className={cn(
-                "shrink-0 font-semibold tabular-nums",
-                blockedBy ? "text-muted-foreground" : "text-foreground",
-              )}
-            >
-              {quotaPercentLabel(remaining, positiveQuotaRemainder(window), showUsed)}
-            </span>
+            <ForkAccountQuotaPercent
+              remaining={remaining}
+              window={window}
+              blockedBy={blockedBy}
+              showUsed={showUsed}
+            />
           ) : null}
           {resetsIn || credits || blockedBy ? (
             <span
@@ -615,13 +611,11 @@ function SegmentTriggers({
               )}
             >
               {blockedBy ? (
-                <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
-                  <LockKeyholeIcon className="size-3 shrink-0" aria-hidden />
-                  <span className="truncate">
-                    {gt`Unavailable`} · {blockedBy}
-                    {shortReadingExpired ? ` · ${gt`Outdated`}` : ""}
-                  </span>
-                </span>
+                <ForkBlockedQuotaCaption
+                  variant="bar"
+                  blockedBy={blockedBy}
+                  shortReadingExpired={shortReadingExpired}
+                />
               ) : (
                 (refillIn ?? "")
               )}
@@ -684,22 +678,19 @@ function LegendRow({
         <span className="relative">{index}</span>
       </span>
       <AccountName account={account} className="min-w-0 truncate font-medium text-foreground" />
-      <span
-        className={cn(
-          "shrink-0 font-semibold tabular-nums",
-          blockedBy ? "text-muted-foreground" : "text-foreground",
-        )}
-      >
-        {quotaPercentLabel(remaining, positiveQuotaRemainder(window), showUsed)}
-      </span>
+      <ForkAccountQuotaPercent
+        remaining={remaining}
+        window={window}
+        blockedBy={blockedBy}
+        showUsed={showUsed}
+      />
       <span className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
         {blockedBy ? (
-          <>
-            <LockKeyholeIcon className="size-3" aria-hidden />
-            {[gt`Unavailable`, blockedBy, shortReadingExpired ? gt`Outdated` : null]
-              .filter(Boolean)
-              .join(" · ")}
-          </>
+          <ForkBlockedQuotaCaption
+            variant="legend"
+            blockedBy={blockedBy}
+            shortReadingExpired={shortReadingExpired}
+          />
         ) : (
           (resetsIn ?? "")
         )}
@@ -814,25 +805,7 @@ function PoolWindowCard({
           <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
         ) : null}
         <span className="flex items-baseline gap-2">
-          <span
-            className={cn(
-              "text-3xl font-semibold tabular-nums",
-              !showUsed && allQuotaMembersBlocked(pool)
-                ? "text-muted-foreground"
-                : "text-foreground",
-            )}
-          >
-            {!showUsed && allQuotaMembersBlocked(pool) ? (
-              <LockKeyholeIcon className="inline size-4 me-1" aria-hidden />
-            ) : null}
-            {showUsed
-              ? quotaPercentLabel(
-                  100 - pool.reportedUsedPercent,
-                  pool.reportedPositiveRemainder,
-                  true,
-                )
-              : quotaPercentLabel(pool.remainingPercent, pool.positiveRemainder)}
-          </span>
+          <ForkPoolQuotaPercent pool={pool} showUsed={showUsed} />
           <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
             <span>
               {showUsed ? (

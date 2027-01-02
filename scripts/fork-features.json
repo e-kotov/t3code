@@ -70,6 +70,7 @@
       "tests": [
         "apps/web/src/usageCompact/UsageAvailability.app.browser.test.tsx",
         "apps/web/src/components/usage/ForkDependentQuotaDisplay.browser.test.tsx",
+        "apps/web/src/components/usage/ForkPooledQuotaReadout.browser.test.tsx",
         "scripts/fork-usage-baseline.test.py",
         "apps/web/src/usageCompact/resetAvailability.logic.test.ts",
         "apps/web/src/usageCompact/CompactUsageControl.browser.test.tsx",
