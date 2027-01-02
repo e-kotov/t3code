@@ -6808,3 +6808,23 @@ One upstream commit accounted for: held.
 - [832ff239](https://github.com/pingdotgg/t3code/commit/832ff23977a49e7d475bc850a120a4ff364d37bb) — HOLD coherent viewed-range batching across web/mobile/client/server. Concurrent 500-file RPC chunks undermine per-RPC 25-path spacing and can let newer same-path toggles overtake delayed old writes; partial host mutation followed by rollback of an entire client batch obscures successful updates. Require bounded timeout, per-verified-account rate serialization, latest same-path ordering across flush/reentry/revision, partial-success reconciliation and retry, interruption/rejection, environment-local mode and identity/permission checks. Bound the new truncated-read tracking map by pending path/PR revision with eviction. A separate narrow omitted-on-truncated-read correction may be reviewed without changing RPC behavior after stale mark and revision tests. Preserve exact existing scoped viewed state; all thirteen affected paths unchanged.
 
 One upstream commit accounted for: held.
+
+## Range 138: 832ff239…63212f25 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/832ff23977a49e7d475bc850a120a4ff364d37bb...63212f2541ca0e6e9aae928de4da35b5971afb23)
+
+### Excluded behavior
+
+- [63212f25](https://github.com/pingdotgg/t3code/commit/63212f2541ca0e6e9aae928de4da35b5971afb23) — HOLD the coordinated zstd socket compression, native/wasm decoders, dependencies, packaging and CI. The web decoder appends decompressed text without a cumulative output ceiling; native checks output only after append and the C stream lacks an explicit window limit. Server negotiation enables compression from its query even without frame-part negotiation, risking synchronous large-frame compression; codec acceptance scans a batch for a marker before processing order. Require fail-closed ordered negotiation, bounded input/output/window/CPU, backpressure and slow-peer behavior, old/new mixed-client compatibility, corrupt/oversize frame and revocation/close tests. Preserve fork remote identity/DPoP/failover and wire-byte traffic accounting vs decoded attribution, isolation across environment sessions, native generated bridges and reproducible licensed WASM with actual cross-platform builds. No partial protocol, library/vendor or build-system import. All 78 affected paths unchanged or absent; fork telemetry and permissions unchanged.
+
+One upstream commit accounted for: held.
+
+## Range 139: 63212f25…731758a7 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/63212f2541ca0e6e9aae928de4da35b5971afb23...731758a7a982f254cf24f6bf498f87b9e1edf363)
+
+### Integrated behavior
+
+- [731758a7](https://github.com/pingdotgg/t3code/commit/731758a7a982f254cf24f6bf498f87b9e1edf363) — Preserve the original SSH suggestion port: config aliases persist null so each connection follows its current OpenSSH configuration, while explicit known-host ports remain overrides. Keep the existing resolved alias/hostname/username and expected-environment identity, session guards, manual entry and tunnel routing unchanged. Browser regressions include resolved config port, explicit and portless known hosts, IPv6 and manual override with expected identity.
+
+One upstream commit accounted for: integrated.
