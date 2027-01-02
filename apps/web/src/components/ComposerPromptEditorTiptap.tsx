@@ -2956,6 +2956,12 @@ function ComposerPromptEditorTiptapInner(
                   "pointer-events-none relative col-start-1 row-start-1 select-none text-start leading-relaxed wrap-break-word text-placeholder",
                   placeholderClassName,
                 )}
+                // Screen-reader browse-mode Enter can activate the placeholder itself.
+                onClickCapture={(event) => {
+                  if (event.target === event.currentTarget && !disabled && editor?.isEditable) {
+                    editor.view.focus();
+                  }
+                }}
               >
                 {placeholder}
                 {placeholderSuffix}
