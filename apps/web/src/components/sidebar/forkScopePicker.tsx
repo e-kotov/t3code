@@ -43,6 +43,38 @@ export function useForkScopePicker(
     onToggle: useStableCallback(input.onToggle),
   };
 }
+/** Handle only machine keys, leaving Base UI's ordinary project selection path untouched. */
+export function commitMachineScopeValue(
+  scope: Pick<ForkScopeOptions, "machineByKey" | "onSet" | "onToggle">,
+  key: string,
+  eventDetails: { readonly event: Event; cancel(): void },
+): boolean {
+  const machine = scope.machineByKey.get(key);
+  if (!machine) return false;
+  if (
+    machine.environmentId !== null &&
+    eventDetails.event instanceof MouseEvent &&
+    eventDetails.event.shiftKey
+  ) {
+    eventDetails.cancel();
+    scope.onToggle(machine.environmentId);
+  } else scope.onSet(machine.environmentId);
+  return true;
+}
+
+/** Shift+Enter selects a real highlighted machine without committing or closing the picker. */
+export function toggleHighlightedMachineScope(
+  scope: Pick<ForkScopeOptions, "machineByKey" | "onToggle">,
+  key: string | null | undefined,
+  event: { preventDefault(): void },
+): boolean {
+  const machine = key ? scope.machineByKey.get(key) : undefined;
+  if (!machine?.environmentId) return false;
+  event.preventDefault();
+  scope.onToggle(machine.environmentId);
+  return true;
+}
+
 export function ProjectScopeRowIcon(props: {
   readonly isSelected: boolean;
   readonly children: ReactNode;
