@@ -165,6 +165,13 @@ describe("normalizeGitRemoteUrl", () => {
     );
     expect(normalizeGitRemoteUrl("/srv/git/Repo.git")).toBe("/srv/git/repo");
   });
+
+  it("keeps distinct local remote names with edge whitespace separate", () => {
+    expect(normalizeGitRemoteUrl("/srv/Repo.git")).toBe("/srv/repo");
+    expect(normalizeGitRemoteUrl("/srv/Repo.git ")).toBe("/srv/repo.git ");
+    expect(normalizeGitRemoteUrl(" /srv/Repo.git")).toBe(" /srv/repo");
+    expect(normalizeGitRemoteUrl("\u00a0/srv/Repo.git")).toBe("\u00a0/srv/repo");
+  });
 });
 
 describe("isBareGitConfig", () => {
@@ -274,6 +281,17 @@ describe("parseOriginUrlFromGitConfig", () => {
     ]) {
       const config = `[remote "origin"]\n\turl = ${value}`;
       expect(parseOriginUrlFromGitConfig(config), value).toBe(expected);
+    }
+  });
+
+  it("preserves Git's literal vertical tab, form feed and quoted local path edges", () => {
+    for (const [value, expected, key] of [
+      ["\v/srv/a\f.git\v", "\v/srv/a\f.git\v", "\v/srv/a\f.git\v"],
+      ['" /srv/Repo.git "', " /srv/Repo.git ", " /srv/repo.git "],
+    ]) {
+      const config = `[remote "origin"]\n\turl = ${value}`;
+      expect(parseOriginUrlFromGitConfig(config)).toBe(expected);
+      expect(normalizeGitRemoteUrl(parseOriginUrlFromGitConfig(config)!)).toBe(key);
     }
   });
 

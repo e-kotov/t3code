@@ -80,6 +80,7 @@ import {
   CODEX_PROVIDER,
   ENVIRONMENT_ID,
   PROJECT_ID,
+  acceptPendingCommand,
   answerRpc,
   dispatchedCommands,
   installFakeEnvironment,
@@ -896,6 +897,51 @@ it("/side sends the draft's attachments and context, and keeps them when it does
       "/side what is this?",
     ]),
   );
+});
+
+it("/side completion preserves a new draft and its cursor", async () => {
+  await page.viewport(1400, 900);
+  const thread = threadWithHistory("side-draft-cursor", 1);
+  using _environment = installFakeEnvironment([thread], {
+    acceptCommands: true,
+    holdCommand: (command) => command.type === "thread.fork",
+  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const editor = page.getByRole("textbox", { name: `Message ${thread.title}`, exact: true });
+  const tabs = page.getByRole("button", { name: "Side chat", exact: true });
+  const editorText = () =>
+    (editor.element() as HTMLElement).innerText.replaceAll("\u00a0", " ").trim();
+  await userEvent.click(editor);
+  await insertText("/side ");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands().filter((command) => command.type === "thread.fork")).toHaveLength(
+      1,
+    ),
+  );
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await insertText("before after");
+  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+  await acceptPendingCommand();
+  await expect.element(tabs).toHaveLength(1);
+  await expect.poll(editorText).toBe("before after");
+  await insertText("middle ");
+  await expect.poll(editorText).toBe("before middle after");
+
+  await userEvent.click(editor);
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await insertText("/side ");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands().filter((command) => command.type === "thread.fork")).toHaveLength(
+      2,
+    ),
+  );
+  await acceptPendingCommand();
+  await expect.element(tabs).toHaveLength(2);
+  await expect.poll(editorText).toBe("");
+  expect(readComposerDraftPrompt(scopeThreadRef(ENVIRONMENT_ID, thread.id))).toBe("");
 });
 
 it("/fork from the command menu leaves a draft with an image alone, as sending /fork does", async () => {

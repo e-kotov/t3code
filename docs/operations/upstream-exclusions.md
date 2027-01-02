@@ -6496,3 +6496,43 @@ Two upstream commits accounted for: one partial and one integrated.
 - [2a3d91c6](https://github.com/pingdotgg/t3code/commit/2a3d91c61c8a473f3cf249dbca00f0f80fa55780) — HOLD. Nitro visit tracking omits fork wake-aware watermark logic for scheduled wakes without updatedAt change, and changes inspector-preview read behavior. Require exact scoped identity, visible focus/AppState lifecycle, active/covered inspector semantics, return/reconnect/mark-unread/scheduled wake and grouped inbox ordering tests; preserve existing fork unread and navigation behavior.
 
 One upstream commit accounted for: held.
+
+## Range 108: 2a3d91c6…b8e36dc6 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/2a3d91c61c8a473f3cf249dbca00f0f80fa55780...b8e36dc6743c934d67e9e9c91bafbc2c519386af)
+
+### Excluded behavior
+
+- [b8e36dc6](https://github.com/pingdotgg/t3code/commit/b8e36dc6743c934d67e9e9c91bafbc2c519386af) — HOLD. Android table-image hit-testing does not integrate with the fork citation-enabled table selection gesture path. Preserve long-press/drag multi-cell handles, cite/copy/select-all, scrolling, callback rebind and authorized media route. Require native short unmoved tap, half-border/RTL/scroll, recycled rebind, cancellation/multitouch, ordinary links, long-press selection, permission-blocked remote image and actual image menu proof before cohesive port.
+
+One upstream commit accounted for: held.
+
+## Range 109: b8e36dc6…09b5bcc5 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/b8e36dc6743c934d67e9e9c91bafbc2c519386af...09b5bcc5a8682b4fa502d23da9fd80091a48aacd)
+
+### Excluded behavior
+
+- [09b5bcc5](https://github.com/pingdotgg/t3code/commit/09b5bcc5a8682b4fa502d23da9fd80091a48aacd) — HOLD. Global command-projection execution-node omission and synthetic empty nodes change consumers involved in fork stale-question/PR cancellation, quota error class, runless root activity, cache and ownership. Retain fork cancellation timestamps and node-aware pending-event replay; require actual Node26 SQL read counts, queue ordering/retry, root restart, stale question/PR, quota/manual resume, cache/idle and held provider ownership/runless subagent regressions.
+
+One upstream commit accounted for: held.
+
+## Range 110: 09b5bcc5…47e3ef85 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/09b5bcc5a8682b4fa502d23da9fd80091a48aacd...47e3ef85940f2256ab66932f216809082f346f91)
+
+### Integrated behavior
+
+- [47e3ef85](https://github.com/pingdotgg/t3code/commit/47e3ef85940f2256ab66932f216809082f346f91) — Web side-chat completion no longer moves the cursor in a replacement draft. Reset only when clearing the unchanged ordinary command, retaining the stronger fork pending-answer and route-thread guards. Real browser test holds the fork, edits original draft and caret, then verifies insertion and unchanged-command clearing. Existing side-chat attachment and pop-out coverage retained.
+
+One upstream commit accounted for: integrated.
+
+## Range 111: 47e3ef85…2c1eabf5 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/47e3ef85940f2256ab66932f216809082f346f91...2c1eabf5a51991967d5935649af63e99979230b6)
+
+### Integrated behavior
+
+- [2c1eabf5](https://github.com/pingdotgg/t3code/commit/2c1eabf5a51991967d5935649af63e99979230b6) — Exact local Git remote name whitespace and unquoted config value parsing fixes. Preserve scheme/SCP/helper credential stripping, existing whitespace-only remote filter and structural Git whitespace rules. Regressions distinguish local edge-whitespace names and verify literal vertical tab/form feed plus quoted path edges. No change to repository permissions or remote dispatch.
+
+One upstream commit accounted for: integrated.
