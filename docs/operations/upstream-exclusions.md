@@ -6536,3 +6536,47 @@ One upstream commit accounted for: integrated.
 - [2c1eabf5](https://github.com/pingdotgg/t3code/commit/2c1eabf5a51991967d5935649af63e99979230b6) — Exact local Git remote name whitespace and unquoted config value parsing fixes. Preserve scheme/SCP/helper credential stripping, existing whitespace-only remote filter and structural Git whitespace rules. Regressions distinguish local edge-whitespace names and verify literal vertical tab/form feed plus quoted path edges. No change to repository permissions or remote dispatch.
 
 One upstream commit accounted for: integrated.
+
+## Range 112: 2c1eabf5…4f37bc22 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/2c1eabf5a51991967d5935649af63e99979230b6...4f37bc22a16b0f5508194df051643f5c9384d6f1)
+
+### Integrated behavior
+
+- [4f37bc22](https://github.com/pingdotgg/t3code/commit/4f37bc22a16b0f5508194df051643f5c9384d6f1) — PARTIAL. The native Check for Updates menu shows the error (or existing localized fallback) when the specific Restart call returns failed=true. Refused/stale and accepted nonfailed results keep prior behavior. Updater backend, markers, quit safety, release policy and version-null route unchanged.
+
+### Excluded behavior
+
+- [4f37bc22](https://github.com/pingdotgg/t3code/commit/4f37bc22a16b0f5508194df051643f5c9384d6f1) — PARTIAL HOLD. Asynchronous update state subscription is not attempt-scoped; fork retains failed downloads for retry, and stale error emissions could be mistaken for the new install. Require generation/version-scoped recognition, old failure/retry, returned/emitted error deduplication and cancellation/quit lifecycle proof before adding the wait.
+
+One upstream commit accounted for: partial.
+
+## Range 113: 4f37bc22…911a281a (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/4f37bc22a16b0f5508194df051643f5c9384d6f1...911a281ab4fcdddf57e157810f6456c99d346e07)
+
+### Excluded behavior
+
+- [911a281a](https://github.com/pingdotgg/t3code/commit/911a281ab4fcdddf57e157810f6456c99d346e07) — HOLD. Counting new Git LFS data is useful, but the upstream capture-preparation path publishes LFS and saves a reusable index before the actual turn boundary. Retain the fork optional budget and first-checkpoint exemption, preparation publishes Git objects only, final LFS publication must recheck storage after a potential concurrent prune. Require actual Git/LFS tests for duplicate versus changed OIDs, first capture exemption, custom storage, rejection without ref/index/storage writes and preparation/actual capture lifecycle before a coherent adaptation.
+
+One upstream commit accounted for: held.
+
+## Range 114: 911a281a…7e8b636c (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/911a281ab4fcdddf57e157810f6456c99d346e07...7e8b636ce4479630b28d6f491f99f82ded7c64e3)
+
+### Excluded behavior
+
+- [7e8b636c](https://github.com/pingdotgg/t3code/commit/7e8b636ce4479630b28d6f491f99f82ded7c64e3) — HOLD. Actual nine-file change introduces negotiated multipart PTY snapshots, not the other performance changes in its title. All protocol parts must coexist. Client accumulates snapshotParts without a byte cap before the final snapshot; parts are not tied to session generation/sequence and may survive intervening events. Require bounded incomplete/malformed snapshots, same-attempt generation/closed/reset boundaries, reconnect, mixed-version server/client compatibility, UTF-8/ordering, authorization and fork traffic accounting of each part. No background-sync or projection code was changed by the upstream commit.
+
+One upstream commit accounted for: held.
+
+## Range 115: 7e8b636c…1c5b4d83 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/7e8b636ce4479630b28d6f491f99f82ded7c64e3...1c5b4d839d829bd77399ddd55eba534b0b1fdae3)
+
+### Excluded behavior
+
+- [1c5b4d83](https://github.com/pingdotgg/t3code/commit/1c5b4d839d829bd77399ddd55eba534b0b1fdae3) — HOLD. Captain-only exemption permits a settled captain to hear delegated results after quota expiry; the fork does not import Captains and separately retains request/run/provider/reset-specific recovery and settled-thread protections. Keep the existing ordinary delegated follow-up policy and quota autoresume unchanged. Do not create the absent Captain story as an isolated test.
+
+One upstream commit accounted for: held.
