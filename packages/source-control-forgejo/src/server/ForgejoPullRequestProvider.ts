@@ -703,6 +703,7 @@ export const make = Effect.gen(function* () {
     getDiff: (input) =>
       request({
         ...input,
+        allowLossyDiff: true,
         path: input.commit
           ? `${repoPath(input)}/git/commits/${encodeURIComponent(input.commit)}.diff`
           : `${pullPath(input)}.diff`,

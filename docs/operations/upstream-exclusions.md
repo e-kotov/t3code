@@ -7252,3 +7252,127 @@ One upstream commit accounted for: integrated.
 - [5486585c](https://github.com/pingdotgg/t3code/commit/5486585c8ef7bbca7947a16f01744d3aa62cd98a) — Match precomposed and decomposed Hindi nukta spellings, keep original source offsets and reject partial base-letter matches. Preserve private fork case-fold helper, existing Unicode and whitespace behavior, and query reuse.
 
 One upstream commit accounted for: integrated.
+
+## Range 182: 5486585c…20cab549 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/5486585c8ef7bbca7947a16f01744d3aa62cd98a...20cab54947c617ed3856a0b2e92212469fa0180f)
+
+### Integrated behavior
+
+- [20cab549](https://github.com/pingdotgg/t3code/commit/20cab54947c617ed3856a0b2e92212469fa0180f) — Align project favicon URL request extensions with the existing shared image allowlist, including case-insensitive APNG, BMP, HEIC/HEIF, JFIF and TIFF. The active project lookup, saved override authority, canonical workspace confinement, source/target image checks, signed asset claims and MIME handling remain unchanged; no new file access scope.
+
+One upstream commit accounted for: integrated.
+
+## Range 183: 20cab549…e45b3dc6 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/20cab54947c617ed3856a0b2e92212469fa0180f...e45b3dc6c1d852622a630129f50d43eda9293c26)
+
+### Excluded behavior
+
+- [e45b3dc6](https://github.com/pingdotgg/t3code/commit/e45b3dc6c1d852622a630129f50d43eda9293c26) — HOLD captain-specific screen-reader turn/step coalescing. Captains are explicitly held, including absent CaptainStatusLine and captain state implementation; keep existing ordinary thread, subagent, and accessibility announcements unchanged. Review with the coherent Captain feature only if authorized later.
+
+One upstream commit accounted for: held.
+
+## Range 184: e45b3dc6…e31af91d (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/e45b3dc6c1d852622a630129f50d43eda9293c26...e31af91dcb86f20f33202d8b4b96f4b462c08ad5)
+
+### Excluded behavior
+
+- [e31af91d](https://github.com/pingdotgg/t3code/commit/e31af91dcb86f20f33202d8b4b96f4b462c08ad5) — HOLD additional ChatGPT auth callbackMode telemetry projection. Fork telemetry stays hard-off; no new projected field, sender, analytics or auth behavior.
+
+One upstream commit accounted for: held.
+
+## Range 185: e31af91d…5e633736 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/e31af91dcb86f20f33202d8b4b96f4b462c08ad5...5e6337362685c8384e2c3866ea4771ae454d0c82)
+
+### Excluded behavior
+
+- [5e633736](https://github.com/pingdotgg/t3code/commit/5e6337362685c8384e2c3866ea4771ae454d0c82) — HOLD remote updater feed error reporting together with its absent stale-offer retry and downloadAccepted reservation prerequisites. Preserve fork release tracks, minimum target, download/install ownership and permission behavior; require per-attempt feed result rather than global last-check state, offline and stale-feed cases, overlapping checks and unchanged prepared install tests before porting.
+
+One upstream commit accounted for: held.
+
+## Range 186: 5e633736…b8454f2d (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/5e6337362685c8384e2c3866ea4771ae454d0c82...b8454f2de564309db81ab88e0cb973294f979f33)
+
+### Integrated behavior
+
+- [b8454f2d](https://github.com/pingdotgg/t3code/commit/b8454f2de564309db81ab88e0cb973294f979f33) — Disable autocorrect and capitalization for the existing worktree base-ref input in web, React Native and Nitro. Adapt the Nitro FieldRow to preserve punctuation only for the opted-in base ref, retaining disabled and takesEdit interception and all other verbatim new-ref normalization. Existing Git validation, permissions, checkout and worktree creation logic unchanged.
+
+One upstream commit accounted for: integrated.
+
+## Range 187: b8454f2d…0c70bf03 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/b8454f2de564309db81ab88e0cb973294f979f33...0c70bf0378ad99c8961119a7a5260e475439efc9)
+
+### Integrated behavior
+
+- [0c70bf03](https://github.com/pingdotgg/t3code/commit/0c70bf0378ad99c8961119a7a5260e475439efc9) — Already superseded by the stronger independently implemented fork regression stabilization in #560: actual cancelled announcement, identity transforms, inactive transitions before retry, realistic centered primary mouse pointer, all original collision/cancel/no-reorder and exact retry assertions. Preserve the tested fork fixture; no production changes or timeout increase.
+
+One upstream commit accounted for: equivalent.
+
+## Range 188: 0c70bf03…8e014636 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/0c70bf0378ad99c8961119a7a5260e475439efc9...8e0146363b47005538ede1853136585170e94976)
+
+### Integrated behavior
+
+- [8e014636](https://github.com/pingdotgg/t3code/commit/8e0146363b47005538ede1853136585170e94976) — Add one-pass ASCII decimal normalization for Persian and Arabic-Indic digits and separators; reuse it for both mobile schedule interval forms, Nitro auto-settle prompt, shared custom snooze, usage price form and device coordinate parsing. Preserve blank versus zero, all existing finite/bound/permission checks, schedule, snooze, and coordinate semantics. Usage price normalization is deliberately nonrecursive (upstream recursively converts repeated malformed decimal marks and can exhaust the stack); strict regex, nonnegative finite and underflow rejection remain; regression tests cover mixed digits, invalid and long malformed fields.
+
+### Excluded behavior
+
+- [8e014636](https://github.com/pingdotgg/t3code/commit/8e0146363b47005538ede1853136585170e94976) — HOLD browser/Electron number-field beforeinput helper/export/wrapper, preload and bundle hook, BrowserDeviceToolbar source/test, EAS/Simlock and web auto-settle number fields pending the prior 91620d15 proof for actual cross-browser/IME, paste, decimal, caret and fallback when execCommand fails. Do not introduce the absent worktree cleanup implementation or destructive cleanup behavior.
+
+One upstream commit accounted for: partially integrated.
+
+## Range 189: 8e014636…cbca0783 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/8e0146363b47005538ede1853136585170e94976...cbca0783514166319ec81f26acfed55b62ba53ce)
+
+### Integrated behavior
+
+- [cbca0783](https://github.com/pingdotgg/t3code/commit/cbca0783514166319ec81f26acfed55b62ba53ce) — Already covered by the stronger fork SVG stylesheet regression: await the lazy parser import, settle dynamic import during act, and assert stylesheet middleware is used. Retain the existing test rather than replace it with a static warm import.
+
+One upstream commit accounted for: equivalent.
+
+## Range 190: cbca0783…2926c2f6 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/cbca0783514166319ec81f26acfed55b62ba53ce...2926c2f65606af4fc4865e431f4b1aa7125f1b6a)
+
+### Integrated behavior
+
+- [2926c2f6](https://github.com/pingdotgg/t3code/commit/2926c2f65606af4fc4865e431f4b1aa7125f1b6a) — Isolate held issue row derivations and memoized group rows from selection and uncommitted search renders. Exact web source and browser regression; narrow RN hook extraction and compiler coverage retain current fork list/pagination/refresh behavior, environment and project identity, hidden filters, continuation guards, live prefetch checks, current URL selection and permissions. Do not import previously held app-returning/reconnect or Home behavior.
+
+One upstream commit accounted for: integrated.
+
+## Range 191: 2926c2f6…ac98da1a (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/2926c2f65606af4fc4865e431f4b1aa7125f1b6a...ac98da1a6faa1c13f5f1cb66e58f19b148b95ddf)
+
+### Excluded behavior
+
+- [ac98da1a](https://github.com/pingdotgg/t3code/commit/ac98da1a6faa1c13f5f1cb66e58f19b148b95ddf) — HOLD scripted wait-steer deduplication: fork lacks awaitUserSteer prerequisite and related callers. New global messageId+waitedOn map lacks explicit caller, environment and run ownership. Require coherent scoped wait identity, expiry, overlap, unread/new steer, reconnect and delivery authorization tests before changing existing wait behavior.
+
+One upstream commit accounted for: held.
+
+## Range 192: ac98da1a…ae133111 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/ac98da1a6faa1c13f5f1cb66e58f19b148b95ddf...ae133111c480be5e2aa376cf10265b23f16e2871)
+
+### Integrated behavior
+
+- [ae133111](https://github.com/pingdotgg/t3code/commit/ae133111c480be5e2aa376cf10265b23f16e2871) — Narrow non-UTF-8 Forgejo display diff fix: explicit display getDiff opt-in only, successful GET raw PR or commit diff path at both original and final same-origin API URL, decoding loss confined to counted hunk content lines (reject filename, revision, hunk/control headers). Retain strict revision metadata, structured/error responses, credentials/redirect checks and 8 MiB limit. Mixed valid and Latin-1 file patch test and negative HTTP/redirect/header/truncation cases exercise actual mocked HTTP transport. Do not silently alias filenames or return lossy revision maps.
+
+One upstream commit accounted for: integrated.
+
+## Range 193: ae133111…2f3f49ef (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/ae133111c480be5e2aa376cf10265b23f16e2871...2f3f49ef429da6bda064ce8d7b36ded4c07fdf6b)
+
+### Excluded behavior
+
+- [2f3f49ef](https://github.com/pingdotgg/t3code/commit/2f3f49ef429da6bda064ce8d7b36ded4c07fdf6b) — HOLD ACP refused-selection reconciliation and supporting schema/ingestor/story changes as a coherent unit. Existing fork writeOption/permission ownership differs; shared pending IDs and live config read do not establish native session, account, run/model and current option category identity after a provider switch. Require per-session/attempt generation, final live category and policy-owned option checks, stale same-model/value ABA and account/model switch tests, resume/fork/cancel and ordinary effort refusal coverage. Keep existing policy/auth/network failure semantics untouched.
+
+One upstream commit accounted for: held.

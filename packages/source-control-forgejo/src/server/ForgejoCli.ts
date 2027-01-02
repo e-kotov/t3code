@@ -193,6 +193,48 @@ export interface ForgejoApiInput extends ForgejoRepositoryInput {
   readonly path: string;
   readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   readonly body?: unknown;
+  /** Display patches may contain non-UTF-8 file content; structured metadata stays strict. */
+  readonly allowLossyDiff?: boolean;
+}
+
+const RAW_DIFF_PATH = /^repos\/[^/]+\/[^/]+\/(?:pulls|git\/commits)\/[^/]+\.diff$/;
+
+/** A lossy filename or revision header cannot identify a file reliably. */
+function hasLossOnlyInDiffHunks(text: string): boolean {
+  let oldLines = 0;
+  let newLines = 0;
+  for (let start = 0; start < text.length;) {
+    const newline = text.indexOf("\n", start);
+    const end = newline === -1 ? text.length : newline;
+    const line = text.slice(start, end);
+    start = end + 1;
+    const lossy = line.includes("\ufffd");
+    const header = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
+    if (header) {
+      if (lossy) return false;
+      oldLines = Number(header[1] ?? "1");
+      newLines = Number(header[2] ?? "1");
+      if (!Number.isSafeInteger(oldLines) || !Number.isSafeInteger(newLines)) return false;
+      continue;
+    }
+    const prefix = line[0];
+    const inHunk =
+      (prefix === " " && oldLines > 0 && newLines > 0) ||
+      (prefix === "-" && oldLines > 0) ||
+      (prefix === "+" && newLines > 0);
+    if (inHunk) {
+      if (lossy && (line.startsWith("--- ") || line.startsWith("+++ "))) return false;
+      if (prefix !== "+") oldLines--;
+      if (prefix !== "-") newLines--;
+      continue;
+    }
+    if (lossy) return false;
+    if (line !== "\\ No newline at end of file") {
+      oldLines = 0;
+      newLines = 0;
+    }
+  }
+  return true;
 }
 
 export class ForgejoCli extends Context.Service<
@@ -509,6 +551,7 @@ export const make = Effect.gen(function* () {
       readonly path: string;
       readonly method?: ForgejoApiInput["method"];
       readonly body?: string;
+      readonly allowLossyDiff?: boolean;
     }) {
       const base = new URL(`${input.baseUrl}/api/v1/`);
       const apiUrl = (path: string, from: string) => {
@@ -560,7 +603,17 @@ export const make = Effect.gen(function* () {
               stream: response.stream,
               maxBytes: 8 * 1024 * 1024,
             });
-      if (body.truncated || body.invalidUtf8)
+      // A display diff can contain Latin-1 file bytes, but paths and structured responses
+      // must stay exact. Follow the same-origin API redirect policy above.
+      const allowLoss =
+        body.invalidUtf8 &&
+        input.allowLossyDiff === true &&
+        (input.method ?? "GET") === "GET" &&
+        status === 200 &&
+        RAW_DIFF_PATH.test(input.path) &&
+        RAW_DIFF_PATH.test(url.pathname.slice(base.pathname.length)) &&
+        hasLossOnlyInDiffHunks(body.text);
+      if (body.truncated || (body.invalidUtf8 && !allowLoss))
         return yield* new ForgejoCliError({
           command: "fj",
           cwd: input.cwd,
@@ -899,6 +952,7 @@ export const make = Effect.gen(function* () {
         path,
         ...(input.method === undefined ? {} : { method: input.method }),
         ...(stdin === undefined ? {} : { body: stdin }),
+        ...(input.allowLossyDiff === true ? { allowLossyDiff: true } : {}),
       });
     }
     const result = yield* execute({

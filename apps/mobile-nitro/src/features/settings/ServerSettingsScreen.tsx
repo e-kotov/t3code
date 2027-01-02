@@ -6,6 +6,7 @@ import {
   revokeToolApprovalWrites,
   supportsSharedSettingsSync,
 } from "@t3tools/client-runtime/state/shared-settings";
+import { toAsciiDecimal } from "@t3tools/client-runtime/ascii-digits";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -223,7 +224,7 @@ function AutoSettleDaysField(props: {
       confirmText: m(msg("Save")),
     });
     if (raw === undefined) return;
-    const parsed = Number(raw.trim());
+    const parsed = Number(toAsciiDecimal(raw));
     if (!Number.isFinite(parsed)) return;
     const clamped = clampAutoSettleDays(parsed);
     if (clamped !== props.value) props.onValueChange(clamped);

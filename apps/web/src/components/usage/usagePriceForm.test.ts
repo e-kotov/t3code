@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseUsagePriceForm, usagePriceForm } from "./usagePriceForm.ts";
+import {
+  isUsagePriceEdit,
+  parseUsagePriceForm,
+  parseUsagePriceRate,
+  usagePriceForm,
+} from "./usagePriceForm.ts";
 
 describe("model price entry", () => {
+  it.each(["۱٫۵", "١٫٥", "۱,۵e۰", "1.5"])("accepts a localized price %j", (value) => {
+    expect(isUsagePriceEdit("", value)).toBe(true);
+    expect(parseUsagePriceRate(value)).toBe(1.5);
+  });
+  it.each(["۱٫۲٫۳", "۱,۲٫۳", "-۱", "۱e-۳۲۴", "۱" + "٫".repeat(10_000)])(
+    "rejects malformed or underflowing localized prices without recursive normalization",
+    (value) => {
+      expect(parseUsagePriceRate(value)).toBeNull();
+    },
+  );
+
   it("keeps free cache tokens distinct from blank cache prices", () => {
     const parsed = parseUsagePriceForm({
       ...usagePriceForm(),

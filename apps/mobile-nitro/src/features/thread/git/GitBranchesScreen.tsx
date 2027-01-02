@@ -141,6 +141,8 @@ export function GitBranchesScreen() {
           <GroupedSection title={m(msg("New worktree"))}>
             <FieldRow
               key={defaultBaseBranch}
+              verbatim
+              keepPunctuation
               placeholder="main"
               defaultValue={worktreeBaseBranch}
               onChange={setBaseOverride}

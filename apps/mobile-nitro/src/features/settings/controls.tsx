@@ -399,6 +399,8 @@ export function FieldRow(props: {
   readonly disabled?: boolean;
   /** For names, paths and addresses: the keyboard leaves the text as typed. */
   readonly verbatim?: boolean;
+  /** With verbatim, preserves punctuation in the name of an existing ref. */
+  readonly keepPunctuation?: boolean;
   /** Masks the text, with an eye to show it. */
   readonly secret?: boolean;
   /** The environment holds a value it doesn't send; typing replaces it. */
@@ -449,7 +451,9 @@ export function FieldRow(props: {
               onBeforeTextChange: (edit) =>
                 disabled || props.takesEdit?.(edit.text, edit.proposedText) === true
                   ? edit.text
-                  : plainTypedText(edit.text, edit.proposedText),
+                  : props.keepPunctuation === true
+                    ? edit.proposedText
+                    : plainTypedText(edit.text, edit.proposedText),
             }
           : {})}
         layout={multiline ? { minHeight: 96 } : { height: label === undefined ? 44 : 48 }}

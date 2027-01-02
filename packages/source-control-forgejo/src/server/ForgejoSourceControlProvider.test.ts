@@ -98,6 +98,88 @@ it.effect("publishes to the signed-in user's account whatever case its owner is 
   );
 });
 
+it.effect("allows invalid UTF-8 only inside display diff hunks", () => {
+  const latin1 = (text: string) => Uint8Array.from(text, (character) => character.charCodeAt(0));
+  const patch =
+    "diff --git a/latin.txt b/latin.txt\nindex 1234567..7654321 100644\n--- a/latin.txt\n+++ b/latin.txt\n@@ -1 +1 @@\n-old\n+café\n" +
+    "diff --git a/clean.txt b/clean.txt\n--- a/clean.txt\n+++ b/clean.txt\n@@ -1 +1 @@\n-a\n+b\n";
+  let bytes = latin1(patch);
+  let status = 200;
+  let redirect: string | null = null;
+  const client = HttpClient.make((request) =>
+    Effect.succeed(
+      HttpClientResponse.fromWeb(
+        request,
+        redirect && request.url.endsWith(".diff")
+          ? new Response(null, { status: 302, headers: { location: redirect } })
+          : new Response(bytes, { status }),
+      ),
+    ),
+  );
+  return Effect.gen(function* () {
+    const cli = yield* ForgejoCli.make;
+    const input = {
+      cwd: "/repo",
+      repository: "https://forgejo.test/Alice/project",
+      host: "forgejo.test",
+      path: "repos/Alice/project/pulls/7.diff",
+    };
+    for (const path of [input.path, "repos/Alice/project/git/commits/abc.diff"]) {
+      const result = yield* cli.api({ ...input, path, allowLossyDiff: true });
+      assert.include(result.stdout, "+caf\ufffd");
+      assert.include(result.stdout, "diff --git a/clean.txt b/clean.txt");
+    }
+    const reject = (options: Partial<ForgejoCli.ForgejoApiInput> = {}) =>
+      cli.api({ ...input, allowLossyDiff: true, ...options }).pipe(
+        Effect.result,
+        Effect.map((result) => {
+          assert.strictEqual(result._tag, "Failure");
+          if (result._tag === "Failure")
+            assert.strictEqual(result.failure.reason, "invalid-response");
+        }),
+      );
+    // Revision and structured reads still require strict decoding.
+    yield* reject({ allowLossyDiff: false });
+    yield* reject({ path: "repos/Alice/project/pulls/7" });
+    yield* reject({ method: "POST" });
+    status = 400;
+    yield* reject();
+    status = 200;
+    redirect = "/api/v1/repos/Alice/project/pulls/7";
+    yield* reject();
+    redirect = null;
+    bytes = latin1(patch.replace("a/latin.txt", "a/latín.txt"));
+    yield* reject();
+    bytes = latin1(patch.replace("@@ -1 +1 @@\n-old", "@@ -1 +1 @@ café\n-old"));
+    yield* reject();
+    bytes = new Uint8Array(8 * 1024 * 1024 + 1);
+    yield* reject();
+  }).pipe(
+    Effect.provideService(HttpClient.HttpClient, client),
+    Effect.provideService(
+      FileSystem.FileSystem,
+      FileSystem.makeNoop({
+        exists: () => Effect.succeed(true),
+        readFileString: () =>
+          Effect.succeed(
+            encodeJson({ hosts: { "forgejo.test": { type: "Application", token: "test-token" } } }),
+          ),
+      }),
+    ),
+    Effect.provide(
+      TestSourceControlHost.layer({
+        process: {
+          run: (input) => {
+            assert.strictEqual(input.command, "fj");
+            assert.deepStrictEqual(input.args, ["--host", "https://forgejo.test", "whoami"]);
+            return Effect.succeed(processOutput(""));
+          },
+        },
+      }),
+    ),
+  );
+});
+
 const requiredChecksPullRequest = {
   number: 7,
   title: "Required checks",
