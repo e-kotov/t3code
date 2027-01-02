@@ -30,6 +30,8 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
 const first = threadWithHistory("search-first", 1);
 const second = threadWithHistory("search-second", 1);
 const storageKey = "t3code:thread-search-history:v1";
+const scopePicker = () =>
+  page.getByRole("combobox", { name: /^Filter threads by project or machine/ });
 
 // Mounts the whole app on the second thread with `history` as the saved recent searches.
 // Each test mounts its own app: one long flow overran the per-test timeout on slow CI runners.
@@ -122,11 +124,11 @@ it("reopens and clears recent searches", async () => {
   await expect.element(recent).not.toBeInTheDocument();
 
   // Tabbing through the empty field leaves the threads in the Tab order.
-  page.getByRole("combobox", { name: "Projects" }).element().focus();
+  scopePicker().element().focus();
   await userEvent.tab({ shift: true });
   await expect.element(search).toHaveFocus();
   await expect.element(threads).toHaveLength(2);
-  await userEvent.keyboard("{Tab}{Tab}{Tab}");
+  await userEvent.keyboard("{Tab}{Tab}{Tab}{Tab}{Tab}");
   await expect.element(threads.first()).toHaveFocus();
 
   await search.click();
@@ -168,8 +170,7 @@ it("keeps the search focused during held Escape and respects composition", async
   await using _app = app;
   await userEvent.fill(search, "search-first");
   const input = search.element() as HTMLInputElement;
-  expect(input.type).toBe("text");
-  expect(input.enterKeyHint).toBe("search");
+  expect(input).toMatchObject({ type: "text", enterKeyHint: "search" });
   const bubbled = vi.fn();
   document.addEventListener("keydown", bubbled);
   const escape = (init: KeyboardEventInit) =>
@@ -183,14 +184,14 @@ it("keeps the search focused during held Escape and respects composition", async
     expect(bubbled).not.toHaveBeenCalled();
     await expect.element(search).toHaveValue("search-first");
     await expect.element(search).toHaveFocus();
-
     await userEvent.keyboard("{Escape}");
     await expect.element(search).toHaveValue("");
-    await expect.element(recent.getByRole("option", { name: "search-first" })).toBeVisible();
+    await expect.element(recent).not.toBeInTheDocument();
     expect(escape({ repeat: true })).toBe(false);
     expect(bubbled).not.toHaveBeenCalled();
     await expect.element(search).toHaveFocus();
-
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(recent.getByRole("option", { name: "search-first" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await expect.element(recent).not.toBeInTheDocument();
     await expect.element(search).not.toHaveFocus();
@@ -216,13 +217,10 @@ it("keeps an empty search's narrow sidebar open on modified Escape", async () =>
   await expect.element(recent).not.toBeInTheDocument();
 
   const bubbled = vi.fn();
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") bubbled(event);
-  };
-  document.addEventListener("keydown", onKeyDown);
+  document.addEventListener("keydown", bubbled);
   try {
     await userEvent.keyboard("{Shift>}{Escape}{/Shift}");
-    expect(bubbled).not.toHaveBeenCalled();
+    expect(bubbled).not.toHaveBeenCalledWith(expect.objectContaining({ key: "Escape" }));
     await expect.element(sheet).toBeVisible();
     await expect.element(search).toHaveFocus();
     await expect.element(search).toHaveValue("");
@@ -235,7 +233,7 @@ it("keeps an empty search's narrow sidebar open on modified Escape", async () =>
       expect(sheetElement.contains(document.activeElement)).toBe(false);
     });
   } finally {
-    document.removeEventListener("keydown", onKeyDown);
+    document.removeEventListener("keydown", bubbled);
   }
 });
 
@@ -286,9 +284,7 @@ it("widens the header icon buttons' touch targets without covering each other", 
   await using _touch = { [Symbol.asyncDispose]: () => touch(false) };
   const { app } = await openSearchApp();
   await using _app = app;
-  const projectsLocator = page.getByRole("combobox", {
-    name: /^Filter threads by project or machine/,
-  });
+  const projectsLocator = scopePicker();
   await expect.element(projectsLocator).toBeVisible();
   const projects = projectsLocator.element();
   const newThread = page.getByRole("button", { name: "New thread" }).element();
