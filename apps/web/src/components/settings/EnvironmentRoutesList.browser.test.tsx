@@ -98,16 +98,28 @@ it("does not drop LAN onto the route that replaces its target under a stationary
   vi.mocked(useAtomCommand).mockReturnValue(command as never);
   await using screen = await render(routesList([LAN, TAILNET, OTHER]));
   const handle = screen.getByRole("button", { name: "Reorder LAN, position 1" });
+  const center = (node: Element) => {
+    const rect = node.getBoundingClientRect();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  };
   const startDrag = async () => {
     const node = handle.element();
-    const { x, y } = node.getBoundingClientRect();
-    const targetY = screen
-      .getByRole("button", { name: /Reorder .*position 2/ })
-      .element()
-      .getBoundingClientRect().y;
+    const { x, y } = center(node);
+    const targetY = center(
+      screen.getByRole("button", { name: /Reorder .*position 2/ }).element(),
+    ).y;
     const pointer = (type: string, clientY: number) =>
       node.dispatchEvent(
-        new PointerEvent(type, { bubbles: true, isPrimary: true, clientX: x, clientY }),
+        new PointerEvent(type, {
+          bubbles: true,
+          isPrimary: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          button: 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX: x,
+          clientY,
+        }),
       );
     pointer("pointerdown", y);
     pointer("pointermove", y + 6);
@@ -124,6 +136,25 @@ it("does not drop LAN onto the route that replaces its target under a stationary
   await expect.element(handle).not.toHaveAttribute("aria-pressed", "true");
   expect(command).not.toHaveBeenCalled();
   await expect.element(handle).toBeVisible();
+  await expect
+    .element(page.getByText(/Dragging was cancelled\. Draggable item lan was dropped/))
+    .toBeInTheDocument();
+
+  // The cancelled drag can still be animating rows back to their resting positions.
+  // Wait for the actual geometry, not an arbitrary animation delay, before capturing the retry target.
+  await vi.waitFor(() => {
+    const rows = [...handle.element().closest("ol")!.querySelectorAll(":scope > li")];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const transform = getComputedStyle(row).transform;
+      expect(transform === "none" || new DOMMatrixReadOnly(transform).isIdentity).toBe(true);
+      expect(
+        row
+          .getAnimations()
+          .filter((animation) => animation.pending || animation.playState === "running"),
+      ).toHaveLength(0);
+    }
+  });
 
   const retry = await startDrag();
   await expect.element(page.getByText(/moved over droppable area other/)).toBeInTheDocument();

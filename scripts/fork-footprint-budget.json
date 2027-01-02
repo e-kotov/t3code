@@ -1944,6 +1944,7 @@
     "apps/web/src/components/settings/DeviceHostEditor.tsx": 2,
     "apps/web/src/components/settings/DeviceSourcesSettings.tsx": 63,
     "apps/web/src/components/settings/EnvironmentIconPicker.tsx": 34,
+    "apps/web/src/components/settings/EnvironmentRoutesList.browser.test.tsx": 43,
     "apps/web/src/components/settings/EnvironmentsMapDetails.tsx": 33,
     "apps/web/src/components/settings/IntegrationsSettings.tsx": 5,
     "apps/web/src/components/settings/KeybindingsSettings.browser.test.tsx": 20,

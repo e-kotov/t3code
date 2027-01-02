@@ -7222,3 +7222,33 @@ One upstream commit accounted for: integrated.
 - [938cf659](https://github.com/pingdotgg/t3code/commit/938cf6598994fcf0fe8691d4bd1a53bbee01071e) — Do not reset managed text-generation selection when an authorized provider manager disables the selected unlocked provider; keep fork custom generator precedence, canWriteSettings, current environment policy and server provider lock/allowed-driver validation. Existing effective fallback remains unchanged and stored selection unchanged. Actual server tests confirm empty patch succeeds for unlocked provider but whole-instance managed lock rejects; scope and per-driver limits unchanged. Test nested selection lock, both mobile and web callers.
 
 One upstream commit accounted for: integrated.
+
+## Range 179: 938cf659…3a605e32 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/938cf6598994fcf0fe8691d4bd1a53bbee01071e...3a605e3277a09b60fe9762b60ab46764974f5084)
+
+### Integrated behavior
+
+- [3a605e32](https://github.com/pingdotgg/t3code/commit/3a605e3277a09b60fe9762b60ab46764974f5084) — Correct folded duration of a failed provider retry to the completion time clamped to creation; preserve interrupted, cancelled, successful and non-error failures, existing subagent exclusion, authoritative run/wake intervals, and fork response timing, TPS and citation behavior.
+
+One upstream commit accounted for: integrated.
+
+## Range 180: 3a605e32…4684b33f (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/3a605e3277a09b60fe9762b60ab46764974f5084...4684b33f531e57cca17a7f89e3f724096bdd165c)
+
+### Integrated behavior
+
+- [4684b33f](https://github.com/pingdotgg/t3code/commit/4684b33f531e57cca17a7f89e3f724096bdd165c) — Suppress repeated key activation during SnapShot recording and validate compositor shortcut chords using the same predicate as desktop. Preserve recording ownership and suppression cleanup, default/explicit modifiers, config preview and confirmation, and existing fork keybindings.
+
+One upstream commit accounted for: integrated.
+
+## Range 181: 4684b33f…5486585c (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/4684b33f531e57cca17a7f89e3f724096bdd165c...5486585c8ef7bbca7947a16f01744d3aa62cd98a)
+
+### Integrated behavior
+
+- [5486585c](https://github.com/pingdotgg/t3code/commit/5486585c8ef7bbca7947a16f01744d3aa62cd98a) — Match precomposed and decomposed Hindi nukta spellings, keep original source offsets and reject partial base-letter matches. Preserve private fork case-fold helper, existing Unicode and whitespace behavior, and query reuse.
+
+One upstream commit accounted for: integrated.
