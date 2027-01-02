@@ -26,7 +26,10 @@ import * as DesktopApplicationMenu from "./DesktopApplicationMenu.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
-import { createInitialDesktopUpdateState } from "../updates/updateMachine.ts";
+import {
+  createInitialDesktopUpdateState,
+  reduceDesktopUpdateStateOnInstallFailure,
+} from "../updates/updateMachine.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 
 const environmentInput = {
@@ -405,6 +408,47 @@ describe("DesktopApplicationMenu", () => {
         );
       }
     }),
+  );
+
+  it.effect.each(["failed", "failed without message", "refused", "accepted"] as const)(
+    "shows only the failure returned for this Restart attempt (%s)",
+    (outcome) =>
+      Effect.gen(function* () {
+        const state = updateState({ status: "downloaded", downloadedVersion: "0.1.7" });
+        const failure = reduceDesktopUpdateStateOnInstallFailure(state, "Installer refused");
+        const failed = outcome.startsWith("failed");
+        const returned =
+          outcome === "accepted"
+            ? state
+            : outcome === "failed without message"
+              ? { ...failure, message: null }
+              : failure;
+        const shown = yield* Queue.unbounded<Electron.MessageBoxOptions>();
+        const click = yield* checkForUpdatesMenuItem({
+          showMessageBox: (options) => Queue.offer(shown, options).pipe(Effect.as(0)),
+          updates: {
+            getState: Effect.succeed(state),
+            check: () => Effect.succeed({ checked: true, state }),
+            // A refused retry may report the prior failure state but does not itself fail.
+            installPrepared: () =>
+              Effect.succeed({
+                accepted: outcome !== "refused",
+                completed: false,
+                failed,
+                state: returned,
+              }),
+          },
+        });
+        click();
+        yield* TestClock.adjust(0);
+        assert.equal(yield* Queue.size(shown), failed ? 2 : 1);
+        assert.equal((yield* Queue.take(shown)).title, "Update ready");
+        if (failed)
+          assert.include(yield* Queue.take(shown), {
+            type: "error",
+            message: returned.message ?? "An unknown error occurred. Please try again later.",
+          });
+      }),
   );
 
   it.effect("answers repeated clicks once a running check ends, and again during a download", () =>
