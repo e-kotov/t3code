@@ -487,6 +487,12 @@
       ]
     },
     {
+      "id": "nitro-html-artifact-preview",
+      "group": "Everyday tools",
+      "summary": "Nitro HTML artifact previews use a validated numeric pixel height and preserve sandbox and source escaping",
+      "tests": ["packages/shared/src/pullRequestArtifact.test.ts"]
+    },
+    {
       "id": "pdf-preview",
       "group": "Everyday tools",
       "summary": "PDF previews draw the page in view before the pages around it",
