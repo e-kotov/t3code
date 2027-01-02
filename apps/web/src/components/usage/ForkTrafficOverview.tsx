@@ -3,7 +3,6 @@ import type { TimestampFormat } from "@t3tools/contracts/settings";
 import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import { formatPercent } from "@t3tools/shared/usageFormat";
 import { T, useGT, useLocale } from "gt-react";
-import { useState } from "react";
 import {
   addCounts,
   bucketStart,
@@ -52,8 +51,8 @@ const GROUP_COLORS = [
   "#be62bb",
   "#a1a1aa",
 ];
-type ChartGroup = Dimension | "activity";
-type TableGroup = Dimension | "time";
+export type ChartGroup = Dimension | "activity";
+export type TableGroup = Dimension | "time";
 type GroupRow = { key: string; counts: Counts };
 
 function addRow(map: Map<string, Counts>, key: string, counts: Counts) {
@@ -135,6 +134,10 @@ export function ForkTrafficOverview({
   machineLabels,
   projectLabels,
   timestampFormat,
+  chartGroup,
+  tableGroup,
+  onChartGroupChange,
+  onTableGroupChange,
 }: {
   readonly buckets: readonly Bucket[];
   readonly days: 1 | 7 | 30 | 90;
@@ -144,11 +147,13 @@ export function ForkTrafficOverview({
   readonly machineLabels: ReadonlyMap<string, string>;
   readonly projectLabels: ReadonlyMap<string, { project: string; machine: string }>;
   readonly timestampFormat: TimestampFormat;
+  readonly chartGroup: ChartGroup;
+  readonly tableGroup: TableGroup;
+  readonly onChartGroupChange: (group: ChartGroup) => void;
+  readonly onTableGroupChange: (group: TableGroup) => void;
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const [chartGroup, setChartGroup] = useState<ChartGroup>("activity");
-  const [tableGroup, setTableGroup] = useState<TableGroup>("machine");
   const activityLabels = {
     backgroundOnly: gt`Background-only live updates`,
     onDemand: gt`Thread data on demand / shared`,
@@ -328,7 +333,7 @@ export function ForkTrafficOverview({
                   value === "harness" ||
                   value === "project"
                 )
-                  setChartGroup(value);
+                  onChartGroupChange(value);
               }}
             >
               <Toggle value="activity">
@@ -432,7 +437,7 @@ export function ForkTrafficOverview({
                 value === "project" ||
                 value === "time"
               )
-                setTableGroup(value);
+                onTableGroupChange(value);
             }}
           >
             <Toggle value="machine">

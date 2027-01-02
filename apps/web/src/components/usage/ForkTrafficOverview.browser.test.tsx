@@ -1,7 +1,8 @@
 import "~/index.css";
 import { expect, it } from "vite-plus/test";
+import { useState } from "react";
 import { render } from "../../../test/render";
-import { ForkTrafficOverview } from "./ForkTrafficOverview";
+import { ForkTrafficOverview, type ChartGroup, type TableGroup } from "./ForkTrafficOverview";
 import { applyDelta, dayStart, makeBucket } from "../../connection/forkTrafficHistoryModel";
 
 it("renders local history with the usage chart, exact totals and machine, harness and project breakdowns", async () => {
@@ -18,18 +19,27 @@ it("renders local history with the usage chart, exact totals and machine, harnes
     metadata: { harness: "codex", project: "p" },
   });
   applyDelta(bucket, { at, day, environment: "a", bytes: 512, kind: "record", direction: "sent" });
-  await using screen = await render(
-    <ForkTrafficOverview
-      buckets={[bucket]}
-      days={7}
-      updatedAt={at}
-      incomplete={false}
-      filters={{}}
-      machineLabels={new Map([["a", "Lab server"]])}
-      projectLabels={new Map([["a/p", { project: "مشروع", machine: "Lab server" }]])}
-      timestampFormat="24-hour"
-    />,
-  );
+  function Overview() {
+    const [chartGroup, setChartGroup] = useState<ChartGroup>("activity");
+    const [tableGroup, setTableGroup] = useState<TableGroup>("machine");
+    return (
+      <ForkTrafficOverview
+        buckets={[bucket]}
+        days={7}
+        updatedAt={at}
+        incomplete={false}
+        filters={{}}
+        machineLabels={new Map([["a", "Lab server"]])}
+        projectLabels={new Map([["a/p", { project: "مشروع", machine: "Lab server" }]])}
+        timestampFormat="24-hour"
+        chartGroup={chartGroup}
+        tableGroup={tableGroup}
+        onChartGroupChange={setChartGroup}
+        onTableGroupChange={setTableGroup}
+      />
+    );
+  }
+  await using screen = await render(<Overview />);
   await expect
     .element(screen.getByRole("heading", { name: "Daily received traffic" }))
     .toBeVisible();
