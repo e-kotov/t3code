@@ -6738,3 +6738,73 @@ One upstream commit accounted for: held.
 - [48d7808f](https://github.com/pingdotgg/t3code/commit/48d7808faa80eaf76b7499517f82f44b16711957) — Exact worktree base-name matching narrows false local branch/tag suffix matches. Read the full matching refs and configured remote names for slash-containing remote aliases. Existing custom namespace/symbolic resolution, wildcard rejection, Git argv boundaries, hasCommit-first behavior, startFromOrigin, project/path identity, leases and existing branch conflicts remain unchanged. Preserve existing behavior for unconfigured remote refs; a pre-existing ambiguity in the one-segment strip for slash-named remotes is not corrected by this patch. Regression covers local and remote suffix rejection, tag names, slash-named remote success, and existing worktree branch/case checks.
 
 One upstream commit accounted for: integrated.
+
+## Range 131: 48d7808f…8d22b69e (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/48d7808faa80eaf76b7499517f82f44b16711957...8d22b69eff7058fd26a5afddcbd21357c0d6b604)
+
+### Excluded behavior
+
+- [8d22b69e](https://github.com/pingdotgg/t3code/commit/8d22b69eff7058fd26a5afddcbd21357c0d6b604) — HOLD Cursor generated-image lazy pipeline because its prerequisite generated/read image artifact exposure (f5fdde62) remains excluded. The fork lacks generatedImages.ts and the adapter state/callers; importing the optimization would resurrect the held feature. Require authorized same-environment project/absolute image paths, escaping/bounds, no credential or cross-environment exposure, no duplicate embeds, one-shot path accumulation under concurrent child/parent events, interruption/import failure retry and no wrong-reply mutation. Preserve shared generatedImageMarkdown and all provider routing, credentials and quota behavior.
+
+One upstream commit accounted for: held.
+
+## Range 132: 8d22b69e…d3f9fe4c (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/8d22b69eff7058fd26a5afddcbd21357c0d6b604...d3f9fe4c68efa33afc2f113f08ca9f92278aa4b6)
+
+### Excluded behavior
+
+- [d3f9fe4c](https://github.com/pingdotgg/t3code/commit/d3f9fe4c68efa33afc2f113f08ca9f92278aa4b6) — HOLD Nitro active-tab thread shortcuts. The command palette's delayed after-sheet-dismissal action retains the old scoped thread while the proposed helper resolves the current tab at execution time; a tab/route change can push old-thread guest sharing or worktree UI onto the new stack. Keyboard callbacks may likewise retain the old active route. Require exact live environment/thread and originating stack guard, or cancellation if stale, with native compact/split-view, hidden Chats/Settings overflow, active Chats/Issues/PR tabs, permission-denied and Back/duplicate navigation tests, plus tab switches during dismissal and identical thread IDs on different environments. Preserve existing route and action behavior; all three paths unchanged.
+
+One upstream commit accounted for: held.
+
+## Range 133: d3f9fe4c…56e67261 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/d3f9fe4c68efa33afc2f113f08ca9f92278aa4b6...56e67261720c2534189a7ae57d999c769c68bb50)
+
+### Integrated behavior
+
+- [56e67261](https://github.com/pingdotgg/t3code/commit/56e67261720c2534189a7ae57d999c769c68bb50) — Exact atomic save of the pre-existing local health-state marker. Use the existing atomic-write helper, skip duplicate tier saves and preserve previous valid state if interrupted mid-write. Production telemetry remains permanently disabled by ForkTelemetryPolicy; no analytics events, transport, configuration, or data collection added. Test interrupted write and the initial run marker, existing atomic write and telemetry-disabled policy tests retained.
+
+One upstream commit accounted for: integrated local-state hardening only.
+
+## Range 134: 56e67261…b61b81ef (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/56e67261720c2534189a7ae57d999c769c68bb50...b61b81ef46a4ce9f797a3a356ad73f02155df6a9)
+
+### Excluded behavior
+
+- [b61b81ef](https://github.com/pingdotgg/t3code/commit/b61b81ef46a4ce9f797a3a356ad73f02155df6a9) — HOLD Captain thread reacquisition after release and additional work. Captains remain explicitly excluded; four Captain-specific files are absent, other orchestration/contracts/fork/subagent paths lack Captain metadata and requisite state. The apparent last-run helper is coupled to Captain withdrawal notices. Require coherent authorization/replay and cross-machine clock handling, stale claims, release/reacquisition with or without additional completed work, no inherited release metadata, and ownership and privacy tests before separate review. Preserve existing thread ownership, fork/subagent behavior, permissions and quota recovery. All nine affected paths unchanged.
+
+One upstream commit accounted for: held.
+
+## Range 135: b61b81ef…f5ae4530 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/b61b81ef46a4ce9f797a3a356ad73f02155df6a9...f5ae4530634e63bbb92927ddc264d9ccd42a34ec)
+
+### Excluded behavior
+
+- [f5ae4530](https://github.com/pingdotgg/t3code/commit/f5ae4530634e63bbb92927ddc264d9ccd42a34ec) — HOLD anonymous installation-ID retry and resumption of analytics after a failed read. The new path is unreachable under the fork's permanently Off production policy and offers no user benefit. Preserve existing fail-closed identity handling, no retry or acquisition behavior introduced. The permissive upstream test and retry-specific Identify comment are not imported. All three affected source/test paths unchanged; no telemetry enablement or transport change.
+
+One upstream commit accounted for: held.
+
+## Range 136: f5ae4530…aa0cca40 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/f5ae4530634e63bbb92927ddc264d9ccd42a34ec...aa0cca40b6a9b51b04681e86a9c1791f84586853)
+
+### Excluded behavior
+
+- [aa0cca40](https://github.com/pingdotgg/t3code/commit/aa0cca40b6a9b51b04681e86a9c1791f84586853) — HOLD reimport of native sessions previously owned by a removed project. The proposed bypass can reclaim individually deleted threads after project removal, and considers terminal failed/cancelled detach effects complete although a native runtime may remain attached. The test removes a pending outbox row without actual teardown. Require project-deletion provenance, successful detach/no live runtime proof durable across receipt pruning, canonical old/new workspace scope, exact driver/instance/native identity and transactional claim, and real project-removal/import teardown tests covering individually deleted, active/archived, failed/cancelled/restarted teardown, multiple accounts, Pi file paths and concurrent import. Preserve current ownership and privacy gates; both paths unchanged.
+
+One upstream commit accounted for: held.
+
+## Range 137: aa0cca40…832ff239 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/aa0cca40b6a9b51b04681e86a9c1791f84586853...832ff23977a49e7d475bc850a120a4ff364d37bb)
+
+### Excluded behavior
+
+- [832ff239](https://github.com/pingdotgg/t3code/commit/832ff23977a49e7d475bc850a120a4ff364d37bb) — HOLD coherent viewed-range batching across web/mobile/client/server. Concurrent 500-file RPC chunks undermine per-RPC 25-path spacing and can let newer same-path toggles overtake delayed old writes; partial host mutation followed by rollback of an entire client batch obscures successful updates. Require bounded timeout, per-verified-account rate serialization, latest same-path ordering across flush/reentry/revision, partial-success reconciliation and retry, interruption/rejection, environment-local mode and identity/permission checks. Bound the new truncated-read tracking map by pending path/PR revision with eviction. A separate narrow omitted-on-truncated-read correction may be reviewed without changing RPC behavior after stale mark and revision tests. Preserve exact existing scoped viewed state; all thirteen affected paths unchanged.
+
+One upstream commit accounted for: held.
