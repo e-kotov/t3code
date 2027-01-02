@@ -1910,6 +1910,50 @@ it("opening the sidebar sheet with its shortcut closes the composer model picker
   await expect.element(search).not.toBeInTheDocument();
 });
 
+it("returns narrow sidebar rename focus to its row without activating it on held Enter", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  const current = threadWithHistory("rename-current", 1);
+  const other = threadWithHistory("rename-other", 1);
+  using _environment = installFakeEnvironment([current, other], { acceptCommands: true });
+  await page.viewport(700, 800);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${current.id}`);
+  await expect.element(page.getByText(`Answer 0 for ${current.id}.`)).toBeVisible();
+  await userEvent.keyboard("{ControlOrMeta>}b{/ControlOrMeta}");
+  const otherKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, other.id));
+  const row = () =>
+    document.querySelector<HTMLElement>(`[data-mobile="true"] [data-sidebar-row="${otherKey}"]`)!;
+  await vi.waitFor(() => expect(row()).toBeVisible());
+  row().focus();
+  await userEvent.keyboard("{F2}");
+  const input = page.getByRole("textbox", { name: "Thread title" });
+  await expect.element(input).toBeVisible();
+  await userEvent.fill(input, "Renamed once");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(input).not.toBeInTheDocument();
+  await vi.waitFor(() => expect(document.activeElement).toBe(row()));
+  const renameCommands = () =>
+    dispatchedCommands().filter((command) => command.type === "thread.metadata.update");
+  await vi.waitFor(() => expect(renameCommands()).toHaveLength(1));
+  expect(renameCommands()[0]).toMatchObject({ threadId: other.id, title: "Renamed once" });
+  row().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true }));
+  expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${current.id}`);
+  expect(document.querySelector('[data-mobile="true"][data-open]')).not.toBeNull();
+  await userEvent.keyboard("{F2}");
+  await expect.element(input).toBeVisible();
+  await userEvent.fill(input, "Cancelled rename");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(input).not.toBeInTheDocument();
+  await vi.waitFor(() => expect(document.activeElement).toBe(row()));
+  expect(renameCommands()).toHaveLength(1);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${other.id}`),
+  );
+});
+
 it("the Cite shortcut quotes HTML preview text when the last input in the chat was a click", async () => {
   await page.viewport(1400, 900);
   const thread = threadWithHistory("cite-preview", 1);

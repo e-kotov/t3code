@@ -448,6 +448,16 @@ describe("document preview contents", () => {
     ).toBe("<p data-rtf-whitespace>Paid ☒, sent ☐, default ☒☐<br></p>");
     const nestedComment = String.raw`{\comment {\field{\*\fldinst SYMBOL 109}{\fldrslt x}}}`;
     expect(html(box(String.raw`\ffres1`, nestedComment))).toBe("<p data-rtf-whitespace>☒<br></p>");
+    for (const destination of ["sp", "bkmkstart", "bkmkend"]) {
+      const metadata = `{\\${destination} invisible}`;
+      expect(html(box(String.raw`\ffres1`, metadata))).toBe("<p data-rtf-whitespace>☒<br></p>");
+      expect(html(field(String.raw`\ffres0{\*\ffl Red}`, metadata))).toBe(
+        "<p data-rtf-whitespace>Red<br></p>",
+      );
+      expect(html(box(String.raw`\ffres1`, metadata + "cached"))).toBe(
+        "<p data-rtf-whitespace>cached<br></p>",
+      );
+    }
     // A damaged length in the cached result is reported, as it is outside a drop-down field.
     expect(() => html(field(String.raw`\ffres0{\*\ffl Red}`, String.raw`\bin-6 `))).toThrow(
       expect.objectContaining({ code: "rtf-binary-data" }),

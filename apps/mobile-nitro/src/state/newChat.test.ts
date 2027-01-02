@@ -145,6 +145,7 @@ import {
   restoreUnsentNewChats,
   sendNewChat,
   selectNewChatDestination,
+  selectNewChatProjectDestination,
   startNewChat,
   updateNewChat,
 } from "./newChat.ts";
@@ -297,6 +298,74 @@ it("keeps the pull request across workspace switches until a base branch is pick
   await send();
   expect(enqueueNewChat.mock.calls[1]?.[0]).toMatchObject({ branch: "release" });
   expect(enqueueNewChat.mock.calls[1]?.[0].pullRequestReference).toBeUndefined();
+});
+
+it("keeps worktree picks only when reselecting the same project on the same environment", async () => {
+  const projectId = ProjectId.make("project");
+  updateNewChat({ baseBranch: "release", repositories: ["api"], pullRequestReference: undefined });
+  selectNewChatProject(EnvironmentId.make("env"), projectId);
+  await send();
+  expect(enqueueNewChat.mock.calls[0]?.[0]).toMatchObject({
+    branch: "release",
+    repositories: ["api"],
+  });
+
+  selectNewChatProject(EnvironmentId.make("other"), projectId);
+  expect(appAtomRegistry.get(newChatDraftAtom)).toMatchObject({
+    baseBranch: null,
+    repositories: null,
+  });
+});
+
+it("keeps all worktree picks through the durable project reselect, not a different project or server", async () => {
+  const environmentId = EnvironmentId.make("env");
+  const projectId = ProjectId.make("project");
+  const referenceWorktree = { path: "/repo/worktree", branch: "release" };
+  updateNewChat({ baseBranch: "release", repositories: ["api"], referenceWorktree });
+  expect(await selectNewChatProjectDestination(environmentId, projectId)).toBe(true);
+  expect(appAtomRegistry.get(newChatDraftAtom)).toMatchObject({
+    baseBranch: "release",
+    repositories: ["api"],
+    pullRequestReference,
+    referenceWorktree,
+  });
+  expect(await selectNewChatProjectDestination(environmentId, ProjectId.make("other"))).toBe(true);
+  expect(appAtomRegistry.get(newChatDraftAtom)).toMatchObject({
+    baseBranch: null,
+    repositories: null,
+  });
+  expect(appAtomRegistry.get(newChatDraftAtom)).not.toHaveProperty("pullRequestReference");
+  expect(appAtomRegistry.get(newChatDraftAtom)).not.toHaveProperty("referenceWorktree");
+  updateNewChat({ baseBranch: "release", repositories: ["api"], referenceWorktree });
+  expect(
+    await selectNewChatProjectDestination(EnvironmentId.make("other"), ProjectId.make("other")),
+  ).toBe(true);
+  expect(appAtomRegistry.get(newChatDraftAtom)).toMatchObject({
+    baseBranch: null,
+    repositories: null,
+  });
+  expect(appAtomRegistry.get(newChatDraftAtom)).not.toHaveProperty("referenceWorktree");
+});
+
+it("keeps a recovered shared draft's choices when reselecting its project durably", async () => {
+  const ref = {
+    environmentId: EnvironmentId.make("shared-env"),
+    threadId: ThreadId.make("shared-project"),
+  };
+  const projectId = ProjectId.make("project");
+  await rememberSharedNewChat(ref, projectId);
+  beginNewChat({ restoreShared: true });
+  setComposerDraftText(`${ref.environmentId}:${ref.threadId}`, "Shared draft");
+  updateNewChat({ baseBranch: "release", repositories: ["api"] });
+  expect(await selectNewChatProjectDestination(ref.environmentId, projectId)).toBe(true);
+  expect(appAtomRegistry.get(newChatDraftAtom)).toMatchObject({
+    ...ref,
+    projectId,
+    baseBranch: "release",
+    repositories: ["api"],
+  });
+  expect(readSharedNewChat()).toMatchObject({ ...ref, projectId });
+  expect(readComposerDraft(`${ref.environmentId}:${ref.threadId}`).text).toBe("Shared draft");
 });
 
 it("drops the pull request when the project cannot take a worktree", async () => {

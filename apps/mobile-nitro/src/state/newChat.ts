@@ -107,7 +107,9 @@ const freshDraft = (previous?: NewChatDraft): NewChatDraft => ({
 
 /** Points the draft at another project; its branch and repository picks belonged to the old one. */
 export function selectNewChatProject(environmentId: EnvironmentId, projectId: ProjectId): void {
-  if (appAtomRegistry.get(newChatDraftAtom) === null) beginNewChat();
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  if (draft?.environmentId === environmentId && draft.projectId === projectId) return;
+  if (draft === null) beginNewChat();
   updateNewChat({ environmentId, projectId, baseBranch: null, repositories: null });
 }
 
@@ -372,6 +374,20 @@ export function selectNewChatDestination(
     updateNewChat,
     patch,
   );
+}
+
+/** Reselecting a project keeps its worktree picks while still using the durable destination move. */
+export function selectNewChatProjectDestination(
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+): Promise<boolean> {
+  const draft = appAtomRegistry.get(newChatDraftAtom);
+  const sameProject = draft?.environmentId === environmentId && draft.projectId === projectId;
+  return selectNewChatDestination({
+    environmentId,
+    projectId,
+    ...(sameProject ? {} : { baseBranch: null, repositories: null }),
+  });
 }
 
 export function projectSettingsOf(config: ServerConfig | null, project: EnvironmentProject | null) {

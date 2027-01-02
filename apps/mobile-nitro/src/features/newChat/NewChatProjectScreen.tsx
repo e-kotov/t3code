@@ -30,6 +30,7 @@ import {
   type NewChatDraft,
   newChatDraftAtom,
   selectNewChatDestination,
+  selectNewChatProjectDestination,
 } from "../../state/newChat.ts";
 import { readNewThreadProject } from "../../state/newThreadProject.ts";
 import { preferencesAtom } from "../../state/preferences.ts";
@@ -201,15 +202,12 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
     pendingScratchRef.current?.abort();
     pendingScratchRef.current = null;
     dismissKeyboard();
-    const changed = await selectNewChatDestination({
-      environmentId: project.environmentId,
-      projectId: project.id,
-      baseBranch: null,
-      repositories: null,
-    }).catch(() => {
-      alert(m(msg("Could not move the shared draft")), m(msg("Please try again.")));
-      return false;
-    });
+    const changed = await selectNewChatProjectDestination(project.environmentId, project.id).catch(
+      () => {
+        alert(m(msg("Could not move the shared draft")), m(msg("Please try again.")));
+        return false;
+      },
+    );
     if (changed) navigation.goBack();
   };
   const startScratch = async () => {

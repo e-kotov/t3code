@@ -5848,3 +5848,106 @@ Two upstream commits accounted for: one integrated and one fully held.
 **Excluded as a coherent feature.** Captains changes agent ownership, thread visibility and takeovers; it expands interception of messages, approvals and questions, scheduling/turn dispatch and handoff, MCP command authorization, orchestration policy/projection and relay behavior across desktop/web, React Native, Nitro and provider adapters. Its hidden-Labs dependency and several altered orchestration/provider paths overlap previously held or fork-owned behavior. Preserve all existing thread ownership, permissions, quota and selected-provider/account decisions, workflow and scheduler behavior, fork UI and existing authorization checks; do not introduce a partial or hidden feature by carrying over UI or wire types alone. Revisit as a dedicated reviewed feature only after a product decision, with explicit opt-in, same-/cross-environment and project boundaries, guest/MCP scopes, provider/account/billing constraints, approval and question forwarding ownership, durable handoff/recovery, cancellation/retry, and native client behavior validated end to end. All 257 changed upstream paths are retained exactly as on the fork parent or remain absent. The upstream commit is accounted for in genuine Git ancestry, but its behavior is not integrated.
 
 One upstream commit accounted for: one fully held.
+
+## Range 75: 9e8bbe7f…c7cca55e (6 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/9e8bbe7f053a316f06aaf06ac26027a24cd8e1a0...c7cca55ec4f03a1783b42d07137ef0d9b016b83d)
+
+### Integrated behavior
+
+- [a19c2d9f](https://github.com/pingdotgg/t3code/commit/a19c2d9fc9d86a7c76a469d0a3b8fbfcaf08f0ce) — recognize unstarred shape properties and bookmark start/end as ignored RTF form-field result destinations, matching the existing reader. Adapt narrowly to the fork's scanner, keeping nested-comment/field handling, binary bounds, valid checkbox state checks and cached visible text. Add scanner and real document-preview regression assertions.
+- [a32d374b](https://github.com/pingdotgg/t3code/commit/a32d374be94872a798daa97348805143524b4f32) — integrate the exact web route-drag cancellation, missing-ID guard, shared row-order helper and browser regression that cancels a stale drop and permits a fresh retry. Preserve existing route and command authorization. The native clients are held below.
+
+### Excluded behavior
+
+#### [afed833c](https://github.com/pingdotgg/t3code/commit/afed833cbc84ee56883b998e7a1826ce3c8f8458) — credit Capy under the T3 Captains setting (#71044)
+
+**Excluded.** Captains itself remains held in Range 74, so there is no corresponding settings row or translated feature credit to display. Retain all 12 changed paths unchanged; carry attribution with the dedicated feature if it is later adopted.
+
+#### [bcc03bc2](https://github.com/pingdotgg/t3code/commit/bcc03bc21ef94675e8ab2920d87d752ff6e01103) — checkpoint restore isolation skips idle ancestor provider threads (#70846)
+
+**Excluded.** Filtering provider rows before decoding explicitly treats corrupt or missing task state as idle, including a test accepting `{}` as an ancestor provider row. Missing task evidence is not proof of idleness before a destructive file restore. Preserve strict decoding and fail-closed isolation; require verified provider identity, idle/active status and malformed JSON/active ancestor coverage. Both `CheckpointRestoreSafety.ts` and its test remain unchanged.
+
+#### [cc6a5cbf](https://github.com/pingdotgg/t3code/commit/cc6a5cbf82c1d813d192779666109b02ee89843c) — report which machine failed to save a Labs setting (#70842)
+
+**Excluded.** The upstream mobile settings-write and save-queue helpers are absent or previously held in this fork, and the scoped writer/caller contract differs. Do not copy dependent UI paths without preserving per-machine write ordering, failure feedback, interruption and current scoped authorization. All eight upstream paths remain unchanged or absent; revisit coherent fork-specific writers and both native clients with mixed success/failure, cancellation and reconnection tests.
+
+#### [a32d374b](https://github.com/pingdotgg/t3code/commit/a32d374be94872a798daa97348805143524b4f32) — native route-drag implementations (#70840)
+
+**Partially excluded.** The web/shared implementation is integrated above. Nitro's upstream `ReorderPage.tsx` is absent, and the fork's React Native route list owns its variable-height drag state and keyed remount. Keep those two paths unchanged or absent; require an owner-scoped order snapshot/invalidation across gesture start, movement and end, route removal and same-order recovery, keyboard actions, environment switches and actual native behavior before changing them.
+
+#### [c7cca55e](https://github.com/pingdotgg/t3code/commit/c7cca55ec4f03a1783b42d07137ef0d9b016b83d) — search version tags in the browser address bar (#70863)
+
+**Excluded.** This extends previously held `b6aa8814` version/private-host classification and package-version semantics, absent in the fork. Retain both preview paths unchanged; revisit only with coherent, privacy-preserving URL-versus-search classification that does not send local/private hosts, credentials, ports, paths, queries or fragments to a search engine.
+
+Six upstream commits accounted for: one integrated, one partially integrated and four fully held.
+
+Footprint reconciliation: six previously held paths have unchanged source and measured divergence across this range, but their earlier caps understated that existing divergence. Raise only those caps to the exact measured counts (+22 total: Nitro composer attachments +4, MCP project tools +3, server settings +10, sidebar logic +2, file preview panel +1, Settings panels +2). No other feature allocation or product code changes. This accounts for existing reviewed fork differences while preserving the aggregate guard.
+
+## Range 76: c7cca55e…acf6a7af (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/c7cca55ec4f03a1783b42d07137ef0d9b016b83d...acf6a7af00a8fcd76aad98a350a33bca03e21563)
+
+### Integrated behavior
+
+- [acf6a7af](https://github.com/pingdotgg/t3code/commit/acf6a7af00a8fcd76aad98a350a33bca03e21563) — move narrow sidebar rename focus to its focusable row before removing the input, latch the settled state before synchronous blur, and ignore repeated row activation keys. Integrate exact upstream hunks, retaining desktop focus restoration, existing rename permission and IME behavior. Add a real-app browser regression for commit once, focus restoration, held Enter isolation, Escape cancellation and fresh activation.
+
+One upstream commit accounted for: one integrated, no new holds.
+
+## Range 77: acf6a7af…33b0b196 (3 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/acf6a7af00a8fcd76aad98a350a33bca03e21563...33b0b1963bedcf03c779c38083b85ef9fdafe683)
+
+### Integrated behavior
+
+- [15726729](https://github.com/pingdotgg/t3code/commit/1572672965d7665b75c723431048f3d733145a8b) — integrate only the independent HTTP 416 response metadata fix and AssetAccess regression: forward `content-range` for 416 without forwarding content-length or body. Preserve existing status translation, private/no-store and nosniff, signed asset and authorization behavior. Azure fetching remains held below.
+- [c50fe893](https://github.com/pingdotgg/t3code/commit/c50fe893bd1dc7445bbee3e2c0757a952f29d030) — skip direct outward symlinks before probing them during automatic repository discovery, under the existing probe semaphore. Exact source and regression covering both depths, external absolute/relative links and internal link. Preserve final real-path containment and history checks, explicit scan behavior and unknown/readLink-failure fallback. An outward lexical alias that ultimately leads back inside may be conservatively skipped by automatic discovery.
+- [33b0b196](https://github.com/pingdotgg/t3code/commit/33b0b1963bedcf03c779c38083b85ef9fdafe683) — map 11 additional Office macro/template/slideshow extensions to existing document, spreadsheet and slide icons. Static filename presentation only; no file interpretation or execution.
+
+### Excluded behavior
+
+#### [15726729](https://github.com/pingdotgg/t3code/commit/1572672965d7665b75c723431048f3d733145a8b) — Azure DevOps credential-backed attachment previews (#36148)
+
+**Partially excluded.** The 416 fix is independent and integrated above. The Azure media fetch uses environment-wide CLI authentication for arbitrary URL-derived organization/project/repository, rather than proving the signed request's repository and cwd identity. Its URL-only cache can reuse data across a credential switch or revoke, and download/body accumulation lacks an explicit byte cap. Preserve existing media authorization and renderer routing; do not introduce new authenticated image fetch, client URL resolution or signed image provenance until repository/account scope, credential/cache identity and revocation, bounded download and native/web signed-media tests are verified. All 24 other upstream paths remain unchanged or absent.
+
+Three upstream commits accounted for: two integrated, one partially integrated.
+
+## Range 78: 33b0b196…230c98f4 (2 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/33b0b1963bedcf03c779c38083b85ef9fdafe683...230c98f4798440754f511f5a9c9a17c5c6095db9)
+
+### Integrated behavior
+
+- [1033861e](https://github.com/pingdotgg/t3code/commit/1033861e81581455521ee52251f15981392b86cf) — preserve Nitro worktree branch and repository picks when reselecting the same project on the same environment. Integrate exact synchronous selector guard and test; adapt the actual picker to a narrow state wrapper that checks the current environment/project pair at invocation and delegates to the existing durable `selectNewChatDestination`. No reset fields are supplied on a same-pair reselect; a different project or environment still clears picks and the existing update path drops PR/reference checkout context. Preserve shared-draft association persistence, move guard, ownership, rollback and upload isolation, and leave the separate scratch selection unchanged. Add regression coverage for durable ordinary and recovered shared drafts.
+- [230c98f4](https://github.com/pingdotgg/t3code/commit/230c98f4798440754f511f5a9c9a17c5c6095db9) — detect an existing wildcard IPv4 listener before establishing a localhost forward. Exact temporary host-probe and regression changes; permanent forward remains bound to loopback, with existing environment identity, same-machine rejection, IPv6 and ephemeral-port checks. No forwarding permission or route changes.
+
+Two upstream commits accounted for: two integrated, no new holds.
+
+## Range 79: 230c98f4…6536f9c1 (6 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/230c98f4798440754f511f5a9c9a17c5c6095db9...6536f9c1db4b586bdd1850cdfa34d264e861b17b)
+
+### Integrated behavior
+
+- [87e64c2d](https://github.com/pingdotgg/t3code/commit/87e64c2d78029f910e45ca0f68160e32c4f5597f) — manual Claude Resume reuses the already-running process only when replacing it would end live background work and the existing native thread, query policy, liveness, model compatibility and other reuse checks still pass. Exact source and regression verify one process, one continuation prompt and preserved background work; the previous replacement guard still refuses incompatible identity/policy. New-process Resume remains unchanged. This is not quota auto-resume, no early quota-reset trigger or account-selection change.
+- [6536f9c1](https://github.com/pingdotgg/t3code/commit/6536f9c1db4b586bdd1850cdfa34d264e861b17b) — memoize the React Native safe-area context value when compact Android Settings is open with floating tabs disabled, retaining existing values and the original object in other modes. Exact upstream hook/render change; native review-over-Settings interaction requires verification.
+
+### Excluded behavior
+
+#### [e35b538e](https://github.com/pingdotgg/t3code/commit/e35b538ed14ca32ca7866dae80c7cbab3c52803f) — warn when SVG text can stretch in full screen (#60646)
+
+**Excluded.** The new CDP evaluation expects a RemoteObject result shape absent from the fork's current renderer schema, introduces untrusted SVG DOM traversal and model-facing preview warning, and changes model eval cases/runner together. Retain all three paths unchanged. Require coherent bounded rendering tests (nested use, cycles, hidden text/nonstretch, unchanged measurement/screenshots/timeout) and actual evaluation before porting; no paid eval authorized.
+
+#### [38bbb470](https://github.com/pingdotgg/t3code/commit/38bbb4708096218b9ead08b6117a32dd3bbddacd) — protect ignored local file during branch switch in pull (#70984)
+
+**Excluded.** Extends prior-held Git pull behavior. Separate fetch/read of mutable `FETCH_HEAD` and subsequent pull leaves a branch switch window after the check and can consume another concurrent fetch's result; unbounded direct file read and refused-target fallback also require validation. Preserve the existing fork Git operation and local file protections; require branch/HEAD and fetch-ref ownership across irreversible worktree changes, concurrent fetch/checkout and ignored-file regression tests. Both source/test paths unchanged.
+
+#### [67b77b11](https://github.com/pingdotgg/t3code/commit/67b77b11a48fbb599200911227c545a1d919309b) — queued message after Force stop of frozen Codex (#70988)
+
+**Excluded.** Introduces an adapter-wide closing-app-server set rather than a thread/session-owned readiness barrier. Unrelated blocked writers can delay a queued message and timeout still allows it to resume; no regression tests establish exact closing generation/ownership or stale callback isolation. Preserve existing per-thread stop/queue/handoff behavior and re-evaluate with independent sessions, interrupted stop, timeout and stale callback tests. One adapter source path unchanged.
+
+#### [bff3e285](https://github.com/pingdotgg/t3code/commit/bff3e28580a647b296bcccd91b335c5ed7f1fc10) — Codex feedback works after idle (#70869)
+
+**Excluded.** The new reopening path reconstructs a last-session account with current model/options and policy, rather than proving the exact persisted prior configuration, so a changed model may be invalid or unauthorized for the old account. Runtime/credential issuance precedes the deletion check, and that check does not serialize deletion/revocation against upload. Keep explicit feedback on the current live session; require exact prior account/model/session identity, pre-open authorization, deletion/revoke serialization and idempotent externally sent feedback before reopening. All four provider/session/RPC paths unchanged.
+
+Six upstream commits accounted for: two integrated, four fully held.
