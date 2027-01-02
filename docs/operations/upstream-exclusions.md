@@ -6828,3 +6828,185 @@ One upstream commit accounted for: held.
 - [731758a7](https://github.com/pingdotgg/t3code/commit/731758a7a982f254cf24f6bf498f87b9e1edf363) — Preserve the original SSH suggestion port: config aliases persist null so each connection follows its current OpenSSH configuration, while explicit known-host ports remain overrides. Keep the existing resolved alias/hostname/username and expected-environment identity, session guards, manual entry and tunnel routing unchanged. Browser regressions include resolved config port, explicit and portless known hosts, IPv6 and manual override with expected identity.
 
 One upstream commit accounted for: integrated.
+
+## Range 140: 731758a7…50ac6401 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/731758a7a982f254cf24f6bf498f87b9e1edf363...50ac64011b40ddf7414a78d88d67e7aab9c2ef1b)
+
+### Integrated behavior
+
+- [50ac6401](https://github.com/pingdotgg/t3code/commit/50ac64011b40ddf7414a78d88d67e7aab9c2ef1b) — Bind mobile push/create-PR after feature branch creation to the actual returned refName, using existing server branch guards. Preserve checkout/worktree identity, permission checks, existing combined commit actions and failure handling.
+
+One upstream commit accounted for: integrated.
+
+## Range 141: 50ac6401…76c956bf (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/50ac64011b40ddf7414a78d88d67e7aab9c2ef1b...76c956bf95c1146bb0a3930b2675686f7df47785)
+
+### Integrated behavior
+
+- [76c956bf](https://github.com/pingdotgg/t3code/commit/76c956bf95c1146bb0a3930b2675686f7df47785) — Prioritize visible selected annotation targets before hidden ones during Erase. Preserve selected-style restoration, annotation cleanup, active pointer guards, preview identity and file permissions.
+
+One upstream commit accounted for: integrated.
+
+## Range 142: 76c956bf…b541b07f (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/76c956bf95c1146bb0a3930b2675686f7df47785...b541b07f82ae905a7c9e9f7465bdd72ea8d4716a)
+
+### Excluded behavior
+
+- [b541b07f](https://github.com/pingdotgg/t3code/commit/b541b07f82ae905a7c9e9f7465bdd72ea8d4716a) — HOLD early PR-watch CI baseline change. Fork lacks checksUnknown contract, stored field and prerequisite reducer lifecycle. Require tri-state unknown/pending/known outcomes, baseline before first read, head changes, known red suppression, explicit checksPending=false and settled/archived/subagent/recovery guards. All affected files unchanged.
+
+One upstream commit accounted for: held.
+
+## Range 143: b541b07f…d4befd6e (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/b541b07f82ae905a7c9e9f7465bdd72ea8d4716a...d4befd6e1b7b4bfbd3c73efbd21a6af9519590db)
+
+### Integrated behavior
+
+- [d4befd6e](https://github.com/pingdotgg/t3code/commit/d4befd6e1b7b4bfbd3c73efbd21a6af9519590db) — Require a PR number when an explicit repository is supplied, so missing number cannot fall back to a branch PR in a different repository. Preserve existing thread, provider, project and permission gates.
+
+One upstream commit accounted for: integrated.
+
+## Range 144: d4befd6e…8fdf5718 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/d4befd6e1b7b4bfbd3c73efbd21a6af9519590db...8fdf57183275e4b8d3c35e98ab1a0ce2dbbd2a69)
+
+### Excluded behavior
+
+- [8fdf5718](https://github.com/pingdotgg/t3code/commit/8fdf57183275e4b8d3c35e98ab1a0ce2dbbd2a69) — HOLD disabled GitHub host row retention; sourceControlAccounts implementation and tests are absent from this fork pending coherent provider/account settings integration. Keep disabled hosts disabled and explicit re-enable required; both paths unchanged.
+
+One upstream commit accounted for: held.
+
+## Range 145: 8fdf5718…886a3534 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/8fdf57183275e4b8d3c35e98ab1a0ce2dbbd2a69...886a3534f908d351e46027db08b860d66d39c4ba)
+
+### Excluded behavior
+
+- [886a3534](https://github.com/pingdotgg/t3code/commit/886a3534f908d351e46027db08b860d66d39c4ba) — HOLD OpenCode script settlement, overlaps previously held wake/reconnect/replay lifecycle. Require held root/subagent identical job IDs, user stop, cancellation, late discovery, reconnect, no resurrection/cross-session suppression; preserve existing stopScript state and recovery.
+
+One upstream commit accounted for: held.
+
+## Range 146: 886a3534…51511733 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/886a3534f908d351e46027db08b860d66d39c4ba...5151173328bcd9be48bea2ae660365007798b66d)
+
+### Excluded behavior
+
+- [51511733](https://github.com/pingdotgg/t3code/commit/5151173328bcd9be48bea2ae660365007798b66d) — HOLD Nitro offline/cache/outbox architecture. Fork lacks durable document storage prerequisite and currently has OS-clearable cache; require safe unsent attachment/draft migration, fresh paired identity/thread/model/dispatch state and revoked-permission checks before reconnect dispatch, replay same IDs on ambiguous receipt, edit/delete/cancel and Android/iOS cold/reconnect tests. No offline send or cache behavior imported.
+
+One upstream commit accounted for: held.
+
+## Range 147: 51511733…6cf3c08c (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/5151173328bcd9be48bea2ae660365007798b66d...6cf3c08c303b8a4b45d8b7ed6163214372f095e1)
+
+### Excluded behavior
+
+- [6cf3c08c](https://github.com/pingdotgg/t3code/commit/6cf3c08c303b8a4b45d8b7ed6163214372f095e1) — HOLD cross-client host yield scheduling and cache/registry lifecycle; fork existing cancellable timer differs, upstream default callback drops cancellation cleanup and depends on held offline runtime. Require scheduling/interrupt/backpressure and platform proof; preserve current adapters.
+
+One upstream commit accounted for: held.
+
+## Range 148: 6cf3c08c…a40064dc (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/6cf3c08c303b8a4b45d8b7ed6163214372f095e1...a40064dc191042adbffa1fd0059c1aad5ce6294f)
+
+### Integrated behavior
+
+- [a40064dc](https://github.com/pingdotgg/t3code/commit/a40064dc191042adbffa1fd0059c1aad5ce6294f) — Narrow Bitbucket Cloud download page recognition by adding get to the existing strict file-page allowlist, preserving reserved name, encoded path, .git, custom host, credentials and port validation; regression covers positive and negative variants.
+
+One upstream commit accounted for: integrated.
+
+## Range 149: a40064dc…cd089581 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/a40064dc191042adbffa1fd0059c1aad5ce6294f...cd089581355c8c17ce16c63e373d3d37c2560c70)
+
+### Excluded behavior
+
+- [cd089581](https://github.com/pingdotgg/t3code/commit/cd089581355c8c17ce16c63e373d3d37c2560c70) — HOLD Captain thread usage list change; Captain contract/panel implementations absent and Captains remain expressly held. Preserve existing thread ownership/visibility and no hidden feature placeholder.
+
+One upstream commit accounted for: held.
+
+## Range 150: cd089581…231b973f (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/cd089581355c8c17ce16c63e373d3d37c2560c70...231b973fa90b4a86553f529c77738fbb6105189b)
+
+### Integrated behavior
+
+- [231b973f](https://github.com/pingdotgg/t3code/commit/231b973fa90b4a86553f529c77738fbb6105189b) — Clamp negative ordered Markdown list markers to zero outside table cells; preserve current table numbering cap and citation/selection semantics. HOLD separate details-in-table serializer refactor (requires escaping/selection regression proof).
+
+One upstream commit accounted for: partially integrated; separate details-in-table refactor held.
+
+## Range 151: 231b973f…cc746692 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/231b973fa90b4a86553f529c77738fbb6105189b...cc746692a6fe23e90b0dd997c619d8f5e3e4e034)
+
+### Integrated behavior
+
+- [cc746692](https://github.com/pingdotgg/t3code/commit/cc746692a6fe23e90b0dd997c619d8f5e3e4e034) — Omit run-bound /compact user messages from thread find using the same existing compaction predicate as the timeline divider. Retain the fork render/cache/large segment implementation and existing empty embedded-result fallback; runless commands and prose remain visible.
+
+One upstream commit accounted for: integrated.
+
+## Range 152: cc746692…fafc34bb (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/cc746692a6fe23e90b0dd997c619d8f5e3e4e034...fafc34bbef16c63e28c2cf7af103893106a901c5)
+
+### Excluded behavior
+
+- [fafc34bb](https://github.com/pingdotgg/t3code/commit/fafc34bbef16c63e28c2cf7af103893106a901c5) — HOLD desktop terminal focus across pop-outs. New map keyed only by thread overwrites same-thread roots in separate documents; upstream test uses same window, cannot prove actual pop-out close/reparent and cross-realm element handling. Require isolated per-document request ordering, stale grants and canOperate checks, real pop-out lifecycle tests.
+
+One upstream commit accounted for: held.
+
+## Range 153: fafc34bb…911011a5 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/fafc34bbef16c63e28c2cf7af103893106a901c5...911011a5ee781f67aa33c114da9783ea4eb9282d)
+
+### Excluded behavior
+
+- [911011a5](https://github.com/pingdotgg/t3code/commit/911011a5ee781f67aa33c114da9783ea4eb9282d) — HOLD narrow sidebar/command palette global callbacks and hidden undo claims. Late async closure can affect a newly registered shell; a hidden operation notice can claim Cmd-Z over composer text undo. Require real narrow viewport dialog/sidebar lifecycle, cancel/route/window transitions and distinct text vs thread undo; preserve fork grouping/snooze/settle, window routing and custom actions.
+
+One upstream commit accounted for: held.
+
+## Range 154: 911011a5…4fc99760 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/911011a5ee781f67aa33c114da9783ea4eb9282d...4fc997601d5691524faeb09fb892b1883a439bdb)
+
+### Integrated behavior
+
+- [4fc99760](https://github.com/pingdotgg/t3code/commit/4fc997601d5691524faeb09fb892b1883a439bdb) — Use correct singular or plural for omitted findings; preserve prompt bound, untrusted-data warning, attachments and review scope.
+
+One upstream commit accounted for: integrated.
+
+## Range 155: 4fc99760…289bb210 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/4fc997601d5691524faeb09fb892b1883a439bdb...289bb2109ea70ed44f77df3ae6d824b2a965901b)
+
+### Excluded behavior
+
+- [289bb210](https://github.com/pingdotgg/t3code/commit/289bb2109ea70ed44f77df3ae6d824b2a965901b) — HOLD cross-client settings writer migration with broad shared queue/cache, Access/SourceControl/TelemetryExport, provider, MCP and star prompt rewiring; missing fork prerequisite modules and distinct requiredScope checks. Require mixed rapid writes/stale echoes, disconnect/reconnect identity, revocation while queued, inheritance/override clear and older-server fields; no telemetry/star activation. All affected paths unchanged except previously integrated independent behavior.
+
+One upstream commit accounted for: held.
+
+## Range 156: 289bb210…555a8e87 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/289bb2109ea70ed44f77df3ae6d824b2a965901b...555a8e87f384c9e7a3e83ee7efda4acb261b12b7)
+
+### Integrated behavior
+
+- [555a8e87](https://github.com/pingdotgg/t3code/commit/555a8e87f384c9e7a3e83ee7efda4acb261b12b7) — Show managed-policy startup refusal in desktop recovery UI even after visible boot. Keep policy enforcement, retry behavior, backend startup and user permissions unchanged.
+
+One upstream commit accounted for: integrated.
+
+## Range 157: 555a8e87…d0468d4a (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/555a8e87f384c9e7a3e83ee7efda4acb261b12b7...d0468d4a3c6892d80bd66203d9429ea688f61fab)
+
+### Integrated behavior
+
+- [d0468d4a](https://github.com/pingdotgg/t3code/commit/d0468d4a3c6892d80bd66203d9429ea688f61fab) — Narrow Forgejo pasted local checkout commands parser: derive PR number without executing flags, reject unknown/repository overrides and extra refs, preserve strict fork URL/repo fallback, mounted host/port, project authorization and bare-number semantics.
+
+One upstream commit accounted for: integrated.
+
+R147/R155 footprint accounting: eight upstream paths disappeared at this pin. Five existing fork files are retained byte-for-byte; three files were already absent from fork main. Retire only their 868 now-inapplicable upstream-owned baseline lines, without removing any fork source or test. The broad host-yield and settings migration remains held.

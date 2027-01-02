@@ -28,7 +28,7 @@ const REPOSITORY_PAGE_PATH = /^\/([^/]+\/[^/]+)\/(?:src|pull-requests|commits)\/
 const CLOUD_PAGE_PATH =
   /^\/(?![^/]+\/workspace\/pull-requests\/?$)([^/]+\/[^/]+)\/(?:(?:src|pull-requests|commits|branch|branches|pipelines|deployments|jira|admin)(?:\/|$)|(?:addon\/pipelines\/home|downloads)\/?$)/u;
 // New file-page routes are restricted to ordinary Cloud repository slugs.
-const CLOUD_FILE_PAGE_PATH = /^\/([^/]+\/[^/]+)\/(?:raw|annotate|history-node|diff)(?:\/|$)/u;
+const CLOUD_FILE_PAGE_PATH = /^\/([^/]+\/[^/]+)\/(?:raw|get|annotate|history-node|diff)(?:\/|$)/u;
 // The repository's own page, which a README heading's link opens with a fragment.
 const CLOUD_REPOSITORY_HOME_PATH = /^\/([^/]+\/[^/]+)\/?$/u;
 const CLOUD_HOME_RESERVED = new Set([

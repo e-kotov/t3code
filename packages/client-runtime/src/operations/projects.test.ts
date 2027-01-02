@@ -415,6 +415,11 @@ describe("add project shared logic", () => {
   });
 
   it.each([
+    ["https://bitbucket.org/workspace/repo/get/main.zip", "https://bitbucket.org/workspace/repo"],
+    [
+      "https://alice:example@bitbucket.org:8443/workspace/repo/get/main.zip",
+      "https://alice:example@bitbucket.org:8443/workspace/repo",
+    ],
     [
       "https://bitbucket.org/workspace/repo/raw/main/README.md",
       "https://bitbucket.org/workspace/repo",
@@ -448,6 +453,11 @@ describe("add project shared logic", () => {
     "https://bitbucket.org/workspace/repo.git/raw/main",
     "https://bitbucket.org/workspace/repo/raw-extra",
     "https://bitbucket.example.test/workspace/repo/raw/main",
+    "https://bitbucket.org/Account/settings/get/main.zip",
+    "https://bitbucket.org/workspace/repo%2Fother/get/main.zip",
+    "https://bitbucket.org/workspace/repo.git/get/main.zip",
+    "https://bitbucket.org/workspace/repo/get-extra",
+    "https://bitbucket.example.test/workspace/repo/get/main.zip",
   ])("does not claim unrelated Bitbucket file page %s", (url) => {
     expect(normalizePastedCloneUrl(url)).toBe(url);
   });
