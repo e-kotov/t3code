@@ -893,6 +893,8 @@ export const make = Effect.gen(function* () {
         json_extract(threads.payload_json, '$.pinnedAt') AS "pinnedAt"
       FROM orchestration_v2_projection_threads AS threads
       WHERE threads.thread_id IN (SELECT value FROM json_each(${threadIds}))
+        -- Ranking drops hits without a row, so malformed JSON hides only that thread.
+        AND json_valid(threads.payload_json)
     `,
   });
 
@@ -909,8 +911,8 @@ export const make = Effect.gen(function* () {
     `,
   });
 
-  // One multi-path extract returns the scored fields in decodeTitleCandidateFields order. A
-  // payload that is not JSON yields NULL, which fails to decode as the whole payload did.
+  // One multi-path extract returns the scored fields in decodeTitleCandidateFields order.
+  // Leave syntactically malformed payloads out; retain the CASE guard on the extraction.
   const titleCandidates = SqlSchema.findAll({
     Request: Schema.Struct({ projectId: Schema.NullOr(ProjectId) }),
     Result: TitleCandidateRow,
@@ -928,6 +930,7 @@ export const make = Effect.gen(function* () {
       INNER JOIN projection_projects AS projects
         ON projects.project_id = threads.project_id
       WHERE ${searchableThreadCondition(sql, "threads")}
+        AND json_valid(threads.payload_json)
         AND projects.deleted_at IS NULL
         ${projectId === null ? sql`` : sql`AND threads.project_id = ${projectId}`}
     `,

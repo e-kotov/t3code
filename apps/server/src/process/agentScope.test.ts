@@ -45,7 +45,12 @@ const withFakeSystemd = <A, E>(
     readonly oomdKills: Set<string>;
     readonly stateDir: string;
     readonly cgroupRoot: string;
-    readonly memory: { total: number; swapKb: number };
+    readonly memory: {
+      total: number;
+      swapKb: number | string;
+      freeSwapKb: number | string | null;
+      unreadable: boolean;
+    };
   }) => Effect.Effect<A, E>,
   // A user manager older than systemd 253 rejects OOMPolicy on scopes.
   {
@@ -75,7 +80,17 @@ const withFakeSystemd = <A, E>(
     const timingOutVerbs = new Set<string>();
     let bodyDone = false;
     const oomdKills = new Set<string>();
-    const memory = { total: 16 * GiB, swapKb: 2 * 1024 ** 2 };
+    const memory: {
+      total: number;
+      swapKb: number | string;
+      freeSwapKb: number | string | null;
+      unreadable: boolean;
+    } = {
+      total: 16 * GiB,
+      swapKb: 2 * 1024 ** 2,
+      freeSwapKb: 2 * 1024 ** 2,
+      unreadable: false,
+    };
     const output = (stdout: string, code = 0): ProcessRunner.ProcessRunOutput => ({
       stdout,
       stderr: "",
@@ -138,13 +153,17 @@ const withFakeSystemd = <A, E>(
         ...fileSystem,
         // Synchronous, so TestClock.adjust runs a stop from its sleep to its next one.
         readFileString: (path) =>
-          Effect.sync(() => {
-            if (path === "/proc/meminfo") {
-              return `MemTotal:       16384 kB\nSwapTotal:      ${memory.swapKb} kB\n`;
-            }
-            const target = path.replace("/sys/fs/cgroup", cgroupRoot);
-            return NodeFS.existsSync(target) ? NodeFS.readFileSync(target, "utf8") : "";
-          }),
+          Effect.suspend(() =>
+            path === "/proc/meminfo" && memory.unreadable
+              ? fileSystem.readFileString(NodePath.join(bin, "missing-meminfo"))
+              : Effect.sync(() => {
+                  if (path === "/proc/meminfo") {
+                    return `MemTotal:       16384 kB\nSwapTotal:      ${memory.swapKb} kB\n${memory.freeSwapKb === null ? "" : `SwapFree:       ${memory.freeSwapKb} kB\n`}`;
+                  }
+                  const target = path.replace("/sys/fs/cgroup", cgroupRoot);
+                  return NodeFS.existsSync(target) ? NodeFS.readFileSync(target, "utf8") : "";
+                }),
+          ),
         readDirectory: (path, options) =>
           fileSystem.readDirectory(path.replace("/sys/fs/cgroup", cgroupRoot), options),
         writeFileString: (path, data, options) =>
@@ -510,6 +529,77 @@ describe("AgentScope service", () => {
         expect(memoryLimits().at(-1)).toEqual(["MemoryHigh=infinity", `MemoryMax=${18 * GiB}`]);
       }),
     ),
+  );
+
+  it.effect(
+    "lifts only the soft memory throttle when swap is full and restores it after refill",
+    () =>
+      withFakeSystemd(({ scope, calls, failingVerbs, memory }) =>
+        Effect.gen(function* () {
+          const launch = scope.wrap({ command: "agent", args: [], name: "t", threadId: "a" });
+          const memoryLimits = () =>
+            calls
+              .filter(
+                ([, verb, , slice]) =>
+                  verb === "set-property" && slice === "app-t3code-agents.slice",
+              )
+              .map((args) => args.slice(4));
+          const throttled = [`MemoryHigh=${10 * GiB}`, `MemoryMax=${12 * GiB}`];
+          const unthrottled = ["MemoryHigh=infinity", `MemoryMax=${12 * GiB}`];
+          memory.swapKb = 1000;
+          memory.freeSwapKb = 51;
+          yield* launch;
+          expect(memoryLimits()).toEqual([throttled]);
+
+          memory.freeSwapKb = 50;
+          failingVerbs.add("set-property");
+          yield* launch;
+          failingVerbs.delete("set-property");
+          yield* launch;
+          memory.freeSwapKb = 0;
+          yield* launch;
+          expect(memoryLimits()).toEqual([throttled, unthrottled, unthrottled]);
+
+          memory.freeSwapKb = 51;
+          yield* launch;
+          expect(memoryLimits().at(-1)).toEqual(throttled);
+
+          memory.freeSwapKb = 0;
+          yield* launch;
+          expect(memoryLimits().at(-1)).toEqual(unthrottled);
+          memory.freeSwapKb = null;
+          yield* launch;
+          expect(memoryLimits().at(-1)).toEqual(throttled);
+
+          memory.freeSwapKb = 0;
+          yield* launch;
+          memory.freeSwapKb = "invalid";
+          yield* launch;
+          expect(memoryLimits().at(-1)).toEqual(throttled);
+
+          memory.freeSwapKb = 0;
+          yield* launch;
+          memory.swapKb = "invalid";
+          yield* launch;
+          expect(memoryLimits().at(-1)).toEqual(throttled);
+
+          memory.swapKb = 1000;
+          yield* launch;
+          expect(memoryLimits().at(-1)).toEqual(unthrottled);
+          memory.unreadable = true;
+          yield* launch;
+          expect(memoryLimits().at(-1)).toEqual(throttled);
+
+          memory.unreadable = false;
+          memory.swapKb = 0;
+          memory.freeSwapKb = null;
+          yield* launch;
+          expect(memoryLimits().at(-1)).toEqual(unthrottled);
+          expect(memoryLimits().every((limits) => limits[1] === `MemoryMax=${12 * GiB}`)).toBe(
+            true,
+          );
+        }),
+      ),
   );
 
   it.effect("stops agents a killed server left before startup completes", () =>
