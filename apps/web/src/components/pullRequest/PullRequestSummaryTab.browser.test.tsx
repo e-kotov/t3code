@@ -231,7 +231,7 @@ it("hides the collapse button when filtering expanded conversations to one page"
   const comments = Array.from({ length: 12 }, (_, index) => ({
     id: `filter-${index}`,
     kind: "issue-comment" as const,
-    author: index < 10 ? detail.author : { ...detail.author, login: "reviewer[bot]", isBot: true },
+    author: index < 10 ? detail.author : { login: "bot", name: null, avatarUrl: null, isBot: true },
     body: `Filtered conversation ${index}`,
     createdAt: new Date(Date.UTC(2026, 8, 1, 0, index)).toISOString(),
     url: null,
