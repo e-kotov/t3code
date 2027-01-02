@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { nextLocalHour, scheduleTimeZoneLabel } from "./scheduledTaskTimeZone.ts";
 
@@ -27,6 +27,26 @@ describe("nextLocalHour", () => {
 });
 
 describe("scheduleTimeZoneLabel", () => {
+  it("keeps GMT offsets when Hermes emits the zone name in several parts", () => {
+    const parts = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts").mockReturnValue([
+      { type: "day", value: "2" },
+      { type: "literal", value: ", " },
+      { type: "timeZoneName", value: "GMT" },
+      { type: "literal", value: "+" },
+      { type: "literal", value: "1" },
+    ]);
+    try {
+      expect(scheduleTimeZoneLabel("Europe/Berlin", "2027-01-02T12:00:00Z")).toBe("GMT+1");
+    } finally {
+      parts.mockRestore();
+    }
+  });
+
+  it("preserves UTC and rejects an unknown zone", () => {
+    expect(scheduleTimeZoneLabel("UTC")).toBe("UTC");
+    expect(scheduleTimeZoneLabel("Invalid/Zone")).toBeUndefined();
+  });
+
   it("labels each run with its own seasonal offset and falls back to the generic name", () => {
     const zone = "America/Los_Angeles";
     expect(scheduleTimeZoneLabel(zone, "2026-01-15T17:00:00Z")).toBe("PST");
