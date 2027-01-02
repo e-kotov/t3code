@@ -7590,3 +7590,59 @@ One upstream commit accounted for: held.
 - [af1335cd](https://github.com/pingdotgg/t3code/commit/af1335cdd4aa8b1047366b0d01c7500dd13c8ed2) — Exact pure capture-config edit finds the newline inside existing Hyprland/Lua ranges, rather than consuming the following blank line. Preserve unrelated lines/whitespace, CRLF, multiple captures, final line without newline and Niri inline/sibling structure. Exact-string tests fail before fix and pass after. No change to native capture, permissions, routing or real configuration.
 
 One upstream commit accounted for: integrated.
+
+## Range 213: af1335cd…0e8cc16d (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/af1335cdd4aa8b1047366b0d01c7500dd13c8ed2...0e8cc16d4eb6b8f2c4acf897d42fe7b04ba748bd)
+
+### Excluded behavior
+
+- [0e8cc16d](https://github.com/pingdotgg/t3code/commit/0e8cc16d4eb6b8f2c4acf897d42fe7b04ba748bd) — HOLD all 23 mixed-environment mobile auto-settle/maintenance and shared writer paths. The fork lacks the held 289bb210 shared settings queue/cache prerequisite and has independent RN/Nitro scoped writers with explicit write/managed/pending checks and synchronization. Optimistic timed expiry, old-response equality and detached Access timer cannot establish authority under delayed/offline/reconnect/revoke/ABA or prior echoes. Removing existing explanatory/sync controls without a coherent fork plan could overwrite mixed settings with first target. Require two-client parity using per-target plan/writer and explicit selected machines, dispatch-time permission and managed-policy checks, mixed null/days/project overrides, partial/refused/offline/older server, revocation during queue, stale echo/restart and no Access/telemetry expansion. Keep current auto-settle and maintenance behavior and existing settings policy.
+
+- Exact equivalent: ListToggleRow.tsx already removed the same oneLine prop in the fork, and the final upstream blob is byte-identical (`7eea74062fa9992abd4e90faeb2868d60babd9ee`). No source change; retire only the obsolete one-line allowance.
+
+One upstream commit accounted for: held.
+
+## Range 214: 0e8cc16d…2b4bcdd3 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/0e8cc16d4eb6b8f2c4acf897d42fe7b04ba748bd...2b4bcdd35cdb4ba316c5ec0e6b2b26783dbdaa34)
+
+### Excluded behavior
+
+- [2b4bcdd3](https://github.com/pingdotgg/t3code/commit/2b4bcdd35cdb4ba316c5ec0e6b2b26783dbdaa34) — HOLD all nine project script/provider/scoped-writer paths. Required shared settingsWriter and scoped server/writer modules absent due prior holds. Fork uses local per-environment queue, fresh scope checks, authoritative acknowledged settings vs pending display overlay, managed-policy and partial-save reporting. Upstream withSavedScript can resurrect a deleted queued action and pre-lock ID allocation can overwrite concurrent adds/shortcut claims. Require coherent existing fork dispatch-time writer/replan across all entry paths, stale or disconnected replan rejection, fresh per-environment/project scope/capability/managed policy and current acknowledged state (never pending overlay as authority), ID allocation under lock, no resurrection, role/shortcut uniqueness, partial failure and concurrent chat/settings/provider/background refresh, stale server echo and revoked-scope/machine isolation regressions. Preserve existing settings and action behavior.
+
+One upstream commit accounted for: held.
+
+## Range 215: 2b4bcdd3…fc1c026a (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/2b4bcdd35cdb4ba316c5ec0e6b2b26783dbdaa34...fc1c026a365d5f88e52f46df581708a471a2878a)
+
+### Excluded behavior
+
+- [fc1c026a](https://github.com/pingdotgg/t3code/commit/fc1c026a365d5f88e52f46df581708a471a2878a) — HOLD multi-environment mobile guest links/workflows Labs and shared settings UI/writer changes across all 34 paths. Fork-public Boring sidebar, group color, Fold updates and Nitro Fast Worktree Checkout would be removed/replaced; missing held scoped settings writer and target helpers. Require explicit selected environments, per-target current capability/connect-account/policy checks, managed/offline/guest scope handling, dispatch revalidation, partial/refused writes, preserving public fork controls and held Captains. Shared deletion confirmation also held: misleading wider permanent deletion wording does not describe the fork's retained messages/answers and long tool input/output from before compaction (2d/size guard). Require precise retention wording and target-bound confirmation with cancel/revocation/scope change/offline tests. No source or translations changed.
+
+One upstream commit accounted for: held.
+
+## Range 216: fc1c026a…bf6b69ea (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/fc1c026a365d5f88e52f46df581708a471a2878a...bf6b69eaf8b1f7e5b588934a0e3a85a60df0eb3e)
+
+### Integrated behavior
+
+- [bf6b69ea](https://github.com/pingdotgg/t3code/commit/bf6b69eaf8b1f7e5b588934a0e3a85a60df0eb3e) — Display-only grouping of verified canonical public GitHub issues. Require tracker, row host, ASCII owner/repo, anchored HTTPS issues route, matching scope and string key, positive safe integer. Keep first original row, environment/project, order and saved-list/filter behavior. Other hosts/providers, malformed/mismatched rows, port, userinfo, escapes and opaque suffixes retain exact URL spelling.
+
+### Excluded behavior
+
+- HOLD blanket whole-URL lowercasing across providers and scopes; no cache, continuation, routing, action or permission changes.
+
+One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 217: bf6b69ea…cf6b765b (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/bf6b69eaf8b1f7e5b588934a0e3a85a60df0eb3e...cf6b765b2df0cf5048486d39cf8769c5257920aa)
+
+### Excluded behavior
+
+- [cf6b765b](https://github.com/pingdotgg/t3code/commit/cf6b765b2df0cf5048486d39cf8769c5257920aa) — HOLD Nitro send-time worktree repository filtering as written. Existing helper distinguishes explicit empty/default and drops removed repositories when choices are known; choice query can expose cached prior rows on waiting/failure/offline, so upstream may silently discard valid selection from stale snapshot. Require authoritative successful nonwaiting same-environment/project repository result, only current nonreference worktree launch, unknown/loading/failed/offline preserves original, persisted draft/share/attachment and outbox rollback unchanged. Test removed/surviving/all removed/default, stale/same-ID cross-machine, local/reference/scratch, and enqueue failure. RN's existing path remains unchanged.
+
+One upstream commit accounted for: held.

@@ -241,6 +241,29 @@ export function issueOrder(sort: IssueListSort) {
 const issueScopeKey = ({ host, scope }: Pick<IssueScopeRef, "host" | "scope">) =>
   `${host} ${scope}`.toLowerCase();
 
+/** Display dedup only: public GitHub owner/repository spellings are case-insensitive. */
+function issueListUrlKey(entry: IssueListEntry): string {
+  if (entry.tracker === "github" && entry.host.toLowerCase() === "github.com") {
+    const match =
+      /^https:\/\/([^/]+)\/([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)\/issues\/([1-9]\d*)$/u.exec(
+        entry.url,
+      );
+    if (match && match[0] === entry.url) {
+      const [, host, owner, repository, number] = match;
+      if (
+        host?.toLowerCase() === "github.com" &&
+        repository !== "." &&
+        repository !== ".." &&
+        `${owner}/${repository}`.toLowerCase() === entry.scope.toLowerCase() &&
+        Number.isSafeInteger(Number(number)) &&
+        number === entry.key
+      )
+        return `github:${entry.url.toLowerCase()}`;
+    }
+  }
+  return `raw:${entry.url}`;
+}
+
 export function groupIssues(
   held: ReadonlyMap<EnvironmentId, HeldIssuePage>,
   query: string,
@@ -288,8 +311,9 @@ export function groupIssues(
       )
         continue;
       // Environments holding the same repository answer the same issue; the first one keeps it.
-      if (listed.has(entry.url)) continue;
-      listed.add(entry.url);
+      const urlKey = issueListUrlKey(entry);
+      if (listed.has(urlKey)) continue;
+      listed.add(urlKey);
       group.rows.push({ ...entry, environmentId });
     }
     for (const error of page.errors) {
