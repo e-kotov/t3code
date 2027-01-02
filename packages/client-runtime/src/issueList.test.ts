@@ -329,6 +329,66 @@ describe("groupIssues", () => {
     expect(group!.rows.map((row) => row.displayKey)).toEqual(["#1", "#2"]);
   });
 
+  it("deduplicates only verified public GitHub issue paths and preserves the first routing row", () => {
+    const canonical = entry({ key: "7" });
+    const upper = entry({
+      key: "7",
+      scope: "Acme/API",
+      url: "https://GITHUB.COM/Acme/API/issues/7",
+      projectId: "other" as ProjectId,
+    });
+    const peer = "env-2" as EnvironmentId;
+    for (const [first, second] of [
+      [canonical, upper],
+      [upper, canonical],
+    ] as const) {
+      const held = holdIssuePages(
+        [
+          [environmentId, answer({ trackers: [github], entries: [first] })],
+          [peer, answer({ trackers: [github], entries: [second] })],
+        ],
+        new Map(),
+      );
+      expect(groupIssues(held, "", [])[0]!.rows).toEqual([{ ...first, environmentId }]);
+    }
+    const custom = { ...github, host: "git.example" };
+    const linear = { ...github, tracker: IssueTrackerKind.make("linear") };
+    const distinct = [
+      entry({ key: "8" }),
+      entry({ key: "8", url: upper.url }),
+      entry({ key: "7", scope: "other/api", url: upper.url }),
+      entry({ key: "7", scope: "other/api", url: "https://github.com/other/api/issues/7" }),
+      entry({ key: "7", url: `${upper.url}?token=AbC` }),
+      entry({ key: "7", url: `${upper.url}?token=abc` }),
+      entry({ key: "7", url: `${upper.url}#Comment` }),
+      entry({ key: "7", url: `${upper.url}#comment` }),
+      entry({ key: "7", url: `${upper.url}/` }),
+      entry({ key: "7", url: `${upper.url}\n` }),
+      entry({ key: "7", url: upper.url.replace("GITHUB.COM", "GITHUB.COM:443") }),
+      entry({ key: "7", url: upper.url.replace("GITHUB.COM", "user@GITHUB.COM") }),
+      entry({ key: "7", url: upper.url.replace("Acme", "%41cme") }),
+      entry({ key: "7", host: custom.host, url: "https://git.example/Acme/API/issues/7" }),
+      entry({ key: "7", host: custom.host, url: "https://git.example/acme/api/issues/7" }),
+      entry({ key: "7", tracker: linear.tracker, url: canonical.url }),
+      entry({ key: "7", tracker: linear.tracker, url: "https://github.com/ACME/API/issues/7" }),
+    ];
+    // The existing exact-URL behavior also deduplicates raw identical URLs.
+    const expected = distinct.filter(
+      (row, i) => distinct.findIndex((other) => other.url === row.url) === i,
+    );
+    const held = holdIssuePages(
+      [
+        [environmentId, answer({ trackers: [github], entries: [canonical] })],
+        [peer, answer({ trackers: [github, custom, linear], entries: [upper, ...distinct] })],
+      ],
+      new Map(),
+    );
+    const rows = groupIssues(held, "", []).flatMap((group) => group.rows);
+    expect(rows).toHaveLength(expected.length + 1);
+    expect(rows).toContainEqual({ ...canonical, environmentId });
+    for (const row of expected) expect(rows).toContainEqual({ ...row, environmentId: peer });
+  });
+
   it("takes from a saved list only what no other environment has answered", () => {
     const own = { scope: "acme/own", url: "https://github.com/acme/own/issues/5" };
     const saved = {
