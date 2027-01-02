@@ -23,6 +23,7 @@ import type * as SourceControlHost from "@t3tools/source-control-core/server/Sou
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 
 import * as BitbucketApi from "./BitbucketApi.ts";
+import * as BitbucketSourceControlProvider from "./BitbucketSourceControlProvider.ts";
 
 type HostGit = SourceControlHost.SourceControlHost["Service"]["git"];
 
@@ -931,6 +932,14 @@ it.effect("prefers credentials saved in settings over the environment, without a
       bitbucket.listPullRequests({ cwd: "/repo", headSelector: "feature", state: "open" }),
     );
     assert.strictEqual(error._tag, "SettingsSecretUnresolvedError");
+    const provider = yield* BitbucketSourceControlProvider.make;
+    const wrapped = yield* Effect.flip(
+      provider.listChangeRequests({ cwd: "/repo", headSelector: "feature", state: "open" }),
+    );
+    assert.strictEqual(wrapped.reason, "unauthenticated");
+    assert.include(wrapped.detail, "secret provider");
+    assert.notInclude(wrapped.detail, "vault");
+    assert.notInclude(wrapped.detail, "bb#token");
     assert.strictEqual(execute.mock.calls.length, requests);
   }).pipe(Effect.provide(layer));
 });
@@ -1332,3 +1341,109 @@ it.effect("pauses background reads after an authenticated 429 until retry-after 
     yield* lookup;
   }).pipe(Effect.provide(layer));
 });
+
+it.effect.each([
+  "listChangeRequests",
+  "getChangeRequest",
+  "createChangeRequest",
+  "getRepositoryCloneUrls",
+  "createRepository",
+  "getDefaultBranch",
+  "checkoutChangeRequest",
+] as const)("%s gives safe distinct diagnostics for HTTP refusals", (operation) =>
+  Effect.gen(function* () {
+    const statuses = [401, 403, 429, 404, 500];
+    const errors = yield* Effect.forEach(statuses, (status) =>
+      Effect.gen(function* () {
+        const provider = yield* BitbucketSourceControlProvider.make;
+        const cwd = "/synthetic-private-cwd";
+        const repository = "pingdotgg/t3code";
+        switch (operation) {
+          case "listChangeRequests":
+            return yield* Effect.flip(
+              provider.listChangeRequests({ cwd, headSelector: "feature", state: "open" }),
+            );
+          case "getChangeRequest":
+            return yield* Effect.flip(provider.getChangeRequest({ cwd, reference: "42" }));
+          case "createChangeRequest": {
+            const fileSystem = yield* FileSystem.FileSystem;
+            const bodyFile = yield* fileSystem.makeTempFileScoped({
+              prefix: "synthetic-private-body-",
+            });
+            return yield* Effect.flip(
+              provider.createChangeRequest({
+                cwd,
+                baseRefName: "main",
+                headSelector: "feature",
+                title: "Title",
+                bodyFile,
+              }),
+            );
+          }
+          case "getRepositoryCloneUrls":
+            return yield* Effect.flip(provider.getRepositoryCloneUrls({ cwd, repository }));
+          case "createRepository":
+            return yield* Effect.flip(
+              provider.createRepository({ cwd, repository, visibility: "private" }),
+            );
+          case "getDefaultBranch":
+            return yield* Effect.flip(provider.getDefaultBranch({ cwd }));
+          case "checkoutChangeRequest":
+            return yield* Effect.flip(provider.checkoutChangeRequest({ cwd, reference: "42" }));
+        }
+      }).pipe(
+        Effect.provide(
+          makeLayer({ response: () => new Response("synthetic-secret-response-body", { status }) })
+            .layer,
+        ),
+      ),
+    );
+    assert.deepStrictEqual(
+      errors.map((error) => error.reason),
+      ["unauthenticated", "forbidden", "rate-limited", "not-found", undefined],
+    );
+    assert.strictEqual(new Set(errors.map((error) => error.detail)).size, statuses.length);
+    for (const error of errors) {
+      assert.notInclude(error.detail, "synthetic-secret-response-body");
+      assert.notInclude(error.detail, "synthetic-private-cwd");
+      assert.notInclude(error.detail, "synthetic-private-body");
+    }
+  }),
+);
+
+it.effect("does not expose local body paths or rejected redirect URLs in provider detail", () =>
+  Effect.gen(function* () {
+    const provider = yield* BitbucketSourceControlProvider.make;
+    const cwd = "/synthetic-private-cwd";
+    const body = yield* Effect.flip(
+      provider.createChangeRequest({
+        cwd,
+        baseRefName: "main",
+        headSelector: "feature",
+        title: "Title",
+        bodyFile: "/synthetic-private-missing-body",
+      }),
+    );
+    assert.strictEqual(body.detail, "Failed to create change request.");
+    const redirected = yield* Effect.flip(
+      provider.listChangeRequests({ cwd, headSelector: "feature", state: "open" }),
+    );
+    assert.strictEqual(redirected.detail, "Bitbucket returned HTTP 302.");
+    assert.notInclude(redirected.detail, "synthetic-token");
+    assert.notInclude(redirected.detail, "attacker.example");
+    assert.notInclude(redirected.detail, "synthetic-secret");
+  }).pipe(
+    Effect.provide(
+      makeLayer({
+        response: () =>
+          new Response(null, {
+            status: 302,
+            headers: {
+              location:
+                "https://synthetic-user:synthetic-token@attacker.example/private?secret=synthetic-secret",
+            },
+          }),
+      }).layer,
+    ),
+  ),
+);

@@ -83,6 +83,25 @@ describe("scheduleDraftForTask", () => {
 });
 
 describe("scheduleFromDraft", () => {
+  it("accepts localized webhook integers but rejects fractions and out-of-range values", () => {
+    const draft = { ...DEFAULT_SCHEDULE, mode: "webhook" as const };
+    for (const [maxDeliveryAgeMinutes, coalesceWindowSeconds] of [
+      ["۱۲", "۲۴۰"],
+      ["١٢", "٢٤٠"],
+    ] as const) {
+      expect(
+        scheduleFromDraft({ ...draft, maxDeliveryAgeMinutes, coalesceWindowSeconds }),
+      ).toMatchObject({
+        maxDeliveryAgeMinutes: 12,
+        dedupe: { coalesceWindowSeconds: 240 },
+      });
+    }
+    for (const coalesceWindowSeconds of ["۹", "۳۶۰۱", "۱٫۵"]) {
+      expect(scheduleFromDraft({ ...draft, coalesceWindowSeconds })).toBeNull();
+    }
+    expect(scheduleFromDraft({ ...draft, maxDeliveryAgeMinutes: "۱٫۵" })).toBeNull();
+  });
+
   it("rejects an empty day selection rather than silently scheduling every day", () => {
     expect(scheduleFromDraft({ ...DEFAULT_SCHEDULE, weekdays: [] })).toBeNull();
   });
@@ -90,6 +109,8 @@ describe("scheduleFromDraft", () => {
   it.each([
     ["1.5", 90_000],
     ["2,5", 150_000],
+    ["۲٫۵", 150_000],
+    ["٢٫٥", 150_000],
   ])("preserves a valid %s minute interval when saving", (intervalMinutes, everyMs) => {
     expect(scheduleFromDraft({ ...DEFAULT_SCHEDULE, mode: "interval", intervalMinutes })).toEqual({
       type: "interval",
