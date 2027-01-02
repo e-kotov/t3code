@@ -7010,3 +7010,63 @@ One upstream commit accounted for: integrated.
 One upstream commit accounted for: integrated.
 
 R147/R155 footprint accounting: eight upstream paths disappeared at this pin. Five existing fork files are retained byte-for-byte; three files were already absent from fork main. Retire only their 868 now-inapplicable upstream-owned baseline lines, without removing any fork source or test. The broad host-yield and settings migration remains held.
+
+## Range 158: d0468d4a…b9bbfdf0 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/d0468d4a3c6892d80bd66203d9429ea688f61fab...b9bbfdf03a86098e4304b9df9950f8ddf6e02a6f)
+
+### Integrated behavior
+
+- [b9bbfdf0](https://github.com/pingdotgg/t3code/commit/b9bbfdf03a86098e4304b9df9950f8ddf6e02a6f) — Classify .spec.md and other documentation extensions as documents rather than test files; keep real spec source tests, existing generated/mocks classification and fork fixtures.
+
+One upstream commit accounted for: integrated.
+
+## Range 159: b9bbfdf0…5d93b5d5 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/b9bbfdf03a86098e4304b9df9950f8ddf6e02a6f...5d93b5d5be685073c405daa1c562598e3fe6e645)
+
+### Integrated behavior
+
+- [5d93b5d5](https://github.com/pingdotgg/t3code/commit/5d93b5d5be685073c405daa1c562598e3fe6e645) — Treat Markdown delimiters within recognized HTML opening tags as literal text in the rich-text composer; keep existing syntax/offset mapping and literal escaping, and no HTML execution.
+
+One upstream commit accounted for: integrated.
+
+## Range 160: 5d93b5d5…adb58a9c (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/5d93b5d5be685073c405daa1c562598e3fe6e645...adb58a9cc18ea04374c3082042e489e57b8fc2fa)
+
+### Integrated behavior
+
+- [adb58a9c](https://github.com/pingdotgg/t3code/commit/adb58a9cc18ea04374c3082042e489e57b8fc2fa) — Use saved bounded text or other valid preview representation if a notebook chart exceeds the existing image length cap. Preserve notebook output/cell count, image/text limits, SVG/HTML rendering and sanitization, and reject oversized image when no fallback exists.
+
+One upstream commit accounted for: integrated.
+
+## Range 161: adb58a9c…2b5bfd84 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/adb58a9cc18ea04374c3082042e489e57b8fc2fa...2b5bfd84b093a88484cd1df8b2f0663c3c8904ea)
+
+### Integrated behavior
+
+- [2b5bfd84](https://github.com/pingdotgg/t3code/commit/2b5bfd84b093a88484cd1df8b2f0663c3c8904ea) — Clear stale pre-compaction per-message context breakdown and live usage dedup only on successful compaction, while keeping cumulative turn usage. Preserve fork cache HUD and policy evidence with independent last observed cache lifetime, reused only on a subsequent actual message report, never attributed to a context-only compaction summary. Test cached input/write totals, no stale context counts, and subsequent read-only cache lifetime.
+
+One upstream commit accounted for: integrated.
+
+## Range 162: 2b5bfd84…7eb9aefc (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/2b5bfd84b093a88484cd1df8b2f0663c3c8904ea...7eb9aefcbb616faea1bf356576ea28b2d35d41eb)
+
+### Excluded behavior
+
+- [7eb9aefc](https://github.com/pingdotgg/t3code/commit/7eb9aefcbb616faea1bf356576ea28b2d35d41eb) — HOLD Captains folded groups across thread activity; Captain thread panel and ownership/projection behavior remain explicitly held. Preserve ordinary sidebar grouping, no partial feature or fixtures introduced.
+
+One upstream commit accounted for: held.
+
+## Range 163: 7eb9aefc…bdf3825e (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/7eb9aefcbb616faea1bf356576ea28b2d35d41eb...bdf3825e3da19bddbf50c5b7c32d977eb5461fca)
+
+### Integrated behavior
+
+- [bdf3825e](https://github.com/pingdotgg/t3code/commit/bdf3825e3da19bddbf50c5b7c32d977eb5461fca) — Recognize skill triggers after full-width punctuation following a path. Preserve existing file/PR and path detection, currency guards, completed mention handling and command behavior.
+
+One upstream commit accounted for: integrated.

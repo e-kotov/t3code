@@ -84,7 +84,7 @@ it("reads the cache lifetime from writes that split out one-hour tokens and keep
   const report = (usage: Record<string, number>, promptCacheTtlMs?: number) =>
     withPiCacheUsage({}, usage, {
       turnInput: { modelSelection },
-      lastMessageUsage: promptCacheTtlMs === undefined ? undefined : { promptCacheTtlMs },
+      lastPromptCacheTtlMs: promptCacheTtlMs,
     });
   const cacheScopeKey = "pi:anthropic/claude-opus-5-6";
   const hour = 60 * 60_000;

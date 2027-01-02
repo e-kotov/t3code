@@ -18,7 +18,7 @@ export function withPiCacheUsage<Usage extends TokenUsage>(
   usage: unknown,
   turn: {
     readonly turnInput: { readonly modelSelection: ModelSelection };
-    readonly lastMessageUsage: TokenUsage | undefined;
+    readonly lastPromptCacheTtlMs: number | undefined;
   },
 ) {
   const { instanceId, model } = turn.turnInput.modelSelection;
@@ -30,7 +30,7 @@ export function withPiCacheUsage<Usage extends TokenUsage>(
       ? writtenForOneHour >= written
         ? ONE_HOUR_MS
         : FIVE_MINUTES_MS
-      : turn.lastMessageUsage?.promptCacheTtlMs;
+      : turn.lastPromptCacheTtlMs;
   return {
     ...report,
     cacheScopeKey: `${instanceId}:${model}`,

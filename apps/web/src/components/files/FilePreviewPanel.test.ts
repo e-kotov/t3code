@@ -151,6 +151,21 @@ describe("workspaceAssetResource", () => {
 describe("document preview contents", () => {
   const bytes = (text: string) => new TextEncoder().encode(text).buffer;
 
+  it("uses the saved text when a notebook chart exceeds the preview limit", () => {
+    const chart = "A".repeat(4 * 1024 * 1024 + 4);
+    const open = (fallback?: string) => {
+      const data = { "image/png": chart, "text/plain": fallback };
+      const cells = [
+        { cell_type: "code", source: "plot()", outputs: [{ output_type: "display_data", data }] },
+      ];
+      return openNotebook(bytes(JSON.stringify({ nbformat: 4, cells })));
+    };
+    expect(open("Sales by month")).toMatchObject({
+      cells: [{ outputs: [{ kind: "text", text: "Sales by month" }] }],
+    });
+    expect(() => open()).toThrow(expect.objectContaining({ code: "notebook-cell-too-large" }));
+  });
+
   it("renders RTF caps as scoped styling without changing the saved letters or escapes", () => {
     const result = openRtf(
       bytes(
