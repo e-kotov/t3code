@@ -7690,3 +7690,17 @@ One upstream commit accounted for: partial integration with explicit holds.
 - [25bdd9a2](https://github.com/pingdotgg/t3code/commit/25bdd9a27087978e1c494c15f34ad64a4610aafc) — Exact desktop preview annotation deselect refreshes controls only when first selection removed and style editor expanded; existing baseline restore, later selection unsaved input, last selection visibility and browser isolation unchanged. Real jsdom first and nonfirst removal via select/erase regression, baseline fails without fix. No native gesture, focus or permission changes.
 
 One upstream commit accounted for: integrated.
+
+## Range 222: 25bdd9a2…dfa2d46e (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/25bdd9a27087978e1c494c15f34ad64a4610aafc...dfa2d46eef4836422a2bc14cf47e78fd107dd78e)
+
+### Integrated behavior
+
+- [dfa2d46e](https://github.com/pingdotgg/t3code/commit/dfa2d46eef4836422a2bc14cf47e78fd107dd78e) — Exact Nitro project picker permits explicit All projects reset when selected project no longer appears and no groups selectable (existing reset handler, no automatic broadening). Shared scheduled-task timezone label collects split Hermes iOS GMT offset parts, preserving en-US formatter, UTC/DST and invalid handling; focused mock split GMT+1, UTC/invalid tests. Source branch checks for stale selection, no groups, and normal menu; native rendering not claimed.
+
+### Excluded behavior
+
+- HOLD remaining mobile scheduled-task editors, last-run navigation, external links, useGuardedDraft/useLeaveGuard global hold/reopen, cross-environment subscriptions and translations. Existing #402 exact environment/task identity and thread menus must remain; new links could replace dirty editor or surface cached unauthorized records without fresh scoped permission/session/generation checks. Require two-client dirty-edit cancellation/reopen, session and stale link handling, task revocation/offline/cross-machine, current run identity, deep link and native tests; no server or ownership changes.
+
+One upstream commit accounted for: partial integration with explicit holds.
