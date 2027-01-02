@@ -44,6 +44,8 @@ import {
   ForkScopeHeading,
   ForkScopeMachineRow,
   ProjectScopeRowIcon,
+  commitMachineScopeValue,
+  toggleHighlightedMachineScope,
   type ForkScopeOptions,
 } from "./forkScopePicker";
 import { matchesMachineScopeLabel } from "./sidebarMachineScope";
@@ -264,18 +266,7 @@ export function SidebarProjectScopeMenu({
           return;
         }
         if (!key) return;
-        const machine = forkScope.machineByKey.get(key);
-        if (machine) {
-          if (
-            machine.environmentId !== null &&
-            eventDetails.event instanceof MouseEvent &&
-            eventDetails.event.shiftKey
-          ) {
-            eventDetails.cancel();
-            forkScope.onToggle(machine.environmentId);
-          } else forkScope.onSet(machine.environmentId);
-          return;
-        }
+        if (commitMachineScopeValue(forkScope, key, eventDetails)) return;
         if (
           key !== ADD_PROJECT_SCOPE_ITEM_VALUE &&
           key !== ALL_PROJECTS_SCOPE_VALUE &&
@@ -373,11 +364,10 @@ export function SidebarProjectScopeMenu({
             }
             if (event.ctrlKey || event.altKey || event.metaKey) return;
             if (event.shiftKey && event.key === "Enter") {
-              const machine = scopeKey ? forkScope.machineByKey.get(scopeKey) : undefined;
-              if (!project && !machine?.environmentId) return;
+              if (toggleHighlightedMachineScope(forkScope, scopeKey, event)) return;
+              if (!project) return;
               event.preventDefault();
-              if (machine?.environmentId) forkScope.onToggle(machine.environmentId);
-              else if (project) onToggleProjectScopeKey(project.projectKey);
+              onToggleProjectScopeKey(project.projectKey);
               return;
             }
             if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {
