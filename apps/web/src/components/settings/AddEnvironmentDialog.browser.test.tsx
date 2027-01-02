@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     AsyncResult.success(undefined),
   ),
   refresh: () => {},
+  sshHosts: [] as DesktopDiscoveredSshHost[],
 }));
 
 vi.mock(import("../../state/use-atom-command"), async (original) => ({
@@ -30,7 +31,7 @@ vi.mock(import("~/connection/onboarding"), async (original) => ({
 vi.mock(import("~/state/query"), async (original) => ({
   ...(await original()),
   useEnvironmentQuery: (() => ({
-    data: [],
+    data: mocks.sshHosts,
     isPending: false,
     error: null,
     refresh: mocks.refresh,
@@ -46,6 +47,7 @@ vi.mock(import("~/state/server"), async (original) => ({
 }));
 
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DesktopDiscoveredSshHost } from "@t3tools/contracts/ipc";
 import type { AddEnvironmentPrefill } from "~/state/linkedThreadView";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 
@@ -70,6 +72,7 @@ function Owner({ prefill = null }: { readonly prefill?: AddEnvironmentPrefill | 
 function setup() {
   mocks.connectSshEnvironment.mockClear();
   mocks.connectPairing.mockClear();
+  mocks.sshHosts = [];
   return stubGlobal("desktopBridge", {});
 }
 
@@ -122,6 +125,55 @@ describe("AddEnvironmentDialog", () => {
 
     await vi.waitFor(() => expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce());
     expect(mocks.connectSshEnvironment.mock.calls[0]![0]).toMatchObject({
+      expectedEnvironmentId: vm,
+    });
+  });
+
+  it.each([
+    { source: "ssh-config", port: null, alias: "devbox", hostname: "devbox.example" },
+    { source: "known-hosts", port: null, alias: "devbox", hostname: "devbox.example" },
+    { source: "known-hosts", port: 2222, alias: "devbox", hostname: "devbox.example" },
+    { source: "known-hosts", port: 2222, alias: "::1", hostname: "::1" },
+  ] as const)(
+    "saves port $port for $alias picked from $source",
+    async ({ source, port, alias, hostname }) => {
+      using _bridge = setup();
+      using _resolve = stubGlobal("desktopBridge", {
+        resolveSshHost: async () => ({
+          alias,
+          hostname,
+          username: "dev",
+          port: 2201,
+        }),
+      });
+      mocks.sshHosts = [{ alias, hostname: alias, username: null, port, source }];
+      await using _screen = await render(<Owner />);
+      await openDialogOnSsh();
+      await userEvent.click(page.getByPlaceholder("Search hosts or type devbox"));
+      await userEvent.click(page.getByRole("option", { name: new RegExp(alias) }));
+
+      await vi.waitFor(() => expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce());
+      expect(mocks.connectSshEnvironment.mock.calls[0]![0]).toMatchObject({
+        target: { alias, hostname, username: "dev", port },
+      });
+    },
+  );
+
+  it("keeps an explicit manual port and the expected environment identity", async () => {
+    using _bridge = setup();
+    const vm = EnvironmentId.make("vm");
+    await using _screen = await render(
+      <Owner prefill={{ environmentId: vm, label: "vm", host: "vm.example.ts.net" }} />,
+    );
+    await userEvent.click(sshCard());
+    await userEvent.fill(page.getByPlaceholder("Search hosts or type devbox"), "devbox");
+    await userEvent.fill(page.getByPlaceholder("22"), "2202");
+    await userEvent.click(
+      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
+    );
+    await vi.waitFor(() => expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce());
+    expect(mocks.connectSshEnvironment.mock.calls[0]![0]).toMatchObject({
+      target: { alias: "devbox", port: 2202 },
       expectedEnvironmentId: vm,
     });
   });
