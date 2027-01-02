@@ -3,7 +3,7 @@ import type { PullRequestDetailView } from "@t3tools/contracts/pullRequest";
 import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 const state = vi.hoisted(() => ({
   update: vi.fn(),
@@ -222,6 +222,52 @@ it("keeps an unsaved comment when paging to recent conversations and back", asyn
   await edit();
   await expect.element(editor).toHaveValue("Comment 0");
   expect(state.update).not.toHaveBeenCalled();
+});
+
+it("hides the collapse button when filtering expanded conversations to one page", async () => {
+  setup();
+  const filterKey = "t3code:pull-request-comment-filter:v1";
+  localStorage.removeItem(filterKey);
+  const comments = Array.from({ length: 12 }, (_, index) => ({
+    id: `filter-${index}`,
+    kind: "issue-comment" as const,
+    author: index < 10 ? detail.author : { login: "bot", name: null, avatarUrl: null, isBot: true },
+    body: `Filtered conversation ${index}`,
+    createdAt: new Date(Date.UTC(2026, 8, 1, 0, index)).toISOString(),
+    url: null,
+    path: null,
+    reviewState: null,
+    canEdit: false,
+  }));
+  try {
+    await using screen = await render({
+      ...detail,
+      number: 119,
+      url: "https://github.com/owner/repo/pull/119",
+      comments,
+      commentCount: comments.length,
+    });
+    const showOlder = screen.getByRole("button", { name: /older conversation/ });
+    const collapse = screen.getByRole("button", { name: /Show only 10 recent/ });
+    const toggleBots = async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Filter comments" }));
+      await userEvent.click(page.getByRole("menuitemcheckbox", { name: "Bot comments" }));
+      await userEvent.keyboard("{Escape}");
+    };
+    await expect.element(showOlder).not.toBeInTheDocument();
+    await toggleBots();
+    await userEvent.click(showOlder);
+    await expect.element(collapse).toBeVisible();
+    await toggleBots();
+    await expect.element(collapse).not.toBeInTheDocument();
+    await expect.element(showOlder).not.toBeInTheDocument();
+    await toggleBots();
+    await expect.element(collapse).toBeVisible();
+    await userEvent.click(collapse);
+    await expect.element(showOlder).toBeVisible();
+  } finally {
+    localStorage.removeItem(filterKey);
+  }
 });
 
 it("shows placeholders, not zero reviewers and comments, until activity loads", async () => {

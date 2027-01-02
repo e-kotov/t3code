@@ -6580,3 +6580,63 @@ One upstream commit accounted for: held.
 - [1c5b4d83](https://github.com/pingdotgg/t3code/commit/1c5b4d839d829bd77399ddd55eba534b0b1fdae3) — HOLD. Captain-only exemption permits a settled captain to hear delegated results after quota expiry; the fork does not import Captains and separately retains request/run/provider/reset-specific recovery and settled-thread protections. Keep the existing ordinary delegated follow-up policy and quota autoresume unchanged. Do not create the absent Captain story as an isolated test.
 
 One upstream commit accounted for: held.
+
+## Range 116: 1c5b4d83…23156f6b (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/1c5b4d839d829bd77399ddd55eba534b0b1fdae3...23156f6ba5ba6fbd5f6ac797c2733e9100fe37a6)
+
+### Integrated behavior
+
+- [23156f6b](https://github.com/pingdotgg/t3code/commit/23156f6ba5ba6fbd5f6ac797c2733e9100fe37a6) — Exact bundled resource-monitor resolver fix for desktop app.asar/server.asar. Fork build packager already includes resource-monitor as an extra resource beside archives on every platform. Existing overrides, architecture/libc gates and executable/directory validation stay intact. Resolver regressions cover Linux, macOS, Windows and explicit override precedence. Native package verification remains a hosted gate; no release or telemetry-policy change.
+
+One upstream commit accounted for: integrated.
+
+## Range 117: 23156f6b…7b000829 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/23156f6ba5ba6fbd5f6ac797c2733e9100fe37a6...7b00082964fa6042dba1f72f523e8c613cff9f9c)
+
+### Excluded behavior
+
+- [7b000829](https://github.com/pingdotgg/t3code/commit/7b00082964fa6042dba1f72f523e8c613cff9f9c) — HOLD. Isolating shared Codex crash errors is desirable, but the upstream suppression of session lastError for multi-provider-thread sessions may erase the fork's only visible runless native subagent failure (root failure projection returns null without a run). Preserve current account/instance and generation binding. Require actual runless-root crash visibility, ordinary active crash/other completed and usage-limited siblings, startup/idle error, and existing scheduled quota-recovery tests; do not broaden quota autoresume.
+
+One upstream commit accounted for: held.
+
+## Range 118: 7b000829…14b95841 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/7b00082964fa6042dba1f72f523e8c613cff9f9c...14b95841f3fe5fcfde9199893c4b3684e05902d3)
+
+### Integrated behavior
+
+- [14b95841](https://github.com/pingdotgg/t3code/commit/14b95841f3fe5fcfde9199893c4b3684e05902d3) — Exact one-line Nitro issue split-inspector fix uses the same LinkedThreadsRow capability gate as normal list, requiring the matching environment and issueLinkedThreads=true. Unsupported or absent capability no longer mounts the linked-thread query; supported query identity/host/tracker/scope/key and navigation are unchanged. Existing fork mobile features remain intact.
+
+One upstream commit accounted for: integrated.
+
+## Range 119: 14b95841…3b5d0dd0 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/14b95841f3fe5fcfde9199893c4b3684e05902d3...3b5d0dd039feaac1fa5e87eceac0e4631effa0a1)
+
+### Integrated behavior
+
+- [3b5d0dd0](https://github.com/pingdotgg/t3code/commit/3b5d0dd039feaac1fa5e87eceac0e4631effa0a1) — Exact one-line visual fix: collapse button uses actually visible filtered conversations, not prior expanded count. Keep expansion state, filtering, chronological ordering, older-page and verdict counts, unsaved drafts, permissions and dismissal behavior. Browser regression expands mixed bot/human conversations, filters to ten, then restores and collapses.
+
+One upstream commit accounted for: integrated.
+
+## Range 120: 3b5d0dd0…10b52426 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/3b5d0dd039feaac1fa5e87eceac0e4631effa0a1...10b524266de8ef9d48c0206daab7696f05ab4ed3)
+
+### Integrated behavior
+
+- [10b52426](https://github.com/pingdotgg/t3code/commit/10b524266de8ef9d48c0206daab7696f05ab4ed3) — Adapt ACP hidden text-generation refusal classifier and initial-title retry suppression, preserving the fork's model-selection imports and hidden-session behavior. User-visible refusal details are fixed strings, never raw provider text. Generic retryable transport/quota-check errors remain retryable. Shared quota constant extraction preserves ordinary adapter error class, reset handling, account and provider identity; no quota snooze/autoresume or ordinary turn policy changes.
+
+One upstream commit accounted for: integrated.
+
+## Range 121: 10b52426…5f14d993 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/10b524266de8ef9d48c0206daab7696f05ab4ed3...5f14d99378289d8ece9a79b9a22d530c6e6b3495)
+
+### Excluded behavior
+
+- [5f14d993](https://github.com/pingdotgg/t3code/commit/5f14d99378289d8ece9a79b9a22d530c6e6b3495) — HOLD. New feedback insertion deletes records at least 90 days old except pending user-requested cards, including unsent local-only reports and historical per-run quota records. Fork telemetry stays off and existing local archives remain; do not silently change retention or erase the per-run report count for continuing/resumable runs. Require an explicit retention decision, durable quota counter or active-run exclusion, multi-environment, denied-insert/no-deletion and local-only regression tests. No migration or transmission policy adopted.
+
+One upstream commit accounted for: held.
