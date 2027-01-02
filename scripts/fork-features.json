@@ -134,6 +134,7 @@
         "apps/web/src/components/usage/ForkTrafficPage.browser.test.tsx",
         "apps/web/src/components/usage/ForkTrafficOverview.browser.test.tsx",
         "apps/web/src/components/usage/ForkTrafficPage.app.browser.test.tsx",
+        "apps/web/src/components/usage/ForkTrafficPage.grouping.app.browser.test.tsx",
         "apps/web/src/components/usage/ForkTrafficPage.preferences.app.browser.test.tsx"
       ]
     },
