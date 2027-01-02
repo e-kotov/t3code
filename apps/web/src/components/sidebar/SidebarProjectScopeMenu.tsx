@@ -46,6 +46,7 @@ import {
   ProjectScopeRowIcon,
   type ForkScopeOptions,
 } from "./forkScopePicker";
+import { matchesMachineScopeLabel } from "./sidebarMachineScope";
 import {
   ProjectScopeNonSettledBadge,
   getProjectScopeItemNonSettledCount,
@@ -174,12 +175,7 @@ export function SidebarProjectScopeMenu({
             return false;
           }
           const machine = forkScope.machineByKey.get(key);
-          if (machine) {
-            return (
-              machine.environmentId !== null &&
-              baseFilter.contains(machine.label.normalize("NFC"), normalizedQuery)
-            );
-          }
+          if (machine) return matchesMachineScopeLabel(machine, normalizedQuery, baseFilter);
           const project = projectGroupByScopeKey.get(key);
           return (
             project !== undefined &&

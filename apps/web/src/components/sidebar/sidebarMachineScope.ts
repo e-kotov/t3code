@@ -48,6 +48,18 @@ export function makeSidebarMachineScopeItems(
   ];
 }
 
+/** Match only real machine rows, with the same NFC label normalization as project search. */
+export function matchesMachineScopeLabel(
+  machine: { readonly environmentId: EnvironmentId | null; readonly label: string },
+  normalizedQuery: string,
+  filter: { contains(label: string, query: string): boolean },
+): boolean {
+  return (
+    machine.environmentId !== null &&
+    filter.contains(machine.label.normalize("NFC"), normalizedQuery)
+  );
+}
+
 export function selectedSidebarMachineIds(
   machineScopeItems: ReturnType<typeof makeSidebarMachineScopeItems>,
   scope: SidebarMachineScope,

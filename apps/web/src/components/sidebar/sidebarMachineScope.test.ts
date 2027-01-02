@@ -7,6 +7,7 @@ import type {
 } from "../../sidebarProjectGrouping";
 import {
   makeSidebarMachineScopeItems,
+  matchesMachineScopeLabel,
   resolveSidebarFolderThreadTarget,
   scopeSidebarProjectRefs,
   selectedSidebarMachineIds,
@@ -43,6 +44,22 @@ describe("machine scope picker", () => {
     expect(makeSidebarMachineScopeItems([], "All")).toEqual([
       { kind: "machine", value: "all-machines", label: "All", environmentId: null },
     ]);
+  });
+
+  it("matches normalized real machine labels but never the all-machines sentinel", () => {
+    const [all, machine] = makeSidebarMachineScopeItems(
+      [{ environmentId: mac, label: "Cafe\u0301" }],
+      "Café",
+    );
+    const filter = {
+      prefix: "Ca",
+      contains(label: string, query: string) {
+        return label.startsWith(this.prefix) && label.includes(query);
+      },
+    };
+    expect(matchesMachineScopeLabel(machine!, "é", filter)).toBe(true);
+    expect(matchesMachineScopeLabel(machine!, "Lab", filter)).toBe(false);
+    expect(matchesMachineScopeLabel(all!, "é", filter)).toBe(false);
   });
 
   it("resolves saved IDs in catalogue order without selecting the sentinel or missing IDs", () => {
