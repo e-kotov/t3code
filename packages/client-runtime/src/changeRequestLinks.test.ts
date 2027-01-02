@@ -73,6 +73,73 @@ describe("resolveChangeRequestLinkTarget", () => {
     ).toEqual({ project: sibling, host: "github.com", repository: "acme/app", number: 7 });
   });
 
+  it("lends only the explicitly scoped GitHub origin for a canonical public TanStack Source link", () => {
+    const source = "https://source.tanstack.com/@acme/app/pull/7";
+    const options = {
+      url: source,
+      projects,
+      configLoaded: loaded,
+      environmentId: local,
+      projectId: sibling.id,
+      lendHostProject: true,
+    };
+    const open = (
+      overrides: Partial<
+        Parameters<typeof resolveChangeRequestLinkTarget<(typeof projects)[number]>>[0]
+      > = {},
+    ) => resolveChangeRequestLinkTarget({ ...options, ...overrides });
+    expect(open()).toEqual({
+      project: sibling,
+      host: "source.tanstack.com",
+      repository: "acme/app",
+      number: 7,
+    });
+    expect(open({ lendHostProject: false })).toBeNull();
+    expect(open({ environmentId: undefined })).toBeNull();
+    expect(open({ projectId: undefined })).toBeNull();
+    expect(open({ projectId: ProjectId.make("missing") })).toBeNull();
+    expect(open({ environmentId: remote })).toBeNull();
+    expect(open({ configLoaded: () => false })).toBeNull();
+    expect(open({ projectId: mirrored.id })).toBeNull();
+    expect(open({ url: "https://gitlab.com/acme/app/-/merge_requests/7" })).toBeNull();
+    expect(open({ url: "http://source.tanstack.com/@acme/app/pull/7" })).toBeNull();
+    expect(open({ url: "https://source.tanstack.com:8443/@acme/app/pull/7" })).toBeNull();
+    expect(open({ url: "https://user@source.tanstack.com/@acme/app/pull/7" })).toBeNull();
+    expect(open({ url: `${source}?opaque=123` })).toBeNull();
+    expect(open({ url: "https://source.tanstack.com/@acme/app/pull/0" })).toBeNull();
+    const remoteCollision = { ...sibling, environmentId: remote };
+    expect(open({ projects: [remoteCollision, sibling] })?.project).toBe(sibling);
+    expect(open({ projects: [remoteCollision] })).toBeNull();
+    const sourceProject = {
+      ...project("source", local, "source.tanstack.com/acme/app"),
+      repositoryIdentity: {
+        ...sibling.repositoryIdentity,
+        provider: SourceControlProviderKind.make("tanstack-source"),
+        canonicalKey: "source.tanstack.com/acme/app",
+        displayName: "acme/app",
+        locator: {
+          source: "git-remote",
+          remoteName: "origin",
+          remoteUrl: "https://source.tanstack.com/@acme/app",
+        },
+      } satisfies RepositoryIdentity,
+    };
+    expect(open({ projects: [sibling, sourceProject] })?.project).toBe(sourceProject);
+    expect(open({ url: "https://source.tanstack.com/@acme/app.private/pull/7" })?.repository).toBe(
+      "acme/app",
+    );
+    expect(
+      resolvePullRequestPreviewTarget({
+        environmentId: local,
+        projects: [sibling],
+        pullRequestsEnabled: true,
+        url: source,
+        projectId: sibling.id,
+        lendHostProject: true,
+      }),
+    ).toBeNull();
+  });
+
   it("finds the checked-out repository in any environment that reads change requests", () => {
     expect(
       resolveChangeRequestLinkTarget({

@@ -44,6 +44,24 @@ export function findProjectOnChangeRequestHost<Project extends ChangeRequestProj
   );
 }
 
+/** Limit the new cross-provider fallback to canonical public TanStack Source URLs. */
+function isCanonicalTanStackSourceLink(url: string, link: ChangeRequestLink): boolean {
+  const match =
+    /^https:\/\/source\.tanstack\.com\/@([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)$/u.exec(
+      url,
+    );
+  if (!match || link.host !== "source.tanstack.com" || link.authority !== undefined) return false;
+  const [, owner, repo, number] = match;
+  return (
+    owner !== "." &&
+    owner !== ".." &&
+    repo !== "." &&
+    repo !== ".." &&
+    Number.isSafeInteger(link.number) &&
+    Number(number) === link.number
+  );
+}
+
 /**
  * Where every client opens a change request link in the app, or null for the browser. A link
  * opened into a pull request view may borrow any project on its host, so a mirror's or a
@@ -73,8 +91,14 @@ export function resolveChangeRequestLinkTarget<Project extends ChangeRequestProj
   readonly number: number;
   readonly host?: string;
 } | null {
-  const link = sourceControlClients.parseChangeRequestUrl(url)?.link;
-  if (link === undefined) return null;
+  const parsed = sourceControlClients.parseChangeRequestUrl(url);
+  if (parsed === null) return null;
+  const { link, definition } = parsed;
+  const lendsTanStackSource =
+    environmentId !== undefined &&
+    projectId !== undefined &&
+    definition.kind === "tanstack-source" &&
+    isCanonicalTanStackSourceLink(url, link);
   // Matching remotes do not make project ids usable outside the link's environment.
   const candidates = (
     environmentId === undefined
@@ -92,7 +116,17 @@ export function resolveChangeRequestLinkTarget<Project extends ChangeRequestProj
       ? (findProjectOnChangeRequestHost(candidates, link) ??
         // A folder of several repositories has no remote of its own; the server reads its
         // pull requests through its tracked folders.
-        candidates.find((candidate) => candidate.id === projectId && !candidate.repositoryIdentity))
+        candidates.find(
+          (candidate) => candidate.id === projectId && !candidate.repositoryIdentity,
+        ) ??
+        // The server already reads public TanStack Source by host/repository without a checkout.
+        // Lend only the explicitly scoped, originating GitHub project; never another environment.
+        (lendsTanStackSource
+          ? candidates.find(
+              (candidate) =>
+                candidate.id === projectId && candidate.repositoryIdentity?.provider === "github",
+            )
+          : undefined))
       : undefined);
   if (project === undefined || !configLoaded(project.environmentId)) return null;
   return {

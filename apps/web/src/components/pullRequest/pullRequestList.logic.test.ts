@@ -4,6 +4,7 @@ import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import {
   comparePullRequestsByRecency,
   mergePullRequestLists,
+  pullRequestListUrlKey,
   type EnvironmentPullRequestEntry,
 } from "@t3tools/client-runtime/pull-request-list-merge";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
@@ -356,7 +357,15 @@ describe("partitioning with the hosts' own priority reads", () => {
       viewerReviewRequested: true,
       updatedAt: "2026-06-02T00:00:00Z",
     });
-    const groups = partitionPullRequestsWithPriority([], [both], [both, requestedOlder, requested]);
+    const respelled = (row: typeof both) => ({
+      ...row,
+      url: row.url.replace("pingdotgg", "PingDotGG"),
+    });
+    const groups = partitionPullRequestsWithPriority(
+      [respelled(requested), respelled(both)],
+      [both],
+      [respelled(both), requestedOlder, requested],
+    );
     expect(groups.map((group) => group.key)).toEqual(["authored", "reviewRequested"]);
     expect(groups[0]!.entries.map((item) => item.number)).toEqual([1]);
     expect(groups[1]!.entries.map((item) => item.number)).toEqual([2, 3]);
@@ -429,16 +438,75 @@ describe("merging the environments' own listings", () => {
       const newer = entry({
         projectId: "worktree-101" as ProjectId,
         number: 4,
+        url: "https://github.com/PingDotGG/t3code/pull/4",
         updatedAt: "2026-07-01T00:00:00.500Z",
       });
       const rows = reverse ? [newer, older] : [older, newer];
       const merged = mergePullRequestLists([
         ...rows.map((row) => [ENV_1, answer({ entries: [row] })] as const),
-        [ENV_2, answer({ entries: [{ ...older, updatedAt: "2026-07-02T00:00:00Z" }] })],
+        [
+          ENV_2,
+          answer({
+            entries: [
+              {
+                ...older,
+                url: older.url.replace("pingdotgg", "PingDotGG"),
+                updatedAt: "2026-07-02T00:00:00Z",
+              },
+            ],
+          }),
+        ],
       ]);
       expect(merged?.entries).toEqual([{ ...newer, environmentId: ENV_1 }]);
     },
   );
+
+  it("deduplicates only verified public GitHub paths without changing the selected row or account", () => {
+    const canonical = entry({ number: 7 });
+    const upper = entry({
+      number: 7,
+      repository: "PingDotGG/T3Code",
+      url: "https://GITHUB.COM/PingDotGG/T3Code/pull/7",
+    });
+    expect(pullRequestListUrlKey(canonical)).toBe(pullRequestListUrlKey(upper));
+    for (const [first, second] of [
+      [canonical, upper],
+      [upper, canonical],
+    ] as const) {
+      const merged = mergePullRequestLists([
+        [ENV_1, answer({ entries: [first] })],
+        [ENV_2, answer({ entries: [{ ...second, updatedAt: "2026-08-01T00:00:00Z" }] })],
+      ]);
+      expect(merged?.entries).toEqual([{ ...first, environmentId: ENV_1 }]);
+    }
+    const distinct = [
+      entry({ number: 7, provider: SourceControlProviderKind.make("gitlab"), url: upper.url }),
+      entry({ number: 7, host: "git.example", url: "https://git.example/PingDotGG/T3Code/pull/7" }),
+      entry({ number: 7, host: "git.example", url: "https://git.example/pingdotgg/t3code/pull/7" }),
+      entry({ number: 7, repository: "other/t3code", url: upper.url }),
+      entry({ number: 8, url: upper.url }),
+      entry({ number: 7, url: `${upper.url}?token=AbC` }),
+      entry({ number: 7, url: `${upper.url}?token=abc` }),
+      entry({ number: 7, url: upper.url.replace("GITHUB.COM", "GITHUB.COM:443") }),
+      entry({
+        number: 7,
+        repository: "other/t3code",
+        url: "https://github.com/other/t3code/pull/7",
+      }),
+      entry({ number: 8 }),
+    ];
+    for (const row of distinct)
+      expect(pullRequestListUrlKey(row)).not.toBe(pullRequestListUrlKey(canonical));
+    expect(pullRequestListUrlKey(distinct[1]!)).not.toBe(pullRequestListUrlKey(distinct[2]!));
+    expect(pullRequestListUrlKey(distinct[5]!)).not.toBe(pullRequestListUrlKey(distinct[6]!));
+    const merged = mergePullRequestLists([
+      [ENV_1, answer({ entries: [canonical, distinct[1]!, distinct[5]!] })],
+      [ENV_2, answer({ entries: [upper, distinct[2]!, distinct[6]!] })],
+    ]);
+    expect(merged?.entries).toHaveLength(5);
+    const groups = partitionPullRequestsWithPriority([distinct[2]!], [distinct[1]!], []);
+    expect(groups.map((group) => group.entries)).toEqual([[distinct[1]!], [distinct[2]!]]);
+  });
 
   it("tells a continuation answered with the cursors it asked with from one that moved on", () => {
     const asked = { [ENV_1]: { "github.com acme/docs": "a", "github.com acme/web": "b" } };
