@@ -6690,3 +6690,51 @@ One upstream commit accounted for: held.
 - [375e97d8](https://github.com/pingdotgg/t3code/commit/375e97d85ebd27ead3c525089b814879e002cd0c) — Exact clipboard serialization fix retains local built-in editor file URLs using the existing local-editor allowlist. Bare editor links remain explicit Markdown anchors. Remote, credential-bearing, unknown and custom links are not promoted; code remains literal and existing machine/PDF/citation copy overrides retain priority. No file opening, routing or authorization change.
 
 One upstream commit accounted for: integrated.
+
+## Range 127: 375e97d8…91620d15 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/375e97d85ebd27ead3c525089b814879e002cd0c...91620d155fdeb28dac3db101f83cf31bda4afdb1)
+
+### Integrated behavior
+
+- [91620d15](https://github.com/pingdotgg/t3code/commit/91620d155fdeb28dac3db101f83cf31bda4afdb1) — Integrate localized Persian and Arabic-Indic numeric parsing in both mobile schedule drafts and the shared webhook maximum age parser. Preserve bounds, blank/unchanged settings, deduplication fields and schedule semantics; only normalize localized digits and the Arabic decimal separator in interval minutes. Tests cover both digit sets, invalid fractions and coalesce bounds.
+
+### Excluded behavior
+
+- [91620d15](https://github.com/pingdotgg/t3code/commit/91620d155fdeb28dac3db101f83cf31bda4afdb1) — Hold web number-field beforeinput integration: the prerequisite localizedDigits helper is not present in the fork. Require real-browser evidence for number input insertion, mixed digits, decimal separators, paste, caret and composition, with Chromium/Firefox/Safari fallback; preserve current web editor behavior.
+
+One upstream commit accounted for: partial integration with the two web paths held.
+
+## Range 128: 91620d15…cfd6e7e4 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/91620d155fdeb28dac3db101f83cf31bda4afdb1...cfd6e7e44f532470d779122c127f3ab87dc00aa6)
+
+### Integrated behavior
+
+- [cfd6e7e4](https://github.com/pingdotgg/t3code/commit/cfd6e7e44f532470d779122c127f3ab87dc00aa6) — Reuse the existing Bitbucket provider failure reason mapping across all seven source-control operations. Expose only audited static/status details for recognized tags and fixed messages for secret-provider failure, rate limiting and rejected URLs. Retain operation fallbacks for local/unknown errors. No raw response, host/URL, local path, secret-provider label or credential is newly exposed in visible detail. Existing causes, credential resolution, request, retry and transport behavior stay intact. Tests cover 401/403/429/404/500 for each operation, unresolved secrets without fallback, local body errors and rejected redirects.
+
+### Excluded behavior
+
+- [cfd6e7e4](https://github.com/pingdotgg/t3code/commit/cfd6e7e44f532470d779122c127f3ab87dc00aa6) — Do not forward arbitrary error detail based solely on the absence of a cwd field, or interpolate a configured secret-provider name. The narrower allowlist preserves diagnostic intent without expanding visible private metadata.
+
+One upstream commit accounted for: adapted integration.
+
+## Range 129: cfd6e7e4…edac38c6 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/cfd6e7e44f532470d779122c127f3ab87dc00aa6...edac38c63cba821d553f2d7f7451320adb2b3dbe)
+
+### Excluded behavior
+
+- [edac38c6](https://github.com/pingdotgg/t3code/commit/edac38c63cba821d553f2d7f7451320adb2b3dbe) — HOLD the coherent Wrapped reply-attribution and cache invalidation change. Deducing unknown-device replies from thread and timestamp conflates simultaneous typed prompts and responses across machines; ordering older/newer histories can also suppress known mobile attribution. The fork uses privacy-preserving slash-command classification and different cache/view readiness behavior, with the upstream countsPaths prerequisite held. Require collision-safe event matching or conservative non-inference, both mixed-version orderings, known mobile vs unknown, missing spend/offline cached behavior, threshold of 50 attributed prompts and unchanged agent-minutes metric. Preserve the fork's privacy and current report schema/cache; no new raw prompts or telemetry. All five implementation files stay unchanged.
+
+One upstream commit accounted for: held.
+
+## Range 130: edac38c6…48d7808f (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/edac38c63cba821d553f2d7f7451320adb2b3dbe...48d7808faa80eaf76b7499517f82f44b16711957)
+
+### Integrated behavior
+
+- [48d7808f](https://github.com/pingdotgg/t3code/commit/48d7808faa80eaf76b7499517f82f44b16711957) — Exact worktree base-name matching narrows false local branch/tag suffix matches. Read the full matching refs and configured remote names for slash-containing remote aliases. Existing custom namespace/symbolic resolution, wildcard rejection, Git argv boundaries, hasCommit-first behavior, startFromOrigin, project/path identity, leases and existing branch conflicts remain unchanged. Preserve existing behavior for unconfigured remote refs; a pre-existing ambiguity in the one-segment strip for slash-named remotes is not corrected by this patch. Regression covers local and remote suffix rejection, tag names, slash-named remote success, and existing worktree branch/case checks.
+
+One upstream commit accounted for: integrated.
