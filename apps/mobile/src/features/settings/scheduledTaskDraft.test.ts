@@ -5,6 +5,7 @@ import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import {
   changeDraftProject,
   editDraft,
+  hasScheduledTaskDraftChanges,
   DEFAULT_SCHEDULE,
   scheduleDraftForTask,
   scheduleFromDraft,
@@ -127,6 +128,23 @@ describe("scheduled task worktree base", () => {
     lastRunError: null,
     runCount: 0,
   } satisfies ScheduledTask;
+
+  it("ignores a retained Once timestamp only after returning to a recurring schedule", () => {
+    const initial = editDraft(rootTask);
+    const runAt = "2027-01-03T09:00:00.000Z";
+    const once = { ...initial, schedule: { ...initial.schedule, mode: "once" as const, runAt } };
+    const returned = { ...initial, schedule: { ...initial.schedule, runAt } };
+    expect(hasScheduledTaskDraftChanges(initial, returned)).toBe(false);
+    expect(hasScheduledTaskDraftChanges(initial, once)).toBe(true);
+    expect(
+      hasScheduledTaskDraftChanges(once, {
+        ...once,
+        schedule: { ...once.schedule, runAt: "2027-01-04T09:00:00.000Z" },
+      }),
+    ).toBe(true);
+    expect(hasScheduledTaskDraftChanges(initial, { ...returned, title: "Changed" })).toBe(true);
+    expect(hasScheduledTaskDraftChanges(initial, { ...returned, prompt: "Changed" })).toBe(true);
+  });
 
   it("clears the old project's base branch and checkout when the project changes", () => {
     const other = ProjectId.make("other");

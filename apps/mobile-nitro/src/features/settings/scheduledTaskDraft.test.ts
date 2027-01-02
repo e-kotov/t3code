@@ -113,6 +113,23 @@ describe("scheduledTaskDraft", () => {
     ).toBe(true);
   });
 
+  it("ignores a retained Once timestamp only after returning to a recurring schedule", () => {
+    const initial = editDraft(task);
+    const runAt = "2027-01-03T09:00:00.000Z";
+    const once = { ...initial, schedule: { ...initial.schedule, mode: "once" as const, runAt } };
+    const returned = { ...initial, schedule: { ...initial.schedule, runAt } };
+    expect(hasScheduledTaskDraftChanges(initial, returned)).toBe(false);
+    expect(hasScheduledTaskDraftChanges(initial, once)).toBe(true);
+    expect(
+      hasScheduledTaskDraftChanges(once, {
+        ...once,
+        schedule: { ...once.schedule, runAt: "2027-01-04T09:00:00.000Z" },
+      }),
+    ).toBe(true);
+    expect(hasScheduledTaskDraftChanges(initial, { ...returned, title: "Changed" })).toBe(true);
+    expect(hasScheduledTaskDraftChanges(initial, { ...returned, prompt: "Changed" })).toBe(true);
+  });
+
   it("keeps what the user changed when the task is updated elsewhere", () => {
     const opened = editorSession({ ...task, threadId: null });
     const edited = {

@@ -3353,13 +3353,15 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         label: "a refused key",
         sshMessage: "git@example.invalid: Permission denied (publickey).",
         expectedReason: "authentication_failed" as const,
-        expectedText: "(authentication_failed)",
+        expectedText:
+          "Git could not authenticate with the remote. Check Git credentials or SSH access on the server, then retry. (authentication_failed)",
       },
       {
         label: "an untrusted host key",
         sshMessage: "Host key verification failed.",
         expectedReason: "host_key_unverified" as const,
-        expectedText: "(host_key_unverified)",
+        expectedText:
+          "Git could not verify the remote host's SSH key. Connect with ssh on the server to check the key, then retry. (host_key_unverified)",
       },
     ])(
       "names $label rather than an unreachable remote",
@@ -8782,6 +8784,28 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         }),
     );
 
+    it.effect("keeps an ignored file that the branch switched to would replace", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTmpDir();
+        const { initialBranch } = yield* initRepoWithCommit(cwd);
+        const fs = yield* FileSystem.FileSystem;
+        yield* git(cwd, ["checkout", "-b", "feat"]);
+        yield* writeTextFile(cwd, ".env", "theirs\n");
+        yield* git(cwd, ["add", "-f", ".env"]);
+        yield* git(cwd, ["commit", "-m", "track .env"]);
+        yield* git(cwd, ["checkout", initialBranch]);
+        yield* writeTextFile(cwd, ".git/info/exclude", ".env\n");
+        yield* writeTextFile(cwd, ".env", "mine\n");
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+
+        const error = yield* driver.switchRef({ cwd, refName: "feat" }).pipe(Effect.flip);
+
+        assert.include(error.detail, "Untracked files would be overwritten by switching branches.");
+        assert.equal(yield* fs.readFileString(NodePath.join(cwd, ".env")), "mine\n");
+        assert.equal(yield* git(cwd, ["branch", "--show-current"]), initialBranch);
+      }),
+    );
+
     it.effect("rejects a missing branch without restoring a matching dirty file", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
@@ -12367,6 +12391,20 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           })
           .pipe(Effect.flip);
         assert.deepInclude(error, { reason: "push_rejected_non_fast_forward" });
+      }),
+    );
+
+    it.effect("says a push could not reach the remote repository", () =>
+      Effect.gen(function* () {
+        const repo = yield* repoToPush();
+        const missing = NodePath.join(repo.cwd, "missing-remote");
+        yield* git(repo.cwd, ["remote", "set-url", "origin", missing]);
+
+        const error = yield* repo.driver.pushCurrentBranch(repo.cwd, null).pipe(Effect.flip);
+
+        assert.deepInclude(error, { reason: "remote_unreachable" });
+        assert.include(error.detail, "Git could not access the remote repository.");
+        assert.notInclude(error.detail, "missing-remote");
       }),
     );
 

@@ -3,9 +3,15 @@ import {
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
 } from "@t3tools/contracts/composerContext";
-import type { ReviewCommentTarget } from "@t3tools/shared/reviewCommentFormat";
+import {
+  buildReviewCommentTarget,
+  getSelectedReviewCommentLines,
+  type ReviewCommentTarget,
+} from "@t3tools/shared/reviewCommentFormat";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
+import { getCachedNativeReviewDiffData } from "../features/review/nativeReviewDiffAdapter.ts";
+import { buildReviewParsedDiff } from "../features/review/reviewModel.ts";
 
 const storage = vi.hoisted(() => {
   let uuid = 0;
@@ -240,4 +246,49 @@ it("moves pending comments to another thread, updates its draft keys, and saves 
       .get(reloaded.pendingReviewCommentsAtom(to))
       .map((item) => item.record.text),
   ).toEqual(["Move with thread"]);
+});
+
+it("keeps same-path type-change comment targets in distinct diff blocks", () => {
+  const patch = [
+    "diff --git a/file.ts b/file.ts",
+    "deleted file mode 100644",
+    "--- a/file.ts",
+    "+++ /dev/null",
+    "@@ -1,2 +0,0 @@",
+    "-first",
+    "-second",
+    "diff --git a/file.ts b/file.ts",
+    "new file mode 120000",
+    "--- /dev/null",
+    "+++ b/file.ts",
+    "@@ -0,0 +1 @@",
+    "+target.ts",
+  ].join("\n");
+  const parsedDiff = buildReviewParsedDiff(patch, "same-path-type-change");
+  if (parsedDiff.kind !== "files") throw new Error("Expected a parsed diff");
+  expect(parsedDiff.files.map((file) => file.path)).toEqual(["file.ts", "file.ts"]);
+  expect(new Set(parsedDiff.files.map((file) => file.id)).size).toBe(2);
+  const data = getCachedNativeReviewDiffData({ parsedDiff });
+  const rowTargets = data.rows
+    .filter((row) => row.kind === "line")
+    .map((row) => ({
+      rowId: row.id,
+      ...data.commentTargetsByRowId.get(row.id)!,
+    }));
+  expect(rowTargets).toHaveLength(3);
+  const [first, second, other] = rowTargets;
+  expect(first!.filePath).toBe(other!.filePath);
+  expect(data.commentTargetsByRowId.get(first!.rowId)?.lines).toBe(second!.lines);
+  expect(data.commentTargetsByRowId.get(first!.rowId)?.lines).not.toBe(other!.lines);
+  expect(first!.lines.map((line) => line.content)).toEqual(["first", "second"]);
+  expect(other!.lines.map((line) => line.content)).toEqual(["target.ts"]);
+  const sameBlock = buildReviewCommentTarget(
+    { ...first!, sectionId: "git:working-tree", sectionTitle: "Working tree" },
+    first!.lineIndex,
+    second!.lineIndex,
+  );
+  expect(getSelectedReviewCommentLines(sameBlock).map((line) => line.content)).toEqual([
+    "first",
+    "second",
+  ]);
 });

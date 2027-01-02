@@ -884,6 +884,12 @@ const GIT_FAILURE_REASON_PATTERNS: ReadonlyArray<readonly [RegExp, GitCommandFai
 
 // Reasons the user can act on get a sentence in place of the generic detail.
 const GIT_FAILURE_REASON_DETAILS: Partial<Record<GitCommandFailureReason, string>> = {
+  authentication_failed:
+    "Git could not authenticate with the remote. Check Git credentials or SSH access on the server, then retry.",
+  host_key_unverified:
+    "Git could not verify the remote host's SSH key. Connect with ssh on the server to check the key, then retry.",
+  remote_unreachable:
+    "Git could not access the remote repository. Check the remote URL, network connection and repository permissions on the server, then retry.",
   push_rejected_by_remote:
     "The remote rejected the push. Push this branch from a terminal to see the server's message.",
   push_rejected_non_fast_forward:
@@ -12424,11 +12430,18 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         );
       }
 
-      // A stale ref must not turn into a path checkout that discards local edits.
+      const checkoutCommand = [
+        "checkout",
+        // By default Git silently replaces ignored files, and it has no copy to restore.
+        "--no-overwrite-ignore",
+        ...checkoutArgs.slice(1),
+        // A stale ref must not turn into a path checkout that discards local edits.
+        "--",
+      ];
       const checkoutResult = yield* executeGitWithStableDiagnostics(
         "GitVcsDriver.switchRef.checkout",
         input.cwd,
-        [...checkoutArgs, "--"],
+        checkoutCommand,
         {
           // Killing a checkout midway (large or LFS repos) leaves a half-updated working tree.
           timeoutMs: null,
@@ -12444,7 +12457,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           ...gitCommandContext({
             operation: "GitVcsDriver.switchRef.checkout",
             cwd: input.cwd,
-            args: [...checkoutArgs, "--"],
+            args: checkoutCommand,
           }),
           ...(reason === null ? {} : { reason }),
           detail: checkoutFailureDetail(checkoutResult.stderr, reason),
