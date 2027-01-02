@@ -38,7 +38,10 @@ import {
   HTML_RENDER_SELECTION_SCRIPT,
   injectHtmlRenderBootstrap,
 } from "@t3tools/shared/htmlRender";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import {
+  compileResolvedKeybindingsConfig,
+  DEFAULT_RESOLVED_KEYBINDINGS,
+} from "@t3tools/shared/keybindings";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -596,6 +599,35 @@ it.each(["new", "existing"] as const)(
     launch.release();
   },
 );
+
+it("focuses the actual composer from the current thread without replacing the draft or caret", async () => {
+  const thread = threadWithHistory("focus-composer-entry", 1);
+  using _environment = installFakeEnvironment([thread], {
+    keybindings: [
+      ...DEFAULT_RESOLVED_KEYBINDINGS,
+      ...compileResolvedKeybindingsConfig([{ key: "ctrl+alt+k", command: "composer.focus" }]),
+    ],
+  });
+  await page.viewport(1400, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const reply = page.getByText(`Answer 0 for ${thread.id}.`);
+  await expect.element(reply).toBeVisible();
+  const editor = page.getByRole("textbox", { name: `Message ${thread.title}`, exact: true });
+  await editor.click();
+  await userEvent.keyboard("hello world{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+  await expect.element(editor).toHaveTextContent("hello world");
+  const timeline = reply.element() as HTMLElement;
+  timeline.tabIndex = -1;
+  timeline.focus();
+  expect(document.activeElement).toBe(timeline);
+  const before = dispatchedCommands().length;
+  await userEvent.keyboard("{Control>}{Alt>}k{/Alt}{/Control}");
+  await vi.waitFor(() => expect(document.activeElement).toBe(editor.element()));
+  await expect.element(editor).toHaveTextContent("hello world");
+  await userEvent.keyboard("X");
+  await expect.element(editor).toHaveTextContent("hello Xworld");
+  expect(dispatchedCommands()).toHaveLength(before);
+});
 
 it("a file picked after the phone composer collapses still attaches", async () => {
   const thread = threadWithHistory("thread-40993", 1);

@@ -29,6 +29,7 @@ import {
   TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
 } from "./composerFocusRedirect";
 import { COMPOSER_SHORTCUT_COMMANDS, composerShortcutCommands } from "./composerShortcuts";
+import { focusComposerFromShortcut } from "./forkFocusComposerShortcut";
 
 /** Returning false lets the key through, except for cycling while a terminal owns focus. */
 export type ChatShortcutHandler = (context: {
@@ -46,6 +47,7 @@ const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
 ]);
 /** A side chat's own commands, run from anywhere in its pane. */
 const SIDE_CHAT_OWN_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
+  "composer.focus",
   "chat.find",
   "thread.copyReference",
   "thread.toggleRead",
@@ -205,7 +207,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         input.scriptKeybindings,
         { context },
       );
-      if (boundCommand !== null) return false;
+      if (boundCommand !== null && boundCommand !== "composer.focus") return false;
       const query = selectedThreadFindQuery(doc, input.threadFindKey);
       if (!query) return false;
       setThreadFindSelection(input.threadFindKey, query);
@@ -214,6 +216,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     event.stopPropagation();
     return true;
   };
+  const focusComposer = (event: KeyboardEvent) => focusComposerFromShortcut(event, input);
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (isElementOfAnyWindow(event.target) && event.target.closest("[data-keybinding-capture]")) {
       return;
@@ -253,6 +256,9 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
           "chat.citeSelection";
       if (
         !claimsCiteSelection &&
+        resolveChatShortcutCommand(event, keybindings, input.scriptKeybindings, {
+          context: shortcutContext,
+        }) !== "composer.focus" &&
         !shortcutContext.terminalFocus &&
         !shortcutContext.previewFocus &&
         !shortcutContext.modelPickerOpen &&
@@ -270,7 +276,8 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       matchCommand: (candidate) =>
         inSideChatPane
           ? SIDE_CHAT_PANE_COMMANDS.has(candidate)
-          : input.commands[candidate] !== undefined ||
+          : candidate === "composer.focus" ||
+            input.commands[candidate] !== undefined ||
             COMPOSER_SHORTCUT_COMMANDS.has(candidate) ||
             input.fallback(candidate) !== undefined,
       readContext: getShortcutContext,
@@ -294,6 +301,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     }
     if (command === "thread.stop" && deferEscapeStop(event, doc)) return;
     const run =
+      (command === "composer.focus" ? () => focusComposer(event) : undefined) ??
       input.commands[command] ??
       composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command] ??
       input.fallback(command);
@@ -352,7 +360,8 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     )
       return;
     let run: ChatShortcutHandler | undefined;
-    if (command && SIDE_CHAT_OWN_COMMANDS.has(command)) run = input.commands[command];
+    if (command === "composer.focus") run = () => focusComposer(event);
+    else if (command && SIDE_CHAT_OWN_COMMANDS.has(command)) run = input.commands[command];
     else if (
       command &&
       (isInsideComposerFloatingLayer(event.target) ||

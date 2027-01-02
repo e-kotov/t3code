@@ -812,7 +812,14 @@ function useKeybindingRowEditor({
       ...patch,
       keyDraft: next,
       ...(row.isUnassigned && whenDraftExpression === "false"
-        ? { whenDraft: parseKeybindingWhenExpression(row.defaultWhen) ?? undefined }
+        ? {
+            whenDraft:
+              parseKeybindingWhenExpression(
+                row.command === "composer.dictation" && row.defaultWhen === "false"
+                  ? "!terminalFocus"
+                  : row.defaultWhen,
+              ) ?? undefined,
+          }
         : {}),
     });
 
