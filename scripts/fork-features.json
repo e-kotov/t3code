@@ -1,6 +1,18 @@
 {
   "features": [
     {
+      "id": "focus-composer-shortcut",
+      "group": "Chat and keyboard",
+      "summary": "configurable Command-D focus for the current composer, with Command-Shift-D for Diffs, opt-in dictation and Mac selected-text Find preserved",
+      "docs": "docs/user/focus-composer.md",
+      "tests": [
+        "apps/web/src/components/chat/forkFocusComposerShortcut.browser.test.tsx",
+        "apps/web/src/components/ChatView.browser.test.tsx",
+        "apps/server/src/keybindings.test.ts",
+        "apps/web/src/components/settings/KeybindingsSettings.browser.test.tsx"
+      ]
+    },
+    {
       "id": "cache-warming",
       "group": "Cache and context",
       "summary": "machine-wide idle policies with pluggable provider timers and context cutoffs for Claude, Codex and Antigravity",

@@ -364,6 +364,128 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
+  it.effect("moves only the stock Diff shortcut for Mac desktop and preserves custom rows", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      const migrationPath = path.join(
+        path.dirname(keybindingsConfigPath),
+        "keybindings-migrations",
+      );
+      const stock = { key: "mod+d", command: "diff.toggle", when: "!terminalFocus" } as const;
+      const remapped = { key: "ctrl+alt+q", command: "diff.toggle" } as const;
+      const disabled = { ...stock, when: "false" } as const;
+      const other = { ...stock, when: "!terminalFocus && composerFocus" } as const;
+      const keybindings = yield* Keybindings.Keybindings;
+      const diffRules = Effect.gen(function* () {
+        yield* keybindings.syncDefaultKeybindingsOnStartup;
+        return (yield* readKeybindingsConfig(keybindingsConfigPath)).filter(
+          (entry) => entry.command === "diff.toggle",
+        );
+      });
+      const upgrade = Effect.fnUntraced(function* (rules: readonly KeybindingRule[]) {
+        yield* writeKeybindingsConfig(keybindingsConfigPath, rules);
+        yield* fs.writeFileString(migrationPath, "");
+        return yield* diffRules;
+      });
+      const migrated: KeybindingRule[] = [
+        {
+          key: "cmd+shift+d",
+          command: "diff.toggle",
+          when: "!terminalFocus && isDesktop && isMac",
+        },
+        { key: "mod+d", command: "diff.toggle", when: "!terminalFocus && !(isDesktop && isMac)" },
+      ];
+      assert.deepEqual(yield* upgrade([stock]), migrated);
+      assert.deepEqual(yield* diffRules, migrated);
+      // A user can opt back into the old binding after upgrading.
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [stock]);
+      assert.deepEqual(yield* diffRules, [stock]);
+      assert.deepEqual(yield* upgrade([remapped]), [remapped]);
+      assert.deepEqual(yield* upgrade([disabled]), [disabled]);
+      assert.deepEqual(yield* upgrade([other]), [other]);
+      assert.deepEqual(yield* upgrade([stock, remapped]), [stock, remapped]);
+      assert.deepEqual(yield* upgrade([stock, disabled]), [stock, disabled]);
+      assert.deepEqual(yield* upgrade(migrated), migrated);
+      // A missing command uses both defaults in their configured order.
+      assert.deepEqual(yield* upgrade([]), [...migrated].reverse());
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
+  it.effect("disables only the stock dictation shortcut and preserves user assignments", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      const migrationPath = path.join(
+        path.dirname(keybindingsConfigPath),
+        "keybindings-migrations",
+      );
+      const stock = {
+        key: "mod+shift+d",
+        command: "composer.dictation",
+        when: "!terminalFocus",
+      } as const;
+      const disabled = { ...stock, when: "false" } as const;
+      const remapped = { ...stock, key: "ctrl+alt+q" } as const;
+      const narrowed = { ...stock, when: "!terminalFocus && composerFocus" } as const;
+      const keybindings = yield* Keybindings.Keybindings;
+      const rules = Effect.gen(function* () {
+        yield* keybindings.syncDefaultKeybindingsOnStartup;
+        return (yield* readKeybindingsConfig(keybindingsConfigPath)).filter(
+          (entry) => entry.command === "composer.dictation",
+        );
+      });
+      const upgrade = Effect.fnUntraced(function* (saved: readonly KeybindingRule[]) {
+        yield* writeKeybindingsConfig(keybindingsConfigPath, saved);
+        yield* fs.writeFileString(migrationPath, "");
+        return yield* rules;
+      });
+      assert.deepEqual(yield* upgrade([stock]), [disabled]);
+      assert.deepEqual(yield* rules, [disabled]);
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [stock]);
+      assert.deepEqual(yield* rules, [stock]);
+      assert.deepEqual(yield* upgrade([disabled]), [disabled]);
+      assert.deepEqual(yield* upgrade([remapped]), [remapped]);
+      assert.deepEqual(yield* upgrade([narrowed]), [narrowed]);
+      assert.deepEqual(yield* upgrade([stock, remapped]), [stock, remapped]);
+      assert.deepEqual(yield* upgrade([stock, disabled]), [stock, disabled]);
+      assert.deepEqual(yield* upgrade([]), [disabled]);
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
+  it.effect("migrates the full previously generated defaults on first startup and restart", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      const previousDefaults = SharedKeybindings.DEFAULT_KEYBINDINGS.flatMap((rule) => {
+        if (rule.command === "composer.focus") return [];
+        if (rule.command === "diff.toggle") {
+          return rule.key === "mod+d" ? [{ ...rule, when: "!terminalFocus" }] : [];
+        }
+        if (rule.command === "composer.dictation") return [{ ...rule, when: "!terminalFocus" }];
+        return [rule];
+      });
+      yield* writeKeybindingsConfig(keybindingsConfigPath, previousDefaults);
+      const keybindings = yield* Keybindings.Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      const firstStartup = yield* readKeybindingsConfig(keybindingsConfigPath);
+      const affected = new Set([
+        "composer.focus",
+        "composer.dictation",
+        "diff.toggle",
+        "terminal.split",
+        "terminal.splitVertical",
+      ]);
+      assert.sameDeepMembers(
+        firstStartup.filter((rule) => affected.has(rule.command)),
+        SharedKeybindings.DEFAULT_KEYBINDINGS.filter((rule) => affected.has(rule.command)),
+      );
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), firstStartup);
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
   it.effect("moves configs saved with Cmd+Shift+3/4 usage shortcuts to the macOS ones", () =>
     Effect.gen(function* () {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;

@@ -150,6 +150,21 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
     match: defaultKeybinding("thread.steerQueuedMessage", "mod+shift+enter"),
     add: defaultKeybinding("thread.steerQueuedMessage", "ctrl+enter"),
   },
+  // Dictation is opt-in; previously customized or unassigned rules are preserved.
+  {
+    id: "composer.dictation:disable-stock",
+    match: { key: "mod+shift+d", command: "composer.dictation", when: "!terminalFocus" },
+    onlyStock: true,
+    replaceWith: defaultKeybinding("composer.dictation", "mod+shift+d"),
+  },
+  // Only the stock Diff shortcut moves on Macs: preserve user remaps, disabled and plural rules.
+  {
+    id: "diff.toggle:mac-desktop-cmd-shift-d",
+    match: { key: "mod+d", command: "diff.toggle", when: "!terminalFocus" },
+    onlyStock: true,
+    add: defaultKeybinding("diff.toggle", "cmd+shift+d"),
+    replaceWith: defaultKeybinding("diff.toggle", "mod+d"),
+  },
   // Saved configs keep the old Cmd+Shift+3/4 defaults, which macOS takes for screenshots; they
   // would also outrank the new Mac rule as the shortcut the Usage page shows.
   {
