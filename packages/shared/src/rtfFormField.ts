@@ -66,7 +66,8 @@ export function rtfFormFieldChoices(source: string) {
       } else if (match[1] === "comment") {
         ignoredFrom ??= depth;
         commentFrom ??= depth;
-      } else if (match[1] === "fldinst" && commentFrom === undefined) return;
+      } else if (/^(?:sp|bkmkstart|bkmkend)$/.test(match[1] ?? "")) ignoredFrom ??= depth;
+      else if (match[1] === "fldinst" && commentFrom === undefined) return;
       else if (
         ignoredFrom === undefined &&
         (match[1] === undefined || match[1] === "u" || RTF_NAMED_CHARACTER.test(match[1]))

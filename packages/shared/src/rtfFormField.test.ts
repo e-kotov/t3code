@@ -35,6 +35,17 @@ describe("RTF drop-down form fields", () => {
       expect(shown(String.raw`\ffres1`, result)).toBeUndefined();
   });
 
+  it("ignores non-starred shape properties and bookmarks, but preserves real cached text", () => {
+    for (const destination of ["sp", "bkmkstart", "bkmkend"]) {
+      const metadata = `{\\${destination} invisible {\\b words}}`;
+      expect(shown(String.raw`\ffres1`, metadata)).toBe("Green");
+      expect(shown(String.raw`\ffres1`, metadata + "Cached")).toBeUndefined();
+    }
+    expect(
+      shown(String.raw`\ffres1`, String.raw`{\shp{\*\shpinst{\shptxt Text}}}`),
+    ).toBeUndefined();
+  });
+
   it("stops at binary data whose length does not fit the document", () => {
     for (const length of ["-6", "-1", "99", "99999999999999999999"]) {
       expect(shown(String.raw`\ffres1`, String.raw`\bin${length} `)).toBeUndefined();
@@ -63,6 +74,12 @@ it("shows only valid check box states and preserves cached results", () => {
   expect(box(String.raw`\ffres1`, "cached")).toBeUndefined();
   expect(box(String.raw`\ffres1`, String.raw`{\comment invisible}`)).toBe("☒");
   expect(box(String.raw`\ffres1`, String.raw`{\comment invisible}cached`)).toBeUndefined();
+  for (const destination of ["sp", "bkmkstart", "bkmkend"]) {
+    const metadata = `{\\${destination} invisible}`;
+    expect(box(String.raw`\ffres1`, metadata)).toBe("☒");
+    expect(box(String.raw`\ffres0`, metadata)).toBe("☐");
+    expect(box(String.raw`\ffres1`, metadata + "cached")).toBeUndefined();
+  }
   const nestedField = String.raw`{\field{\*\fldinst SYMBOL 109}{\fldrslt x}}`;
   const nestedComment = String.raw`{\comment {\comment ${nestedField}}}`;
   expect(box(String.raw`\ffres1`, nestedComment)).toBe("☒");
