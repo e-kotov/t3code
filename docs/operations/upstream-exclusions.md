@@ -6017,3 +6017,27 @@ Ten upstream commits accounted for: four integrated (three adapted), six held.
 - [559da24b](https://github.com/pingdotgg/t3code/commit/559da24b62c99f0b5ca13bd10e66bda8d5ada7ff) — HOLD three tracking-ref watcher paths. Parsed multiline Git path output and fallback origin lack verified ref/realpath containment; missing-ancestor search is not bounded to Git metadata, so malformed or symlink paths can watch outside repo. Require bounded metadata resolver, actual first push/packed/reftable/branch and remote mismatch/Windows deletion coverage.
 
 Fourteen upstream commits accounted for: one integrated, one partially integrated and twelve fully held.
+
+## Range 82: 559da24b…ad91f6e7 (12 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/559da24b62c99f0b5ca13bd10e66bda8d5ada7ff...ad91f6e766aa7b91a1e71c3c5b1e44994dfdb79a)
+
+### Integrated behavior
+
+- [92fe8f8c](https://github.com/pingdotgg/t3code/commit/92fe8f8c627a86ff310889d7fe1dca60ee3258ae) — Integrate exact feedback trace list keyboard shortcut metadata for Space and Shift+Space. The existing focus-owned shortcut guard recognizes the metadata; preserve composer routing.
+- [32aac29e](https://github.com/pingdotgg/t3code/commit/32aac29e03576ab25d9c0e1248d75171de80ce1a) — Integrate light/dark Find match theme tokens for text and existing thread math selectors only; keep the fork's current file-find selectors, read-aloud and citation styling and active-match colors.
+- [c470fc2c](https://github.com/pingdotgg/t3code/commit/c470fc2cfae58bb945b2293397c9575e99c040ae) — Integrate exact attachment reuse denial error guidance and regression test. The denied reference remains denied; guide the agent to the existing current-thread upload flow without changing authorization.
+
+### Excluded behavior
+
+- [000523a5](https://github.com/pingdotgg/t3code/commit/000523a5f09e38eee0365f2acb3ed2cce63d7769) — HOLD. Thread deletion and provider stop/recovery span separate asynchronous writes. Require durable ownership and generation checks across session, cursor and OpenCode, including pending stop timeout; retain existing behavior.
+- [1edec557](https://github.com/pingdotgg/t3code/commit/1edec55774c216147c0f659a4b4b1e601b2e661c) — HOLD. Windows terminal no-viewer/PID write changes have asynchronous viewer replacement and PID reuse risks; approximate VT parsing is not a robust ownership boundary. Require native terminal lifecycle tests.
+- [239ab864](https://github.com/pingdotgg/t3code/commit/239ab8647cfd118e099d2d9f6b2fcf58beb809d4) — HOLD. Browser crash recovery can equate two missing session IDs and reclaim an unrelated viewer. Require current attached guest ownership and generation, including replaced tab/window and disconnected crash cases.
+- [4e60c4c6](https://github.com/pingdotgg/t3code/commit/4e60c4c61659e060d4ca332971466a4bd338c860) — HOLD. Settle script runner marker and authorization are checked separately from final terminal write; moved or reopened thread can race execution. Require atomic current-owner/generation check.
+- [3ef9687b](https://github.com/pingdotgg/t3code/commit/3ef9687b6ff6403313c3aa54296f123b95f7e76d) — HOLD. Merge wake suppression changes dynamic script parsing and queue lifetime. Preserve existing wake provenance; require bounded script observation and exact run/merge identity.
+- [347c655e](https://github.com/pingdotgg/t3code/commit/347c655ed26cad8be5e3668061108e6733b7a80c) — HOLD. Claude private SDK input-stream enqueue and marker handling depend on held steering and PDF context behavior. Require exact active query and background report ownership.
+- [6443559c](https://github.com/pingdotgg/t3code/commit/6443559c9694160d57a0d48baeb2008b374c821a) — HOLD. GitLab SSH alias login relies on missing loginHost resolver and changes token selection and GITLAB_HOST authority. Preserve credential scope until verified host and alias identity.
+- [c0288579](https://github.com/pingdotgg/t3code/commit/c0288579336f39333ff2d7e4561fa72e84ae5223) — HOLD. Whole-group transfer to a Captain depends on the fully held Captains feature and ownership/visibility contracts. Keep all related paths unchanged or absent.
+- [ad91f6e7](https://github.com/pingdotgg/t3code/commit/ad91f6e766aa7b91a1e71c3c5b1e44994dfdb79a) — HOLD. Claude compaction after background subagent completion assumes held task_notification lifecycle and non-awaited notifiedTask patch. Preserve current wake/compaction semantics until exact task completion and generation ownership are proven.
+
+Twelve upstream commits accounted for: three integrated (one adapted), nine held.
