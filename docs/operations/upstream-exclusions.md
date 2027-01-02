@@ -6041,3 +6041,30 @@ Fourteen upstream commits accounted for: one integrated, one partially integrate
 - [ad91f6e7](https://github.com/pingdotgg/t3code/commit/ad91f6e766aa7b91a1e71c3c5b1e44994dfdb79a) — HOLD. Claude compaction after background subagent completion assumes held task_notification lifecycle and non-awaited notifiedTask patch. Preserve current wake/compaction semantics until exact task completion and generation ownership are proven.
 
 Twelve upstream commits accounted for: three integrated (one adapted), nine held.
+
+## Range 83: ad91f6e7…e3c3e5d7 (13 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/ad91f6e766aa7b91a1e71c3c5b1e44994dfdb79a...e3c3e5d7212ffd98ac1c96e2ddee3ccdb93f9096)
+
+### Integrated behavior
+
+- [88c4ae4f](https://github.com/pingdotgg/t3code/commit/88c4ae4ff27cf73431a4c3dddb2f14485e98adb9) — Adapt only the existing mobile finished-child notice row to variable height. Preserve other fixed-height items and layouts; match actual notificationChildThreadId classification.
+- [076dca7c](https://github.com/pingdotgg/t3code/commit/076dca7cd02f6bd5da978f175a8789541ef42289) — PARTIAL. Integrate exact current-project PR listing partial-error notes and test. Preserve the existing all-empty error, scope and pagination; omit paid evaluation fixture.
+- [1b033c07](https://github.com/pingdotgg/t3code/commit/1b033c07a4ba9dddf117e1a66fdc880fcb47b422) — Integrate exact existing childTurnsContinue field on stalled-provider give-up conversion to failed. Keep the existing child turn alive when explicitly signalled; no new run, retry, quota wake or ownership change. Extend existing story.
+- [fea55076](https://github.com/pingdotgg/t3code/commit/fea550767a70fdbb0407d1f6f22f8b8cf3d3f396) — PARTIAL. Render href-less web Markdown links as a span with the original id and nested link children, without navigation; retain other link handling. Hold native/shared parser changes.
+
+### Excluded behavior
+
+- [89fbb8f5](https://github.com/pingdotgg/t3code/commit/89fbb8f5a31fc257c6ba7694c1bb3625b28b20d4) — HOLD. Systemd OOM preference changes shared scope resource-victim selection and previous scope launch assumptions. Require actual user-manager and uresourced tests; retain existing fork scope behavior.
+- [076dca7c](https://github.com/pingdotgg/t3code/commit/076dca7cd02f6bd5da978f175a8789541ef42289) — HOLD. PARTIAL HOLD evaluation fixture; no paid evaluation is authorized and no evaluation result is claimed.
+- [c83a356c](https://github.com/pingdotgg/t3code/commit/c83a356caeba85d9b588300f049b6a22ecfd79dd) — HOLD. All 23 Tailscale paths held. Shared state binds current DNS suffix rather than stable authenticated tailnet identity; status/Serve/off races and desktop/server concurrent writes risk wrong network mutation. Require explicit rebind confirmation, stable owner identity recheck, fail-closed storage and native switch tests.
+- [f95244ea](https://github.com/pingdotgg/t3code/commit/f95244ea52beadb80012c0c6f1d6bdd47913b7a5) — HOLD. OpenCode stopped-turn recovery depends on held finishLostTurn/reconnect; clearing busy states from a snapshot risks concurrent child starts. Require exact session-owned settlement and reconnect/deletion tests.
+- [0b0045eb](https://github.com/pingdotgg/t3code/commit/0b0045eb6a32a23dac43e44072b005e141d6c175) — HOLD. ACP provider option is written before current model ceiling and owned-option checks, risking running a rejected provider/old account. Require authority and ceiling verified before mutation and exact postcondition.
+- [73baf30b](https://github.com/pingdotgg/t3code/commit/73baf30b24edac46fd90c7ecba56def3b37909cb) — HOLD. Client moved-parent grouping changes visibility/routing inferred from continued keys, dependent on held Captains/moved lineage. Require currently authorized cross-environment target and stale/cyclic index tests.
+- [447a7b06](https://github.com/pingdotgg/t3code/commit/447a7b060c0ed6432154779356b63d97fca47857) — HOLD. Delegation changes target default runtime mode selection and can skip stricter fork per-provider default. Require verified parent provenance/fence and no target policy escalation.
+- [3ada1ec4](https://github.com/pingdotgg/t3code/commit/3ada1ec46c1f6ed11e458ea3094ca11d0ff4405e) — HOLD. ACP title/commit provider routing defaults missing provider/model evidence to requested identities, potentially forwarding prompts to wrong account. Require positive selected provider/model evidence and fail closed.
+- [fea55076](https://github.com/pingdotgg/t3code/commit/fea550767a70fdbb0407d1f6f22f8b8cf3d3f396) — HOLD. PARTIAL HOLD native and shared Markdown link parser. Require fork citation/prose-file/stream offset parity, sanitization and bounded traversal/overlapping edits.
+- [fd338a0e](https://github.com/pingdotgg/t3code/commit/fd338a0e6ba4b15111481630a827f83625daddaa) — HOLD. Workflow crash counter is global and can pause unrelated healthy runs; clearing failed-step result/data changes durable replay. Require exact crashing-step ownership and idempotent resume.
+- [e3c3e5d7](https://github.com/pingdotgg/t3code/commit/e3c3e5d7212ffd98ac1c96e2ddee3ccdb93f9096) — HOLD. Checkpoint rewind recovery may infer lost native attempt identity from summary ordinals/unknown IDs; preserve existing rollback and citation metadata until exact checkpoint/session identity, worktree scope and no wrong-history overwrite are proven.
+
+Thirteen upstream commits accounted for: two integrated, two partial integrations and nine fully held.
