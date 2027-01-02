@@ -5,6 +5,8 @@ import { expect, it, vi } from "vite-plus/test";
 type InputProps = {
   accessibilityLabel: string;
   value: string;
+  autoCapitalize?: string;
+  autoCorrect?: boolean;
   onChangeText: (value: string) => void;
 };
 type ActionProps = { label: string; disabled: boolean; onPress: () => void };
@@ -141,16 +143,23 @@ it.each(["stale-branch"])(
   },
 );
 
-it.each(["custom-base"])("preserves an edited base %j when status arrives", (base) => {
-  using screen = setup();
-  screen.edit("Worktree base branch", base);
-  screen.edit("Worktree branch name", "feature/new-worktree");
-  state.refName = "release/stable";
-  screen.render();
-  expect(state.inputs.get("Worktree base branch")!.value).toBe(base);
-  expect(state.actions.get("Create worktree")!.disabled).toBe(base === "");
-  screen.press("Create worktree");
-  expect(state.worktrees).toEqual(
-    base === "" ? [] : [{ baseBranch: base, newBranch: "feature/new-worktree" }],
-  );
-});
+it.each(["custom-base", "release/Case–'quote'"])(
+  "preserves an edited base %j when status arrives",
+  (base) => {
+    using screen = setup();
+    expect(state.inputs.get("Worktree base branch")).toMatchObject({
+      autoCapitalize: "none",
+      autoCorrect: false,
+    });
+    screen.edit("Worktree base branch", base);
+    screen.edit("Worktree branch name", "feature/new-worktree");
+    state.refName = "release/stable";
+    screen.render();
+    expect(state.inputs.get("Worktree base branch")!.value).toBe(base);
+    expect(state.actions.get("Create worktree")!.disabled).toBe(base === "");
+    screen.press("Create worktree");
+    expect(state.worktrees).toEqual(
+      base === "" ? [] : [{ baseBranch: base, newBranch: "feature/new-worktree" }],
+    );
+  },
+);

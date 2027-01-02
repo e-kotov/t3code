@@ -169,6 +169,9 @@ export const WorktreeRepositoriesControl = memo(function WorktreeRepositoriesCon
                 </MenuGroupLabel>
                 <MenuSearchInput
                   dir="ltr"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={baseBranch}
                   onChange={(event) =>
                     setWorktreeBaseBranch(

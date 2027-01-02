@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/global-date -- Tests exercise local calendar and elapsed-time snooze input.
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { toAsciiDecimal } from "../asciiDigits.ts";
 import { resolveCustomSnooze, resolveSnoozePreset } from "./threadSettled.ts";
 
 const now = new Date(2026, 8, 14, 14, 30);
@@ -17,6 +18,8 @@ describe("custom snooze", () => {
   it.each([
     ["hours", "1.5", 90 * 60_000],
     ["hours", "1,5", 90 * 60_000],
+    ["hours", "۱٫۵", 90 * 60_000],
+    ["hours", "١٫٥", 90 * 60_000],
   ] as const)("resolves %s from the confirmation time", (unit, amount, elapsed) => {
     const confirmedAt = new Date(now.getTime() + 5 * 60_000);
     expect(resolveCustomSnooze({ mode: "duration", amount, unit }, confirmedAt)).toBe(
@@ -24,7 +27,7 @@ describe("custom snooze", () => {
     );
   });
 
-  it.each(["0"])("rejects invalid duration %s", (amount) => {
+  it.each(["0", "۰", "۱٫۲٫۳"])("rejects invalid duration %s", (amount) => {
     expect(resolveCustomSnooze({ mode: "duration", amount, unit: "hours" }, now)).toBeNull();
   });
 
@@ -55,5 +58,18 @@ describe("custom snooze", () => {
     const before = new Date(2027, 2, 13, 12);
     const wake = resolveCustomSnooze({ mode: "duration", amount: "1", unit: "days" }, before);
     expect(wake).toBe(new Date(2027, 2, 14, 13).toISOString());
+  });
+});
+
+describe("localized decimal normalization", () => {
+  it.each([
+    [" ۱۲٫۵ ", "12.5"],
+    ["١٢,٥", "12.5"],
+    ["-٤٥٫٢", "-45.2"],
+    ["۰e-۳۲۴", "0e-324"],
+    ["۱٫۲٫۳", "1.2٫3"],
+    ["", ""],
+  ])("normalizes %j once without hiding invalid extra separators", (value, expected) => {
+    expect(toAsciiDecimal(value)).toBe(expected);
   });
 });
