@@ -242,16 +242,27 @@ export function numberedListItems(list: Element): { item: Element; number: numbe
 function serializeList(list: Element, ordered: boolean, inTableCell: boolean): string {
   const items = numberedListItems(list);
   if (items.length === 0) return "";
-  // CommonMark markers stop at nine digits and only the first sets the numbering, so items
-  // counted on from a valid marker stay at the limit instead of turning into paragraph text.
+  // CommonMark markers run from 0 to nine digits and only the first sets the numbering, so
+  // negative items and items counted on past the limit are clamped instead of turning into
+  // paragraph text. Preserve the existing numbering cap in table cells.
   let cap = Infinity;
   return `${items
     .map(({ item, number }, index) => {
       if (index === 0 || item.hasAttribute("value")) {
         cap = number <= 999_999_999 ? 999_999_999 : Infinity;
-        return serializeListItem(item, ordered, number, inTableCell);
+        return serializeListItem(
+          item,
+          ordered,
+          inTableCell ? number : Math.max(number, 0),
+          inTableCell,
+        );
       }
-      return serializeListItem(item, ordered, Math.min(number, cap), inTableCell);
+      return serializeListItem(
+        item,
+        ordered,
+        Math.min(inTableCell ? number : Math.max(number, 0), cap),
+        inTableCell,
+      );
     })
     .join("\n")}\n\n`;
 }

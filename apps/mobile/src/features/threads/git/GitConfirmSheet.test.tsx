@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   actions: [] as ActionProps[],
   ran: [] as object[],
   refreshedBranches: [] as { name: string }[],
+  branchCreateFails: false,
 }));
 
 vi.mock("react-native", () => ({
@@ -53,7 +54,7 @@ vi.mock("../../../state/use-selected-thread-git-actions", () => ({
     refreshSelectedThreadBranches: () => Promise.resolve(state.refreshedBranches),
     onCreateSelectedThreadBranch: (refName: string) => {
       state.ran.push({ create: refName });
-      return Promise.resolve(refName);
+      return Promise.resolve(state.branchCreateFails ? null : { refName: `${refName}-created` });
     },
   }),
 }));
@@ -74,6 +75,7 @@ function setup(refName: string | null, params: Record<string, string>) {
   state.intro = null;
   state.actions = [];
   state.ran = [];
+  state.branchCreateFails = false;
   const root = createRoot(document.createElement("div"));
   act(() => {
     root.render(
@@ -112,4 +114,23 @@ it("describes the action it runs on the branch that is checked out", async () =>
     { action: "commit_push", expectedBranch: "main" },
     { action: "commit_push", featureBranch: true },
   ]);
+});
+
+it.each(["push", "create_pr"])(
+  "runs %s only on the feature branch it just created",
+  async (action) => {
+    using screen = setup("main", { confirmAction: action });
+    await act(async () => screen.featureBranchButton.onPress());
+    expect(state.ran).toEqual([
+      { create: "feature/update" },
+      { action, expectedBranch: "feature/update-created" },
+    ]);
+  },
+);
+
+it.each(["push", "create_pr"])("does not run %s if branch creation fails", async (action) => {
+  using screen = setup("main", { confirmAction: action });
+  state.branchCreateFails = true;
+  await act(async () => screen.featureBranchButton.onPress());
+  expect(state.ran).toEqual([{ create: "feature/update" }]);
 });

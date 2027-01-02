@@ -836,6 +836,29 @@
       "summary": "preserve existing provider commit ordering, bounded batching and shutdown semantics while the upstream persistence rewrite is held",
       "readme": false,
       "tests": ["apps/server/src/orchestration-v2/ProviderCommitBatch.test.ts"]
+    },
+    {
+      "id": "retained-scoped-settings",
+      "group": "Machines and HPC",
+      "summary": "retain environment and project scoped settings, managed policy, and auto-settle synchronization coverage while the upstream settings writer migration is held",
+      "readme": false,
+      "tests": [
+        "apps/mobile-nitro/src/features/settings/scopedServerSettings.test.ts",
+        "apps/mobile/src/features/settings/autoSettleSettingsSync.test.ts",
+        "apps/mobile/src/features/settings/settings-environment-filter.logic.test.ts",
+        "apps/mobile/src/features/settings/settings-scoped-server.test.ts",
+        "apps/web/src/components/settings/scopedSettings.test.ts"
+      ]
+    },
+    {
+      "id": "retained-mobile-reconnect-presentation",
+      "group": "Mobile",
+      "summary": "retain tested pull request repository fallback and cached thread presentation during environment disconnects while upstream offline lifecycle changes are held",
+      "readme": false,
+      "tests": [
+        "apps/mobile/src/features/pull-requests/pullRequestEnvironmentFallback.test.ts",
+        "apps/mobile/src/features/threads/threadContentPresentation.test.ts"
+      ]
     }
   ]
 }

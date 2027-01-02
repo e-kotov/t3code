@@ -598,6 +598,22 @@ describe("V2 thread find", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("skips a run's /compact prompt, which the timeline shows as a divider", () =>
+    Effect.gen(function* () {
+      const projection = yield* setup;
+      yield* putItems([
+        item("compact", 1, "/compact", "user_message"),
+        item("compact-trimmed", 2, " /COMPACT ", "user_message"),
+        { ...item("runless", 3, "/compact", "user_message"), runId: null },
+        item("question", 4, "what does /compact do?", "user_message"),
+      ]);
+
+      const found = yield* projection.searchThread({ threadId, query: "/compact", index: 0 });
+      assert.equal(found.totalMatches, 2);
+      assert.equal(found.match?.entryId, "runless");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("starts at the reading position and wraps when no later match exists", () =>
     Effect.gen(function* () {
       const projection = yield* setup;

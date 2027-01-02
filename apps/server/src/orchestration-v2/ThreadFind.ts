@@ -1,5 +1,6 @@
 import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import {
+  isCompactionCommandMessage,
   OrchestrationV2TurnItemJson,
   OrchestrationV2SearchThreadInput,
   type OrchestrationV2ProjectedTurnItem,
@@ -714,10 +715,16 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           } else {
             const decoded = yield* decode(row);
             const key = textKey(decoded.item, cwd, input.skills ?? [], input.theme);
+            // The timeline shows a run's /compact prompt as a compaction divider.
+            const compactPrompt =
+              decoded.item.type === "user_message" &&
+              decoded.item.runId !== null &&
+              isCompactionCommandMessage({ ...decoded.item, role: "user" });
             const segments =
-              decoded.item.type === "assistant_message" &&
-              row.emptyText &&
-              embeddedResultRunIds.has(decoded.item.runId)
+              compactPrompt ||
+              (decoded.item.type === "assistant_message" &&
+                row.emptyText &&
+                embeddedResultRunIds.has(decoded.item.runId))
                 ? []
                 : key.text.length <= 32_768
                   ? yield* Cache.get(textCache.text, key)

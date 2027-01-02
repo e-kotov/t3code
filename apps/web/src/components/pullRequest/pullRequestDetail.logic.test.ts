@@ -467,6 +467,20 @@ describe("findings that cannot be attached", () => {
     reviewState: "CHANGES_REQUESTED",
   };
 
+  it.each([
+    [20, null],
+    [21, "1 further finding was omitted."],
+    [22, "2 further findings were omitted."],
+  ] as const)("reports omitted findings for %i reviews", (count, expected) => {
+    const comments = Array.from({ length: count }, (_, index) => ({
+      ...review,
+      id: `review-${index}`,
+    }));
+    const handoff = buildFixFindingsHandoff({ ...base, comments });
+    if (expected === null) expect(handoff.prompt).not.toContain("further finding");
+    else expect(handoff.prompt).toContain(expected);
+  });
+
   it("carries a review submitted with words but no line, which has nothing to attach to", () => {
     const handoff = buildFixFindingsHandoff({ ...base, comments: [review] });
 
