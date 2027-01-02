@@ -104,6 +104,21 @@ it("does not expose arbitrary cause messages and preserves explicit messages", (
   }
 });
 
+it("shows curated Grok Build sign-in guidance rather than the raw SDK rejection", () => {
+  const message =
+    "Grok Build rejected your sign-in or API key. Sign in again or update CURSOR_API_KEY in provider settings, then retry the turn.";
+  const cause = {
+    _tag: "CursorSignInRejectedError",
+    message,
+    cause: new Error("raw authentication rejection with synthetic secret"),
+  };
+  assert.equal(makeProviderFailure({ cause: Cause.fail(cause) }).message, message);
+  assert.equal(
+    makeProviderFailure({ cause: Cause.fail(cause.cause) }).message,
+    "Provider turn failed.",
+  );
+});
+
 it("preserves actionable T3 errors wrapped by turn startup", () => {
   for (const error of [
     new ContextHandoffBudgetError(),
