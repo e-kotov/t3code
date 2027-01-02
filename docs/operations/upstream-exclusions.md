@@ -5951,3 +5951,69 @@ Two upstream commits accounted for: two integrated, no new holds.
 **Excluded.** The new reopening path reconstructs a last-session account with current model/options and policy, rather than proving the exact persisted prior configuration, so a changed model may be invalid or unauthorized for the old account. Runtime/credential issuance precedes the deletion check, and that check does not serialize deletion/revocation against upload. Keep explicit feedback on the current live session; require exact prior account/model/session identity, pre-open authorization, deletion/revoke serialization and idempotent externally sent feedback before reopening. All four provider/session/RPC paths unchanged.
 
 Six upstream commits accounted for: two integrated, four fully held.
+
+## Range 80: 6536f9c1…5b91a3ed (10 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/6536f9c1db4b586bdd1850cdfa34d264e861b17b...5b91a3ed6c3e8c907590959b7d817f479df67eae)
+
+### Integrated behavior
+
+- [228ec601](https://github.com/pingdotgg/t3code/commit/228ec601b0523cb92c773fb7190ae7f5ed202b39) — use the existing partial stop-request index for a small non-null run-ID selection with only the interrupt-request type. Adapt both query call sites to the returned `WHERE` fragment, keeping all other filters, mixed/null/empty run handling, ordered results and existing alternatives. No lifecycle mutation. Compare actual SQL builder result parity and query plan against existing behavior.
+- [98bd2479](https://github.com/pingdotgg/t3code/commit/98bd247929d5aa17e0985189f9e230e1e2a08b67) — exact React Native and Nitro explicit Copy link action for an already-displayed provider authorization URL. Keep the existing flow/interaction and consent acceptance; no additional credential storage or logging. Native clipboard/device behavior remains to be verified.
+- [2f30b509](https://github.com/pingdotgg/t3code/commit/2f30b50924a768990260bf11b823183edd161d0e) — preserve a provider session if its own next run is preparing, starting, running or waiting even before the session is marked busy. Integrate exact source, and adapt the starting-run fixture without reinstating the previously held unreadable-subagent behavior. Preserve fail-closed read handling and existing release-unless-busy recheck, authorization and idle sign-in behavior.
+- [5b91a3ed](https://github.com/pingdotgg/t3code/commit/5b91a3ed6c3e8c907590959b7d817f479df67eae) — scope failed access-setting retries to the most recent save, only still-unsaved targets and no active confirmation. Add a guard before a retiring subscription can close a newer toast with the same ID, and reject empty retry targets. Preserve confirmation, environment scope and managed policies, and never retry a target that subsequently reached the requested value.
+
+### Excluded behavior
+
+#### [8e975129](https://github.com/pingdotgg/t3code/commit/8e9751293f8c39b732c1da9714ec6a16d9cee1eb) — recreate missing worktree for moved thread (#69650)
+
+**Excluded.** Recreating or reusing a disappeared worktree touches VCS metadata, context handoff, workspace restore and provider turn start across a previously held recovery boundary. Missing folder and recovered path are not proof of current ownership, safe reuse or matching Git identity. Retain all seven paths unchanged; require verified project/worktree identity, no deletion/overwrite of user content or another thread's checkout, moved environment/policy and durable recovery tests.
+
+#### [ac65fcdf](https://github.com/pingdotgg/t3code/commit/ac65fcdf117be205c6dde08f4b09ebd2f425b232) — show failed dictation retry in composer (#70034)
+
+**Excluded.** Fork lacks the held `hasRetainedRetry` voice lifecycle contract. A stale retry could begin a fresh microphone recording, rather than retrying the retained recording on its owning draft. Keep all seven native/shared paths unchanged or absent; revisit retained recording identity, focus/draft/environment ownership, pending send and cancellation on both clients.
+
+#### [3180d572](https://github.com/pingdotgg/t3code/commit/3180d5729e1921d5d4e8483d94be15a261270def) — GitHub Enterprise Server PR images (#35443)
+
+**Excluded.** Expands authenticated attachment fetching to arbitrary enterprise hosts and depends on previously held Azure/client gallery and signed media changes. Preserve existing source-control host, repository/account, credential, redirect and private-network boundaries. Require scoped signed URL provenance, cache separation/revoke, approved enterprise authority and bounded download across all clients. All 23 paths unchanged or absent.
+
+#### [949aafdb](https://github.com/pingdotgg/t3code/commit/949aafdbff53a6b57ef16e92130cc863a2e93ee8) — keep typing focus when an agent clicks another browser tab (#70047)
+
+**Excluded.** Looks up a renderer-supplied global Electron webContents ID without proving current attached guest/window ownership on asynchronous focus movement; hidden or replaced tab could take focus. Injected input-mode changes also affect user page state and event delivery. Keep all four paths unchanged; require current owner/generation, disconnected/replaced tab, cross-window and input focus tests with existing fork preview protections.
+
+#### [046a6647](https://github.com/pingdotgg/t3code/commit/046a6647d934d9ac85bd2498e00c3f8ecd7e0334) — preserve history editing first prompt after OpenCode recovery (#61024)
+
+**Excluded.** Depends on previous held OpenCode recovery/settlement/projection and turn-start behavior. Preserve all three paths unchanged; require exact native session/history identity, recovered prompt and queue ownership, reconnect and replay isolation before integration.
+
+#### [3a02f122](https://github.com/pingdotgg/t3code/commit/3a02f12270ecca4fe72189053711863286836070) — retain OpenCode native history when forking before running turn (#61203)
+
+**Excluded.** Coupled to held OpenCode history recovery and provider fork/turn-start lifecycle. Preserve all four paths unchanged; require durable native history identity, fork boundary, running turn cancellation/settlement and stale callback isolation.
+
+Ten upstream commits accounted for: four integrated (three adapted), six held.
+
+## Range 81: 5b91a3ed…559da24b (14 upstream commits)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/5b91a3ed6c3e8c907590959b7d817f479df67eae...559da24b62c99f0b5ca13bd10e66bda8d5ada7ff)
+
+### Integrated behavior
+
+- [1a445e11](https://github.com/pingdotgg/t3code/commit/1a445e11276914ac25071e18ac469c50c295765a) — integrate only the exact Nitro manual Resume failure explanation in ThreadScreen: distinguish interruption, background-work refusal and missing operate scope from other failure, showing the existing alert path. No new retry command, account change or auto-resume trigger. Timeline worktree retry remains held.
+- [927ece0d](https://github.com/pingdotgg/t3code/commit/927ece0d872f15703fe9989c2ce80d2e8479b8c2) — use a positive finite numeric pixel height for the Nitro Android HTML artifact preview, where viewport units can resolve to zero. Preserve existing default for other clients and source mode; reject nonfinite/invalid input rather than inserting a raw string in style, keep CSP, sandbox, no-referrer and escaped srcdoc. Add direct regression tests.
+
+### Excluded behavior
+
+- [f742d626](https://github.com/pingdotgg/t3code/commit/f742d6265328336a3a758b7b5522552d06fa3632) — HOLD four checkout retry paths. Reclaims a hook-failed worktree via in-memory launch identity and filesystem dev/inode/mtime; mutable Git admin identity, cross-thread ownership and same-path replacement/TOCTOU remain unproven. Preserve previously held checkout recovery boundaries; require durable ownership and no user content overwrite.
+- [f1803a56](https://github.com/pingdotgg/t3code/commit/f1803a56c60d291b6b5ee6ae14e8341e5834f41b) — HOLD seven compaction/provider schema paths. Codex generated protocol, Cursor fallback/account/model and background process lifecycle are coupled to held behavior. Require explicit selected account/model and supported capability, active background preservation and actual compaction parity.
+- [581c0187](https://github.com/pingdotgg/t3code/commit/581c0187ead6e3f86b75bf20df9558089ac0c311) — HOLD Claude wake MCP config source. The early continuation return can reuse a live process before query policy/selection checks and excludes eager configuration from the tools fingerprint. Preserve credential, policy and MCP server configuration checks across wakes.
+- [0324c034](https://github.com/pingdotgg/t3code/commit/0324c0349869d2feb9c7fce5e598c21fae52191f) — HOLD RunExecution source/story. The fork performs the lost-root-tool read before its failed-run write retry; merely excluding storage-unavailable from the catch can bypass finalization. Require coherent move into retry retaining unique-violation fallback, ownership, failed-read retry and actual story coverage.
+- [febabfda](https://github.com/pingdotgg/t3code/commit/febabfda2862dac265406e29286390e1388f10d1) — HOLD six provider/compaction lifecycle paths. New blocked sentinel and restored ready state span provider/session/start and prior held compaction/transcript behavior. Require preserving ownership and exact summary generation/settlement while work starts during switch.
+- [b5a613a7](https://github.com/pingdotgg/t3code/commit/b5a613a7279799a72efd4c71de0bea101b0d295b) — HOLD two Codex sound cleanup paths. Moving the cleanup finalizer before exclusive open (`wx+`) can force-remove a preexisting file on EEXIST or failed open. Require ownership set only after successful exclusive creation, close-before-delete, actual abort/download/delivery tests; do not delete files not owned by the operation.
+- [cf3fa404](https://github.com/pingdotgg/t3code/commit/cf3fa404d2e4a810f871a2c1ff8983f44a4b37ae) — HOLD all seven secure-paste/voice paths. Async frame can capture old draft/environment/authorization; recursive repeated-text search can overflow, and retained dictation lifecycle is previously held. Require current-owner/generation/focus, no credential use after scope switch, bounded parsing and explicit user intent.
+- [1a445e11](https://github.com/pingdotgg/t3code/commit/1a445e11276914ac25071e18ac469c50c295765a) — PARTIAL HOLD Timeline worktree retry. Assumes held Captains imports and prior worktree checkout/recovery behavior; persistent retry must prove current stopped generation, liveness, checkout identity and cleanup. Only the independent manual Resume explanation is integrated above.
+- [8ba1066c](https://github.com/pingdotgg/t3code/commit/8ba1066c7453b40a536f5f6eadab524dc9c5abe9) — HOLD two OpenCode autonomous wake paths, direct continuation of held reconnect/settlement/late-start lifecycle. Preserve pending start and native turn ownership until coherent stale callback/reconnect/cancel tests.
+- [c5e85e12](https://github.com/pingdotgg/t3code/commit/c5e85e12b687ef4acf1c703984ad66f5ffc1f743) — HOLD Codex usage parser/test. The parsed 429 UTC deadline is not cosmetic: it updates failure resetAt and flows through quota routing/scheduled wake. Preserve existing quota reset/snooze behavior; verify ordinary rate limit vs account quota, exact account/clock interpretation and scheduled wake authorization. No paused early-reset work resumed.
+- [0d5ebc9d](https://github.com/pingdotgg/t3code/commit/0d5ebc9d543644b47ac61a3f52e5da694322c560) — HOLD seven ACP opt-in cancellation paths. `shownConsent` is checked before a distinct async Effect that clears the active interaction; a newer request can replace it between check and clear, and accept can race withdrawal. Require generation-atomic clear/respond with exact request and direction, cancellation before handler install, stale accept/new-link tests, and unchanged protocol opt-out. Preserve existing provider authorization controls.
+- [7d53ce5b](https://github.com/pingdotgg/t3code/commit/7d53ce5bea0f1b758bd9b1ab93b581e441a9dacc) — HOLD ThreadRouteView, depends on held visibility/openKey/tag evidence logic; replacing fork off-shell checks could show stale cached/hidden routes. Require exact visible parent and subagent identity/authorization after reload.
+- [559da24b](https://github.com/pingdotgg/t3code/commit/559da24b62c99f0b5ca13bd10e66bda8d5ada7ff) — HOLD three tracking-ref watcher paths. Parsed multiline Git path output and fallback origin lack verified ref/realpath containment; missing-ancestor search is not bounded to Git metadata, so malformed or symlink paths can watch outside repo. Require bounded metadata resolver, actual first push/packed/reftable/branch and remote mismatch/Windows deletion coverage.
+
+Fourteen upstream commits accounted for: one integrated, one partially integrated and twelve fully held.
