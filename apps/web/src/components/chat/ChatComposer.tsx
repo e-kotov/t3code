@@ -2367,8 +2367,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       isLiteralPendingAnswer ? null : detectComposerTrigger(next.text, nextExpandedCursor),
     );
     if (options?.focusEditorAfterReplace !== false) {
-      window.requestAnimationFrame(() => {
-        if (promptRef.current !== next.text) return;
+      const targetKey = attachmentTargetKeyRef.current;
+      view.requestAnimationFrame(() => {
+        if (
+          !composerMountedRef.current ||
+          attachmentTargetKeyRef.current !== targetKey ||
+          promptRef.current !== next.text
+        )
+          return;
         composerEditorRef.current?.focusAt(nextCursor);
       });
     }
@@ -2709,7 +2715,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const onSelectComposerItem = (item: ComposerCommandItem) => {
     if (speechInput.freezesEditor || composerSelectLockRef.current) return;
     composerSelectLockRef.current = true;
-    window.requestAnimationFrame(() => {
+    view.requestAnimationFrame(() => {
       composerSelectLockRef.current = false;
     });
     const { snapshot, trigger } = resolveActiveComposerTrigger();

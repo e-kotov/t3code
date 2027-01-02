@@ -7426,3 +7426,89 @@ One upstream commit accounted for: integrated.
 - [7a63e594](https://github.com/pingdotgg/t3code/commit/7a63e5940f72375f4c564493cafb7c63e91b57af) — Integrate narrow OpenCode nested subagent thread run ownership: a runless nested call inherits the caller's adopting run rather than following an ancestor's later call. A direct reattachment still uses existing child transfer semantics. Keep root/session identity, child derivation, policy writeRules, permission/request routing, reconnect, cancellation and all held lifecycle behavior unchanged. Strengthen upstream regression to assert Deep is accepted by Middle's original run only, rather than merely one run. Baseline regression reproduced lost Deep thread.
 
 One upstream commit accounted for: integrated.
+
+## Range 199: 7a63e594…0f825781 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/7a63e5940f72375f4c564493cafb7c63e91b57af...0f82578195fb028fa7aeb9dc8c61c2eae22a0ba5)
+
+### Integrated behavior
+
+- [0f825781](https://github.com/pingdotgg/t3code/commit/0f82578195fb028fa7aeb9dc8c61c2eae22a0ba5) — Narrow owning-window frame scheduling for composer suggestion lock release and post-replacement focus. Preserve pending answer, citation, speech-input and draft routing; focus additionally requires mounted instance, original attachment target and unchanged prompt. Browser regression picks two suggestions in a distinct thread pop-out while main window frames are withheld, verifies both links retained and main draft unchanged.
+
+### Excluded behavior
+
+- HOLD the remaining mobile blur/expand/collapse and auxiliary focus frame migrations. The fork uses global document.activeElement and cross-realm element checks in those related paths; require coordinated owner-window/document/realm checks, paired schedule/cancel and cleanup, stale owner/reparent/unmount, mobile keyboard, citation and background composer regressions before migrating them. Do not mix owner frame IDs and global cancellation.
+
+One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 200: 0f825781…605f6c7a (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/0f82578195fb028fa7aeb9dc8c61c2eae22a0ba5...605f6c7a8bc9960f214cdae493e1ccab100815d7)
+
+### Integrated behavior
+
+- [605f6c7a](https://github.com/pingdotgg/t3code/commit/605f6c7a8bc9960f214cdae493e1ccab100815d7) — Narrow free-swap predicate: zero total swap or at most 5% free triggers the existing no-swap MemoryHigh=infinity path, with unchanged hard MemoryMax formula, synchronous per-launch update barrier, failed-set retry, owned/shared slice identity, OOM/stop and recovery behavior. Missing or malformed positive-total readings and unreadable meminfo retain conservative throttling; zero total still works without SwapFree. Fake systemd regression covers threshold/refill, exhausted swap, malformed/missing/unreadable data and retry, asserting all hard caps remain unchanged.
+
+### Excluded behavior
+
+- HOLD shared systemd drop-in path/cache and background refreshMemoryLimits changes. The fork lacks the held resource-victim/preference changes; a stale same-total cross-server MemoryMax cannot be proven from a MemoryHigh drop-in, missing/read failures are treated as equal, and asynchronous refresh changes the synchronous launch barrier and layer/owned/shared-scope lifetime. Require actual Linux user-manager/cgroup-v2 cross-server concurrency and version/path checks, shutdown/resize/swap and owned/shared stop/OOM regression before reconsidering. No native pressure behavior claimed by fake tests.
+
+One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 201: 605f6c7a…721c45ba (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/605f6c7a8bc9960f214cdae493e1ccab100815d7...721c45baecfed7ed4a21bd7da7ce10f59eeb1430)
+
+### Integrated behavior
+
+- [721c45ba](https://github.com/pingdotgg/t3code/commit/721c45baecfed7ed4a21bd7da7ce10f59eeb1430) — Exact generated-file classifier entries for skills-lock.json and typed-router.d.ts; add basename, case-insensitive, and near-match tests. Classification only; no file filtering, mutation or access behavior changed.
+
+One upstream commit accounted for: integrated.
+
+## Range 202: 721c45ba…d89ded2b (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/721c45baecfed7ed4a21bd7da7ce10f59eeb1430...d89ded2be67560ba4e90edd6d2578c52f2ac4d23)
+
+### Integrated behavior
+
+- [d89ded2b](https://github.com/pingdotgg/t3code/commit/d89ded2be67560ba4e90edd6d2578c52f2ac4d23) — Narrow starter identity fix for named delegated-work wait: when a source-less notification starts a background wake, later ordinary steer messages do not reclassify the run as independent. Retain the previous explicit kept/dropped source-run checks, missing-starter conservative fallback, restart, permission/project scope and unanswered steer result selection. Upstream wait-while-wake-running regression included.
+
+### Excluded behavior
+
+- HOLD the broader source-run lookup and missing-starter/drop-rule refactor until missing projection, explicit dropped and kept sources, and answered/steered restart cases are proven. Preserve current reporting and ownership for those cases.
+
+One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 203: d89ded2b…ae9e73ed (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/d89ded2be67560ba4e90edd6d2578c52f2ac4d23...ae9e73edb404d146de607664655dc52159c0092e)
+
+### Excluded behavior
+
+- [ae9e73ed](https://github.com/pingdotgg/t3code/commit/ae9e73edb404d146de607664655dc52159c0092e) — HOLD native review-guide notification and late activation: prerequisite delivered/redelivery tracking and renderer close acknowledgement were deliberately held; guide failure fallback bypasses pending-native-identity and hydrated settings/environment pruning, and late action selection does not prove live target access before navigation/close. Browser tag/persistence mitigation alone does not establish late Windows Action Center delivery. Require coherent owner/generation, permission and disabled settings, removed/unreadable environment, repeated/late click, renderer shutdown/restart, redirect/reject/ack and actual Windows activation tests; preserve current notification/permission/window ownership and XML sanitization.
+
+One upstream commit accounted for: held.
+
+## Range 204: ae9e73ed…e75cd5da (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/ae9e73edb404d146de607664655dc52159c0092e...e75cd5da1425562d96669ca40b0b7d7de302de5e)
+
+### Integrated behavior
+
+- [e75cd5da](https://github.com/pingdotgg/t3code/commit/e75cd5da1425562d96669ca40b0b7d7de302de5e) — Guard non-Captain thread metadata and title candidate queries against syntactically malformed JSON. Keep the existing guarded title extract and final ranking exclusion of hits without valid thread metadata; no changes to project/archive/deleted/subagent/delegated/departed/rollback/stop visibility. Adapt damaged tool-only, rolled-back and matching-answer regressions with healthy title/message and unrelated-project scope checks for both user and agent search. Does not claim recovery of every structurally invalid payload.
+
+### Excluded behavior
+
+- HOLD both Captain-specific query hunks; Captains remain explicitly held and the fork does not have Captain search paths.
+
+One upstream commit accounted for: partial integration with explicit holds.
+
+## Range 205: e75cd5da…299dde93 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/e75cd5da1425562d96669ca40b0b7d7de302de5e...299dde93c443b92ca11d666cda7cb555cb07acea)
+
+### Excluded behavior
+
+- [299dde93](https://github.com/pingdotgg/t3code/commit/299dde93c443b92ca11d666cda7cb555cb07acea) — HOLD React Native damaged-draft empty-state reset, reporter, translations and tests as a coherent unit. Catching arbitrary parse/decode failure and returning empty state can overwrite recoverable truncated or intact-but-incompatible drafts, unreadable records, signed-out cloud archives, account and attachment ownership and share receipts; numeric mismatched-version check is insufficient, no immutable backup, and the reporter prerequisite is held. Nitro is not covered; do not make persistence loss consistent across clients. Preserve current fail-closed fork behavior. Require coordinated RN/Nitro durable quarantine of original bytes before replacement, no reset on unreadable/unsupported/missing/string schema or backup failure, no raw draft logging, account/attachment/share ownership retention and restart/concurrency/cleanup tests. Notification-only improvement may be separately reviewed without storage changes.
+
+One upstream commit accounted for: held.

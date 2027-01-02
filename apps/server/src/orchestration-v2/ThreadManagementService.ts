@@ -1751,9 +1751,13 @@ const make = Effect.gen(function* () {
           wakesAreOthers = false;
           continue;
         }
+        // A later ordinary steer does not change the owner of a source-less wake.
+        const starter = own.find((message) => message.id === run.userMessageId);
         if (
           wakes.length > 0 ||
-          own.some((message) => message.notification === undefined) ||
+          (starter === undefined
+            ? own.some((message) => message.notification === undefined)
+            : starter.notification === undefined) ||
           (wakesAreOthers && own.some(reportsBackgroundWork))
         )
           dropped.add(run.id);
