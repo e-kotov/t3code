@@ -7162,3 +7162,63 @@ One upstream commit accounted for: held.
 One upstream commit accounted for: held.
 
 R172 footprint retirement: ThreadWorkspaceDialog.tsx is now byte-identical between fork main and upstream a88fb80b (blob 24addcdf4d8f7ccff5d83b0520fb51168d7edc9e). Retire only the obsolete 18-line mount baseline; no source or feature is removed.
+
+## Range 173: a88fb80b…440d9870 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/a88fb80b926c2781fff210832e6d585682da7d33...440d98703fb08c7f0f95ed1eeee487796bf23293)
+
+### Excluded behavior
+
+- [440d9870](https://github.com/pingdotgg/t3code/commit/440d98703fb08c7f0f95ed1eeee487796bf23293) — HOLD rendered Markdown restored-row pin. Actual Chromium reproduces a tall uneven virtual row reading-position error of 1640 px after switching files, and the proposed upstream pin plus bounded selected-row deduplication still produces the same error. Footnote copy remains green, but no restored-position proof. Require actual restore with measured row/offset, shorter file clamp, environment/thread/file scoping, selection span scoped to current key and stale callback handling before changing fork preview. All paths restored.
+
+One upstream commit accounted for: held.
+
+## Range 174: 440d9870…1bc9b733 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/440d98703fb08c7f0f95ed1eeee487796bf23293...1bc9b733b5a57895effcb0e1171a26ef2af29c2d)
+
+### Excluded behavior
+
+- [1bc9b733](https://github.com/pingdotgg/t3code/commit/1bc9b733b5a57895effcb0e1171a26ef2af29c2d) — HOLD narrow-sidebar close + undo shortcut sequencing. Fork lacks mobileSidebar and Captain lifecycle prerequisites; upstream hidden notices can still claim text Cmd-Z and global callbacks risk wrong pop-out or new shell. Require coherent separate window/route/selection/undo behavior and actual narrow viewport tests; no Captain stubs or grouping change.
+
+One upstream commit accounted for: held.
+
+## Range 175: 1bc9b733…c9874af4 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/1bc9b733b5a57895effcb0e1171a26ef2af29c2d...c9874af437625cabea8d4a58b306ea867db5b6bb)
+
+### Integrated behavior
+
+- [c9874af4](https://github.com/pingdotgg/t3code/commit/c9874af437625cabea8d4a58b306ea867db5b6bb) — Regression-only port for normal and Boring sidebar render isolation, retaining fork draft isolation and settings restore. Both real Chromium cases passed with unchanged production: fork custom sensor does not capture unstable projectFolders in upstream callback. Do not transplant incompatible Captain drag code.
+
+One upstream commit accounted for: integrated.
+
+## Range 176: c9874af4…9f678a90 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/c9874af437625cabea8d4a58b306ea867db5b6bb...9f678a903d139d94abb10ffa98d8203a4d00e6e9)
+
+### Integrated behavior
+
+- [9f678a90](https://github.com/pingdotgg/t3code/commit/9f678a903d139d94abb10ffa98d8203a4d00e6e9) — Bound Scratch collision folder suffix to 64 sanitized ASCII ID characters, keeping existing 8-character first name and random suffix fallback. Preserve root authorization, path confinement and atomic directory claim. Actual long and Japanese delegated request-key collision tests passed.
+
+One upstream commit accounted for: integrated.
+
+## Range 177: 9f678a90…d30978bc (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/9f678a903d139d94abb10ffa98d8203a4d00e6e9...d30978bcea2f2650b63e298cad7ac951d7ba2ba6)
+
+### Integrated behavior
+
+- [d30978bc](https://github.com/pingdotgg/t3code/commit/d30978bcea2f2650b63e298cad7ac951d7ba2ba6) — Use existing RN safe-area image header even for images without media actions, preserving gallery, zoom, hardware back, close, share and attachment behavior. Add explicit Android-only Nitro modal close action with exact close id guard; iOS navigation and existing menus unchanged. RN close regression, full Nitro tests and both mobile typechecks passed; signed Android hosted check required, real device smoke not claimed.
+
+One upstream commit accounted for: integrated.
+
+## Range 178: d30978bc…938cf659 (1 upstream commit)
+
+[Upstream range](https://github.com/pingdotgg/t3code/compare/d30978bcea2f2650b63e298cad7ac951d7ba2ba6...938cf6598994fcf0fe8691d4bd1a53bbee01071e)
+
+### Integrated behavior
+
+- [938cf659](https://github.com/pingdotgg/t3code/commit/938cf6598994fcf0fe8691d4bd1a53bbee01071e) — Do not reset managed text-generation selection when an authorized provider manager disables the selected unlocked provider; keep fork custom generator precedence, canWriteSettings, current environment policy and server provider lock/allowed-driver validation. Existing effective fallback remains unchanged and stored selection unchanged. Actual server tests confirm empty patch succeeds for unlocked provider but whole-instance managed lock rejects; scope and per-driver limits unchanged. Test nested selection lock, both mobile and web callers.
+
+One upstream commit accounted for: integrated.

@@ -2018,6 +2018,60 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
       },
     };
 
+    it.effect.each([false, true])(
+      "an empty settings patch for provider disable keeps managed locks (provider locked: $0)",
+      (providerLocked) => {
+        const instanceId = ProviderInstanceId.make("codex");
+        const driver = ProviderDriverKind.make("codex");
+        const selection = { instanceId, model: "managed-model" };
+        return Effect.gen(function* () {
+          const service = yield* ServerSettingsModule.ServerSettingsService;
+          const config = yield* ServerConfig.ServerConfig;
+          const fs = yield* FileSystem.FileSystem;
+          yield* fs.writeFileString(
+            config.settingsPath,
+            JSON.stringify({
+              providerInstances: { [instanceId]: { driver, enabled: true } },
+              textGenerationModelSelection: selection,
+            }),
+          );
+          const disable = service.updateProviderInstance(
+            {
+              operation: "upsert",
+              instanceId,
+              instance: { driver, enabled: false },
+            },
+            {},
+          );
+          if (providerLocked) {
+            const rejected = yield* Effect.flip(disable);
+            assert.equal(rejected.operation, "write-managed-setting");
+            assert.equal(rejected.managedSetting, "providerInstances.codex");
+          } else {
+            yield* disable;
+          }
+          const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
+          assert.deepEqual(stored.textGenerationModelSelection, selection);
+          assert.equal(stored.providerInstances[instanceId].enabled, providerLocked);
+        }).pipe(
+          Effect.provide(
+            layerServerSettings({
+              ...policy,
+              settings: {
+                ...policy.settings,
+                textGenerationModelSelection: { value: selection, locked: true },
+                ...(providerLocked
+                  ? {
+                      "providerInstances.codex": { value: { driver, enabled: true }, locked: true },
+                    }
+                  : {}),
+              },
+            }),
+          ),
+        );
+      },
+    );
+
     it.effect("refuses to remove an idle policy that the managed default would bring back", () =>
       Effect.gen(function* () {
         const service = yield* ServerSettingsModule.ServerSettingsService;

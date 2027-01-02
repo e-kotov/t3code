@@ -171,12 +171,14 @@ describe("managedInstanceLocks", () => {
 
 describe("planProviderInstanceUpdate", () => {
   it.each([
-    { generator: true, canWriteSettings: true, reset: false },
-    { generator: false, canWriteSettings: true, reset: true },
-    { generator: false, canWriteSettings: false, reset: false },
+    { generator: true, canWriteSettings: true, locked: false, reset: false },
+    { generator: false, canWriteSettings: true, locked: false, reset: true },
+    { generator: false, canWriteSettings: false, locked: false, reset: false },
+    { generator: false, canWriteSettings: true, locked: true, reset: false },
+    { generator: true, canWriteSettings: true, locked: true, reset: false },
   ])(
-    "respects disabled custom generator precedence and settings authority ($generator, $canWriteSettings)",
-    ({ generator, canWriteSettings, reset }) => {
+    "respects disabled custom generator precedence and settings authority ($generator, $canWriteSettings, $locked)",
+    ({ generator, canWriteSettings, locked, reset }) => {
       const instanceId = ProviderInstanceId.make("codex");
       const providers = [
         { instanceId, driver: codex, enabled: true },
@@ -194,14 +196,18 @@ describe("planProviderInstanceUpdate", () => {
           : {},
         textGenerationModelSelection: { instanceId, model: "selected" },
       } satisfies Pick<ServerSettings, "textGenerators" | "textGenerationModelSelection">;
-      const { patch } = planProviderInstanceUpdate({
+      const { patch, providerInstanceMutation } = planProviderInstanceUpdate({
         settings,
         providers,
         instanceId,
         previous: { driver: codex, enabled: true },
         next: { driver: codex, enabled: false },
         canWriteSettings,
+        managedPolicy: locked
+          ? { organization: "Example Corp", lockedSettings: ["textGenerationModelSelection"] }
+          : undefined,
       });
+      expect(providerInstanceMutation.instance.enabled).toBe(false);
       expect(patch).toEqual(
         reset
           ? { textGenerationModelSelection: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection }
@@ -209,6 +215,29 @@ describe("planProviderInstanceUpdate", () => {
       );
     },
   );
+
+  it("does not reset a model when a nested part of its selection is managed", () => {
+    const instanceId = ProviderInstanceId.make("codex");
+    const settings = {
+      textGenerators: {},
+      textGenerationModelSelection: { instanceId, model: "selected" },
+    };
+    const providers = [{ instanceId, driver: codex, enabled: true }] as unknown as ServerProvider[];
+    const { patch, providerInstanceMutation } = planProviderInstanceUpdate({
+      settings,
+      providers,
+      instanceId,
+      previous: { driver: codex, enabled: true },
+      next: { driver: codex, enabled: false },
+      canWriteSettings: true,
+      managedPolicy: {
+        organization: "Example Corp",
+        lockedSettings: ["textGenerationModelSelection.model"],
+      },
+    });
+    expect(patch).toEqual({});
+    expect(providerInstanceMutation.instance.enabled).toBe(false);
+  });
 
   it("keeps a text generator selection when the first enabled provider is turned off", () => {
     const instanceId = ProviderInstanceId.make("codex");
@@ -239,6 +268,7 @@ describe("planProviderInstanceUpdate", () => {
       previous: { driver: codex, enabled: true },
       next: { driver: codex, enabled: false },
       canWriteSettings: true,
+      managedPolicy: undefined,
     });
 
     expect(patch).toEqual({});
